@@ -2,7 +2,9 @@
 
 - Communicate in Persian. Technical symbols and source code remain English.
 - Read README.md, docs/architecture.md and docs/contracts.md before changes.
-- This checkout is simulator-only. Do not silently add MT5, Wine, VPS or broker I/O.
+- Support simulator and MT5 bridge backends. Account type is user-selected and must not be an execution gate.
+- Preserve identity, Terminal assignment and broker permissions for every account type.
+- Developing broker I/O does not authorize executing trades in a user account or changing VPS services.
 - Preserve the eight CLI units, versioned JSON contracts, account identity and unique assignment.
 - Every entry must go through Risk, including direct CLI. Closing is a separate path.
 - Preserve persistent request receipts. Unknown execution must never trigger automatic resend.

@@ -14,3 +14,10 @@
 آزمون‌نشده: Python 3.11/3.13 (فقط در Matrix پیشنهادی CI)، GitHub Actions، Wine، MT5، Broker، معاملات Demo/Live و سرویس‌های VPS.
 
 انتشار GitHub: ساخت نخستین فایل با اتصال GitHub خطای 403 Resource not accessible by integration داد. تلاش Git در محیط نیز به خطای زنجیرهٔ Certificate رسید؛ بررسی TLS غیرفعال نشد. هیچ Commit یا Branch روی GitHub ایجاد نشد.
+
+
+## بررسی نسخهٔ 0.2
+
+۴۲ تست محلی پاس شده است. تست‌های جدید پذیرش حساب با trade_modeهای ۰، ۱ و ۲، حفظ بررسی هویت و مجوز، ارتباط subprocess، استفادهٔ مجدد Worker، Timeout، قفل Terminal و Reservation قبل از I/O را پوشش می‌دهند. نمونهٔ MetaTrader5 در تست‌ها ساختگی است.
+
+CI نسخهٔ 0.1 روی Python 3.11/3.12/3.13 موفق شد. نتیجهٔ CI نسخهٔ جدید پس از انتشار بررسی می‌شود. هیچ حساب کاربر متصل نشده و سفارش Broker ارسال نشده است. شرط Demo در محصول حذف شده است.

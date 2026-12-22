@@ -29,12 +29,12 @@ def normalize(argv):
     """Accept the originally discussed single-dash CLI as a compatibility adapter."""
     args = list(argv)
     opts = {"home": os.environ.get("LINUX_MT5_HOME", str(Path.home() / ".local/state/linux-mt5")),
-            "backend": "simulator"}
+            "backend": "simulator", "bridge-config": os.environ.get("LINUX_MT5_BRIDGE_CONFIG")}
     i = 0
     while i < len(args):
         if args[i] == "--json":
             args.pop(i)
-        elif args[i] in ("--home", "--backend"):
+        elif args[i] in ("--home", "--backend", "--bridge-config"):
             key = args.pop(i)[2:]
             require(i < len(args), "CLI_USAGE", f"--{key} needs a value.")
             opts[key] = args.pop(i)
@@ -56,7 +56,7 @@ def normalize(argv):
                 args = ["mt5", "close", rest.pop(0), "--account", account] + rest
             elif action == "algo":
                 args = ["account", "algo", account] + rest
-            elif action in ("show", "history", "status"):
+            elif action in ("show", "history", "status", "exposure"):
                 args = ["mt5", action, "--account", account] + rest
             else:
                 raise TradeError("CLI_USAGE", "Unsupported legacy action; see --help.")
@@ -89,7 +89,7 @@ def order_args(p):
 
 
 def parser():
-    p = Parser(prog="trade", description="Linux MT5 v0.1: simulator only. Global: --home PATH --backend simulator --json")
+    p = Parser(prog="trade", description="Linux MT5. Global: --home PATH --backend simulator|mt5 --bridge-config PATH --json")
     p.add_argument("--version", action="version", version=__version__)
     groups = p.add_subparsers(dest="unit", required=True)
     subs = {}
@@ -112,7 +112,7 @@ def parser():
         q.add_parser(name).add_argument("terminal")
     q = m.add_parser("entry"); order_args(q)
     q.add_argument("--fault", default="none", choices=("none", "reject", "timeout", "lost-response", "partial"))
-    for name in ("show", "history", "status"):
+    for name in ("show", "history", "status", "exposure"):
         m.add_parser(name).add_argument("--account", required=True)
     q = m.add_parser("close"); q.add_argument("ticket"); q.add_argument("--account", required=True); q.add_argument("--request-id", required=True)
     m.add_parser("reconcile").add_argument("request_id")
@@ -166,6 +166,7 @@ def dispatch(args, store):
         if action == "entry": return mt5.execute(intent_from(args, store), dry_run=args.dry_run, fault=args.fault)
         if action in ("show", "history"): return mt5.positions(args.account, history=action == "history")
         if action == "status": return accounts.status(args.account)
+        if action == "exposure": return {"positions": len(mt5.positions(args.account)), "orders": 0, "simulated": True}
         if action == "close": return mt5.close_position(args.account, args.ticket, args.request_id)
         if action == "reconcile": return mt5.reconcile(args.request_id)
     if unit == "strategy": return Strategy().signal(args.side, args.symbol)
@@ -193,7 +194,21 @@ def main(argv=None):
         argv, options = normalize(sys.argv[1:] if argv is None else argv)
         p = parser()
         args = p.parse_args(argv)
-        require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Real MT5 adapter is not implemented. Use simulator.")
+        if options["backend"] == "mt5":
+            from .bridge.client import Bridge
+            require(bool(options["bridge-config"]), "BRIDGE_CONFIG", "Provide --bridge-config PATH.")
+            require(args.unit == "mt5" and args.action in ("status", "show", "exposure"),
+                    "BACKEND_OPERATION_UNAVAILABLE", "This increment exposes status, show and exposure. Public trading adapter is pending.")
+            bridge = Bridge(options["home"], options["bridge-config"])
+            try:
+                operation = {"status": "probe", "show": "positions", "exposure": "exposure"}[args.action]
+                data = bridge.request(args.account, operation)
+            finally:
+                bridge.close()
+            failed = "failure" in data
+            print(json.dumps({"schema_version": "1.0", "ok": not failed, "backend": "mt5", "data": data}, allow_nan=False))
+            return 2 if failed else 0
+        require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Unknown backend.")
         store = Store(options["home"])
         data = dispatch(args, store)
         result = {"schema_version": "1.0", "ok": True, "backend": "simulator", "data": data}

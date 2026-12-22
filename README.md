@@ -1,8 +1,10 @@
-# Linux MT5 — 0.1.0
+# Linux MT5 — 0.2.0
 
 نسخهٔ نخست پلتفرم ماژولار CLI برای پروژهٔ Two Sides Trades.
 
-**این نسخه فقط Simulator است.** هیچ اتصال به Wine، Terminal واقعی، Broker یا سرویس VPS ندارد. افزودن حساب فقط با `--server SIM` پذیرفته می‌شود و رمز عبور دریافت نمی‌شود. نام فرمان `mt5` نشان‌دهندهٔ واحد اجرایی است؛ در این نسخه Terminalها نیز شبیه‌سازی می‌شوند.
+Backend پیش‌فرض Simulator است. Backend مستقل MT5 برای دریافت وضعیت، موقعیت‌ها و Exposure اضافه شده و راهنمای آن در [اتصال MT5](docs/mt5-bridge.md) آمده است. نوع حساب Demo، Real یا Contest انتخاب کاربر است و مانع اجرا نمی‌شود.
+
+فرمان‌های ورود/خروج عمومی CLI فعلاً روی Simulator فعال‌اند. اتصال آنها به Bridge و Risk واقعی در مرحلهٔ بعد تکمیل می‌شود. در Backend Simulator فقط سرور ساختگی SIM پذیرفته می‌شود. این محدودیت مدل شبیه‌سازی است و شرط Demo برای Broker نیست.
 
 ## اجرای سریع
 
@@ -33,7 +35,7 @@ trade --help
 این اعداد فقط Fixture تست هستند. تمام فرمان‌ها از یک مسیر داده استفاده کنند؛ برای تکرار سناریو از مسیر خالی جدید استفاده کنید.
 
 ```bash
-export LINUX_MT5_HOME="$PWD/.sim-demo"
+export LINUX_MT5_HOME="$PWD/.sim-example"
 ./trade mt5 terminal create T01
 ./trade mt5 terminal create T02
 ./trade mt5 terminal start T01
@@ -49,13 +51,13 @@ export LINUX_MT5_HOME="$PWD/.sim-demo"
 ./trade phase start 1
 ./trade pair run --account PROP --personal PERSONAL --side buy \
   --symbol EURUSD --volume 0.10 --sl 50 --tp 100 --unit cash \
-  --request-id pair-demo-001 --dry-run
+  --request-id pair-sim-001 --dry-run
 ./trade pair run --account PROP --personal PERSONAL --side buy \
   --symbol EURUSD --volume 0.10 --sl 50 --tp 100 --unit cash \
-  --request-id pair-demo-001
+  --request-id pair-sim-001
 ./trade mt5 show --account PROP
-./trade pair reconcile pair-demo-001
-./trade pair close pair-demo-001
+./trade pair reconcile pair-sim-001
+./trade pair close pair-sim-001
 ./trade phase stop 1
 ./trade dashboard show
 ./trade data events --limit 20
@@ -70,9 +72,9 @@ export LINUX_MT5_HOME="$PWD/.sim-demo"
 ./trade -mt5 -terminal -start T01
 ./trade -mt5 -account PROP -algo enable
 ./trade -mt5 -account PROP -entry buy -symbol EURUSD -volume 0.10 \
-  -sl 50 -tp 100 -unit cash --request-id entry-demo-001
+  -sl 50 -tp 100 -unit cash --request-id entry-sim-001
 ./trade -mt5 -account PROP -show
-./trade -mt5 -account PROP -close SIM:entry-demo-001 --request-id close-demo-001
+./trade -mt5 -account PROP -close SIM:entry-sim-001 --request-id close-sim-001
 ```
 
 شکل استاندارد `trade account ...` و شکل سازگار `trade -account ...` به همان کد می‌رسند. سازگاری فقط شامل فرمان‌های بالا و عملیات پیاده‌سازی‌شده است؛ همهٔ فرمان‌های پیشنهادی قبلی هنوز موجود نیستند.

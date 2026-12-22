@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — 2026-12-22
+
+- Adapted persistent Terminal transport and Windows Python worker from the pinned legacy commit.
+- Removed account-type execution gates. Demo, real and contest accounts use the same identity checks.
+- Added configured MT5 status/positions/exposure CLI routing.
+- Added durable transport reservations, unknown-outcome receipts and per-Terminal locks.
+- Public broker entry/close integration with OrderIntent and broker-aware Risk remains pending.
+- No user account was connected and no broker order was sent during development.
+
 ## 0.1.0 — 2026-12-22
 
 - Added eight independently callable CLI units and a source checkout launcher.

@@ -253,7 +253,7 @@ class PlatformTest(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertEqual("filled", json.loads(stream.getvalue())["data"]["status"])
         with contextlib.redirect_stdout(io.StringIO()) as stream:
-            code = main(["--backend", "mt5", "mt5", "health"])
+            code = main(["--backend", "invalid", "mt5", "health"])
         self.assertEqual(2, code)
         self.assertEqual("BACKEND_UNAVAILABLE", json.loads(stream.getvalue())["error"]["code"])
 

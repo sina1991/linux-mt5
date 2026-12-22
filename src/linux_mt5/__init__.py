@@ -1,3 +1,3 @@
-"""Linux MT5 modular CLI. Version 0.1.0 is simulator-only."""
+"""Linux MT5 modular CLI with simulator and configured MT5 worker transport."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
