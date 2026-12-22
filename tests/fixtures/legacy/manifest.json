@@ -1,0 +1,25 @@
+{
+  "repository": "sina1991/trading-2sides",
+  "branch": "feat/persistent-mt5-v040",
+  "commit": "b0eaf0228d95330513a1efb48c1dd5ec208d8881",
+  "files": {
+    "lab/immediate.py": "8b4da404f0c74eca172684b6de546f14ef254495",
+    "lab/feeds.py": "23310c946d37e75004a76b9c0baae36cb10e0a13",
+    "lab/phase_policy.py": "002520b5514d48ae9fe2138aaea17ed84ea2338a",
+    "lab/broker.py": "5877c85437ad429558f6b3caeeb6ec2590035466"
+  },
+  "broker": {
+    "path": "lab/broker.py",
+    "blob": "5877c85437ad429558f6b3caeeb6ec2590035466",
+    "excerpts": [
+      {
+        "from": 290,
+        "to": 334
+      },
+      {
+        "from": 443,
+        "to": 531
+      }
+    ]
+  }
+}

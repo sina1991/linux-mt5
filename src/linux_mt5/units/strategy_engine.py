@@ -63,12 +63,16 @@ class StrategyPlan:
     mode: str
     orders: tuple
     request_id: str
+    source: dict | None = None
 
     def payload(self):
-        return {'schema_version': '1.0', 'strategy': self.strategy, 'strategy_version': self.version,
+        value = {'schema_version': '1.0', 'strategy': self.strategy, 'strategy_version': self.version,
                 'signal_id': self.signal_id, 'action': self.action, 'mode': self.mode,
                 'request_id': self.request_id, 'orders': [order.payload() for order in self.orders],
                 'execution': False}
+        if self.source is not None:
+            value['source'] = dict(self.source)
+        return value
 
 
 def manual_orders(request, request_id):
@@ -114,7 +118,7 @@ class StrategyEngine:
     def evaluate(self, request, *, check_expiry=True, now=None):
         require(isinstance(request, dict), 'STRATEGY_INPUT', 'Strategy input must be an object.')
         common = {'schema_version', 'strategy', 'strategy_version', 'signal_id', 'action'}
-        require(common <= set(request) and set(request) <= common | {'order', 'personal_account'}, 'STRATEGY_INPUT', 'Unexpected or missing strategy fields.')
+        require(common <= set(request) and set(request) <= common | {'order', 'personal_account', 'source'}, 'STRATEGY_INPUT', 'Unexpected or missing strategy fields.')
         require(request['schema_version'] == '1.0', 'SCHEMA_VERSION', 'Unsupported strategy schema.')
         key = strategy_key(request['strategy'], request['strategy_version'], request['signal_id'])
         provider = self.providers.get((request['strategy'], request['strategy_version']))
@@ -131,6 +135,9 @@ class StrategyEngine:
                     'STRATEGY_PROVIDER', 'Strategy must return typed order intents.')
             for order in orders:
                 order.validate(now=(time.time() if now is None else now) if check_expiry else 0)
+            if 'source' in request:
+                from .legacy_signals import validate_source
+                validate_source(request, now=(time.time() if now is None else now) if check_expiry else None)
             if mode == 'pair':
                 first, second = orders
                 require(first.request_id == key+':prop' and second.request_id == key+':personal'
@@ -140,7 +147,8 @@ class StrategyEngine:
                         'STRATEGY_PROVIDER', 'Pair provider must match the existing Pair execution contract.')
             else:
                 require(orders[0].request_id == key, 'STRATEGY_PROVIDER', 'Single order request ID must match the plan.')
-        return StrategyPlan(request['strategy'], request['strategy_version'], request['signal_id'], request['action'], mode, orders, key)
+        return StrategyPlan(request['strategy'], request['strategy_version'], request['signal_id'], request['action'], mode, orders, key,
+                            dict(request['source']) if 'source' in request else None)
 
 
 class StrategyRunner:
@@ -188,6 +196,9 @@ class StrategyRunner:
             # Include expiry even when the signal is new but the lower request ID already exists.
             for order in plan.orders:
                 order.validate()
+            if 'source' in request:
+                from .legacy_signals import validate_source
+                validate_source(request, now=time.time())
             initial = {'status': 'review', 'reason': 'reserved_before_dispatch', 'plan': plan.payload(), 'retry_allowed': False}
             if not dry_run:
                 self.store.db.execute('INSERT INTO strategy_runs VALUES(?,?,?,?)',

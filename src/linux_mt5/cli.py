@@ -141,6 +141,11 @@ def parser():
     q = subs['strategy'].add_parser('run'); q.add_argument('--input', required=True)
     q.add_argument('--dry-run', action='store_true')
     q.add_argument('--fault', default='none', choices=('none', 'reject', 'timeout', 'lost-response', 'partial'))
+    q = subs['strategy'].add_parser('generate'); q.add_argument('--input', required=True)
+    q.add_argument('--now', type=float)
+    q = subs['strategy'].add_parser('run-generated'); q.add_argument('--input', required=True)
+    q.add_argument('--dry-run', action='store_true')
+    q.add_argument('--fault', default='none', choices=('none', 'reject', 'timeout', 'lost-response', 'partial'))
     for name in ('status', 'reconcile'):
         q = subs['strategy'].add_parser(name)
         q.add_argument('--signal-id', required=True)
@@ -194,6 +199,12 @@ def intent_from(args, store):
 def strategy_dispatch(args, store, bridge=None):
     from .units.strategy_engine import StrategyRunner, read_request
     runner = StrategyRunner(store, bridge=bridge)
+    if args.action == 'run-generated':
+        from .units.legacy_signals import generate
+        generated = generate(read_request(args.input))
+        if generated['request'] is None:
+            return generated
+        return runner.run(generated['request'], dry_run=args.dry_run, fault=args.fault)
     if args.action == 'run':
         return runner.run(read_request(args.input), dry_run=args.dry_run, fault=args.fault)
     return getattr(runner, args.action)(args.strategy, args.strategy_version, args.signal_id)
@@ -316,13 +327,16 @@ def main(argv=None):
         argv, options = normalize(sys.argv[1:] if argv is None else argv)
         p = parser()
         args = p.parse_args(argv)
-        if args.unit == 'strategy' and args.action in ('list', 'evaluate', 'signal'):
+        if args.unit == 'strategy' and args.action in ('list', 'evaluate', 'signal', 'generate'):
             from .units.strategy_engine import StrategyEngine, read_request
             require(options['backend'] in ('simulator', 'mt5'), 'BACKEND_UNAVAILABLE', 'Unknown backend.')
             if args.action == 'signal':
                 data = Strategy().signal(args.side, args.symbol)
             elif args.action == 'list':
                 data = StrategyEngine().list()
+            elif args.action == 'generate':
+                from .units.legacy_signals import generate
+                data = generate(read_request(args.input), now=args.now)
             else:
                 plan = StrategyEngine().evaluate(read_request(args.input))
                 data = {'status': 'planned' if plan.action == 'entry' else 'hold', 'submitted': False, 'plan': plan.payload()}
@@ -357,7 +371,7 @@ def main(argv=None):
                 result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
                 print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
                 return 0
-            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or (args.unit == 'strategy' and args.action in ('run', 'status', 'reconcile')),
+            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'status', 'reconcile')),
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:

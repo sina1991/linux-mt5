@@ -8,6 +8,8 @@
 - Preserve the eight CLI units, versioned JSON contracts, account identity and unique assignment.
 - Every entry must go through Risk, including direct CLI. Closing is a separate path.
 - Preserve persistent request receipts. Unknown execution must never trigger automatic resend.
+- Legacy signal provenance and immutable fixtures are documented in docs/legacy-signals.md. Preserve contrarian Prop direction for Immediate and momentum direction for Spike.
+- Keep historical clock overrides in pure generation only. Dispatch must recheck current signal freshness and the entry session.
 - Pair execution is non-atomic. Keep review/reservation state when either leg is uncertain.
 - Keep runtime dependencies standard-library-only for the simulator. No credentials in files, logs or arguments.
 - Run PYTHONPATH=src python3 -m unittest discover -s tests -v after behavior changes.

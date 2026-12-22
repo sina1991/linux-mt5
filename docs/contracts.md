@@ -79,3 +79,9 @@ Worker برای open دارای daily_gate، فقط پیش از ارسال می�
 درخواست شامل schema_version، strategy، strategy_version، signal_id و action است؛ entry به order کامل و در two-sides به personal_account نیاز دارد. hold فاقد Order است. StrategyPlan شامل OrderIntentهای نوع‌دار و شناسه‌های پایدار است. Evaluate صرفاً اعتبارسنجی ساختاری است؛ run از Risk واقعی همان Backend عبور می‌کند.
 
 رسید مستقل strategy_runs پیش از Dispatch ثبت می‌شود و ورودی، Plan، Backend و هویت حساب را به سیگنال متصل می‌کند. Replay فقط برای همان محتوا مجاز است و پس از انقضا هم ارسال تازه‌ای نمی‌کند. Reconcile فقط رسید قطعی پایین‌دست را بازیابی می‌کند؛ دادهٔ موقعیت به‌تنهایی unknown را به filled تبدیل نمی‌کند. جزئیات واحدهای SL/TP، وضعیت‌ها و محدودیت Pair در [راهنمای Strategy](strategy-engine.md) ثبت شده‌اند.
+
+## قرارداد سیگنال Legacy در نسخهٔ 0.10
+
+درخواست تولید شامل schema_version، strategy از immediate/spike، scope، symbol، armed_at، bars و order بدون side/expiry است؛ personal_account اختیاری است. Snapshot فعلی XAUUSD و M1 است. request تولیدشده همان قرارداد نسخهٔ ۱ Strategy را با source اختیاری و اعتبارسنجی‌شده گسترش می‌دهد. Plan قدیمی بدون source تغییر نکرده است.
+
+confirmed_at باید مرز دقیقه و پس از armed_at باشد؛ expires_at برابر confirmed_at+۶۰ است. source در Plan و ورودی رسید ذخیره می‌شود. run-generated فقط ساعت جاری دارد؛ زمان پژوهشی تنها در generate مجاز است. hold/waiting فاقد request هستند و باعث Dispatch نمی‌شوند. جزئیات [سیگنال Legacy](legacy-signals.md) مرز انتقال و نگاشت جهت را مشخص می‌کند.

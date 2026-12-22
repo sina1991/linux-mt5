@@ -90,3 +90,7 @@ DailyGate در Risk & Rules، Policy هر حساب را از Settings می‌خ�
 ## Strategy در نسخهٔ 0.9
 
 StrategyEngine مالک Registry و تولید StrategyPlan است. StrategyRunner مالک رسید مستقل سیگنال و Dispatch است؛ عملیات معاملاتی را به Executor موجود تفویض می‌کند. Single روی هر دو Backend اجرا می‌شود و Pair فقط در Simulator به هماهنگ‌کنندهٔ موجود می‌رسد. Data Store جدول strategy_runs را کنار Ledger همان Backend نگه می‌دارد. Evaluate مستقل از Store/Bridge است. این موتور دریافت سیگنال صریح را پیاده می‌کند؛ تولید سیگنال بازار و انتقال کامل الگوریتم Legacy باقی است.
+
+## انتقال سیگنال Legacy در نسخهٔ 0.10
+
+legacy_m1 توابع خالص parse/build/signal و Session مرجع را نگه می‌دارد. legacy_signals یک Snapshot ورودی و قالب سفارش را به درخواست استاندارد Strategy تبدیل می‌کند. generate مستقل از Data Store و Bridge است؛ run-generated خروجی را به StrategyRunner می‌دهد. source در رسید حفظ و پیش از Dispatch از نظر جهت، تازگی و Session دوباره بررسی می‌شود. Data feed آنلاین و سیاست حجم/TP فاز در این لایه ادغام نشده‌اند.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 — 2026-12-23
+
+- Ported pure Immediate/Spike M1 detection, freshness and trading-session functions from pinned legacy commit b0eaf0228d95330513a1efb48c1dd5ec208d8881.
+- Preserved the legacy Prop direction difference: contrarian Immediate, momentum Spike, verified against original broker methods with no I/O.
+- Added strategy generate and run-generated for explicit XAUUSD snapshots and order templates.
+- Added stable scoped signal IDs, closed-candle provenance and dispatch-time source/session checks without extending signal expiry.
+- Added 24 offline regression tests and retained exact legacy source fixtures with Git blob checks, 500 seeded OHLC comparisons and original broker-method direction checks.
+- Online feed, phase sizing/dynamic TP and native Pair remain pending.
+
 ## 0.9.0 — 2026-12-23
 
 - Added a versioned strategy registry, typed plans and list/evaluate/run/status/reconcile CLI commands.
