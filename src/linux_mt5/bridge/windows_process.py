@@ -1,0 +1,175 @@
+"""Windows process lifecycle payload, injected with the MT5 worker under Wine/Windows."""
+import ctypes
+from ctypes import wintypes
+import ntpath
+import os
+import subprocess
+import time
+
+
+def process_path(path):
+    return ntpath.normcase(ntpath.normpath(path.removeprefix('\\\\?\\')))
+
+
+class WindowsProcesses:
+    def __init__(self):
+        if os.name != 'nt':
+            raise ValueError('WINDOWS_RUNTIME_REQUIRED')
+        self.kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        self.user = ctypes.WinDLL('user32', use_last_error=True)
+        specs = {
+            'OpenProcess': ([wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], wintypes.HANDLE),
+            'CloseHandle': ([wintypes.HANDLE], wintypes.BOOL),
+            'QueryFullProcessImageNameW': ([wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)], wintypes.BOOL),
+            'GetProcessTimes': ([wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4, wintypes.BOOL),
+            'WaitForSingleObject': ([wintypes.HANDLE, wintypes.DWORD], wintypes.DWORD),
+            'TerminateProcess': ([wintypes.HANDLE, wintypes.UINT], wintypes.BOOL),
+            'CreateToolhelp32Snapshot': ([wintypes.DWORD, wintypes.DWORD], wintypes.HANDLE),
+        }
+        for name, (arguments, result) in specs.items():
+            function = getattr(self.kernel, name)
+            function.argtypes, function.restype = arguments, result
+
+    def describe(self, handle, pid):
+        path = ctypes.create_unicode_buffer(32768)
+        length = wintypes.DWORD(len(path))
+        if not self.kernel.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(length)):
+            raise ValueError('PROCESS_PATH_UNVERIFIED')
+        creation, exit_time, kernel_time, user_time = (wintypes.FILETIME() for _ in range(4))
+        if not self.kernel.GetProcessTimes(handle, ctypes.byref(creation), ctypes.byref(exit_time), ctypes.byref(kernel_time), ctypes.byref(user_time)):
+            raise ValueError('PROCESS_TIME_UNVERIFIED')
+        return {'pid': int(pid), 'created': str((creation.dwHighDateTime << 32) | creation.dwLowDateTime),
+                'path': path.value}
+
+    def read(self, pid):
+        handle = self.kernel.OpenProcess(0x1000 | 0x100000, False, pid)
+        if not handle:
+            if ctypes.get_last_error() == 87:
+                return None
+            raise ValueError('PROCESS_ACCESS_DENIED')
+        try:
+            state = self.kernel.WaitForSingleObject(handle, 0)
+            if state == 0:
+                return None
+            if state != 258:
+                raise ValueError('PROCESS_STATE_UNVERIFIED')
+            return self.describe(handle, pid)
+        finally:
+            self.kernel.CloseHandle(handle)
+
+    def find(self, path):
+        class Entry(ctypes.Structure):
+            _fields_ = [('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD), ('th32ProcessID', wintypes.DWORD),
+                        ('th32DefaultHeapID', ctypes.c_size_t), ('th32ModuleID', wintypes.DWORD),
+                        ('cntThreads', wintypes.DWORD), ('th32ParentProcessID', wintypes.DWORD),
+                        ('pcPriClassBase', wintypes.LONG), ('dwFlags', wintypes.DWORD), ('szExeFile', wintypes.WCHAR * 260)]
+        first, next_entry = self.kernel.Process32FirstW, self.kernel.Process32NextW
+        for function in (first, next_entry):
+            function.argtypes, function.restype = [wintypes.HANDLE, ctypes.POINTER(Entry)], wintypes.BOOL
+        snapshot = self.kernel.CreateToolhelp32Snapshot(2, 0)
+        if snapshot == ctypes.c_void_p(-1).value:
+            raise ValueError('PROCESS_INVENTORY_UNVERIFIED')
+        result = []
+        try:
+            entry = Entry()
+            entry.dwSize = ctypes.sizeof(entry)
+            valid = first(snapshot, ctypes.byref(entry))
+            if not valid and ctypes.get_last_error() != 18:
+                raise ValueError('PROCESS_INVENTORY_UNVERIFIED')
+            while valid:
+                if entry.szExeFile.lower() == 'terminal64.exe':
+                    info = self.read(entry.th32ProcessID)
+                    if info and process_path(info['path']) == process_path(path):
+                        result.append(info)
+                valid = next_entry(snapshot, ctypes.byref(entry))
+            if ctypes.get_last_error() != 18:
+                raise ValueError('PROCESS_INVENTORY_UNVERIFIED')
+        finally:
+            self.kernel.CloseHandle(snapshot)
+        return result
+
+    def start(self, path):
+        if not os.path.isfile(path):
+            raise ValueError('TERMINAL_BINARY_NOT_FOUND')
+        process = subprocess.Popen([path, '/portable'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, close_fds=True,
+                                   creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        info = self.read(process.pid)
+        if info is None or process_path(info['path']) != process_path(path):
+            raise ValueError('TERMINAL_START_UNCONFIRMED')
+        return info
+
+    def stop(self, expected, force, timeout):
+        pid = expected['pid']
+        access = 0x1000 | 0x100000 | (1 if force else 0)
+        handle = self.kernel.OpenProcess(access, False, pid)
+        if not handle:
+            if ctypes.get_last_error() == 87:
+                return True
+            raise ValueError('PROCESS_ACCESS_DENIED')
+        try:
+            state = self.kernel.WaitForSingleObject(handle, 0)
+            if state == 0:
+                return True
+            if state != 258:
+                raise ValueError('PROCESS_STATE_UNVERIFIED')
+            actual = self.describe(handle, pid)
+            if not same_process(actual, expected):
+                raise ValueError('PROCESS_IDENTITY_MISMATCH')
+            callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+            self.user.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+            self.user.EnumWindows.restype = wintypes.BOOL
+            self.user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+            self.user.GetWindowThreadProcessId.restype = wintypes.DWORD
+            self.user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+            self.user.PostMessageW.restype = wintypes.BOOL
+            def close_window(hwnd, _):
+                owner = wintypes.DWORD()
+                self.user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+                if owner.value == pid and self.kernel.WaitForSingleObject(handle, 0) == 258:
+                    self.user.PostMessageW(hwnd, 0x0010, 0, 0)
+                return True
+            callback = callback_type(close_window)
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                self.user.EnumWindows(callback, 0)
+                remaining = max(0, deadline - time.monotonic())
+                state = self.kernel.WaitForSingleObject(handle, int(min(remaining, .2) * 1000))
+                if state == 0:
+                    return True
+                if state != 258:
+                    raise ValueError('PROCESS_STATE_UNVERIFIED')
+            if not force:
+                return False
+            if not self.kernel.TerminateProcess(handle, 1):
+                raise ValueError('PROCESS_STOP_UNCONFIRMED')
+            return self.kernel.WaitForSingleObject(handle, 5000) == 0
+        finally:
+            self.kernel.CloseHandle(handle)
+
+
+def same_process(actual, expected):
+    return (actual.get('pid') == expected.get('pid') and actual.get('created') == expected.get('created')
+            and process_path(actual.get('path', '')) == process_path(expected.get('path', '')))
+
+
+def terminal_lifecycle(operation, path, payload, api=None):
+    api = WindowsProcesses() if api is None else api
+    if operation == 'terminal_status':
+        return {'state': 'observed', 'processes': api.find(path)}
+    if operation == 'terminal_start':
+        existing = api.find(path)
+        if existing:
+            return {'state': 'running', 'processes': existing, 'created': False}
+        return {'state': 'running', 'processes': [api.start(path)], 'created': True}
+    if operation == 'terminal_stop':
+        expected = payload.get('expected', {})
+        if (type(expected.get('pid')) is not int or expected['pid'] <= 0 or not isinstance(expected.get('created'), str)
+                or process_path(expected.get('path', '')) != process_path(path)):
+            raise ValueError('PROCESS_IDENTITY_MISMATCH')
+        timeout = payload.get('timeout', 5)
+        if type(timeout) not in (int, float) or not 0 < timeout <= 20 or type(payload.get('force', False)) is not bool:
+            raise ValueError('PROCESS_TIMEOUT_INVALID')
+        stopped = api.stop(expected, payload.get('force', False), timeout)
+        return {'state': 'stopped' if stopped else 'stop_pending'}
+    raise ValueError('TERMINAL_OPERATION')

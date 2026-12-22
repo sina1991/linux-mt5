@@ -790,9 +790,15 @@ def run(mt, terminal, c, op, p):
         mt.shutdown()
 
 
-def serve():
-    import MetaTrader5 as mt
+def process_control(operation, terminal, payload):
+    if "terminal_lifecycle" in globals():
+        return terminal_lifecycle(operation, terminal, payload)
+    from linux_mt5.bridge.windows_process import terminal_lifecycle as handler
+    return handler(operation, terminal, payload)
 
+
+def serve():
+    mt = None
     connected_identity = None
     for line in iter(lambda: sys.stdin.buffer.readline(32769), b""):
         if len(line) > 32768:
@@ -800,28 +806,49 @@ def serve():
         terminal, identity, operation, payload = json.loads(line)
         started = time.monotonic_ns()
         try:
-            requested = (terminal, identity["login"], identity["server"], identity["password"])
-            info = mt.terminal_info() if connected_identity == requested else None
-            if not info or not info.connected:
-                if connected_identity is not None:
+            if operation in ("terminal_status", "terminal_start", "terminal_stop"):
+                if operation == "terminal_stop" and mt is not None:
                     mt.shutdown()
-                connected_identity = None
-                if not mt.initialize(terminal, login=int(identity["login"]), server=identity["server"],
-                                     password=identity["password"], timeout=8000, portable=True):
-                    raise ValidationError("MT5_CONNECT")
-                connected_identity = requested
-            current = account(mt, identity, probe=True)
-            result = execute(mt, identity, operation, payload)
+                    connected_identity = None
+                result = process_control(operation, terminal, payload)
+            else:
+                if mt is None:
+                    import MetaTrader5 as mt
+                if operation == "terminal_exposure":
+                    connected_identity = None
+                    try:
+                        validate(mt.initialize(terminal, timeout=8000, portable=True), "MT5_CONNECT")
+                        positions, orders = mt.positions_get(), mt.orders_get()
+                        validate(positions is not None and orders is not None, "EXPOSURE_UNVERIFIED")
+                        result = {"state": "exposure", "positions": len(positions), "orders": len(orders)}
+                    finally:
+                        mt.shutdown()
+                else:
+                    requested = (terminal, identity["login"], identity["server"], identity["password"])
+                    info = mt.terminal_info() if connected_identity == requested else None
+                    if not info or not info.connected:
+                        if connected_identity is not None:
+                            mt.shutdown()
+                        connected_identity = None
+                        if not mt.initialize(terminal, login=int(identity["login"]), server=identity["server"],
+                                             password=identity["password"], timeout=8000, portable=True):
+                            raise ValidationError("MT5_CONNECT")
+                        connected_identity = requested
+                    account(mt, identity, probe=True)
+                    result = execute(mt, identity, operation, payload)
         except ValidationError as exc:
             result = {"failure": str(exc)}
-            if str(exc) in ("TERMINAL_OFFLINE", "IDENTITY_MISMATCH", "NO_ACCOUNT"):
+            if str(exc) in ("TERMINAL_OFFLINE", "IDENTITY_MISMATCH", "NO_ACCOUNT") and mt is not None:
                 mt.shutdown()
                 connected_identity = None
+        except ValueError as exc:
+            result = {"failure": str(exc) if operation.startswith("terminal_") else "MT5_CALL_UNCONFIRMED"}
         except Exception:
-            result = {"failure": "MT5_CALL_UNCONFIRMED"}
+            result = {"failure": "TERMINAL_CONTROL_UNCONFIRMED" if operation.startswith("terminal_") else "MT5_CALL_UNCONFIRMED"}
         result["worker_ms"] = round((time.monotonic_ns() - started) / 1e6, 3)
         print(json.dumps(result, allow_nan=False), flush=True)
-    mt.shutdown()
+    if mt is not None:
+        mt.shutdown()
 
 
 if __name__ == "__main__":

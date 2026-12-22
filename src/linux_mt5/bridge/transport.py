@@ -14,7 +14,8 @@ class TerminalWorker:
     def __init__(self, command):
         self.command = command
         self.process = None
-        self.source = Path(__file__).with_name("worker.py").read_text()
+        self.source = (Path(__file__).with_name("windows_process.py").read_text() + "\n"
+                       + Path(__file__).with_name("worker.py").read_text())
         self.pending = bytearray()
 
     def close(self):

@@ -1,0 +1,168 @@
+"""Terminal lifecycle coordinated with execution locks and persisted Windows identity."""
+import hashlib
+import json
+import os
+from pathlib import Path
+from ..contracts import TradeError, require
+from ..units.data import encode
+from .accounts import BrokerAccounts
+from .settings import terminal_key
+from .windows_process import same_process
+
+
+class Terminals:
+    def __init__(self, bridge):
+        self.bridge, self.store = bridge, bridge.store
+        self.accounts = BrokerAccounts(bridge)
+        self.store.db.execute('CREATE TABLE IF NOT EXISTS terminal_processes(path TEXT PRIMARY KEY, record TEXT NOT NULL)')
+        prefix = str(Path(os.environ.get('WINEPREFIX', str(Path.home() / '.wine'))).resolve())
+        self.runtime = hashlib.sha256(encode([bridge.config['command'], str(bridge.settings.path), prefix]).encode()).hexdigest()
+
+    def path(self, terminal_id):
+        entry = self.bridge.config.get('terminals', {}).get(terminal_id)
+        require(entry is not None, 'TERMINAL_NOT_FOUND', 'Register this installed Terminal path first.')
+        return entry['path']
+
+    def record(self, path):
+        row = self.store.db.execute('SELECT record FROM terminal_processes WHERE path=?', (terminal_key(path),)).fetchone()
+        return json.loads(row[0]) if row else {}
+
+    def save(self, path, phase, identity=None, action=None):
+        record = {'runtime': self.runtime, 'phase': phase, 'identity': identity or {}, 'action': action}
+        with self.store.transaction():
+            self.store.db.execute('INSERT INTO terminal_processes VALUES(?,?) ON CONFLICT(path) DO UPDATE SET record=excluded.record',
+                                  (terminal_key(path), encode(record)))
+        return record
+
+    def call(self, path, operation, payload=None):
+        result = self.bridge.terminal_request(path, operation, payload)
+        require('failure' not in result, 'TERMINAL_CONTROL', 'Worker failed to verify process control: ' + str(result.get('failure', '')))
+        return result
+
+    def inspect(self, terminal_id, path):
+        result = self.call(path, 'terminal_status')
+        processes = result.get('processes')
+        require(result.get('state') == 'observed' and isinstance(processes, list), 'PROCESS_INVENTORY_UNVERIFIED', 'Invalid process inventory.')
+        for process in processes:
+            require(isinstance(process, dict) and type(process.get('pid')) is int and process['pid'] > 0
+                    and isinstance(process.get('created'), str) and process['created'].isdigit()
+                    and terminal_key(process.get('path')) == terminal_key(path), 'PROCESS_IDENTITY_UNVERIFIED', 'Invalid process identity.')
+        record = self.record(path)
+        owned = (record.get('runtime') == self.runtime and len(processes) == 1
+                 and same_process(processes[0], record.get('identity', {})))
+        status = 'ambiguous' if len(processes) > 1 else 'running' if processes else 'stopped'
+        if not processes and record.get('phase') in ('starting', 'unknown') and record.get('action') == 'start':
+            status = 'unknown'
+        return {'terminal_id': terminal_id, 'path': path, 'status': status, 'managed': bool(owned),
+                'processes': processes, 'last_operation': record.get('phase'), 'broker_connection_checked': False}
+
+    def status(self, terminal_id):
+        path = self.path(terminal_id)
+        with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
+            return self.inspect(terminal_id, path)
+
+    def event(self, operation, terminal_id):
+        with self.store.transaction():
+            self.store.event('terminal.' + operation, {'terminal_id': terminal_id})
+
+    def start_locked(self, terminal_id, path):
+        state = self.inspect(terminal_id, path)
+        require(state['status'] != 'ambiguous', 'DUPLICATE_TERMINAL', 'Multiple Terminal processes match this path.')
+        if state['status'] == 'running':
+            return state | {'already_running': True}
+        require(state['status'] != 'unknown', 'TERMINAL_START_UNCONFIRMED', 'Inspect status, then explicitly reset ownership if no process is present.')
+        self.save(path, 'starting', action='start')
+        try:
+            response = self.call(path, 'terminal_start')
+            processes = response.get('processes', [])
+            require(response.get('created') is True and response.get('state') == 'running' and isinstance(processes, list) and len(processes) == 1,
+                    'TERMINAL_START_UNCONFIRMED', 'No exclusive process creation receipt. Inspect and adopt explicitly if necessary.')
+            identity = processes[0]
+            require(type(identity.get('pid')) is int and identity['pid'] > 0 and isinstance(identity.get('created'), str)
+                    and identity['created'].isdigit() and terminal_key(identity.get('path')) == terminal_key(path),
+                    'PROCESS_IDENTITY_UNVERIFIED', 'Invalid process creation receipt.')
+        except BaseException:
+            self.save(path, 'unknown', action='start')
+            raise
+        self.save(path, 'running', identity, 'start')
+        self.event('started', terminal_id)
+        return self.inspect(terminal_id, path)
+
+    def start(self, terminal_id):
+        path = self.path(terminal_id)
+        with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
+            return self.start_locked(terminal_id, path)
+
+    def adopt(self, terminal_id):
+        path = self.path(terminal_id)
+        with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
+            state = self.inspect(terminal_id, path)
+            require(state['status'] == 'running' and len(state['processes']) == 1,
+                    'PROCESS_IDENTITY_UNVERIFIED', 'Adopt requires exactly one observed process matching the registered path.')
+            self.save(path, 'running', state['processes'][0], 'adopt')
+            self.event('adopted', terminal_id)
+            return self.inspect(terminal_id, path)
+
+    def reset(self, terminal_id):
+        path = self.path(terminal_id)
+        with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
+            state = self.inspect(terminal_id, path)
+            require(not state['processes'], 'TERMINAL_RUNNING', 'Reset requires an empty verified process inventory.')
+            self.save(path, 'stopped', action='reset')
+            self.event('ownership_reset', terminal_id)
+            return self.inspect(terminal_id, path)
+
+    def idle(self, path, skip_exposure):
+        assigned = [a['account_id'] for a in self.accounts.list()
+                    if a.get('terminal') is not None and terminal_key(a['terminal']) == terminal_key(path)]
+        for alias in assigned:
+            if skip_exposure:
+                # Explicit override concerns the remote exposure check only. Local unknowns remain protected.
+                if self.accounts._exists('broker_jobs'):
+                    require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (alias,)).fetchone(),
+                            'ACCOUNT_UNRESOLVED', 'Resolve uncertain execution first.')
+                for row in self.store.db.execute('SELECT payload,result FROM broker_requests'):
+                    if json.loads(row['payload'])['account_id'] == alias:
+                        require(json.loads(row['result']).get('state') in ('filled', 'closed'),
+                                'ACCOUNT_UNRESOLVED', 'Resolve uncertain transport operations first.')
+            else:
+                self.accounts.idle(alias)
+        if not assigned and not skip_exposure:
+            result = self.call(path, 'terminal_exposure')
+            require(result.get('state') == 'exposure' and type(result.get('positions')) is int and type(result.get('orders')) is int,
+                    'EXPOSURE_UNVERIFIED', 'Cannot verify Terminal exposure.')
+            require(result['positions'] == result['orders'] == 0, 'ACCOUNT_BUSY', 'Terminal has positions or pending orders.')
+
+    def stop_locked(self, terminal_id, path, force, skip_exposure):
+        state = self.inspect(terminal_id, path)
+        if state['status'] == 'stopped':
+            return state | {'already_stopped': True}
+        require(state['status'] == 'running' and state['managed'], 'TERMINAL_UNMANAGED', 'Only a positively identified managed process can be stopped.')
+        self.idle(path, skip_exposure)
+        identity = state['processes'][0]
+        self.save(path, 'stopping', identity, 'stop')
+        try:
+            result = self.call(path, 'terminal_stop', {'expected': identity, 'force': force, 'timeout': 5})
+            require(result.get('state') in ('stopped', 'stop_pending'), 'TERMINAL_STOP_UNCONFIRMED', 'No confirmed process-stop result.')
+        except BaseException:
+            self.save(path, 'unknown', identity, 'stop')
+            raise
+        observed = self.inspect(terminal_id, path)
+        if observed['status'] == 'stopped':
+            self.save(path, 'stopped', identity, 'stop')
+            self.event('stopped', terminal_id)
+            return observed | {'exposure_check_skipped': skip_exposure}
+        self.save(path, 'stop_pending', identity, 'stop')
+        return observed | {'status': 'stop_pending', 'exposure_check_skipped': skip_exposure}
+
+    def stop(self, terminal_id, *, force=False, skip_exposure=False):
+        path = self.path(terminal_id)
+        with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
+            return self.stop_locked(terminal_id, path, force, skip_exposure)
+
+    def restart(self, terminal_id, *, force=False, skip_exposure=False):
+        path = self.path(terminal_id)
+        with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
+            stopped = self.stop_locked(terminal_id, path, force, skip_exposure)
+            require(stopped['status'] == 'stopped', 'TERMINAL_STOP_PENDING', 'Restart waits for confirmed process exit.')
+            return self.start_locked(terminal_id, path)

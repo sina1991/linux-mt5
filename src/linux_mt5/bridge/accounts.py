@@ -149,6 +149,10 @@ class BrokerAccounts:
         def change(data):
             entry = data.get('terminals', {}).get(terminal_id)
             require(entry is not None, 'TERMINAL_NOT_FOUND', 'Unknown Terminal ID.')
+            if self._exists('terminal_processes'):
+                record = self.bridge.store.db.execute('SELECT record FROM terminal_processes WHERE path=?', (terminal_key(entry['path']),)).fetchone()
+                require(record is None or json.loads(record[0]).get('phase') == 'stopped',
+                        'TERMINAL_MANAGED', 'Stop the managed process or reset verified stale ownership before unregistering it.')
             require(all(a.get('terminal') is None or terminal_key(a['terminal']) != terminal_key(entry['path']) for a in data['accounts'].values()),
                     'TERMINAL_ASSIGNED', 'Unassign the Terminal before removing its registration.')
             del data['terminals'][terminal_id]

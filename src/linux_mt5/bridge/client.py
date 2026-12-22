@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import threading
 from ..contracts import TradeError, identifier, require
 from ..units.data import Store, encode
 from .transport import TerminalWorker
@@ -19,6 +20,9 @@ class Bridge:
     def __init__(self, home, config, worker_factory=TerminalWorker):
         self.store = Store(Path(home) / "broker")
         self.workers = {}
+        self._lock_guard = threading.Lock()
+        self._thread_locks = {}
+        self._held_locks = set()
         self.worker_factory = worker_factory
         self.settings = None
         try:
@@ -43,16 +47,44 @@ class Bridge:
     def terminal_lock(self, terminal):
         normalized = ("executor:" + terminal_key(terminal[9:])) if terminal.startswith("executor:") else terminal_key(terminal)
         key = hashlib.sha256(normalized.encode()).hexdigest()
-        # Shared by all Bridge processes using this HOME. Keep one HOME per deployment.
-        with (self.store.home / (key + ".lock")).open("a") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise TradeError("TERMINAL_BUSY", "Terminal has an in-flight request.") from None
-            try:
+        with self._lock_guard:
+            thread_lock = self._thread_locks.setdefault(key, threading.RLock())
+        if not thread_lock.acquire(blocking=False):
+            raise TradeError("TERMINAL_BUSY", "Terminal has an in-flight request.")
+        try:
+            if key in self._held_locks:
                 yield
-            finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
+                return
+            with (self.store.home / (key + ".lock")).open("a") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    raise TradeError("TERMINAL_BUSY", "Terminal has an in-flight request.") from None
+                self._held_locks.add(key)
+                try:
+                    yield
+                finally:
+                    self._held_locks.remove(key)
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+        finally:
+            thread_lock.release()
+
+    def terminal_request(self, terminal, operation, payload=None):
+        require(operation in ("terminal_start", "terminal_status", "terminal_stop", "terminal_exposure"),
+                "TERMINAL_OPERATION", "Unsupported process control operation.")
+        require(self.settings.lock is not None, "CONFIG_CLOSED", "Reopen this bridge.")
+        with self.terminal_lock(terminal):
+            try:
+                if terminal not in self.workers:
+                    self.workers[terminal] = self.worker_factory(self.config["command"])
+                result = self.workers[terminal].call([terminal, {}, operation, payload or {}], timeout=40)
+                require(isinstance(result, dict), "BRIDGE_PROTOCOL", "Invalid process-control response.")
+                return result
+            except Exception:
+                worker = self.workers.pop(terminal, None)
+                if worker:
+                    worker.close()
+                raise TradeError("TERMINAL_CONTROL_UNCONFIRMED", "Process operation has no confirmed response. Inspect status before retrying.") from None
 
     def request(self, account_id, operation, payload=None, *, request_id=None, timeout=25):
         require(operation in MUTATIONS | READS, "BRIDGE_OPERATION", "Unsupported bridge operation.")

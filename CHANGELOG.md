@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-12-22
+
+- Added Terminal process start/status/stop/restart CLI through Windows Python.
+- Persisted process ownership using PID, creation time, executable path and runtime identity.
+- Added explicit adopt/reset operations and guarded restart after confirmed process exit.
+- Coordinated lifecycle operations with execution locks and account exposure checks.
+- Added explicit force and skip-exposure-check operator options without bypassing process identity or local unknown-order guards.
+- Added controlled executable checks on Windows CI. No user Terminal or Broker account was accessed during development.
+
 ## 0.4.0 — 2026-12-22
 
 - Added native broker account initialization, add/list/show/edit/remove, verification and balance/equity CLI commands.

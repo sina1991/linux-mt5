@@ -25,7 +25,7 @@ init فایل جدید را می‌سازد و فایل موجود را بازن
 ./trade --backend mt5 account assign PROP --terminal T01
 ```
 
-ثبت Terminal فقط مسیر یک نصب موجود را ثبت می‌کند. نصب MT5، کپی فایل‌ها و راه‌اندازی/توقف فرایند هنوز در این نسخه به terminal register اضافه نشده است. خروجی installation_performed=false همین موضوع را مشخص می‌کند.
+ثبت Terminal فقط مسیر یک نصب موجود را ثبت می‌کند. terminal register نصب یا کپی فایل انجام نمی‌دهد. راه‌اندازی/توقف فرایند در فرمان‌های جداگانهٔ terminal start/stop پیاده شده و در [راهنمای چرخهٔ Terminal](terminal-lifecycle.md) آمده است. خروجی installation_performed=false همین موضوع را مشخص می‌کند.
 
 حساب را می‌توان از ابتدا با --terminal T01 ثبت کرد. مسیر کامل Terminal نیز به‌جای شناسه پذیرفته می‌شود. حساب بدون Terminal ذخیره می‌شود و تا زمان تخصیص، برای اتصال یا اجرا خطای TERMINAL_NOT_ASSIGNED دریافت می‌کند. Terminal برای یک حساب یکتا است.
 
@@ -75,4 +75,6 @@ Bridgeهای در حال کار قفل اشتراکی دارند و مدیریت
 ./trade --backend mt5 -mt5 -terminal -assign T01 -account PROP
 ```
 
-تغییر Algo Trading از CLI، مدیریت کامل فرایند Terminal و Vault رمز همچنان در ادامهٔ توسعه هستند. در این نسخه وضعیت مجوزها خوانده می‌شود و تغییر متادیتا به‌عنوان فعال‌شدن Algo Trading گزارش نمی‌شود.
+تغییر Algo Trading از CLI، نصب خودکار Terminal و Vault رمز همچنان در ادامهٔ توسعه هستند. در این نسخه وضعیت مجوزها خوانده می‌شود و تغییر متادیتا به‌عنوان فعال‌شدن Algo Trading گزارش نمی‌شود.
+
+ثبت Terminal تحت مدیریت در حال اجرا تا توقف آن یا reset وضعیت قدیمیِ تأییدشده حذف نمی‌شود. remove فقط ثبت را حذف می‌کند.

@@ -113,8 +113,12 @@ def parser():
     q.add_parser("list")
     register = q.add_parser("register"); register.add_argument("terminal"); register.add_argument("--path", required=True)
     assign = q.add_parser("assign"); assign.add_argument("terminal"); assign.add_argument("--account", required=True)
-    for name in ("create", "start", "stop", "restart", "remove"):
-        q.add_parser(name).add_argument("terminal")
+    for name in ("create", "start", "stop", "restart", "remove", "status", "adopt", "reset"):
+        command = q.add_parser(name)
+        command.add_argument("terminal")
+        if name in ("stop", "restart"):
+            command.add_argument("--force", action="store_true")
+            command.add_argument("--skip-exposure-check", action="store_true")
     q = m.add_parser("entry"); order_args(q)
     q.add_argument("--fault", default="none", choices=("none", "reject", "timeout", "lost-response", "partial"))
     for name in ("show", "history", "status", "exposure"):
@@ -219,7 +223,13 @@ def broker_dispatch(args, bridge):
         if args.terminal_action == "register": return accounts.register_terminal(args.terminal, args.path)
         if args.terminal_action == "remove": return accounts.remove_terminal(args.terminal)
         if args.terminal_action == "assign": return accounts.assign(args.account, args.terminal)
-        raise TradeError("BACKEND_OPERATION_UNAVAILABLE", "Terminal process lifecycle is not implemented. Register an installed Terminal with terminal register.")
+        from .bridge.terminals import Terminals
+        terminals = Terminals(bridge)
+        if args.terminal_action in ("status", "start", "adopt", "reset"):
+            return getattr(terminals, args.terminal_action)(args.terminal)
+        if args.terminal_action in ("stop", "restart"):
+            return getattr(terminals, args.terminal_action)(args.terminal, force=args.force, skip_exposure=args.skip_exposure_check)
+        raise TradeError("BACKEND_OPERATION_UNAVAILABLE", "Register an installed binary. Terminal installation is not implemented.")
     executor = BrokerExecutor(bridge)
     if args.action == "entry" or args.unit == "risk":
         require(getattr(args, "fault", "none") == "none", "SIMULATOR_FAULT", "Fault injection is simulator-only.")
@@ -253,7 +263,7 @@ def main(argv=None):
                 bridge.close()
             failed = isinstance(data, dict) and "failure" in data
             print(json.dumps({"schema_version": "1.0", "ok": not failed, "backend": "mt5", "data": data}, allow_nan=False))
-            return 2 if failed else (3 if isinstance(data, dict) and data.get("status") in ("review", "unknown", "partial", "rejected") else 0)
+            return 2 if failed else (3 if isinstance(data, dict) and data.get("status") in ("review", "unknown", "partial", "rejected", "stop_pending", "ambiguous") else 0)
         require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Unknown backend.")
         store = Store(options["home"])
         data = dispatch(args, store)

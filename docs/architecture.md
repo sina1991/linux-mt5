@@ -4,7 +4,7 @@
 
 | واحد | مسئولیت‌های ماژولی | وضعیت فعلی |
 |---|---|---|
-| MT5 | Terminal Manager، Trade Executor، Position Manager | Simulator و Bridge اجرایی Broker؛ چرخهٔ فرایند کامل نیست |
+| MT5 | Terminal Manager، Trade Executor، Position Manager | Simulator، Bridge اجرایی Broker و چرخهٔ فرایند Terminal |
 | Account | Account Manager، Terminal Assignment، Account Monitor | مدیریت حساب و تخصیص Broker از CLI؛ Status یک‌باره |
 | Strategy | Strategy Engine | منبع سیگنال دستی |
 | Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود Simulator و BrokerRisk؛ Guard ارزیابی پایه |
@@ -45,7 +45,7 @@ Worker و Transport موجود به Package bridge منتقل شده‌اند. B
 
 ## مدیریت Broker در نسخهٔ 0.4
 
-BrokerAccounts مالک متادیتای حساب و رابطهٔ تخصیص است. Settings فایل JSON نسخه‌های قبلی را با قفل مشترک/انحصاری و نوشتن اتمیک مدیریت می‌کند. رمز فقط مرجع محیطی دارد. Terminal Registry نام را به مسیر نصب موجود مرتبط می‌کند. چرخهٔ فرایند Terminal همچنان مسئولیت MT5 Unit است و هنوز کامل نشده است.
+BrokerAccounts مالک متادیتای حساب و رابطهٔ تخصیص است. Settings فایل JSON نسخه‌های قبلی را با قفل مشترک/انحصاری و نوشتن اتمیک مدیریت می‌کند. رمز فقط مرجع محیطی دارد. Terminal Registry نام را به مسیر نصب موجود مرتبط می‌کند. چرخهٔ فرایند Terminal در MT5 Unit پیاده شده است. وضعیت و توقف از PID، زمان ایجاد، مسیر executable و runtime استفاده می‌کنند.
 
 ```mermaid
 flowchart TD
@@ -62,3 +62,10 @@ flowchart TD
 ```
 
 فهرست حساب‌ها و Terminalها متادیتا را می‌خواند. بررسی اتصال و Exposure از Bridge مشترک استفاده می‌کند. تغییر متادیتا هنگام وجود درخواست نامشخص، موقعیت باز یا Pending order رد می‌شود. Status پایش یک‌باره است و Monitor دوره‌ای هنوز اضافه نشده است.
+
+
+## چرخهٔ Terminal در نسخهٔ 0.5
+
+Terminals در سمت Linux مالکیت و وضعیت عملیات را در terminal_processes ذخیره می‌کند. عملیات Win32 از همان Windows Python پیکربندی‌شده عبور می‌کند. WindowsProcesses فرایند را بر اساس مسیر دقیق پیدا می‌کند و پیش از توقف، PID و Creation time را دوباره از Handle بررسی می‌کند. همهٔ عملیات lifecycle با قفل Executor و Terminal هماهنگ‌اند. Status به معنی زنده‌بودن فرایند است و تأیید اتصال Broker محسوب نمی‌شود.
+
+شروع یا توقف بی‌پاسخ، نتیجهٔ قطعی گزارش نمی‌شود. شروع تکراری در حضور فرایند جدیدی ایجاد نمی‌کند و مالکیت فرایند موجود را خودکار تغییر نمی‌دهد. adopt انتخاب صریح برای مدیریت فرایند مشاهده‌شده است. reset فقط پس از مشاهدهٔ فهرست خالی فرایندها، وضعیت مالکیت را پاک می‌کند و Ledger معاملات را تغییر نمی‌دهد.
