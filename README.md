@@ -1,10 +1,10 @@
-# Linux MT5 — 0.2.0
+# Linux MT5 — 0.3.0
 
 نسخهٔ نخست پلتفرم ماژولار CLI برای پروژهٔ Two Sides Trades.
 
-Backend پیش‌فرض Simulator است. Backend مستقل MT5 برای دریافت وضعیت، موقعیت‌ها و Exposure اضافه شده و راهنمای آن در [اتصال MT5](docs/mt5-bridge.md) آمده است. نوع حساب Demo، Real یا Contest انتخاب کاربر است و مانع اجرا نمی‌شود.
+Backend پیش‌فرض Simulator است. Backend مستقل MT5 برای وضعیت، موقعیت‌ها، ورود، خروج و Reconciliation اضافه شده و راهنمای آن در [اتصال MT5](docs/mt5-bridge.md) آمده است. نوع حساب Demo، Real یا Contest انتخاب کاربر است و مانع اجرا نمی‌شود.
 
-فرمان‌های ورود/خروج عمومی CLI فعلاً روی Simulator فعال‌اند. اتصال آنها به Bridge و Risk واقعی در مرحلهٔ بعد تکمیل می‌شود. در Backend Simulator فقط سرور ساختگی SIM پذیرفته می‌شود. این محدودیت مدل شبیه‌سازی است و شرط Demo برای Broker نیست.
+فرمان‌های ورود/خروج CLI روی هر دو Backend فعال‌اند. Backend MT5 از تنظیمات risk_percent و مشخصات Broker برای کنترل ریسک استفاده می‌کند. در Backend Simulator فقط سرور ساختگی SIM پذیرفته می‌شود. این محدودیت مدل شبیه‌سازی است و شرط Demo برای Broker نیست.
 
 ## اجرای سریع
 

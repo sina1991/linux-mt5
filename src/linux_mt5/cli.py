@@ -197,17 +197,27 @@ def main(argv=None):
         if options["backend"] == "mt5":
             from .bridge.client import Bridge
             require(bool(options["bridge-config"]), "BRIDGE_CONFIG", "Provide --bridge-config PATH.")
-            require(args.unit == "mt5" and args.action in ("status", "show", "exposure"),
-                    "BACKEND_OPERATION_UNAVAILABLE", "This increment exposes status, show and exposure. Public trading adapter is pending.")
+            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile")) or (args.unit == "risk" and args.action == "check"),
+                    "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:
-                operation = {"status": "probe", "show": "positions", "exposure": "exposure"}[args.action]
-                data = bridge.request(args.account, operation)
+                from .bridge.executor import BrokerExecutor
+                executor = BrokerExecutor(bridge)
+                if args.action == "entry" or args.unit == "risk":
+                    require(getattr(args, "fault", "none") == "none", "SIMULATOR_FAULT", "Fault injection is simulator-only.")
+                    data = executor.entry(intent_from(args, bridge.store), dry_run=args.dry_run or args.unit == "risk")
+                elif args.action == "close":
+                    data = executor.close(args.account, args.ticket, args.request_id)
+                elif args.action == "reconcile":
+                    data = executor.reconcile(args.request_id)
+                else:
+                    operation = {"status": "probe", "show": "positions", "exposure": "exposure"}[args.action]
+                    data = bridge.request(args.account, operation)
             finally:
                 bridge.close()
             failed = "failure" in data
             print(json.dumps({"schema_version": "1.0", "ok": not failed, "backend": "mt5", "data": data}, allow_nan=False))
-            return 2 if failed else 0
+            return 2 if failed else (3 if data.get("status") in ("review", "unknown", "partial", "rejected") else 0)
         require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Unknown backend.")
         store = Store(options["home"])
         data = dispatch(args, store)

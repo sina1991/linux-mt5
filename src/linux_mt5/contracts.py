@@ -51,7 +51,7 @@ class OrderIntent:
         identifier(self.account_id)
         require(self.schema_version == SCHEMA_VERSION, "SCHEMA_VERSION", "Unsupported contract version.")
         require(self.side in ("buy", "sell"), "INVALID_SIDE", "Side must be buy or sell.")
-        require(self.symbol == "EURUSD", "UNSUPPORTED_SYMBOL", "Simulator v0.1 supports EURUSD only.")
+        require(isinstance(self.symbol, str) and 0 < len(self.symbol) <= 128 and all(ord(c) >= 32 for c in self.symbol), "INVALID_SYMBOL", "Invalid broker symbol.")
         require(self.unit in ("cash", "price", "distance"), "INVALID_UNIT", "Use cash, price or distance.")
         for name in ("volume", "sl", "tp"):
             positive(getattr(self, name), name)

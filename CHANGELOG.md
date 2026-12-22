@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-22
+
+- Connected public MT5 entry, close and reconcile CLI commands to BrokerExecutor.
+- Added BrokerRisk with explicit risk_percent and broker-calculated SL loss in account currency.
+- Preserved durable reservations, prevented new operations on unresolved accounts and verified receipt ownership on close.
+- Added broker SL/TP distance conversion and ticket in confirmed entry receipts.
+- Supported broker symbol names independently of the EURUSD simulator fixture.
+- No user account was connected and no Broker order was sent in development.
+
 ## 0.2.0 — 2026-12-22
 
 - Adapted persistent Terminal transport and Windows Python worker from the pinned legacy commit.

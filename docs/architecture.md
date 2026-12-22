@@ -41,4 +41,4 @@ flowchart TD
 
 Store یک زیرساخت مشترک در همین فرایند است؛ SQL ماژول‌ها در این مرحله روی SQLite مشترک اجرا می‌شود. تفکیک Repository/Service و ذخیره‌سازی مستقل نیاز به مهاجرت و قرارداد جدید دارد و انجام نشده است. Account/Pair برای محافظت از تخصیص‌ها به State ذخیره‌شده وابسته‌اند.
 
-Worker و Transport موجود به Package bridge منتقل شده‌اند. Bridge برای هر Terminal اتصال ماندگار، قفل و رسید پایدار دارد. CLI وضعیت، موقعیت‌ها و Exposure را به آن مسیریابی می‌کند. مسیر عمومی اجرای OrderIntent روی Broker هنوز نیاز به Risk بر مبنای مشخصات نماد و اتصال به Executor دارد. نوع حساب ورودی اطلاعاتی است و شرط Demo در مسیر Worker حذف شده است.
+Worker و Transport موجود به Package bridge منتقل شده‌اند. Bridge برای هر Terminal اتصال ماندگار، قفل و رسید پایدار دارد. CLI وضعیت، موقعیت‌ها و Exposure را به آن مسیریابی می‌کند. مسیر عمومی اجرای OrderIntent روی Broker به BrokerExecutor متصل است و BrokerRisk با زیان برآوردی تابع order_calc_profit و بودجهٔ حساب کار می‌کند. نوع حساب ورودی اطلاعاتی است و شرط Demo در مسیر Worker حذف شده است.

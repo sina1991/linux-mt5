@@ -132,6 +132,11 @@ def resolve_bracket(mt, p, entry, kind, meta):
         stop = price_for_cash(mt, kind, p, entry, -bracket["stop"], -sign, meta)
         take = price_for_cash(mt, kind, p, entry, bracket["take"], sign, meta)
         p = dict(p, bracket=dict(bracket, stop=stop, take=take))
+    elif bracket.get("unit") == "distance":
+        sign = 1 if kind == mt.ORDER_TYPE_BUY else -1
+        stop = round(entry - sign * bracket["stop"], meta.digits)
+        take = round(entry + sign * bracket["take"], meta.digits)
+        p = dict(p, bracket=dict(bracket, stop=stop, take=take))
     else:
         stop, take = bracket["stop"], bracket["take"]
     loss, profit = bracket_values(mt, p, entry, kind, meta)
@@ -189,6 +194,12 @@ def prepare(mt, p, closing=None, *, report=None, demo=False):
             if "bracket" in p:
                 stop, take, loss, _ = resolve_bracket(mt, p, entry, kind, meta)
                 validate(loss <= p["sl"] + 1e-6, "BRACKET_RISK_LIMIT")
+                report["estimated_loss"] = loss
+                if "risk_percent" in p:
+                    funds = mt.account_info()
+                    validate(funds is not None and math.isfinite(funds.balance) and math.isfinite(funds.equity)
+                             and 0 < loss <= min(funds.balance, funds.equity) * p["risk_percent"] / 100 + 1e-6,
+                             "CURRENT_RISK_LIMIT")
                 req["sl"], req["tp"] = stop, take
             elif "stop_distance" in p:
                 desired = (entry - sign * p["stop_distance"]) / meta.trade_tick_size
@@ -480,7 +491,7 @@ def confirm_execution(mt, c, p, req, record, closing):
                   and observed["entry_price"] == x.price_open)
             account(mt, c, probe=True)
             record.update(state="filled", evidence=evidence, id=p["id"], side=p["side"],
-                          position=x.identifier, entry_ms=observed["entry_ms"],
+                          position=x.identifier, ticket=x.ticket, entry_ms=observed["entry_ms"],
                           stop_price=x.sl, target_price=x.tp)
             return record
     except Exception:
@@ -669,7 +680,7 @@ def execute(mt, c, op, p):
         raise
     if op == "check":
         return dict(state="ready", **{k:report[k] for k in
-                                      ("free", "required", "deficit", "retcode", "sl", "tp") if k in report})
+                                      ("free", "required", "deficit", "retcode", "sl", "tp", "estimated_loss") if k in report})
     account(mt, c)
     if close:
         check(position(mt, p).ticket == pos.ticket)
@@ -680,6 +691,11 @@ def execute(mt, c, op, p):
             and abs(account(mt, c).balance - p["balance"]) < 0.005
         )
     account(mt, c)
+    if not close and "risk_percent" in p:
+        funds = account(mt, c)
+        validate(math.isfinite(funds.balance) and math.isfinite(funds.equity)
+                 and report["estimated_loss"] <= min(funds.balance, funds.equity) * p["risk_percent"] / 100 + 1e-6,
+                 "CURRENT_RISK_LIMIT")
     sent = time.time_ns() // 1000000
     send_started = time.monotonic_ns()
     response = mt.order_send(request)

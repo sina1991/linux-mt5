@@ -13,6 +13,7 @@ class Risk:
 
     def evaluate(self, intent, account):
         intent.validate()
+        require(intent.symbol == "EURUSD", "UNSUPPORTED_SYMBOL", "Simulator supports EURUSD only.")
         volume = positive(intent.volume, "volume")
         require(volume <= Decimal("1") and volume % Decimal("0.01") == 0,
                 "VOLUME_LIMIT", "Simulator volume must be 0.01..1.00 in steps of 0.01 lots.")
@@ -39,3 +40,20 @@ class Risk:
         require(Decimal(str(pnl)).is_finite(), "INVALID_NUMBER", "PnL must be finite.")
         return {"account_id": account, "close_required": Decimal(str(pnl)) <= -positive(loss_limit, "loss_limit"),
                 "evaluation_only": True}
+
+
+class BrokerRisk:
+    """Broker policy uses account currency and observed funds, never simulator fixtures."""
+    def budget(self, account, percent):
+        percent = positive(percent, "risk_percent")
+        require(percent <= 100, "RISK_POLICY", "risk_percent must be <=100.")
+        balance = positive(account.get("balance"), "balance")
+        equity = positive(account.get("equity"), "equity")
+        return min(balance, equity) * percent / 100
+
+    def approve(self, report, budget):
+        require(report.get("state") == "ready", "BROKER_CHECK", "Broker preflight did not approve this order.")
+        require(float(report.get("deficit", 0)) <= 0, "MARGIN_LIMIT", "Insufficient free margin.")
+        loss = positive(report.get("estimated_loss"), "estimated_loss")
+        require(loss <= budget, "RISK_LIMIT", "Broker-estimated SL exceeds configured risk budget.")
+        return {"approved": True, "estimated_loss": str(loss), "budget": str(budget)}

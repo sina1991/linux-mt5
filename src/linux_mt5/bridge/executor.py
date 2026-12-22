@@ -1,0 +1,130 @@
+"""Public broker execution over the migrated bridge, with policy and durable decisions."""
+import hashlib
+import json
+from ..contracts import identifier, positive, require
+from ..units.data import encode
+from ..units.risk import BrokerRisk
+
+
+class BrokerExecutor:
+    def __init__(self, bridge):
+        self.bridge, self.store = bridge, bridge.store
+        self.store.db.execute('''CREATE TABLE IF NOT EXISTS broker_jobs(
+            id TEXT PRIMARY KEY, account TEXT NOT NULL, payload TEXT NOT NULL,
+            result TEXT NOT NULL, state TEXT NOT NULL, execution TEXT NOT NULL)''')
+
+    def identity(self, account):
+        config = self.bridge.config['accounts'].get(account)
+        require(config is not None, 'ACCOUNT_NOT_FOUND', 'Unknown configured account.')
+        return {key: config[key] for key in ('login', 'server', 'terminal')}
+
+    def previous(self, request_id, canonical):
+        row = self.store.db.execute('SELECT * FROM broker_jobs WHERE id=?', (request_id,)).fetchone()
+        if row:
+            require(row['payload'] == canonical, 'REQUEST_CONFLICT', 'Request ID reused with another intent or identity.')
+            return json.loads(row['result']) | {'replayed': True}
+
+    def reserve(self, request_id, account, canonical):
+        with self.store.transaction():
+            require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (account,)).fetchone(),
+                    'ACCOUNT_UNRESOLVED', 'Resolve the previous uncertain operation before submitting another request.')
+            self.store.db.execute('INSERT INTO broker_jobs VALUES(?,?,?,?,?,?)',
+                (request_id, account, canonical, encode({'status': 'unknown', 'retry_allowed': False}), 'unknown', '{}'))
+
+    def save(self, request_id, result, execution):
+        raw = result.get('state', result.get('status', 'unknown'))
+        status = {'filled': 'filled', 'closed': 'closed'}.get(raw, 'review')
+        response = dict(result, status=status, request_id=request_id, retry_allowed=False)
+        with self.store.transaction():
+            self.store.db.execute('UPDATE broker_jobs SET result=?,state=?,execution=? WHERE id=?',
+                                  (encode(response), status, encode(execution), request_id))
+        return response
+
+    def entry(self, intent, *, dry_run=False):
+        identity = self.identity(intent.account_id)
+        payload = intent.payload()
+        payload.pop('expires_at')  # Retries return original outcome even after expiry.
+        canonical = encode({'action': 'entry', 'intent': payload, 'identity': identity})
+        with self.bridge.terminal_lock('executor:' + identity['terminal']):
+            previous = self.previous(intent.request_id, canonical)
+            if previous:
+                return previous
+            intent.validate()
+            require(len(intent.request_id) <= 100, 'INVALID_ID', 'Broker request IDs must be <=100 characters.')
+            policy = self.bridge.config.get('risk_percent')
+            positive(policy, 'risk_percent')
+            if not dry_run:
+                self.reserve(intent.request_id, intent.account_id, canonical)
+            try:
+                account = self.bridge.request(intent.account_id, 'probe')
+                budget = BrokerRisk().budget(account, policy)
+                execution = dict(symbol=intent.symbol, side=intent.side.upper(), role='prop', volume=float(intent.volume),
+                                 deviation=30, id='lm' + hashlib.sha256(intent.request_id.encode()).hexdigest()[:20],
+                                 deadline=intent.expires_at, balance=account['balance'], sl=float(budget),
+                                 risk_percent=float(policy), measure_margin=True,
+                                 bracket={'side': intent.side.upper(), 'unit': intent.unit,
+                                          'stop': float(intent.sl), 'take': float(intent.tp)})
+                offset = self.bridge.config['accounts'][intent.account_id].get('tick_offset_minutes')
+                if offset is not None:
+                    require(type(offset) is int and -840 <= offset <= 840, 'TICK_OFFSET_INVALID', 'Invalid broker time offset.')
+                    execution['tick_offset_minutes'] = offset
+                check = self.bridge.request(intent.account_id, 'check', execution)
+                approval = BrokerRisk().approve(check, budget)
+                if dry_run:
+                    return {'status': 'validated', 'submitted': False, 'risk': approval, 'broker_check': check}
+            except Exception:
+                if not dry_run:
+                    with self.store.transaction():
+                        self.store.db.execute('UPDATE broker_jobs SET result=?,state=? WHERE id=?',
+                            (encode({'status': 'rejected', 'reason': 'preflight_failed', 'submitted': False}), 'rejected', intent.request_id))
+                raise
+            # Persist the exact execution payload before any external order operation.
+            with self.store.transaction():
+                self.store.db.execute('UPDATE broker_jobs SET execution=? WHERE id=?', (encode(execution), intent.request_id))
+            result = self.bridge.request(intent.account_id, 'open', execution, request_id='entry:' + intent.request_id)
+            return self.save(intent.request_id, result, execution)
+
+    def close(self, account, ticket, request_id):
+        identifier(request_id)
+        require(len(request_id) <= 100, 'INVALID_ID', 'Broker request IDs must be <=100 characters.')
+        identity = self.identity(account)
+        canonical = encode({'action': 'close', 'account': account, 'ticket': str(ticket), 'identity': identity})
+        with self.bridge.terminal_lock('executor:' + identity['terminal']):
+            previous = self.previous(request_id, canonical)
+            if previous:
+                return previous
+            matches = []
+            for row in self.store.db.execute("SELECT * FROM broker_jobs WHERE account=? AND state='filled'", (account,)):
+                result = json.loads(row['result'])
+                if str(result.get('ticket')) == str(ticket):
+                    require(json.loads(row['payload'])['identity'] == identity, 'IDENTITY_CHANGED', 'Account assignment changed since entry.')
+                    matches.append((row, result))
+            require(len(matches) == 1, 'POSITION_NOT_MANAGED', 'Ticket must match a confirmed entry receipt for this account.')
+            row, receipt = matches[0]
+            self.reserve(request_id, account, canonical)
+            execution = json.loads(row['execution'])
+            execution.update({k: receipt[k] for k in ('position', 'order_id', 'stop_price', 'target_price')})
+            execution['emergency_close'] = True
+            result = self.bridge.request(account, 'close', execution, request_id='close:' + request_id)
+            return self.save(request_id, result, execution)
+
+    def reconcile(self, request_id):
+        row = self.store.db.execute('SELECT * FROM broker_jobs WHERE id=?', (request_id,)).fetchone()
+        require(row is not None, 'REQUEST_NOT_FOUND', 'Unknown broker request.')
+        original = json.loads(row['payload'])
+        require(original['identity'] == self.identity(row['account']), 'IDENTITY_CHANGED', 'Account assignment changed since request.')
+        result = json.loads(row['result'])
+        execution = json.loads(row['execution'])
+        # If the process died after the transport committed a confirmed receipt, recover
+        # that exact receipt. No new order is sent and no absence-of-position inference is used.
+        prefix = 'entry:' if original['action'] == 'entry' else 'close:'
+        lower = self.store.db.execute('SELECT result FROM broker_requests WHERE id=?', (prefix + request_id,)).fetchone()
+        if result.get('status') in ('unknown', 'review') and lower:
+            confirmed = json.loads(lower['result'])
+            if confirmed.get('state') in ('filled', 'closed'):
+                result = self.save(request_id, confirmed, execution)
+        evidence = self.bridge.request(row['account'], 'positions')
+        if execution and result.get('status') == 'filled':
+            execution.update({k: result[k] for k in ('position', 'order_id', 'stop_price', 'target_price')})
+            evidence = self.bridge.request(row['account'], 'status', execution)
+        return {'receipt': result, 'evidence': evidence, 'resend': False, 'status': result.get('status')}
