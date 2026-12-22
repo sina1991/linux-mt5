@@ -71,7 +71,7 @@ def normalize(argv):
             args = ["mt5", "terminal", "list"] + args[3:]
         elif len(args) > 1:
             args[1] = args[1].lstrip("-")
-    flags = {"-login", "-server", "-symbol", "-volume", "-sl", "-tp", "-unit", "-terminal", "-request-id"}
+    flags = {"-login", "-server", "-symbol", "-volume", "-sl", "-tp", "-unit", "-terminal", "-request-id", "-password-env", "-path"}
     return [("-" + a if a in flags else a) for a in args], opts
 
 
@@ -99,7 +99,10 @@ def parser():
         subs[unit].add_parser("health")
     a = subs["account"]
     q = a.add_parser("add")
-    q.add_argument("account"); q.add_argument("--login", required=True); q.add_argument("--server", default="SIM")
+    q.add_argument("account"); q.add_argument("--login", required=True); q.add_argument("--server")
+    q.add_argument("--password-env"); q.add_argument("--terminal")
+    q = a.add_parser("edit"); q.add_argument("account"); q.add_argument("--login"); q.add_argument("--server"); q.add_argument("--password-env")
+    q = a.add_parser("init"); q.add_argument("--command-json", required=True); q.add_argument("--risk-percent")
     a.add_parser("list")
     for name in ("show", "status", "verify", "balance", "equity", "remove", "unassign"):
         a.add_parser(name).add_argument("account")
@@ -108,6 +111,8 @@ def parser():
     m = subs["mt5"]
     q = m.add_parser("terminal").add_subparsers(dest="terminal_action", required=True)
     q.add_parser("list")
+    register = q.add_parser("register"); register.add_argument("terminal"); register.add_argument("--path", required=True)
+    assign = q.add_parser("assign"); assign.add_argument("terminal"); assign.add_argument("--account", required=True)
     for name in ("create", "start", "stop", "restart", "remove"):
         q.add_parser(name).add_argument("terminal")
     q = m.add_parser("entry"); order_args(q)
@@ -154,7 +159,10 @@ def dispatch(args, store):
     if action == "health":
         return {"unit": unit, "status": "ok", "backend": "simulator", "real_mt5_available": False}
     if unit == "account":
-        if action == "add": return accounts.add(args.account, args.login, args.server)
+        if action == "add":
+            require(args.password_env is None and args.terminal is None, "BACKEND_OPTION", "Broker metadata options need --backend mt5.")
+            return accounts.add(args.account, args.login, args.server or "SIM")
+        require(action not in ("init", "edit"), "BACKEND_OPERATION_UNAVAILABLE", "Use --backend mt5 for this command.")
         if action == "list": return accounts.list()
         if action == "assign": return accounts.assign(args.account, args.terminal)
         if action == "algo": return accounts.algo(args.account, args.mode == "enable")
@@ -188,6 +196,40 @@ def dispatch(args, store):
     return {"schema_version": store.db.execute("PRAGMA user_version").fetchone()[0], "backend": "simulator"}
 
 
+def broker_dispatch(args, bridge):
+    from .bridge.accounts import BrokerAccounts
+    from .bridge.executor import BrokerExecutor
+    accounts = BrokerAccounts(bridge)
+    if args.unit == "account":
+        if args.action == "health": return {"unit": "account", "status": "ok", "accounts": len(accounts.list())}
+        if args.action == "add": return accounts.add(args.account, args.login, args.server, args.password_env, args.terminal)
+        if args.action == "list": return accounts.list()
+        if args.action == "show": return accounts.get(args.account)
+        if args.action in ("status", "verify", "balance", "equity"):
+            data = accounts.status(args.account)
+            if args.action == "verify":
+                require(data["verified"], "CONNECTION_UNVERIFIED", "Assign and verify a Terminal first.")
+            return data
+        if args.action == "assign": return accounts.assign(args.account, args.terminal)
+        if args.action == "edit": return accounts.edit(args.account, args.login, args.server, args.password_env)
+        if args.action in ("remove", "unassign"): return getattr(accounts, args.action)(args.account)
+        raise TradeError("BACKEND_OPERATION_UNAVAILABLE", "Changing MT5 Algo Trading from CLI is not implemented.")
+    if args.action == "terminal":
+        if args.terminal_action == "list": return accounts.terminals()
+        if args.terminal_action == "register": return accounts.register_terminal(args.terminal, args.path)
+        if args.terminal_action == "remove": return accounts.remove_terminal(args.terminal)
+        if args.terminal_action == "assign": return accounts.assign(args.account, args.terminal)
+        raise TradeError("BACKEND_OPERATION_UNAVAILABLE", "Terminal process lifecycle is not implemented. Register an installed Terminal with terminal register.")
+    executor = BrokerExecutor(bridge)
+    if args.action == "entry" or args.unit == "risk":
+        require(getattr(args, "fault", "none") == "none", "SIMULATOR_FAULT", "Fault injection is simulator-only.")
+        return executor.entry(intent_from(args, bridge.store), dry_run=args.dry_run or args.unit == "risk")
+    if args.action == "close": return executor.close(args.account, args.ticket, args.request_id)
+    if args.action == "reconcile": return executor.reconcile(args.request_id)
+    operation = {"status": "probe", "show": "positions", "exposure": "exposure"}[args.action]
+    return bridge.request(args.account, operation)
+
+
 def main(argv=None):
     store = None
     try:
@@ -197,27 +239,21 @@ def main(argv=None):
         if options["backend"] == "mt5":
             from .bridge.client import Bridge
             require(bool(options["bridge-config"]), "BRIDGE_CONFIG", "Provide --bridge-config PATH.")
-            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile")) or (args.unit == "risk" and args.action == "check"),
+            if args.unit == "account" and args.action == "init":
+                from .bridge.settings import initialize
+                result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
+                print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
+                return 0
+            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action == "check") or args.unit == "account",
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:
-                from .bridge.executor import BrokerExecutor
-                executor = BrokerExecutor(bridge)
-                if args.action == "entry" or args.unit == "risk":
-                    require(getattr(args, "fault", "none") == "none", "SIMULATOR_FAULT", "Fault injection is simulator-only.")
-                    data = executor.entry(intent_from(args, bridge.store), dry_run=args.dry_run or args.unit == "risk")
-                elif args.action == "close":
-                    data = executor.close(args.account, args.ticket, args.request_id)
-                elif args.action == "reconcile":
-                    data = executor.reconcile(args.request_id)
-                else:
-                    operation = {"status": "probe", "show": "positions", "exposure": "exposure"}[args.action]
-                    data = bridge.request(args.account, operation)
+                data = broker_dispatch(args, bridge)
             finally:
                 bridge.close()
-            failed = "failure" in data
+            failed = isinstance(data, dict) and "failure" in data
             print(json.dumps({"schema_version": "1.0", "ok": not failed, "backend": "mt5", "data": data}, allow_nan=False))
-            return 2 if failed else (3 if data.get("status") in ("review", "unknown", "partial", "rejected") else 0)
+            return 2 if failed else (3 if isinstance(data, dict) and data.get("status") in ("review", "unknown", "partial", "rejected") else 0)
         require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Unknown backend.")
         store = Store(options["home"])
         data = dispatch(args, store)
@@ -227,7 +263,7 @@ def main(argv=None):
     except TradeError as exc:
         result, code = {"schema_version": "1.0", "ok": False, "error": {"code": exc.code, "message": exc.message}}, 2
     except (sqlite3.Error, OSError):
-        result, code = {"schema_version": "1.0", "ok": False, "error": {"code": "STORAGE_ERROR", "message": "Cannot access simulator state."}}, 2
+        result, code = {"schema_version": "1.0", "ok": False, "error": {"code": "STORAGE_ERROR", "message": "Cannot access backend state or configuration."}}, 2
     except (ValueError, TypeError, ArithmeticError):
         result, code = {"schema_version": "1.0", "ok": False, "error": {"code": "INVALID_INPUT", "message": "Invalid numeric or contract value."}}, 2
     finally:

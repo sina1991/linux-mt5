@@ -1,4 +1,4 @@
-# Linux MT5 — 0.3.0
+# Linux MT5 — 0.4.0
 
 نسخهٔ نخست پلتفرم ماژولار CLI برای پروژهٔ Two Sides Trades.
 
@@ -24,6 +24,8 @@ python3 -m venv .venv
 python -m pip install -e .
 trade --help
 ```
+
+مدیریت حساب و تخصیص Terminal روی Backend MT5 از CLI در دسترس است. [راهنمای حساب‌ها](docs/broker-accounts.md) مراحل راه‌اندازی و فرمان‌ها را توضیح می‌دهد.
 
 هر هشت واحد از طریق `trade UNIT health` مستقل فراخوانی می‌شوند:
 `account`, `mt5`, `strategy`, `risk`, `phase`, `pair`, `data`, `dashboard`.

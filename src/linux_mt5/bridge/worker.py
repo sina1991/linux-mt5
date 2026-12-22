@@ -643,6 +643,10 @@ def execute(mt, c, op, p):
             currency=a.currency,
             connected=True,
             trade_mode=int(a.trade_mode),
+            account_trading=bool(getattr(a, "trade_allowed", False)),
+            expert_allowed=bool(getattr(a, "trade_expert", False)),
+            terminal_trading=bool(getattr(mt.terminal_info(), "trade_allowed", False)),
+            python_api=not bool(getattr(mt.terminal_info(), "tradeapi_disabled", True)),
         )
     if op == "status":
         result = status(mt, p)

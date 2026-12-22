@@ -9,6 +9,7 @@ import subprocess
 from ..contracts import TradeError, identifier, require
 from ..units.data import Store, encode
 from .transport import TerminalWorker
+from .settings import Settings, terminal_key
 
 MUTATIONS = frozenset(("open", "close"))
 READS = frozenset(("probe", "snapshot", "exposure", "positions", "status", "configuration", "ready", "check", "recover_acknowledged"))
@@ -19,32 +20,29 @@ class Bridge:
         self.store = Store(Path(home) / "broker")
         self.workers = {}
         self.worker_factory = worker_factory
+        self.settings = None
         try:
-            self.config = json.loads(Path(config).read_text())
-            require(isinstance(self.config, dict) and isinstance(self.config.get("command"), list)
-                    and self.config["command"] and all(isinstance(x, str) and x for x in self.config["command"])
-                    and isinstance(self.config.get("accounts"), dict), "BRIDGE_CONFIG", "Invalid bridge configuration.")
-            terminals = [a["terminal"].casefold() for a in self.config["accounts"].values()]
-            require(len(set(terminals)) == len(terminals), "TERMINAL_ASSIGNED", "Each account needs an exclusive Terminal path.")
-            identities = [(str(a["login"]), a["server"]) for a in self.config["accounts"].values()]
-            require(len(set(identities)) == len(identities), "ACCOUNT_EXISTS", "Duplicate account identity.")
-            for alias, a in self.config["accounts"].items():
-                identifier(alias)
-                require(str(a["login"]).isdigit() and isinstance(a["server"], str) and a["server"]
-                        and isinstance(a["password_env"], str) and a["password_env"], "BRIDGE_CONFIG", "Invalid account identity.")
+            self.settings = Settings(config)
+            self.config = self.settings.data
             self.store.db.execute('CREATE TABLE IF NOT EXISTS broker_requests(id TEXT PRIMARY KEY, payload TEXT NOT NULL, result TEXT NOT NULL)')
+        except TradeError:
+            self.close()
+            raise
         except Exception:
-            self.store.close()
+            self.close()
             raise TradeError("BRIDGE_CONFIG", "Cannot load a valid bridge configuration.") from None
 
     def close(self):
         for worker in self.workers.values():
             worker.close()
         self.store.close()
+        if self.settings is not None:
+            self.settings.close()
 
     @contextmanager
     def terminal_lock(self, terminal):
-        key = hashlib.sha256(terminal.casefold().encode()).hexdigest()
+        normalized = ("executor:" + terminal_key(terminal[9:])) if terminal.startswith("executor:") else terminal_key(terminal)
+        key = hashlib.sha256(normalized.encode()).hexdigest()
         # Shared by all Bridge processes using this HOME. Keep one HOME per deployment.
         with (self.store.home / (key + ".lock")).open("a") as lock:
             try:
@@ -61,7 +59,9 @@ class Bridge:
         require(type(timeout) in (int, float) and 0 < timeout <= 120, "INVALID_TIMEOUT", "Timeout must be 0..120 seconds.")
         entry = self.config["accounts"].get(account_id)
         require(entry is not None, "ACCOUNT_NOT_FOUND", "Unknown configured account.")
-        terminal = entry["terminal"]
+        require(self.settings.lock is not None, "CONFIG_CLOSED", "Reopen this bridge after configuration contention.")
+        terminal = entry.get("terminal")
+        require(terminal is not None, "TERMINAL_NOT_ASSIGNED", "Assign a Terminal to this account first.")
         data = {} if payload is None else payload
         require(isinstance(data, dict), "BRIDGE_PAYLOAD", "Payload must be an object.")
         mutable = operation in MUTATIONS

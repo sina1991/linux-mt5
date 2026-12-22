@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-12-22
+
+- Added native broker account initialization, add/list/show/edit/remove, verification and balance/equity CLI commands.
+- Added persistent Terminal registration and account assignment/unassignment.
+- Added atomic metadata writes with shared/exclusive configuration locks and normalized Windows paths.
+- Blocked reassignment/removal while exposure or unresolved execution remains.
+- Preserved existing configuration files and password environment-variable references.
+- Terminal process start/stop, credential Vault and periodic monitoring remain pending.
+
 ## 0.3.0 — 2026-12-22
 
 - Connected public MT5 entry, close and reconcile CLI commands to BrokerExecutor.

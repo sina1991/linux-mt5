@@ -2,15 +2,15 @@
 
 ۸ واحد، ۱۴ مسئولیت ماژولی. در v0.1 مرزها در Package و CLI مستقل‌اند؛ سرویس‌های شبکه‌ای جدا ایجاد نشده‌اند. هیچ واحدی برای فراخوانی واحد دیگر Shell اجرا نمی‌کند.
 
-| واحد | مسئولیت‌های ماژولی | وضعیت v0.1 |
+| واحد | مسئولیت‌های ماژولی | وضعیت فعلی |
 |---|---|---|
-| MT5 | Terminal Manager، Trade Executor، Position Manager | Simulator پایدار |
-| Account | Account Manager، Terminal Assignment، Account Monitor | ثبت/تخصیص/وضعیت شبیه‌سازی |
+| MT5 | Terminal Manager، Trade Executor، Position Manager | Simulator و Bridge اجرایی Broker؛ چرخهٔ فرایند کامل نیست |
+| Account | Account Manager، Terminal Assignment، Account Monitor | مدیریت حساب و تخصیص Broker از CLI؛ Status یک‌باره |
 | Strategy | Strategy Engine | منبع سیگنال دستی |
-| Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود و ارزیابی Guard |
+| Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود Simulator و BrokerRisk؛ Guard ارزیابی پایه |
 | Phase | Phase Manager | چرخهٔ پایهٔ پایدار |
 | Trade Coordination | Pair Coordinator | ورود ترتیبی، Review و خروج دستی جفت |
-| Data | Data Storage، Event Logger | SQLite، تراکنش و رویداد |
+| Data | Data Storage، Event Logger | SQLite، تراکنش، رویداد و تنظیمات اتمیک |
 | Interface | Dashboard | Snapshot JSON |
 
 ```mermaid
@@ -42,3 +42,23 @@ flowchart TD
 Store یک زیرساخت مشترک در همین فرایند است؛ SQL ماژول‌ها در این مرحله روی SQLite مشترک اجرا می‌شود. تفکیک Repository/Service و ذخیره‌سازی مستقل نیاز به مهاجرت و قرارداد جدید دارد و انجام نشده است. Account/Pair برای محافظت از تخصیص‌ها به State ذخیره‌شده وابسته‌اند.
 
 Worker و Transport موجود به Package bridge منتقل شده‌اند. Bridge برای هر Terminal اتصال ماندگار، قفل و رسید پایدار دارد. CLI وضعیت، موقعیت‌ها و Exposure را به آن مسیریابی می‌کند. مسیر عمومی اجرای OrderIntent روی Broker به BrokerExecutor متصل است و BrokerRisk با زیان برآوردی تابع order_calc_profit و بودجهٔ حساب کار می‌کند. نوع حساب ورودی اطلاعاتی است و شرط Demo در مسیر Worker حذف شده است.
+
+## مدیریت Broker در نسخهٔ 0.4
+
+BrokerAccounts مالک متادیتای حساب و رابطهٔ تخصیص است. Settings فایل JSON نسخه‌های قبلی را با قفل مشترک/انحصاری و نوشتن اتمیک مدیریت می‌کند. رمز فقط مرجع محیطی دارد. Terminal Registry نام را به مسیر نصب موجود مرتبط می‌کند. چرخهٔ فرایند Terminal همچنان مسئولیت MT5 Unit است و هنوز کامل نشده است.
+
+```mermaid
+flowchart TD
+  CLI[trade account / mt5 terminal] --> Accounts[BrokerAccounts]
+  Accounts --> Settings[Settings / atomic JSON]
+  Accounts --> Exposure[Bridge exposure / probe]
+  Accounts --> Ledger[Broker request ledger]
+  Execution[BrokerExecutor] --> SharedConfig[Shared configuration lock]
+  SharedConfig --> Settings
+  Execution --> Risk[BrokerRisk]
+  Execution --> Bridge[Persistent Bridge]
+  Bridge --> Worker[Windows Python Worker]
+  Worker --> Terminal[Assigned MT5 Terminal]
+```
+
+فهرست حساب‌ها و Terminalها متادیتا را می‌خواند. بررسی اتصال و Exposure از Bridge مشترک استفاده می‌کند. تغییر متادیتا هنگام وجود درخواست نامشخص، موقعیت باز یا Pending order رد می‌شود. Status پایش یک‌باره است و Monitor دوره‌ای هنوز اضافه نشده است.

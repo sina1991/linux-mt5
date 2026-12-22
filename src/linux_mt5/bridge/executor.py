@@ -16,6 +16,7 @@ class BrokerExecutor:
     def identity(self, account):
         config = self.bridge.config['accounts'].get(account)
         require(config is not None, 'ACCOUNT_NOT_FOUND', 'Unknown configured account.')
+        require(config.get('terminal') is not None, 'TERMINAL_NOT_ASSIGNED', 'Assign a Terminal first.')
         return {key: config[key] for key in ('login', 'server', 'terminal')}
 
     def previous(self, request_id, canonical):
