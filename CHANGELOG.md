@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — 2026-12-22
+
+- Added account watch with JSON Lines, bounded cycles, independent retry schedules and graceful signal cleanup.
+- Added account last and identity-aware persistent monitoring snapshots.
+- Reused healthy workers while releasing configuration locks between polling cycles.
+- Kept failed samples stale, preserved last successful values and excluded credentials from monitor output/storage.
+- Respected explicit Terminal stops and unresolved lifecycle operations under the execution lock.
+- Added simulator monitoring and regression coverage for configuration changes, backoff and lifecycle races.
+
 ## 0.5.0 — 2026-12-22
 
 - Added Terminal process start/status/stop/restart CLI through Windows Python.

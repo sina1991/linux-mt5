@@ -1,4 +1,4 @@
-# Linux MT5 — 0.5.0
+# Linux MT5 — 0.6.0
 
 نسخهٔ نخست پلتفرم ماژولار CLI برای پروژهٔ Two Sides Trades.
 
@@ -28,6 +28,8 @@ trade --help
 مدیریت حساب و تخصیص Terminal روی Backend MT5 از CLI در دسترس است. [راهنمای حساب‌ها](docs/broker-accounts.md) مراحل راه‌اندازی و فرمان‌ها را توضیح می‌دهد.
 
 فرمان‌های start/status/stop/restart برای فرایند Terminal اضافه شده‌اند. [راهنمای چرخهٔ Terminal](docs/terminal-lifecycle.md) مالکیت فرایند، adopt و رفتار توقف را توضیح می‌دهد.
+
+پایش دوره‌ای با `account watch` و خواندن نتیجهٔ ذخیره‌شده با `account last` اضافه شده‌اند. [راهنمای پایش](docs/account-monitor.md) قرارداد JSON، دادهٔ قدیمی و تلاش مجدد را توضیح می‌دهد.
 
 هر هشت واحد از طریق `trade UNIT health` مستقل فراخوانی می‌شوند:
 `account`, `mt5`, `strategy`, `risk`, `phase`, `pair`, `data`, `dashboard`.

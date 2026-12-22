@@ -5,7 +5,7 @@
 | واحد | مسئولیت‌های ماژولی | وضعیت فعلی |
 |---|---|---|
 | MT5 | Terminal Manager، Trade Executor، Position Manager | Simulator، Bridge اجرایی Broker و چرخهٔ فرایند Terminal |
-| Account | Account Manager، Terminal Assignment، Account Monitor | مدیریت حساب و تخصیص Broker از CLI؛ Status یک‌باره |
+| Account | Account Manager، Terminal Assignment، Account Monitor | مدیریت حساب، تخصیص Broker، Status و پایش دوره‌ای از CLI |
 | Strategy | Strategy Engine | منبع سیگنال دستی |
 | Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود Simulator و BrokerRisk؛ Guard ارزیابی پایه |
 | Phase | Phase Manager | چرخهٔ پایهٔ پایدار |
@@ -61,7 +61,7 @@ flowchart TD
   Worker --> Terminal[Assigned MT5 Terminal]
 ```
 
-فهرست حساب‌ها و Terminalها متادیتا را می‌خواند. بررسی اتصال و Exposure از Bridge مشترک استفاده می‌کند. تغییر متادیتا هنگام وجود درخواست نامشخص، موقعیت باز یا Pending order رد می‌شود. Status پایش یک‌باره است و Monitor دوره‌ای هنوز اضافه نشده است.
+فهرست حساب‌ها و Terminalها متادیتا را می‌خواند. بررسی اتصال و Exposure از Bridge مشترک استفاده می‌کند. تغییر متادیتا هنگام وجود درخواست نامشخص، موقعیت باز یا Pending order رد می‌شود. Status پایش یک‌باره است. Monitor دوره‌ای با خروجی JSON Lines و Snapshot پایدار اضافه شده است.
 
 
 ## چرخهٔ Terminal در نسخهٔ 0.5
@@ -69,3 +69,10 @@ flowchart TD
 Terminals در سمت Linux مالکیت و وضعیت عملیات را در terminal_processes ذخیره می‌کند. عملیات Win32 از همان Windows Python پیکربندی‌شده عبور می‌کند. WindowsProcesses فرایند را بر اساس مسیر دقیق پیدا می‌کند و پیش از توقف، PID و Creation time را دوباره از Handle بررسی می‌کند. همهٔ عملیات lifecycle با قفل Executor و Terminal هماهنگ‌اند. Status به معنی زنده‌بودن فرایند است و تأیید اتصال Broker محسوب نمی‌شود.
 
 شروع یا توقف بی‌پاسخ، نتیجهٔ قطعی گزارش نمی‌شود. شروع تکراری در حضور فرایند جدیدی ایجاد نمی‌کند و مالکیت فرایند موجود را خودکار تغییر نمی‌دهد. adopt انتخاب صریح برای مدیریت فرایند مشاهده‌شده است. reset فقط پس از مشاهدهٔ فهرست خالی فرایندها، وضعیت مالکیت را پاک می‌کند و Ledger معاملات را تغییر نمی‌دهد.
+
+
+## پایش حساب در نسخهٔ 0.6
+
+Monitor چرخهٔ خواندن حساب‌ها را در Account Unit اجرا می‌کند. Snapshotهای اخیر در monitor_samples ذخیره می‌شوند. هر حساب برنامهٔ تلاش مجدد مستقلی دارد. خطا دادهٔ موفق قبلی را با دادهٔ جدید جایگزین نمی‌کند و stale=true برمی‌گرداند. تغییر هویت، تخصیص، مرجع رمز یا runtime موجب استفاده‌نشدن از Cache قبلی می‌شود.
+
+Workerهای سالم بین چرخه‌ها استفادهٔ مجدد می‌شوند. قفل فایل تنظیمات فقط هنگام بررسی هر چرخه نگه داشته می‌شود و در فاصلهٔ انتظار آزاد است. پایش روی همان قفل Executor، قصد start/stop را دوباره بررسی می‌کند تا stop هم‌زمان با initialize خنثی نشود. توقف ثبت‌شده، نتیجهٔ شروع نامشخص و توقف ناقص پایش را paused می‌کنند. start یا adopt صریح می‌تواند پایش را از چرخهٔ بعدی ادامه دهد. هیچ مسیر سفارش در Monitor فراخوانی نمی‌شود.

@@ -103,6 +103,15 @@ def parser():
     q.add_argument("--password-env"); q.add_argument("--terminal")
     q = a.add_parser("edit"); q.add_argument("account"); q.add_argument("--login"); q.add_argument("--server"); q.add_argument("--password-env")
     q = a.add_parser("init"); q.add_argument("--command-json", required=True); q.add_argument("--risk-percent")
+    for name in ("watch", "last"):
+        command = a.add_parser(name)
+        command.add_argument("account", nargs="?")
+        command.add_argument("--all", action="store_true", dest="all_accounts")
+        command.add_argument("--freshness", type=float, default=30)
+        if name == "watch":
+            command.add_argument("--interval", type=float, default=10)
+            command.add_argument("--max-backoff", type=float)
+            command.add_argument("--count", type=int, default=0)
     a.add_parser("list")
     for name in ("show", "status", "verify", "balance", "equity", "remove", "unassign"):
         a.add_parser(name).add_argument("account")
@@ -246,6 +255,22 @@ def main(argv=None):
         argv, options = normalize(sys.argv[1:] if argv is None else argv)
         p = parser()
         args = p.parse_args(argv)
+        if args.unit == "account" and args.action in ("watch", "last"):
+            from .bridge.monitor import Monitor
+            require((args.account is not None) != args.all_accounts, "CLI_USAGE", "Choose an account or --all.")
+            if args.action == "watch":
+                require(args.count >= 0, "MONITOR_COUNT", "Count must be non-negative.")
+            monitor = Monitor(options["home"], backend=options["backend"], config=options["bridge-config"],
+                              interval=getattr(args, "interval", 10), max_backoff=getattr(args, "max_backoff", None),
+                              freshness=args.freshness)
+            if args.action == "watch":
+                return monitor.run(args.account, all_accounts=args.all_accounts, count=args.count)
+            try:
+                snapshots = monitor.last(args.account, all_accounts=args.all_accounts)
+                print(json.dumps({"schema_version": "1.0", "ok": True, "backend": options["backend"], "data": snapshots}, allow_nan=False))
+                return 0
+            finally:
+                monitor.close()
         if options["backend"] == "mt5":
             from .bridge.client import Bridge
             require(bool(options["bridge-config"]), "BRIDGE_CONFIG", "Provide --bridge-config PATH.")

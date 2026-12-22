@@ -1,12 +1,9 @@
 """Terminal lifecycle coordinated with execution locks and persisted Windows identity."""
-import hashlib
 import json
-import os
-from pathlib import Path
 from ..contracts import TradeError, require
 from ..units.data import encode
 from .accounts import BrokerAccounts
-from .settings import terminal_key
+from .settings import terminal_key, runtime_identity
 from .windows_process import same_process
 
 
@@ -15,8 +12,7 @@ class Terminals:
         self.bridge, self.store = bridge, bridge.store
         self.accounts = BrokerAccounts(bridge)
         self.store.db.execute('CREATE TABLE IF NOT EXISTS terminal_processes(path TEXT PRIMARY KEY, record TEXT NOT NULL)')
-        prefix = str(Path(os.environ.get('WINEPREFIX', str(Path.home() / '.wine'))).resolve())
-        self.runtime = hashlib.sha256(encode([bridge.config['command'], str(bridge.settings.path), prefix]).encode()).hexdigest()
+        self.runtime = runtime_identity(bridge.config, bridge.settings.path)
 
     def path(self, terminal_id):
         entry = self.bridge.config.get('terminals', {}).get(terminal_id)
@@ -69,7 +65,9 @@ class Terminals:
         state = self.inspect(terminal_id, path)
         require(state['status'] != 'ambiguous', 'DUPLICATE_TERMINAL', 'Multiple Terminal processes match this path.')
         if state['status'] == 'running':
-            return state | {'already_running': True}
+            self.save(path, 'running' if state['managed'] else 'observed_running',
+                      state['processes'][0] if state['managed'] else None, 'start')
+            return self.inspect(terminal_id, path) | {'already_running': True}
         require(state['status'] != 'unknown', 'TERMINAL_START_UNCONFIRMED', 'Inspect status, then explicitly reset ownership if no process is present.')
         self.save(path, 'starting', action='start')
         try:

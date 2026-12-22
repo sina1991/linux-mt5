@@ -111,7 +111,7 @@ class BrokerAccounts:
         self._commit('broker.account.edited', alias, change)
         return self.get(alias)
 
-    def status(self, alias):
+    def status(self, alias, *, record_event=True):
         entry = self.get(alias)
         if entry.get('terminal') is None:
             return entry | {'connected': False, 'verified': False, 'reason': 'TERMINAL_NOT_ASSIGNED'}
@@ -120,8 +120,9 @@ class BrokerAccounts:
                 and str(observed.get('login')) == str(entry['login']) and observed.get('server') == entry['server'],
                 'CONNECTION_UNVERIFIED', 'Broker did not verify this account identity.')
         result = entry | observed | {'account_id': alias, 'verified': True, 'checked_at': time.time()}
-        with self.bridge.store.transaction():
-            self.bridge.store.event('broker.account.checked', {'account_id': alias, 'checked_at': result['checked_at']})
+        if record_event:
+            with self.bridge.store.transaction():
+                self.bridge.store.event('broker.account.checked', {'account_id': alias, 'checked_at': result['checked_at']})
         return result
 
     def terminals(self):

@@ -23,7 +23,10 @@ class TerminalWorker:
         self.pending.clear()
         if process is not None:
             if process.poll() is None:
-                process.kill()
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
             process.wait()
             process.stdin.close()
             process.stdout.close()

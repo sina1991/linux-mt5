@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from copy import deepcopy
 import fcntl
+import hashlib
 import json
 import ntpath
 import os
@@ -9,12 +10,18 @@ from pathlib import Path
 import re
 import tempfile
 from ..contracts import TradeError, identifier, require, positive
+from ..units.data import encode
 
 
 def terminal_key(value):
     require(isinstance(value, str) and ntpath.isabs(value) and ntpath.basename(value).lower() == 'terminal64.exe',
             'TERMINAL_PATH', 'Provide an absolute Windows path to terminal64.exe.')
     return ntpath.normcase(ntpath.normpath(value))
+
+
+def runtime_identity(config, config_path):
+    prefix = str(Path(os.environ.get('WINEPREFIX', str(Path.home() / '.wine'))).resolve())
+    return hashlib.sha256(encode([config['command'], str(config_path), prefix]).encode()).hexdigest()
 
 
 def validate(data):

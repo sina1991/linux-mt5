@@ -64,3 +64,6 @@ reset در حضور فرایند زنده رد می‌شود و Ledger معام�
 - https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes
 - https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess
 - https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-queryfullprocessimagenamew
+
+
+Monitor از نسخهٔ 0.6 قصد توقف/شروع ثبت‌شده را زیر قفل Executor می‌خواند. فرایندی که با stop بسته شده با polling خودکار دوباره باز نمی‌شود. نتیجهٔ نامشخصِ شروع نیز ابتدا به اقدام صریح اپراتور نیاز دارد. start صریح حتی در حضور پنجرهٔ مدیریت‌نشدهٔ موجود، قصد ادامهٔ کار را ثبت می‌کند و فرایند تازه نمی‌سازد. مالکیت همچنان با adopt صریح مشخص می‌شود.
