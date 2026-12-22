@@ -1,0 +1,44 @@
+# معماری و مرز واحدها
+
+۸ واحد، ۱۴ مسئولیت ماژولی. در v0.1 مرزها در Package و CLI مستقل‌اند؛ سرویس‌های شبکه‌ای جدا ایجاد نشده‌اند. هیچ واحدی برای فراخوانی واحد دیگر Shell اجرا نمی‌کند.
+
+| واحد | مسئولیت‌های ماژولی | وضعیت v0.1 |
+|---|---|---|
+| MT5 | Terminal Manager، Trade Executor، Position Manager | Simulator پایدار |
+| Account | Account Manager، Terminal Assignment، Account Monitor | ثبت/تخصیص/وضعیت شبیه‌سازی |
+| Strategy | Strategy Engine | منبع سیگنال دستی |
+| Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود و ارزیابی Guard |
+| Phase | Phase Manager | چرخهٔ پایهٔ پایدار |
+| Trade Coordination | Pair Coordinator | ورود ترتیبی، Review و خروج دستی جفت |
+| Data | Data Storage، Event Logger | SQLite، تراکنش و رویداد |
+| Interface | Dashboard | Snapshot JSON |
+
+```mermaid
+flowchart TD
+  CLI[trade CLI] --> Account[Account Unit]
+  CLI --> Strategy[Strategy Unit]
+  CLI --> Phase[Phase Unit]
+  CLI --> Pair[Pair Coordinator]
+  CLI --> Risk[Risk Unit]
+  CLI --> MT5[MT5 Unit]
+  CLI --> Data[Data Unit]
+  CLI --> Dashboard[Interface Unit]
+  Strategy -. Signal contract .-> Pair
+  Phase -. Phase state contract .-> Pair
+  Pair --> MT5
+  MT5 --> Risk
+  MT5 --> Account
+  MT5 --> Simulator
+  Simulator --> TerminalA[Sim Terminal A]
+  Simulator --> TerminalB[Sim Terminal B]
+  Account --> Data
+  Pair --> Data
+  MT5 --> Data
+  Dashboard --> Data
+```
+
+خط‌چین‌ها قراردادهای اتصال آینده هستند؛ Signal و Phase در v0.1 به‌طور خودکار Pair را Trigger نمی‌کنند. Risk در خود مسیر اجرا بررسی می‌شود، از جمله اجرای مستقیم CLI. منطق Pair داخل MT5 نیست. نگهداری فرایند فیزیکی Terminal با MT5 و مالکیت رابطهٔ حساب/Terminal با Account است.
+
+Store یک زیرساخت مشترک در همین فرایند است؛ SQL ماژول‌ها در این مرحله روی SQLite مشترک اجرا می‌شود. تفکیک Repository/Service و ذخیره‌سازی مستقل نیاز به مهاجرت و قرارداد جدید دارد و انجام نشده است. Account/Pair برای محافظت از تخصیص‌ها به State ذخیره‌شده وابسته‌اند.
+
+MVP شبیه‌ساز است و هنوز Adapter قابل‌تعویض Broker عمومی ندارد. مرز موجود از طریق OrderIntent و رسیدهای اجرای MT5 تعریف شده؛ استخراج Protocol اجرایی و انتقال Workerها مرحلهٔ بعد است. ادعای استقلال کامل Backend واقعی نمی‌شود.

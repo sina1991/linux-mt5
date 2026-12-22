@@ -1,3 +1,103 @@
-# Linux MT5
+# Linux MT5 — 0.1.0
 
-Modular CLI trading platform. Initial release uses a simulator.
+نسخهٔ نخست پلتفرم ماژولار CLI برای پروژهٔ Two Sides Trades.
+
+**این نسخه فقط Simulator است.** هیچ اتصال به Wine، Terminal واقعی، Broker یا سرویس VPS ندارد. افزودن حساب فقط با `--server SIM` پذیرفته می‌شود و رمز عبور دریافت نمی‌شود. نام فرمان `mt5` نشان‌دهندهٔ واحد اجرایی است؛ در این نسخه Terminalها نیز شبیه‌سازی می‌شوند.
+
+## اجرای سریع
+
+Python 3.11 یا جدیدتر کافی است. اجرای مستقیم از سورس به نصب پکیج نیاز ندارد:
+
+```bash
+./trade --help
+./trade mt5 health
+./trade account health
+```
+
+نصب اختیاری CLI در محیط مجازی:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+trade --help
+```
+
+هر هشت واحد از طریق `trade UNIT health` مستقل فراخوانی می‌شوند:
+`account`, `mt5`, `strategy`, `risk`, `phase`, `pair`, `data`, `dashboard`.
+
+خروجی فرمان‌ها JSON است. `--json` برای سازگاری پذیرفته می‌شود. راهنمای هر فرمان با `--help` در دسترس است.
+
+## سناریوی کامل شبیه‌سازی
+
+این اعداد فقط Fixture تست هستند. تمام فرمان‌ها از یک مسیر داده استفاده کنند؛ برای تکرار سناریو از مسیر خالی جدید استفاده کنید.
+
+```bash
+export LINUX_MT5_HOME="$PWD/.sim-demo"
+./trade mt5 terminal create T01
+./trade mt5 terminal create T02
+./trade mt5 terminal start T01
+./trade mt5 terminal start T02
+./trade account add PROP --login 111111 --server SIM
+./trade account add PERSONAL --login 222222 --server SIM
+./trade account assign PROP --terminal T01
+./trade account assign PERSONAL --terminal T02
+./trade account algo PROP enable
+./trade account algo PERSONAL enable
+./trade account verify PROP
+./trade strategy signal --side buy --symbol EURUSD
+./trade phase start 1
+./trade pair run --account PROP --personal PERSONAL --side buy \
+  --symbol EURUSD --volume 0.10 --sl 50 --tp 100 --unit cash \
+  --request-id pair-demo-001 --dry-run
+./trade pair run --account PROP --personal PERSONAL --side buy \
+  --symbol EURUSD --volume 0.10 --sl 50 --tp 100 --unit cash \
+  --request-id pair-demo-001
+./trade mt5 show --account PROP
+./trade pair reconcile pair-demo-001
+./trade pair close pair-demo-001
+./trade phase stop 1
+./trade dashboard show
+./trade data events --limit 20
+```
+
+## سازگاری با شکل CLI موردنظر سینا
+
+```bash
+./trade -account -add PROP -login 111111 -server SIM
+./trade -mt5 -terminal -create T01
+./trade -mt5 -terminal -assign T01 -account PROP
+./trade -mt5 -terminal -start T01
+./trade -mt5 -account PROP -algo enable
+./trade -mt5 -account PROP -entry buy -symbol EURUSD -volume 0.10 \
+  -sl 50 -tp 100 -unit cash --request-id entry-demo-001
+./trade -mt5 -account PROP -show
+./trade -mt5 -account PROP -close SIM:entry-demo-001 --request-id close-demo-001
+```
+
+شکل استاندارد `trade account ...` و شکل سازگار `trade -account ...` به همان کد می‌رسند. سازگاری فقط شامل فرمان‌های بالا و عملیات پیاده‌سازی‌شده است؛ همهٔ فرمان‌های پیشنهادی قبلی هنوز موجود نیستند.
+
+## قابلیت‌ها و حدود Simulator
+
+- نماد EURUSD با قیمت ثابت `1.10000`، ارز حساب USD، اندازهٔ قرارداد 100000 و Tick برابر 0.00001.
+- حجم از 0.01 تا 1 لات، با گام 0.01؛ یک موقعیت باز برای هر حساب؛ سقف زیان برآوردی هر ورود ۲٪ Balance شبیه‌سازی‌شده.
+- `cash`: مبلغ USD؛ `price`: قیمت مطلق؛ `distance`: فاصلهٔ قیمت، نه pip یا point. این نسخه هر دو SL و TP را در حالت distance پشتیبانی می‌کند.
+- قیمت نامنطبق با Tick رد می‌شود؛ قیمت‌ها به‌صورت خاموش گرد نمی‌شوند.
+- Equity برابر Balance ثابت است؛ Mark-to-market، Spread، Commission، Swap، Slippage و Margin مدل نشده‌اند. خروج در قیمت ثابت PnL صفر ثبت می‌کند. این موتور Backtest یا ارزیابی سودآوری نیست.
+- Phase فقط چرخهٔ setup/active/stopped و هدف‌های ۸/۵/۶ را ذخیره می‌کند؛ تعیین Pass/Fail، محدودیت زیان روزانه و شمارندهٔ کامل معاملات هنوز منتقل نشده‌اند.
+- Strategy فعلاً Signal دستی تولید می‌کند. Personal Guard فقط تصمیم خروج را ارزیابی می‌کند؛ حلقهٔ پایش خودکار ندارد.
+- Pair دو حساب با حجم و مبلغ/فاصلهٔ یکسان و جهت مخالف را اجرا می‌کند. نسبت حجم Personal، سیاست خروج خودکار و رفتار کامل Two Sides هنوز منتقل نشده‌اند. حالت price برای Pair نیاز به دو Bracket جدا دارد و فعلاً رد می‌شود.
+- Dashboard در این نسخه Snapshot JSON است، نه Web UI.
+- فرمان‌های `connect`, `disconnect`, `modify`, `close-all` و مدیریت رمز عبور برای Backend واقعی هنوز اضافه نشده‌اند.
+
+جزئیات: [معماری](docs/architecture.md)، [قراردادها](docs/contracts.md)، [انتقال زیرساخت موجود](docs/legacy-baseline.md)، [نقشهٔ اجرا](docs/roadmap.md).
+
+## تست
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+تست‌ها روی پوشه‌های موقت اجرا می‌شوند. CI تعریف شده است؛ اجرای GitHub Actions تا انتشار مخزن قابل تأیید نیست.
+
+کد خروج `0`: نتیجهٔ عادی؛ `2`: ورودی یا پیش‌شرط نامعتبر؛ `3`: رد/اجرای جزئی/نتیجهٔ نامعلوم/نیازمند بررسی. در حالت ۳، خودکار با شناسهٔ جدید تکرار نکنید؛ ابتدا `reconcile` را بخوانید.

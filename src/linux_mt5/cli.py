@@ -1,0 +1,212 @@
+"""One CLI dispatching to eight units; unit-to-unit calls never invoke a shell."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import time
+from . import __version__
+from .contracts import OrderIntent, TradeError, require
+from .units.accounts import Accounts
+from .units.data import Store
+from .units.interface import snapshot
+from .units.mt5 import MT5
+from .units.pair import Pair
+from .units.phase import Phase
+from .units.risk import Risk
+from .units.strategy import Strategy
+
+UNITS = ("account", "mt5", "strategy", "risk", "phase", "pair", "data", "dashboard")
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise TradeError("CLI_USAGE", message)
+
+
+def normalize(argv):
+    """Accept the originally discussed single-dash CLI as a compatibility adapter."""
+    args = list(argv)
+    opts = {"home": os.environ.get("LINUX_MT5_HOME", str(Path.home() / ".local/state/linux-mt5")),
+            "backend": "simulator"}
+    i = 0
+    while i < len(args):
+        if args[i] == "--json":
+            args.pop(i)
+        elif args[i] in ("--home", "--backend"):
+            key = args.pop(i)[2:]
+            require(i < len(args), "CLI_USAGE", f"--{key} needs a value.")
+            opts[key] = args.pop(i)
+        else:
+            i += 1
+    if not args:
+        return args, opts
+    if args[0] in ("-" + u for u in UNITS):
+        args[0] = args[0][1:]
+        if args[0] == "mt5" and len(args) > 2 and args[1] == "-account":
+            account, rest = args[2], args[3:]
+            require(bool(rest), "CLI_USAGE", "Missing MT5 account action.")
+            action = rest.pop(0).lstrip("-")
+            if action == "entry":
+                require(bool(rest), "CLI_USAGE", "Entry needs buy or sell.")
+                args = ["mt5", "entry", "--account", account, "--side", rest.pop(0)] + rest
+            elif action == "close":
+                require(bool(rest), "CLI_USAGE", "Close needs a ticket.")
+                args = ["mt5", "close", rest.pop(0), "--account", account] + rest
+            elif action == "algo":
+                args = ["account", "algo", account] + rest
+            elif action in ("show", "history", "status"):
+                args = ["mt5", action, "--account", account] + rest
+            else:
+                raise TradeError("CLI_USAGE", "Unsupported legacy action; see --help.")
+        elif args[0] == "mt5" and len(args) > 3 and args[1] == "-terminal":
+            action, terminal, rest = args[2].lstrip("-"), args[3], args[4:]
+            if action == "assign":
+                require(len(rest) == 2 and rest[0] == "-account", "CLI_USAGE", "Assignment needs -account ALIAS.")
+                args = ["account", "assign", rest[1], "--terminal", terminal]
+            else:
+                args = ["mt5", "terminal", action, terminal] + rest
+        elif args[0] == "mt5" and args[1:3] == ["-terminal", "-list"]:
+            args = ["mt5", "terminal", "list"] + args[3:]
+        elif len(args) > 1:
+            args[1] = args[1].lstrip("-")
+    flags = {"-login", "-server", "-symbol", "-volume", "-sl", "-tp", "-unit", "-terminal", "-request-id"}
+    return [("-" + a if a in flags else a) for a in args], opts
+
+
+def order_args(p):
+    p.add_argument("--account", required=True)
+    p.add_argument("--side", choices=("buy", "sell"), required=True)
+    p.add_argument("--symbol", default="EURUSD")
+    p.add_argument("--volume", required=True)
+    p.add_argument("--sl", required=True)
+    p.add_argument("--tp", required=True)
+    p.add_argument("--unit", dest="unit_measure", choices=("cash", "price", "distance"), required=True)
+    p.add_argument("--request-id", required=True)
+    p.add_argument("--expires-at", type=float)
+    p.add_argument("--dry-run", action="store_true")
+
+
+def parser():
+    p = Parser(prog="trade", description="Linux MT5 v0.1: simulator only. Global: --home PATH --backend simulator --json")
+    p.add_argument("--version", action="version", version=__version__)
+    groups = p.add_subparsers(dest="unit", required=True)
+    subs = {}
+    for unit in UNITS:
+        group = groups.add_parser(unit)
+        subs[unit] = group.add_subparsers(dest="action", required=True)
+        subs[unit].add_parser("health")
+    a = subs["account"]
+    q = a.add_parser("add")
+    q.add_argument("account"); q.add_argument("--login", required=True); q.add_argument("--server", default="SIM")
+    a.add_parser("list")
+    for name in ("show", "status", "verify", "balance", "equity", "remove", "unassign"):
+        a.add_parser(name).add_argument("account")
+    q = a.add_parser("assign"); q.add_argument("account"); q.add_argument("--terminal", required=True)
+    q = a.add_parser("algo"); q.add_argument("account"); q.add_argument("mode", choices=("enable", "disable"))
+    m = subs["mt5"]
+    q = m.add_parser("terminal").add_subparsers(dest="terminal_action", required=True)
+    q.add_parser("list")
+    for name in ("create", "start", "stop", "restart", "remove"):
+        q.add_parser(name).add_argument("terminal")
+    q = m.add_parser("entry"); order_args(q)
+    q.add_argument("--fault", default="none", choices=("none", "reject", "timeout", "lost-response", "partial"))
+    for name in ("show", "history", "status"):
+        m.add_parser(name).add_argument("--account", required=True)
+    q = m.add_parser("close"); q.add_argument("ticket"); q.add_argument("--account", required=True); q.add_argument("--request-id", required=True)
+    m.add_parser("reconcile").add_argument("request_id")
+    q = subs["strategy"].add_parser("signal")
+    q.add_argument("--side", choices=("buy", "sell"), required=True); q.add_argument("--symbol", default="EURUSD")
+    order_args(subs["risk"].add_parser("check"))
+    q = subs["risk"].add_parser("guard")
+    q.add_argument("--account", required=True); q.add_argument("--pnl", required=True); q.add_argument("--loss-limit", required=True)
+    for name in ("start", "stop", "resume", "status"):
+        subs["phase"].add_parser(name).add_argument("phase", type=int, choices=(1, 2, 3))
+    q = subs["pair"].add_parser("run"); order_args(q)
+    q.add_argument("--personal", required=True)
+    q.add_argument("--fault", default="none", choices=("none", "reject", "timeout", "lost-response", "partial"))
+    for name in ("status", "reconcile", "close"):
+        subs["pair"].add_parser(name).add_argument("request_id")
+    subs["data"].add_parser("status")
+    subs["data"].add_parser("events").add_argument("--limit", type=int, default=100)
+    subs["dashboard"].add_parser("show")
+    return p
+
+
+def intent_from(args, store):
+    expiry = args.expires_at
+    if expiry is None:
+        old = store.db.execute("SELECT payload FROM requests WHERE id=?", (args.request_id,)).fetchone()
+        pair = store.state("pair:" + args.request_id)
+        if args.unit == "pair" and pair:
+            expiry = pair["payload"]["intent"]["expires_at"]
+        elif old:
+            expiry = json.loads(old[0]).get("intent", {}).get("expires_at")
+        if expiry is None:
+            expiry = time.time() + 90
+    return OrderIntent(args.request_id, args.account, args.symbol, args.side, args.volume, args.sl, args.tp, args.unit_measure, expiry)
+
+
+def dispatch(args, store):
+    unit, action = args.unit, args.action
+    accounts, mt5 = Accounts(store), MT5(store)
+    if action == "health":
+        return {"unit": unit, "status": "ok", "backend": "simulator", "real_mt5_available": False}
+    if unit == "account":
+        if action == "add": return accounts.add(args.account, args.login, args.server)
+        if action == "list": return accounts.list()
+        if action == "assign": return accounts.assign(args.account, args.terminal)
+        if action == "algo": return accounts.algo(args.account, args.mode == "enable")
+        if action in ("status", "verify", "balance", "equity"): return accounts.status(args.account)
+        return getattr(accounts, action if action != "show" else "get")(args.account)
+    if unit == "mt5":
+        if action == "terminal":
+            return mt5.terminals() if args.terminal_action == "list" else mt5.terminal(args.terminal_action, args.terminal)
+        if action == "entry": return mt5.execute(intent_from(args, store), dry_run=args.dry_run, fault=args.fault)
+        if action in ("show", "history"): return mt5.positions(args.account, history=action == "history")
+        if action == "status": return accounts.status(args.account)
+        if action == "close": return mt5.close_position(args.account, args.ticket, args.request_id)
+        if action == "reconcile": return mt5.reconcile(args.request_id)
+    if unit == "strategy": return Strategy().signal(args.side, args.symbol)
+    if unit == "risk":
+        if action == "guard":
+            accounts.get(args.account)
+            return Risk(store).guard(args.account, args.pnl, args.loss_limit)
+        return Risk(store).evaluate(intent_from(args, store), accounts.get(args.account))
+    if unit == "phase":
+        return Phase(store).status(args.phase) if action == "status" else Phase(store).change(args.phase, action)
+    if unit == "pair":
+        pair = Pair(store)
+        if action == "run": return pair.run(intent_from(args, store), args.personal, fault=args.fault, dry_run=args.dry_run)
+        return getattr(pair, action)(args.request_id)
+    if unit == "dashboard": return snapshot(store)
+    if action == "events":
+        require(1 <= args.limit <= 1000, "INVALID_LIMIT", "Limit must be 1..1000.")
+        return store.events(args.limit)
+    return {"schema_version": store.db.execute("PRAGMA user_version").fetchone()[0], "backend": "simulator"}
+
+
+def main(argv=None):
+    store = None
+    try:
+        argv, options = normalize(sys.argv[1:] if argv is None else argv)
+        p = parser()
+        args = p.parse_args(argv)
+        require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Real MT5 adapter is not implemented. Use simulator.")
+        store = Store(options["home"])
+        data = dispatch(args, store)
+        result = {"schema_version": "1.0", "ok": True, "backend": "simulator", "data": data}
+        review = isinstance(data, dict) and data.get("status") in ("unknown", "partial", "review", "rejected")
+        code = 3 if review else 0
+    except TradeError as exc:
+        result, code = {"schema_version": "1.0", "ok": False, "error": {"code": exc.code, "message": exc.message}}, 2
+    except (sqlite3.Error, OSError):
+        result, code = {"schema_version": "1.0", "ok": False, "error": {"code": "STORAGE_ERROR", "message": "Cannot access simulator state."}}, 2
+    except (ValueError, TypeError, ArithmeticError):
+        result, code = {"schema_version": "1.0", "ok": False, "error": {"code": "INVALID_INPUT", "message": "Invalid numeric or contract value."}}, 2
+    finally:
+        if store:
+            store.close()
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+    return code
