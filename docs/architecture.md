@@ -6,7 +6,7 @@
 |---|---|---|
 | MT5 | Terminal Manager، Trade Executor، Position Manager | Simulator، Bridge اجرایی Broker و چرخهٔ فرایند Terminal |
 | Account | Account Manager، Terminal Assignment، Account Monitor | مدیریت حساب، تخصیص Broker، Status و پایش دوره‌ای از CLI |
-| Strategy | Strategy Engine | منبع سیگنال دستی |
+| Strategy | Strategy Engine | Registry نسخه‌دار، Plan و Runner مستقل؛ Signal ورودی صریح |
 | Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود Simulator و BrokerRisk؛ Guard دوره‌ای خروج حساب در MT5 |
 | Phase | Phase Manager | چرخهٔ پایهٔ پایدار |
 | Trade Coordination | Pair Coordinator | ورود ترتیبی، Review و خروج دستی جفت |
@@ -86,3 +86,7 @@ Monitor فقط خواندنی باقی است. Guard از همان قراردا�
 ## قوانین روزانه در نسخهٔ 0.8
 
 DailyGate در Risk & Rules، Policy هر حساب را از Settings می‌خواند. عملیات risk_day در Worker، History و Equity تازه را جمع‌آوری می‌کند. daily_math محاسبات مستقل از Linux/Windows دارد و همراه Worker در Windows Python بارگذاری می‌شود. مرجع مالی و Latch روز در Data Store، بر اساس login/server و بازهٔ روز ذخیره می‌شوند. BrokerExecutor هم بررسی میزبان و هم بررسی نهایی Worker را به مسیر ورود متصل می‌کند. مسیر Close و Guard از این Gate عبور نمی‌کنند. مدل مبتنی بر Balance آغاز روز است؛ قواعد اختصاصی Prop firm و Phase به‌طور ضمنی فرض نمی‌شوند.
+
+## Strategy در نسخهٔ 0.9
+
+StrategyEngine مالک Registry و تولید StrategyPlan است. StrategyRunner مالک رسید مستقل سیگنال و Dispatch است؛ عملیات معاملاتی را به Executor موجود تفویض می‌کند. Single روی هر دو Backend اجرا می‌شود و Pair فقط در Simulator به هماهنگ‌کنندهٔ موجود می‌رسد. Data Store جدول strategy_runs را کنار Ledger همان Backend نگه می‌دارد. Evaluate مستقل از Store/Bridge است. این موتور دریافت سیگنال صریح را پیاده می‌کند؛ تولید سیگنال بازار و انتقال کامل الگوریتم Legacy باقی است.

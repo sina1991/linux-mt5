@@ -136,6 +136,16 @@ def parser():
     m.add_parser("reconcile").add_argument("request_id")
     q = subs["strategy"].add_parser("signal")
     q.add_argument("--side", choices=("buy", "sell"), required=True); q.add_argument("--symbol", default="EURUSD")
+    subs['strategy'].add_parser('list')
+    q = subs['strategy'].add_parser('evaluate'); q.add_argument('--input', required=True)
+    q = subs['strategy'].add_parser('run'); q.add_argument('--input', required=True)
+    q.add_argument('--dry-run', action='store_true')
+    q.add_argument('--fault', default='none', choices=('none', 'reject', 'timeout', 'lost-response', 'partial'))
+    for name in ('status', 'reconcile'):
+        q = subs['strategy'].add_parser(name)
+        q.add_argument('--signal-id', required=True)
+        q.add_argument('--strategy', default='manual-entry')
+        q.add_argument('--strategy-version', default='1.0')
     order_args(subs["risk"].add_parser("check"))
     q = subs["risk"].add_parser("guard")
     q.add_argument("--account", required=True); q.add_argument("--pnl", required=True); q.add_argument("--loss-limit", required=True)
@@ -181,6 +191,14 @@ def intent_from(args, store):
     return OrderIntent(args.request_id, args.account, args.symbol, args.side, args.volume, args.sl, args.tp, args.unit_measure, expiry)
 
 
+def strategy_dispatch(args, store, bridge=None):
+    from .units.strategy_engine import StrategyRunner, read_request
+    runner = StrategyRunner(store, bridge=bridge)
+    if args.action == 'run':
+        return runner.run(read_request(args.input), dry_run=args.dry_run, fault=args.fault)
+    return getattr(runner, args.action)(args.strategy, args.strategy_version, args.signal_id)
+
+
 def dispatch(args, store):
     unit, action = args.unit, args.action
     accounts, mt5 = Accounts(store), MT5(store)
@@ -205,7 +223,7 @@ def dispatch(args, store):
         if action == "exposure": return {"positions": len(mt5.positions(args.account)), "orders": 0, "simulated": True}
         if action == "close": return mt5.close_position(args.account, args.ticket, args.request_id)
         if action == "reconcile": return mt5.reconcile(args.request_id)
-    if unit == "strategy": return Strategy().signal(args.side, args.symbol)
+    if unit == "strategy": return strategy_dispatch(args, store)
     if unit == "risk":
         require(action != 'daily', 'BACKEND_OPERATION_UNAVAILABLE', 'Daily broker rules require --backend mt5.')
         if action == "guard":
@@ -228,6 +246,8 @@ def dispatch(args, store):
 def broker_dispatch(args, bridge):
     from .bridge.accounts import BrokerAccounts
     from .bridge.executor import BrokerExecutor
+    if args.unit == 'strategy':
+        return strategy_dispatch(args, bridge.store, bridge)
     accounts = BrokerAccounts(bridge)
     if args.unit == 'risk' and args.action == 'daily':
         from .bridge.daily import DailyGate, daily_policy
@@ -296,6 +316,18 @@ def main(argv=None):
         argv, options = normalize(sys.argv[1:] if argv is None else argv)
         p = parser()
         args = p.parse_args(argv)
+        if args.unit == 'strategy' and args.action in ('list', 'evaluate', 'signal'):
+            from .units.strategy_engine import StrategyEngine, read_request
+            require(options['backend'] in ('simulator', 'mt5'), 'BACKEND_UNAVAILABLE', 'Unknown backend.')
+            if args.action == 'signal':
+                data = Strategy().signal(args.side, args.symbol)
+            elif args.action == 'list':
+                data = StrategyEngine().list()
+            else:
+                plan = StrategyEngine().evaluate(read_request(args.input))
+                data = {'status': 'planned' if plan.action == 'entry' else 'hold', 'submitted': False, 'plan': plan.payload()}
+            print(json.dumps({'schema_version': '1.0', 'ok': True, 'backend': options['backend'], 'data': data}, allow_nan=False))
+            return 0
         if args.unit == 'risk' and args.action == 'guard-watch':
             require(options['backend'] == 'mt5', 'BACKEND_OPERATION_UNAVAILABLE', 'guard-watch requires --backend mt5.')
             from .bridge.guard import Guard
@@ -325,7 +357,7 @@ def main(argv=None):
                 result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
                 print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
                 return 0
-            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account",
+            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or (args.unit == 'strategy' and args.action in ('run', 'status', 'reconcile')),
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:

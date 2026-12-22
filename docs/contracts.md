@@ -73,3 +73,9 @@ watch در پایان تعداد چرخهٔ محدود، کد ۰ برای آخر
 daily_rules در متادیتای هر حساب شامل حداقل یکی از max_loss_percent/max_losses و timezone/reset_hour است. نبود تنظیم، قانون جدیدی تحمیل نمی‌کند. risk daily show/set/clear عملیات متادیتا هستند؛ status مشاهدهٔ تازه و ثبت حالت ریسک دارد. ورود مستقیم و risk check از DailyGate عبور می‌کنند. Dry-run حالت ریسک را نمی‌نویسد.
 
 Worker برای open دارای daily_gate، فقط پیش از ارسال می‌تواند daily_blocked با submitted=false برگرداند. این پاسخ rejected پایدار است. خطا یا Timeout پس از فقدان پاسخ، اثبات ارسال‌نشدن نیست و Review باقی می‌ماند. کلید روز از هویت Broker و بازهٔ UTC محاسبه می‌شود؛ Latch سیاست برای عبور مشاهده‌شده پایدار است. مدل دقیق زیان، شمارش و موارد History پشتیبانی‌نشده در [راهنمای روزانه](daily-risk.md) تعریف شده‌اند.
+
+## قرارداد Strategy در نسخهٔ 0.9
+
+درخواست شامل schema_version، strategy، strategy_version، signal_id و action است؛ entry به order کامل و در two-sides به personal_account نیاز دارد. hold فاقد Order است. StrategyPlan شامل OrderIntentهای نوع‌دار و شناسه‌های پایدار است. Evaluate صرفاً اعتبارسنجی ساختاری است؛ run از Risk واقعی همان Backend عبور می‌کند.
+
+رسید مستقل strategy_runs پیش از Dispatch ثبت می‌شود و ورودی، Plan، Backend و هویت حساب را به سیگنال متصل می‌کند. Replay فقط برای همان محتوا مجاز است و پس از انقضا هم ارسال تازه‌ای نمی‌کند. Reconcile فقط رسید قطعی پایین‌دست را بازیابی می‌کند؛ دادهٔ موقعیت به‌تنهایی unknown را به filled تبدیل نمی‌کند. جزئیات واحدهای SL/TP، وضعیت‌ها و محدودیت Pair در [راهنمای Strategy](strategy-engine.md) ثبت شده‌اند.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 — 2026-12-23
+
+- Added a versioned strategy registry, typed plans and list/evaluate/run/status/reconcile CLI commands.
+- Added explicit manual-entry and two-sides plan providers; no market-signal generation algorithm is implied.
+- Routed single-account plans through existing simulator/broker risk gates and paired simulator plans through Pair.
+- Persisted signal reservations before dispatch, bound identity and payloads, and preserved no-resend recovery across restarts.
+- Added bounded strict JSON file/stdin input, hold signals and dry-run without signal/order/event writes.
+- Added 35 offline regression tests, including concurrent CLI processes, identity/intent-bound reconciliation and interruption recovery.
+- Preserved the legacy strategy signal command. Broker Pair execution and complete legacy strategy migration remain pending.
+
 ## 0.8.0 — 2026-12-23
 
 - Added opt-in per-account daily policy CLI with IANA timezone and reset-hour boundaries.

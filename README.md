@@ -1,4 +1,4 @@
-# Linux MT5 — 0.8.0
+# Linux MT5 — 0.9.0
 
 نسخهٔ نخست پلتفرم ماژولار CLI برای پروژهٔ Two Sides Trades.
 
@@ -32,6 +32,8 @@ trade --help
 پایش دوره‌ای با `account watch` و خواندن نتیجهٔ ذخیره‌شده با `account last` اضافه شده‌اند. [راهنمای پایش](docs/account-monitor.md) قرارداد JSON، دادهٔ قدیمی و تلاش مجدد را توضیح می‌دهد.
 
 Guard خودکار با `risk guard-watch` برای Backend MT5 اضافه شده است. این فرایند با آستانه‌های صریح زیان/سود، فقط پوزیشن دارای رسید ورود تأییدشدهٔ همین سیستم را پایش و در صورت رسیدن به آستانه می‌بندد. [راهنمای Guard](docs/risk-guard.md) فرمان‌ها، محاسبهٔ PnL و رفتار قطع ارتباط را توضیح می‌دهد. قوانین روزانهٔ اختیاری هر حساب با `risk daily set/show/status/clear` اضافه شده‌اند؛ [راهنمای قوانین روزانه](docs/daily-risk.md) مبنا و حدود آن را مشخص می‌کند.
+
+موتور پایهٔ Strategy با `strategy list/evaluate/run/status/reconcile` اضافه شده است. ورودی JSON نسخه‌دار از فایل یا stdin، Plan تک‌حساب یا Two Sides می‌سازد. اجرای تک‌حساب به Executor فعلی متصل است؛ اجرای جفت فعلاً در Simulator است. [راهنمای Strategy](docs/strategy-engine.md) قرارداد، رسید و حدود فعلی را توضیح می‌دهد.
 
 هر هشت واحد از طریق `trade UNIT health` مستقل فراخوانی می‌شوند:
 `account`, `mt5`, `strategy`, `risk`, `phase`, `pair`, `data`, `dashboard`.
@@ -95,7 +97,7 @@ export LINUX_MT5_HOME="$PWD/.sim-example"
 - قیمت نامنطبق با Tick رد می‌شود؛ قیمت‌ها به‌صورت خاموش گرد نمی‌شوند.
 - Equity برابر Balance ثابت است؛ Mark-to-market، Spread، Commission، Swap، Slippage و Margin مدل نشده‌اند. خروج در قیمت ثابت PnL صفر ثبت می‌کند. این موتور Backtest یا ارزیابی سودآوری نیست.
 - Phase فقط چرخهٔ setup/active/stopped و هدف‌های ۸/۵/۶ را ذخیره می‌کند؛ تعیین Pass/Fail، محدودیت زیان روزانه و شمارندهٔ کامل معاملات هنوز منتقل نشده‌اند.
-- Strategy فعلاً Signal دستی تولید می‌کند. فرمان قدیمی `risk guard` در Simulator فقط تصمیم خروج را ارزیابی می‌کند. حلقهٔ خودکار `risk guard-watch` متعلق به Backend MT5 است و به Fixture قیمت ثابت Simulator تکیه نمی‌کند.
+- Strategy دارای سازندهٔ Plan دستی و Two Sides است؛ تولید خودکار سیگنال بازار هنوز پیاده نشده است. فرمان قدیمی `risk guard` در Simulator فقط تصمیم خروج را ارزیابی می‌کند. حلقهٔ خودکار `risk guard-watch` متعلق به Backend MT5 است و به Fixture قیمت ثابت Simulator تکیه نمی‌کند.
 - Pair دو حساب با حجم و مبلغ/فاصلهٔ یکسان و جهت مخالف را اجرا می‌کند. نسبت حجم Personal، سیاست خروج خودکار و رفتار کامل Two Sides هنوز منتقل نشده‌اند. حالت price برای Pair نیاز به دو Bracket جدا دارد و فعلاً رد می‌شود.
 - Dashboard در این نسخه Snapshot JSON است، نه Web UI.
 - فرمان‌های `connect`, `disconnect`, `modify`, `close-all` و مدیریت رمز عبور برای Backend واقعی هنوز اضافه نشده‌اند.
