@@ -56,6 +56,12 @@ class CalculatorTests(unittest.TestCase):
             self.assertEqual(expected,result['prop']['tp_cash'])
             self.assertLessEqual(Decimal(result['prop']['sl_cash']),Decimal('117.60'))
 
+    def test_custom_profit_target_preserves_legacy_positive_range(self):
+        value=config();value['target_percent']='150'
+        result=policy.quote(policy.normalize(1,value),snapshot())
+        self.assertEqual('15000.00',result['target_balance'])
+        self.assertTrue(result['entry_allowed'])
+
     def test_resize_matches_original_account_phase_method(self):
         namespace = dict(Decimal=Decimal,ROUND_CEILING=ROUND_CEILING,ROUND_DOWN=ROUND_DOWN,ROLES=('prop','personal'))
         size = original_method('account_phase.py','AccountPhase','size_entry',namespace)

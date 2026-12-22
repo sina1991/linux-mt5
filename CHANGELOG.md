@@ -6,7 +6,7 @@
 - Added explicit five-pairs and legacy-selected policy profiles instead of silently choosing a Phase-1 pair limit.
 - Added opt-in operator-observed phase ledgers with immutable run settings, transactional record replay, explicit day rollover and archive/history.
 - Added closed-ledger pass/fail/count limits and separated realized project cash from hypothetical payout.
-- Added 25 offline regression tests, including exact legacy sizing/intent comparisons, durable concurrent record replay and backend isolation.
+- Added 26 offline regression tests, including exact legacy sizing/intent comparisons, durable concurrent record replay and backend isolation.
 - Preserved basic phase lifecycle commands and kept all new phase operations free of order/Terminal I/O. Automatic broker-receipt/account binding and paired execution remain pending.
 
 ## 0.10.0 — 2026-12-23

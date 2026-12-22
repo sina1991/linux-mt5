@@ -53,7 +53,7 @@ def normalize(phase, value):
         require(cash(result[key]) == Decimal(result[key]), 'PHASE_INPUT', 'Base balances must fit cents.')
     for key in ('target_percent', 'trade_risk_percent', 'daily_loss_percent', 'total_loss_percent'):
         amount = positive(number(value.get(key, base[key]), key), key)
-        require(amount <= 100, 'PHASE_POLICY', 'Risk and target percentages must be <=100.')
+        require(key == 'target_percent' or amount <= 100, 'PHASE_POLICY', 'Risk percentages must be <=100.')
         result[key] = str(amount)
     for key in ('previous_cost', 'payout_percent', 'guard_margin'):
         amount = number(value.get(key, base[key]), key)
