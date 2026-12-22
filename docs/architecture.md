@@ -7,7 +7,7 @@
 | MT5 | Terminal Manager، Trade Executor، Position Manager | Simulator، Bridge اجرایی Broker و چرخهٔ فرایند Terminal |
 | Account | Account Manager، Terminal Assignment، Account Monitor | مدیریت حساب، تخصیص Broker، Status و پایش دوره‌ای از CLI |
 | Strategy | Strategy Engine | منبع سیگنال دستی |
-| Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود Simulator و BrokerRisk؛ Guard ارزیابی پایه |
+| Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود Simulator و BrokerRisk؛ Guard دوره‌ای خروج حساب در MT5 |
 | Phase | Phase Manager | چرخهٔ پایهٔ پایدار |
 | Trade Coordination | Pair Coordinator | ورود ترتیبی، Review و خروج دستی جفت |
 | Data | Data Storage، Event Logger | SQLite، تراکنش، رویداد و تنظیمات اتمیک |
@@ -76,3 +76,9 @@ Terminals در سمت Linux مالکیت و وضعیت عملیات را در te
 Monitor چرخهٔ خواندن حساب‌ها را در Account Unit اجرا می‌کند. Snapshotهای اخیر در monitor_samples ذخیره می‌شوند. هر حساب برنامهٔ تلاش مجدد مستقلی دارد. خطا دادهٔ موفق قبلی را با دادهٔ جدید جایگزین نمی‌کند و stale=true برمی‌گرداند. تغییر هویت، تخصیص، مرجع رمز یا runtime موجب استفاده‌نشدن از Cache قبلی می‌شود.
 
 Workerهای سالم بین چرخه‌ها استفادهٔ مجدد می‌شوند. قفل فایل تنظیمات فقط هنگام بررسی هر چرخه نگه داشته می‌شود و در فاصلهٔ انتظار آزاد است. پایش روی همان قفل Executor، قصد start/stop را دوباره بررسی می‌کند تا stop هم‌زمان با initialize خنثی نشود. توقف ثبت‌شده، نتیجهٔ شروع نامشخص و توقف ناقص پایش را paused می‌کنند. start یا adopt صریح می‌تواند پایش را از چرخهٔ بعدی ادامه دهد. هیچ مسیر سفارش در Monitor فراخوانی نمی‌شود.
+
+## Guard خروج در نسخهٔ 0.7
+
+Guard در Risk & Rules، فرایند CLI مستقل `risk guard-watch` دارد. ورودی آن حساب و آستانه‌های صریح زیان/سود است. Guard از Ledger ورودهای تأییدشده و مشاهدهٔ تازهٔ Worker استفاده می‌کند و برای خروج، BrokerExecutor.close را فراخوانی می‌کند. مسیر خروج از بررسی ریسک ورود مستقل است. Worker آستانه را دوباره پیش از ارسال خروج بررسی می‌کند. Cache واحد Account در این تصمیم دخالت ندارد.
+
+Monitor فقط خواندنی باقی است. Guard از همان قرارداد قصد start/stop، قفل Executor و رسیدهای پایدار استفاده می‌کند. خروج نامشخص حلقه را متوقف می‌کند و خودکار تکرار نمی‌شود. Guard نقش Prop/Personal را تحمیل نمی‌کند و بر حساب دیگری اثر نمی‌گذارد. مدیریت روز معاملاتی و قوانین کامل Two Sides هنوز پیاده نشده‌اند.

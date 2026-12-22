@@ -12,7 +12,8 @@ from ..units.accounts import Accounts
 from ..units.data import Store, encode
 from .accounts import BrokerAccounts
 from .client import Bridge
-from .settings import Settings, terminal_key, runtime_identity
+from .settings import Settings, terminal_key
+from .lifecycle import terminal_control
 
 FIELDS = ('balance', 'equity', 'currency', 'trade_mode', 'account_trading', 'expert_allowed',
           'terminal_trading', 'python_api', 'simulated', 'equity_model')
@@ -148,12 +149,7 @@ class Monitor:
         bridge.workers = self.workers
 
     def control(self, settings, entry):
-        path = entry.get('terminal')
-        if path is None or not self.store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='terminal_processes'").fetchone():
-            return {}
-        row = self.store.db.execute('SELECT record FROM terminal_processes WHERE path=?', (terminal_key(path),)).fetchone()
-        record = json.loads(row[0]) if row else {}
-        return record if record.get('runtime') == runtime_identity(settings.data, settings.path) else {}
+        return terminal_control(self.store, settings, entry)
 
     def poll(self, alias=None, *, all_accounts=False):
         bridge = None

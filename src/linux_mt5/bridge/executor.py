@@ -3,7 +3,7 @@ import hashlib
 import json
 from ..contracts import identifier, positive, require
 from ..units.data import encode
-from ..units.risk import BrokerRisk
+from ..units.risk import BrokerRisk, guard_limits
 
 
 class BrokerExecutor:
@@ -35,6 +35,8 @@ class BrokerExecutor:
     def save(self, request_id, result, execution):
         raw = result.get('state', result.get('status', 'unknown'))
         status = {'filled': 'filled', 'closed': 'closed'}.get(raw, 'review')
+        if raw == 'guard_skipped' and execution.get('guard_limits') and result.get('submitted') is False:
+            status = 'skipped'
         response = dict(result, status=status, request_id=request_id, retry_allowed=False)
         with self.store.transaction():
             self.store.db.execute('UPDATE broker_jobs SET result=?,state=?,execution=? WHERE id=?',
@@ -85,11 +87,14 @@ class BrokerExecutor:
             result = self.bridge.request(intent.account_id, 'open', execution, request_id='entry:' + intent.request_id)
             return self.save(intent.request_id, result, execution)
 
-    def close(self, account, ticket, request_id):
+    def close(self, account, ticket, request_id, *, guard=None):
         identifier(request_id)
         require(len(request_id) <= 100, 'INVALID_ID', 'Broker request IDs must be <=100 characters.')
         identity = self.identity(account)
-        canonical = encode({'action': 'close', 'account': account, 'ticket': str(ticket), 'identity': identity})
+        payload = {'action': 'close', 'account': account, 'ticket': str(ticket), 'identity': identity}
+        if guard is not None:
+            payload['guard'] = guard_limits(guard.get('loss_limit'), guard.get('profit_limit'))
+        canonical = encode(payload)
         with self.bridge.terminal_lock('executor:' + identity['terminal']):
             previous = self.previous(request_id, canonical)
             if previous:
@@ -106,8 +111,44 @@ class BrokerExecutor:
             execution = json.loads(row['execution'])
             execution.update({k: receipt[k] for k in ('position', 'order_id', 'stop_price', 'target_price')})
             execution['emergency_close'] = True
+            if guard is not None:
+                execution['guard_limits'] = payload['guard']
+            with self.store.transaction():
+                self.store.db.execute('UPDATE broker_jobs SET execution=? WHERE id=?', (encode(execution), request_id))
             result = self.bridge.request(account, 'close', execution, request_id='close:' + request_id)
-            return self.save(request_id, result, execution)
+            response = self.save(request_id, result, execution)
+            if response['status'] == 'closed':
+                self.retire(row['id'])
+            return response
+
+    def retire(self, request_id):
+        # Preserve the original entry receipt for idempotent replay, retire only its index.
+        with self.store.transaction():
+            self.store.db.execute("UPDATE broker_jobs SET state='closed' WHERE id=? AND state='filled'", (request_id,))
+
+    def managed(self, account, *, retire_closed=True):
+        rows = self.store.db.execute('SELECT * FROM broker_jobs WHERE account=?', (account,)).fetchall()
+        # Older versions kept entry indexes filled after a confirmed close. Match the
+        # close's persisted broker identity, position and opening order, never ticket alone.
+        closed = set()
+        for row in rows:
+            payload = json.loads(row['payload'])
+            if row['state'] == 'closed' and payload.get('action') == 'close':
+                execution = json.loads(row['execution'])
+                closed.add(encode([payload['identity'], execution.get('position'), execution.get('order_id')]))
+        managed = []
+        for row in rows:
+            payload = json.loads(row['payload'])
+            if row['state'] != 'filled' or payload.get('action') != 'entry':
+                continue
+            receipt = json.loads(row['result'])
+            key = encode([payload['identity'], receipt.get('position'), receipt.get('order_id')])
+            if key in closed:
+                if retire_closed:
+                    self.retire(row['id'])
+            else:
+                managed.append(row)
+        return managed
 
     def reconcile(self, request_id):
         row = self.store.db.execute('SELECT * FROM broker_jobs WHERE id=?', (request_id,)).fetchone()
@@ -128,4 +169,6 @@ class BrokerExecutor:
         if execution and result.get('status') == 'filled':
             execution.update({k: result[k] for k in ('position', 'order_id', 'stop_price', 'target_price')})
             evidence = self.bridge.request(row['account'], 'status', execution)
+            if evidence.get('state') == 'closed':
+                self.retire(request_id)
         return {'receipt': result, 'evidence': evidence, 'resend': False, 'status': result.get('status')}

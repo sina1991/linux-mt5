@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — 2026-12-23
+
+- Added explicit account-scoped MT5 risk guard-watch with configurable cash loss/profit thresholds, bounded cycles, dry-run and signal cleanup.
+- Used fresh managed-position profit plus swap, rechecked guard thresholds in the Windows worker immediately before close submission.
+- Preserved no-resend behavior for uncertain exits across restarts; allowed a new observation after a confirmed not-submitted threshold skip.
+- Kept closing independent from entry-risk limits, checked trading permissions and respected explicit Terminal lifecycle intent.
+- Retired confirmed closed entry indexes while preserving immutable original entry receipts, including legacy confirmed-close matching.
+- Persisted the exact close execution payload before submission so a committed transport receipt can be recovered after a domain-process crash.
+- Added 25 offline regression tests. Daily rules and full Two Sides exit coordination remain pending. No user account or VPS was accessed.
+
 ## 0.6.0 — 2026-12-22
 
 - Added account watch with JSON Lines, bounded cycles, independent retry schedules and graceful signal cleanup.

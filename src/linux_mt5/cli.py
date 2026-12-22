@@ -139,6 +139,12 @@ def parser():
     order_args(subs["risk"].add_parser("check"))
     q = subs["risk"].add_parser("guard")
     q.add_argument("--account", required=True); q.add_argument("--pnl", required=True); q.add_argument("--loss-limit", required=True)
+    q = subs['risk'].add_parser('guard-watch')
+    q.add_argument('--account', required=True)
+    q.add_argument('--loss-limit'); q.add_argument('--profit-limit')
+    q.add_argument('--interval', type=float, default=1)
+    q.add_argument('--count', type=int, default=0)
+    q.add_argument('--dry-run', action='store_true')
     for name in ("start", "stop", "resume", "status"):
         subs["phase"].add_parser(name).add_argument("phase", type=int, choices=(1, 2, 3))
     q = subs["pair"].add_parser("run"); order_args(q)
@@ -255,6 +261,11 @@ def main(argv=None):
         argv, options = normalize(sys.argv[1:] if argv is None else argv)
         p = parser()
         args = p.parse_args(argv)
+        if args.unit == 'risk' and args.action == 'guard-watch':
+            require(options['backend'] == 'mt5', 'BACKEND_OPERATION_UNAVAILABLE', 'guard-watch requires --backend mt5.')
+            from .bridge.guard import Guard
+            return Guard(options['home'], options['bridge-config'], args.account, loss_limit=args.loss_limit,
+                         profit_limit=args.profit_limit, interval=args.interval, dry_run=args.dry_run).run(count=args.count)
         if args.unit == "account" and args.action in ("watch", "last"):
             from .bridge.monitor import Monitor
             require((args.account is not None) != args.all_accounts, "CLI_USAGE", "Choose an account or --all.")

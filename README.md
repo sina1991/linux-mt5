@@ -1,4 +1,4 @@
-# Linux MT5 — 0.6.0
+# Linux MT5 — 0.7.0
 
 نسخهٔ نخست پلتفرم ماژولار CLI برای پروژهٔ Two Sides Trades.
 
@@ -30,6 +30,8 @@ trade --help
 فرمان‌های start/status/stop/restart برای فرایند Terminal اضافه شده‌اند. [راهنمای چرخهٔ Terminal](docs/terminal-lifecycle.md) مالکیت فرایند، adopt و رفتار توقف را توضیح می‌دهد.
 
 پایش دوره‌ای با `account watch` و خواندن نتیجهٔ ذخیره‌شده با `account last` اضافه شده‌اند. [راهنمای پایش](docs/account-monitor.md) قرارداد JSON، دادهٔ قدیمی و تلاش مجدد را توضیح می‌دهد.
+
+Guard خودکار با `risk guard-watch` برای Backend MT5 اضافه شده است. این فرایند با آستانه‌های صریح زیان/سود، فقط پوزیشن دارای رسید ورود تأییدشدهٔ همین سیستم را پایش و در صورت رسیدن به آستانه می‌بندد. [راهنمای Guard](docs/risk-guard.md) فرمان‌ها، محاسبهٔ PnL و رفتار قطع ارتباط را توضیح می‌دهد. قوانین روزانه هنوز منتقل نشده‌اند.
 
 هر هشت واحد از طریق `trade UNIT health` مستقل فراخوانی می‌شوند:
 `account`, `mt5`, `strategy`, `risk`, `phase`, `pair`, `data`, `dashboard`.
@@ -93,7 +95,7 @@ export LINUX_MT5_HOME="$PWD/.sim-example"
 - قیمت نامنطبق با Tick رد می‌شود؛ قیمت‌ها به‌صورت خاموش گرد نمی‌شوند.
 - Equity برابر Balance ثابت است؛ Mark-to-market، Spread، Commission، Swap، Slippage و Margin مدل نشده‌اند. خروج در قیمت ثابت PnL صفر ثبت می‌کند. این موتور Backtest یا ارزیابی سودآوری نیست.
 - Phase فقط چرخهٔ setup/active/stopped و هدف‌های ۸/۵/۶ را ذخیره می‌کند؛ تعیین Pass/Fail، محدودیت زیان روزانه و شمارندهٔ کامل معاملات هنوز منتقل نشده‌اند.
-- Strategy فعلاً Signal دستی تولید می‌کند. Personal Guard فقط تصمیم خروج را ارزیابی می‌کند؛ حلقهٔ پایش خودکار ندارد.
+- Strategy فعلاً Signal دستی تولید می‌کند. فرمان قدیمی `risk guard` در Simulator فقط تصمیم خروج را ارزیابی می‌کند. حلقهٔ خودکار `risk guard-watch` متعلق به Backend MT5 است و به Fixture قیمت ثابت Simulator تکیه نمی‌کند.
 - Pair دو حساب با حجم و مبلغ/فاصلهٔ یکسان و جهت مخالف را اجرا می‌کند. نسبت حجم Personal، سیاست خروج خودکار و رفتار کامل Two Sides هنوز منتقل نشده‌اند. حالت price برای Pair نیاز به دو Bracket جدا دارد و فعلاً رد می‌شود.
 - Dashboard در این نسخه Snapshot JSON است، نه Web UI.
 - فرمان‌های `connect`, `disconnect`, `modify`, `close-all` و مدیریت رمز عبور برای Backend واقعی هنوز اضافه نشده‌اند.
@@ -106,6 +108,6 @@ export LINUX_MT5_HOME="$PWD/.sim-example"
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-تست‌ها روی پوشه‌های موقت اجرا می‌شوند. CI تعریف شده است؛ اجرای GitHub Actions تا انتشار مخزن قابل تأیید نیست.
+تست‌ها روی پوشه‌های موقت اجرا می‌شوند. CI روی Python 3.11/3.12/3.13 و آزمون فرایند Win32 اجرا می‌شود؛ شواهد هر نسخه در [اعتبارسنجی](docs/verification.md) ثبت می‌شوند.
 
 کد خروج `0`: نتیجهٔ عادی؛ `2`: ورودی یا پیش‌شرط نامعتبر؛ `3`: رد/اجرای جزئی/نتیجهٔ نامعلوم/نیازمند بررسی. در حالت ۳، خودکار با شناسهٔ جدید تکرار نکنید؛ ابتدا `reconcile` را بخوانید.

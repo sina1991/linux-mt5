@@ -134,7 +134,8 @@ class Bridge:
             if mutable:
                 # Preserve all ambiguous broker outcomes and never submit them a second time.
                 state = result.get("state")
-                if state not in ("filled", "closed"):
+                skipped = operation == 'close' and data.get('guard_limits') and state == 'guard_skipped' and result.get('submitted') is False
+                if state not in ("filled", "closed") and not skipped:
                     result = {"status": "review", "broker_result": result, "retry_allowed": False}
                 with self.store.transaction():
                     self.store.db.execute("UPDATE broker_requests SET result=? WHERE id=?", (encode(result), request_id))

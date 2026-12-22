@@ -4,6 +4,7 @@ import json
 import math
 import sys
 import time
+from decimal import Decimal
 from datetime import datetime, timezone
 
 MAGIC = 20301991
@@ -272,6 +273,7 @@ def status(mt, p, *, history_window=None):
             if "guard_loss" in p:
                 check(math.isfinite(expected_stop) and expected_stop > 0)
         return dict(state="open", ticket=pos.ticket, floating=float(getattr(pos, "profit", 0)),
+                    floating_swap=float(getattr(pos, "swap", 0)),
                     entry_price=float(getattr(pos, "price_open", 0)),
                     entry_ms=int(getattr(pos, "time_msc", 0)))
     history = mt.history_deals_get(position=p["position"])
@@ -587,7 +589,7 @@ def execute(mt, c, op, p):
             if not a.trade_allowed or not a.trade_expert:
                 return dict(state="ACCOUNT_TRADING_DISABLED")
     else:
-        a = account(mt, c, probe=op in ("probe", "configuration", "exposure") or (op == "spec" and c.get("chain_demo")))
+        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status") or (op == "spec" and c.get("chain_demo")))
     if c.get("manual_demo"):
         if c.get("chain_demo"):
             check(p["symbol"] == "XAUUSD")
@@ -700,6 +702,20 @@ def execute(mt, c, op, p):
         validate(math.isfinite(funds.balance) and math.isfinite(funds.equity)
                  and report["estimated_loss"] <= min(funds.balance, funds.equity) * p["risk_percent"] / 100 + 1e-6,
                  "CURRENT_RISK_LIMIT")
+    if close and 'guard_limits' in p:
+        current = position(mt, p)
+        if current is None:
+            return status(mt, p)
+        limits = p['guard_limits']
+        validate(isinstance(limits, dict) and bool(limits)
+                 and set(limits) <= {'loss_limit', 'profit_limit'}, 'GUARD_POLICY')
+        amounts = {key: Decimal(str(value)) for key, value in limits.items()}
+        validate(all(value.is_finite() and value > 0 for value in amounts.values()), 'GUARD_POLICY')
+        pnl = Decimal(str(current.profit)) + Decimal(str(current.swap))
+        validate(pnl.is_finite(), 'GUARD_PNL')
+        triggered = ('loss_limit' in amounts and pnl <= -amounts['loss_limit']) or ('profit_limit' in amounts and pnl >= amounts['profit_limit'])
+        if not triggered:
+            return dict(state='guard_skipped', submitted=False, pnl=str(pnl))
     sent = time.time_ns() // 1000000
     send_started = time.monotonic_ns()
     response = mt.order_send(request)

@@ -2,6 +2,22 @@
 from decimal import Decimal
 from ..contracts import positive, require
 
+
+def guard_limits(loss_limit=None, profit_limit=None):
+    limits = {name: str(positive(value, name)) for name, value in
+              (('loss_limit', loss_limit), ('profit_limit', profit_limit)) if value is not None}
+    require(bool(limits), 'GUARD_POLICY', 'Provide a loss limit, profit limit, or both.')
+    return limits
+
+
+def guard_decision(pnl, limits):
+    value = Decimal(str(pnl))
+    require(value.is_finite(), 'INVALID_NUMBER', 'PnL must be finite.')
+    limits = guard_limits(limits.get('loss_limit'), limits.get('profit_limit'))
+    reason = ('loss_limit' if 'loss_limit' in limits and value <= -Decimal(limits['loss_limit']) else
+              'profit_limit' if 'profit_limit' in limits and value >= Decimal(limits['profit_limit']) else None)
+    return {'close_required': reason is not None, 'reason': reason, 'pnl': str(value)}
+
 ENTRY = Decimal("1.10000")
 CONTRACT = Decimal("100000")
 STEP = Decimal("0.00001")
