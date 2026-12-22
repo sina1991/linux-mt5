@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 — 2026-12-23
+
+- Added pure phase evaluation, conservative volume-grid sizing, dynamic remaining-target TP and derived follower-guard plans.
+- Added explicit five-pairs and legacy-selected policy profiles instead of silently choosing a Phase-1 pair limit.
+- Added opt-in operator-observed phase ledgers with immutable run settings, transactional record replay, explicit day rollover and archive/history.
+- Added closed-ledger pass/fail/count limits and separated realized project cash from hypothetical payout.
+- Added 25 offline regression tests, including exact legacy sizing/intent comparisons, durable concurrent record replay and backend isolation.
+- Preserved basic phase lifecycle commands and kept all new phase operations free of order/Terminal I/O. Automatic broker-receipt/account binding and paired execution remain pending.
+
 ## 0.10.0 — 2026-12-23
 
 - Ported pure Immediate/Spike M1 detection, freshness and trading-session functions from pinned legacy commit b0eaf0228d95330513a1efb48c1dd5ec208d8881.

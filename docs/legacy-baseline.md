@@ -26,3 +26,7 @@ Commit ثابت: `b0eaf0228d95330513a1efb48c1dd5ec208d8881`
 مرجع همان Commit ثابت بالاست و تاریخچه یا Branch جدید جایگزین نشده است. parse/is_spike/build از lab/immediate.py، signal از lab/feeds.py و trading_session از lab/phase_policy.py منتقل شدند. نگاشت جهت با اجرای متدهای اصلی Direct.step و Direct.enter از lab/broker.py روی Harness بدون I/O تطبیق شد. چهار فایل خام مرجع و Blob SHA در tests/fixtures/legacy ثبت شده‌اند.
 
 این تست تطبیقی فقط مرز سیگنال و جهت را تأیید می‌کند؛ جایگزین اجرای کامل Suite قدیمی، تأیید نسخهٔ VPS یا تست MT5 متصل نیست. HTTP client قدیمی، سیاست حجم/TP و state machine حساب/فاز هنوز منتقل نشده‌اند. جزئیات و تفاوت Phase 1 تک‌جفت در [گزارش انتقال سیگنال](legacy-signals.md) ثبت شده‌اند. محدودیت Demo از دستورهای قدیمی مرجع، طبق دستور صریح کاربر در محصول جدید اعمال نشده است.
+
+## انتقال محاسبات Phase در نسخهٔ 0.11
+
+lab/account_phase.py نیز با Blob SHA مرجع به Fixtureها اضافه شد. اندازه‌گذاری با متد اصلی AccountPhase.size_entry و TP/Guard با Direct.intent از همان Commit مقایسه شدند. این تطبیق، اتصال حساب، Settlement خودکار Broker یا State machine کامل Legacy را اثبات نمی‌کند. پروفایل‌های five-pairs و legacy-selected تفاوت سقف فاز ۱ را صریح می‌کنند؛ دفتر جدید فقط مشاهدات اعلام‌شدهٔ اپراتور را نگه می‌دارد.

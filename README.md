@@ -1,4 +1,4 @@
-# Linux MT5 — 0.10.0
+# Linux MT5 — 0.11.0
 
 نسخهٔ نخست پلتفرم ماژولار CLI برای پروژهٔ Two Sides Trades.
 
@@ -36,6 +36,8 @@ Guard خودکار با `risk guard-watch` برای Backend MT5 اضافه شد�
 موتور پایهٔ Strategy با `strategy list/evaluate/run/status/reconcile` اضافه شده است. ورودی JSON نسخه‌دار از فایل یا stdin، Plan تک‌حساب یا Two Sides می‌سازد. اجرای تک‌حساب به Executor فعلی متصل است؛ اجرای جفت فعلاً در Simulator است. [راهنمای Strategy](docs/strategy-engine.md) قرارداد، رسید و حدود فعلی را توضیح می‌دهد.
 
 الگوریتم‌های Legacy `Immediate` و `Spike` از مرجع ثابت منتقل شده‌اند. `strategy generate` از Snapshot کندل‌های M1 سیگنال و Plan می‌سازد؛ `strategy run-generated` همان خروجی را به Executor موجود می‌رساند. دریافت آنلاین داده و هماهنگی جفت Broker هنوز اضافه نشده‌اند. [راهنمای سیگنال Legacy](docs/legacy-signals.md) قالب داده و شواهد تطبیق را توضیح می‌دهد.
+
+هستهٔ Phase شامل حجم وابسته به بودجه، TP پویا، وضعیت پایان و دفتر مشاهدات پایدار اضافه شده است. `phase evaluate` محاسبهٔ مستقل و `phase configure/record/preview/next-day/archive/history` چرخهٔ دفتر را ارائه می‌کنند. این دفتر سفارش نمی‌فرستد و تأیید Broker نیست؛ [راهنمای Phase](docs/phase-policy.md) قالب و پروفایل‌ها را مشخص می‌کند.
 
 هر هشت واحد از طریق `trade UNIT health` مستقل فراخوانی می‌شوند:
 `account`, `mt5`, `strategy`, `risk`, `phase`, `pair`, `data`, `dashboard`.
@@ -98,7 +100,7 @@ export LINUX_MT5_HOME="$PWD/.sim-example"
 - `cash`: مبلغ USD؛ `price`: قیمت مطلق؛ `distance`: فاصلهٔ قیمت، نه pip یا point. این نسخه هر دو SL و TP را در حالت distance پشتیبانی می‌کند.
 - قیمت نامنطبق با Tick رد می‌شود؛ قیمت‌ها به‌صورت خاموش گرد نمی‌شوند.
 - Equity برابر Balance ثابت است؛ Mark-to-market، Spread، Commission، Swap، Slippage و Margin مدل نشده‌اند. خروج در قیمت ثابت PnL صفر ثبت می‌کند. این موتور Backtest یا ارزیابی سودآوری نیست.
-- Phase فقط چرخهٔ setup/active/stopped و هدف‌های ۸/۵/۶ را ذخیره می‌کند؛ تعیین Pass/Fail، محدودیت زیان روزانه و شمارندهٔ کامل معاملات هنوز منتقل نشده‌اند.
+- Phase دارای چرخهٔ پایه و دفتر اختیاری مشاهدات بسته‌شده با هدف‌های ۸/۵/۶، شمارنده و وضعیت پایان است. تغذیهٔ خودکار آن از رسید جفت Broker هنوز اضافه نشده است.
 - Strategy دارای سازندهٔ Plan دستی و Two Sides است؛ Immediate/Spike از Snapshot ورودی سیگنال می‌سازند؛ دریافت خودکار دادهٔ آنلاین باقی است. فرمان قدیمی `risk guard` در Simulator فقط تصمیم خروج را ارزیابی می‌کند. حلقهٔ خودکار `risk guard-watch` متعلق به Backend MT5 است و به Fixture قیمت ثابت Simulator تکیه نمی‌کند.
 - Pair دو حساب با حجم و مبلغ/فاصلهٔ یکسان و جهت مخالف را اجرا می‌کند. نسبت حجم Personal، سیاست خروج خودکار و رفتار کامل Two Sides هنوز منتقل نشده‌اند. حالت price برای Pair نیاز به دو Bracket جدا دارد و فعلاً رد می‌شود.
 - Dashboard در این نسخه Snapshot JSON است، نه Web UI.

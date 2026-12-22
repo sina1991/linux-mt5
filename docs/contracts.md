@@ -85,3 +85,9 @@ Worker برای open دارای daily_gate، فقط پیش از ارسال می�
 درخواست تولید شامل schema_version، strategy از immediate/spike، scope، symbol، armed_at، bars و order بدون side/expiry است؛ personal_account اختیاری است. Snapshot فعلی XAUUSD و M1 است. request تولیدشده همان قرارداد نسخهٔ ۱ Strategy را با source اختیاری و اعتبارسنجی‌شده گسترش می‌دهد. Plan قدیمی بدون source تغییر نکرده است.
 
 confirmed_at باید مرز دقیقه و پس از armed_at باشد؛ expires_at برابر confirmed_at+۶۰ است. source در Plan و ورودی رسید ذخیره می‌شود. run-generated فقط ساعت جاری دارد؛ زمان پژوهشی تنها در generate مجاز است. hold/waiting فاقد request هستند و باعث Dispatch نمی‌شوند. جزئیات [سیگنال Legacy](legacy-signals.md) مرز انتقال و نگاشت جهت را مشخص می‌کند.
+
+## قرارداد Phase در نسخهٔ 0.11
+
+تنظیمات Run نسخهٔ ۱، profile صریح، run_id، روز، پایه‌های مالی، ارز/نماد و دو شبکهٔ حجم را می‌گیرد. source دفتر operator است. Preview با scope=phase-policy-only و broker_verified=false گزارش می‌شود؛ entry_allowed تنها محاسبهٔ سیاست است و از Risk عبور نمی‌دهد.
+
+Record شامل event_id/day/prop_net/personal_net است. کلید رسید از Phase، Run و Event به‌شکل بدون ابهام ساخته می‌شود؛ یک رخداد تکراری مانده یا Counter را دوباره تغییر نمی‌دهد. Next day، شمارندهٔ کلی را صفر نمی‌کند. Archive، Run را حفظ و setup را بازسازی می‌کند و Run ID قدیمی قابل استفادهٔ مجدد نیست. backendها Store مستقل دارند؛ هیچ‌یک از این فرمان‌ها سفارش یا عملیات Terminal انجام نمی‌دهد. جزئیات [Phase](phase-policy.md) تعریف درصدها و تفاوت با DailyGate را مشخص می‌کند.

@@ -171,6 +171,15 @@ def parser():
             command.add_argument('--reset-hour', type=int, default=0)
     for name in ("start", "stop", "resume", "status"):
         subs["phase"].add_parser(name).add_argument("phase", type=int, choices=(1, 2, 3))
+    for name in ('configure', 'record', 'evaluate'):
+        q = subs['phase'].add_parser(name); q.add_argument('phase', type=int, choices=(1,2,3))
+        q.add_argument('--input', required=True)
+    q = subs['phase'].add_parser('preview'); q.add_argument('phase', type=int, choices=(1,2,3))
+    q.add_argument('--equity', required=True)
+    q = subs['phase'].add_parser('next-day'); q.add_argument('phase', type=int, choices=(1,2,3))
+    q.add_argument('--day', required=True)
+    for name in ('archive','history','defaults'):
+        subs['phase'].add_parser(name).add_argument('phase', type=int, choices=(1,2,3))
     q = subs["pair"].add_parser("run"); order_args(q)
     q.add_argument("--personal", required=True)
     q.add_argument("--fault", default="none", choices=("none", "reject", "timeout", "lost-response", "partial"))
@@ -210,6 +219,19 @@ def strategy_dispatch(args, store, bridge=None):
     return getattr(runner, args.action)(args.strategy, args.strategy_version, args.signal_id)
 
 
+def phase_dispatch(args, store):
+    from .units.strategy_engine import read_request
+    unit = Phase(store)
+    if args.action == 'health':
+        return {'unit': 'phase', 'status': 'ok', 'broker_verified': False}
+    if args.action in ('configure','record'):
+        return getattr(unit,args.action)(args.phase,read_request(args.input))
+    if args.action == 'preview': return unit.preview(args.phase,args.equity)
+    if args.action == 'next-day': return unit.next_day(args.phase,args.day)
+    if args.action in ('status','archive','history'): return getattr(unit,args.action)(args.phase)
+    return unit.change(args.phase,args.action)
+
+
 def dispatch(args, store):
     unit, action = args.unit, args.action
     accounts, mt5 = Accounts(store), MT5(store)
@@ -242,7 +264,7 @@ def dispatch(args, store):
             return Risk(store).guard(args.account, args.pnl, args.loss_limit)
         return Risk(store).evaluate(intent_from(args, store), accounts.get(args.account))
     if unit == "phase":
-        return Phase(store).status(args.phase) if action == "status" else Phase(store).change(args.phase, action)
+        return phase_dispatch(args,store)
     if unit == "pair":
         pair = Pair(store)
         if action == "run": return pair.run(intent_from(args, store), args.personal, fault=args.fault, dry_run=args.dry_run)
@@ -259,6 +281,8 @@ def broker_dispatch(args, bridge):
     from .bridge.executor import BrokerExecutor
     if args.unit == 'strategy':
         return strategy_dispatch(args, bridge.store, bridge)
+    if args.unit == 'phase':
+        return phase_dispatch(args,bridge.store)
     accounts = BrokerAccounts(bridge)
     if args.unit == 'risk' and args.action == 'daily':
         from .bridge.daily import DailyGate, daily_policy
@@ -327,6 +351,18 @@ def main(argv=None):
         argv, options = normalize(sys.argv[1:] if argv is None else argv)
         p = parser()
         args = p.parse_args(argv)
+        if args.unit == 'phase' and args.action in ('defaults','evaluate'):
+            from .units import phase_policy
+            from .units.strategy_engine import read_request
+            require(options['backend'] in ('simulator','mt5'), 'BACKEND_UNAVAILABLE', 'Unknown backend.')
+            if args.action == 'defaults':
+                data = phase_policy.defaults(args.phase)
+            else:
+                value = read_request(args.input)
+                require(isinstance(value,dict) and set(value) == {'config','snapshot'}, 'PHASE_INPUT', 'Provide config and snapshot.')
+                data = phase_policy.quote(phase_policy.normalize(args.phase,value['config']),value['snapshot'])
+            print(json.dumps({'schema_version':'1.0','ok':True,'backend':options['backend'],'data':data},allow_nan=False))
+            return 0
         if args.unit == 'strategy' and args.action in ('list', 'evaluate', 'signal', 'generate'):
             from .units.strategy_engine import StrategyEngine, read_request
             require(options['backend'] in ('simulator', 'mt5'), 'BACKEND_UNAVAILABLE', 'Unknown backend.')
@@ -371,7 +407,7 @@ def main(argv=None):
                 result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
                 print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
                 return 0
-            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'status', 'reconcile')),
+            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit == 'phase' or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'status', 'reconcile')),
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:

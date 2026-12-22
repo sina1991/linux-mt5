@@ -11,6 +11,7 @@
 - Legacy signal provenance and immutable fixtures are documented in docs/legacy-signals.md. Preserve contrarian Prop direction for Immediate and momentum direction for Spike.
 - Keep historical clock overrides in pure generation only. Dispatch must recheck current signal freshness and the entry session.
 - Pair execution is non-atomic. Keep review/reservation state when either leg is uncertain.
+- Keep operator-observed phase books separate from verified broker receipts. Phase Preview is a policy calculation and must never authorize orders by itself.
 - Keep runtime dependencies standard-library-only for the simulator. No credentials in files, logs or arguments.
 - Run PYTHONPATH=src python3 -m unittest discover -s tests -v after behavior changes.
 - Update README, docs and CHANGELOG for changed behavior; report local tests separately from live MT5 tests.

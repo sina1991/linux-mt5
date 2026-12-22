@@ -94,3 +94,7 @@ StrategyEngine مالک Registry و تولید StrategyPlan است. StrategyRunn
 ## انتقال سیگنال Legacy در نسخهٔ 0.10
 
 legacy_m1 توابع خالص parse/build/signal و Session مرجع را نگه می‌دارد. legacy_signals یک Snapshot ورودی و قالب سفارش را به درخواست استاندارد Strategy تبدیل می‌کند. generate مستقل از Data Store و Bridge است؛ run-generated خروجی را به StrategyRunner می‌دهد. source در رسید حفظ و پیش از Dispatch از نظر جهت، تازگی و Session دوباره بررسی می‌شود. Data feed آنلاین و سیاست حجم/TP فاز در این لایه ادغام نشده‌اند.
+
+## هستهٔ Phase در نسخهٔ 0.11
+
+phase_policy محاسبات خالص حجم، TP، حد توقف و گزارش نقدی/فرضی را نگه می‌دارد. Phase دفتر اختیاری اپراتور را با Configure، Record تراکنشی، Next day و Archive در Data Store مدیریت می‌کند. تنظیمات قبلی بدون Configure حفظ می‌شوند. Evaluate مستقل از Store/Bridge است و Preview دستور معامله نمی‌سازد. این دفتر به هویت حساب یا رسید Broker متصل نشده و broker_verified=false دارد؛ Pair Coordinator آینده باید نتایج قطعی و تخصیص حساب را به آن متصل کند.
