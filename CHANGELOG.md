@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — 2026-12-23
+
+- Added opt-in per-account daily policy CLI with IANA timezone and reset-hour boundaries.
+- Added broker-history daily equity drawdown, funding adjustment and closed losing-position counting.
+- Persisted daily balance references and observed-breach latches across restarts.
+- Applied limits and remaining estimated-SL budgets to direct entries; rechecked history and refreshed order preflight before sending.
+- Preserved independent close/Guard paths, known no-send rejections and ambiguous-outcome no-resend behavior.
+- Added offline regression coverage for funding, overnight costs, partial exits, DST, restart and final-worker checks. Live MT5 verification remains pending.
+
 ## 0.7.0 — 2026-12-23
 
 - Added explicit account-scoped MT5 risk guard-watch with configurable cash loss/profit thresholds, bounded cycles, dry-run and signal cleanup.

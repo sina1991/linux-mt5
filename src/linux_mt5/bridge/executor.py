@@ -37,6 +37,8 @@ class BrokerExecutor:
         status = {'filled': 'filled', 'closed': 'closed'}.get(raw, 'review')
         if raw == 'guard_skipped' and execution.get('guard_limits') and result.get('submitted') is False:
             status = 'skipped'
+        if raw == 'daily_blocked' and execution.get('daily_gate') and result.get('submitted') is False:
+            status = 'rejected'
         response = dict(result, status=status, request_id=request_id, retry_allowed=False)
         with self.store.transaction():
             self.store.db.execute('UPDATE broker_jobs SET result=?,state=?,execution=? WHERE id=?',
@@ -73,6 +75,16 @@ class BrokerExecutor:
                     execution['tick_offset_minutes'] = offset
                 check = self.bridge.request(intent.account_id, 'check', execution)
                 approval = BrokerRisk().approve(check, budget)
+                from .daily import DailyGate
+                daily = DailyGate(self.bridge).check(intent.account_id, persist=not dry_run)
+                require(daily['approved'], 'DAILY_LIMIT', 'Daily policy blocks new entries.')
+                if daily.get('enabled'):
+                    if 'max_loss_percent' in daily['policy']:
+                        from .daily_math import daily_number
+                        remaining = daily_number(daily['reference_balance']) * daily_number(daily['policy']['max_loss_percent']) / 100 - daily_number(daily['drawdown'])
+                        require(daily_number(approval['estimated_loss']) <= remaining, 'DAILY_RISK_BUDGET', 'Estimated SL exceeds the remaining daily loss budget.')
+                    execution['daily_gate'] = {key: daily[key] for key in ('policy', 'window', 'reference_balance')}
+                    approval['daily'] = daily
                 if dry_run:
                     return {'status': 'validated', 'submitted': False, 'risk': approval, 'broker_check': check}
             except Exception:
@@ -85,7 +97,10 @@ class BrokerExecutor:
             with self.store.transaction():
                 self.store.db.execute('UPDATE broker_jobs SET execution=? WHERE id=?', (encode(execution), intent.request_id))
             result = self.bridge.request(intent.account_id, 'open', execution, request_id='entry:' + intent.request_id)
-            return self.save(intent.request_id, result, execution)
+            response = self.save(intent.request_id, result, execution)
+            if response['status'] == 'rejected' and result.get('daily_report'):
+                DailyGate(self.bridge).evaluate(intent.account_id, execution['daily_gate']['policy'], result['daily_report'], persist=True)
+            return response
 
     def close(self, account, ticket, request_id, *, guard=None):
         identifier(request_id)
@@ -163,8 +178,12 @@ class BrokerExecutor:
         lower = self.store.db.execute('SELECT result FROM broker_requests WHERE id=?', (prefix + request_id,)).fetchone()
         if result.get('status') in ('unknown', 'review') and lower:
             confirmed = json.loads(lower['result'])
-            if confirmed.get('state') in ('filled', 'closed'):
+            daily_rejection = confirmed.get('state') == 'daily_blocked' and confirmed.get('submitted') is False and execution.get('daily_gate')
+            if confirmed.get('state') in ('filled', 'closed') or daily_rejection:
                 result = self.save(request_id, confirmed, execution)
+                if daily_rejection and confirmed.get('daily_report'):
+                    from .daily import DailyGate
+                    DailyGate(self.bridge).evaluate(row['account'], execution['daily_gate']['policy'], confirmed['daily_report'], persist=True)
         evidence = self.bridge.request(row['account'], 'positions')
         if execution and result.get('status') == 'filled':
             execution.update({k: result[k] for k in ('position', 'order_id', 'stop_price', 'target_price')})

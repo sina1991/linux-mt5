@@ -13,7 +13,7 @@ from .transport import TerminalWorker
 from .settings import Settings, terminal_key
 
 MUTATIONS = frozenset(("open", "close"))
-READS = frozenset(("probe", "snapshot", "exposure", "positions", "status", "configuration", "ready", "check", "recover_acknowledged"))
+READS = frozenset(("probe", "snapshot", "exposure", "positions", "status", "configuration", "ready", "check", "recover_acknowledged", "risk_day"))
 
 
 class Bridge:
@@ -135,7 +135,8 @@ class Bridge:
                 # Preserve all ambiguous broker outcomes and never submit them a second time.
                 state = result.get("state")
                 skipped = operation == 'close' and data.get('guard_limits') and state == 'guard_skipped' and result.get('submitted') is False
-                if state not in ("filled", "closed") and not skipped:
+                daily_blocked = operation == 'open' and data.get('daily_gate') and state == 'daily_blocked' and result.get('submitted') is False
+                if state not in ("filled", "closed") and not skipped and not daily_blocked:
                     result = {"status": "review", "broker_result": result, "retry_allowed": False}
                 with self.store.transaction():
                     self.store.db.execute("UPDATE broker_requests SET result=? WHERE id=?", (encode(result), request_id))

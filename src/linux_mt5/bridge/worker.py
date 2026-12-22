@@ -10,6 +10,13 @@ from datetime import datetime, timezone
 MAGIC = 20301991
 
 
+def daily_functions():
+    if 'daily_observe' in globals():
+        return daily_observe, daily_decision, daily_number
+    from linux_mt5.bridge.daily_math import daily_observe as observe, daily_decision as decide, daily_number as number
+    return observe, decide, number
+
+
 def check(ok):
     if not ok:
         raise ValueError("unconfirmed broker state")
@@ -589,7 +596,12 @@ def execute(mt, c, op, p):
             if not a.trade_allowed or not a.trade_expert:
                 return dict(state="ACCOUNT_TRADING_DISABLED")
     else:
-        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status") or (op == "spec" and c.get("chain_demo")))
+        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status", "risk_day") or (op == "spec" and c.get("chain_demo")))
+    if op == 'risk_day':
+        observe, _, _ = daily_functions()
+        result = observe(mt, p['window'])
+        account(mt, c, probe=True)
+        return result
     if c.get("manual_demo"):
         if c.get("chain_demo"):
             check(p["symbol"] == "XAUUSD")
@@ -716,6 +728,37 @@ def execute(mt, c, op, p):
         triggered = ('loss_limit' in amounts and pnl <= -amounts['loss_limit']) or ('profit_limit' in amounts and pnl >= amounts['profit_limit'])
         if not triggered:
             return dict(state='guard_skipped', submitted=False, pnl=str(pnl))
+    if not close and 'daily_gate' in p:
+        gate = p['daily_gate']
+        try:
+            observe, decide, number = daily_functions()
+            observed = observe(mt, gate['window'])
+            if abs(number(observed['reference_balance']) - number(gate['reference_balance'])) > number('.01'):
+                return dict(state='daily_blocked', submitted=False, daily_error='DAILY_REFERENCE_CHANGED')
+            daily = decide(gate['policy'], dict(observed, reference_balance=gate['reference_balance']))
+            if not daily['approved']:
+                return dict(state='daily_blocked', submitted=False, daily_report=daily)
+            # History can be slow. Refresh quote/order_check and revalidate the entry
+            # deadline, exposure, balance and risk after that read, before any send.
+            request = prepare(mt, p, None, report=report, demo=c.get('manual_demo') is True)
+            funds = account(mt, c)
+            empty(mt)
+            final_now = time.time()
+            validate(final_now < p['deadline'] and gate['window']['start'] <= final_now < gate['window']['end']
+                     and abs(funds.balance - p['balance']) < .005, 'DAILY_ENTRY_CHANGED')
+            daily = decide(gate['policy'], dict(observed, reference_balance=gate['reference_balance'], equity=str(funds.equity)))
+            if not daily['approved']:
+                return dict(state='daily_blocked', submitted=False, daily_report=daily)
+            if 'risk_percent' in p:
+                validate(report['estimated_loss'] <= min(funds.balance, funds.equity) * p['risk_percent'] / 100 + 1e-6,
+                         'CURRENT_RISK_LIMIT')
+            if 'max_loss_percent' in gate['policy']:
+                remaining = number(gate['reference_balance']) * number(gate['policy']['max_loss_percent']) / 100 - number(daily['drawdown'])
+                if number(report['estimated_loss']) > remaining:
+                    return dict(state='daily_blocked', submitted=False, daily_error='DAILY_RISK_BUDGET')
+        except Exception:
+            # This branch runs before order_send. Missing or changed history is a known no-send.
+            return dict(state='daily_blocked', submitted=False, daily_error='DAILY_RECHECK_FAILED')
     sent = time.time_ns() // 1000000
     send_started = time.monotonic_ns()
     response = mt.order_send(request)

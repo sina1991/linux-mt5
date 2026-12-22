@@ -44,6 +44,9 @@ def validate(data):
         identity = (int(value['login']), value['server'])
         require(identity not in identities, 'ACCOUNT_EXISTS', 'Account identity is already registered.')
         identities.add(identity)
+        if "daily_rules" in value:
+            from .daily import daily_policy
+            daily_policy(value["daily_rules"])
         if value.get('terminal') is not None:
             key = terminal_key(value['terminal'])
             require(key not in assigned, 'TERMINAL_ASSIGNED', 'Terminal already assigned to another account.')

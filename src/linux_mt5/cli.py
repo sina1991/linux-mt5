@@ -145,6 +145,15 @@ def parser():
     q.add_argument('--interval', type=float, default=1)
     q.add_argument('--count', type=int, default=0)
     q.add_argument('--dry-run', action='store_true')
+    q = subs['risk'].add_parser('daily').add_subparsers(dest='daily_action', required=True)
+    for name in ('show', 'clear', 'status', 'set'):
+        command = q.add_parser(name)
+        command.add_argument('--account', required=True)
+        if name == 'set':
+            command.add_argument('--max-loss-percent')
+            command.add_argument('--max-losses', type=int)
+            command.add_argument('--timezone', default='UTC')
+            command.add_argument('--reset-hour', type=int, default=0)
     for name in ("start", "stop", "resume", "status"):
         subs["phase"].add_parser(name).add_argument("phase", type=int, choices=(1, 2, 3))
     q = subs["pair"].add_parser("run"); order_args(q)
@@ -198,6 +207,7 @@ def dispatch(args, store):
         if action == "reconcile": return mt5.reconcile(args.request_id)
     if unit == "strategy": return Strategy().signal(args.side, args.symbol)
     if unit == "risk":
+        require(action != 'daily', 'BACKEND_OPERATION_UNAVAILABLE', 'Daily broker rules require --backend mt5.')
         if action == "guard":
             accounts.get(args.account)
             return Risk(store).guard(args.account, args.pnl, args.loss_limit)
@@ -219,6 +229,31 @@ def broker_dispatch(args, bridge):
     from .bridge.accounts import BrokerAccounts
     from .bridge.executor import BrokerExecutor
     accounts = BrokerAccounts(bridge)
+    if args.unit == 'risk' and args.action == 'daily':
+        from .bridge.daily import DailyGate, daily_policy
+        require(args.account in bridge.config['accounts'], 'ACCOUNT_NOT_FOUND', 'Unknown configured account.')
+        if args.daily_action == 'status':
+            entry = bridge.config['accounts'][args.account]
+            require(entry.get('terminal') is not None, 'TERMINAL_NOT_ASSIGNED', 'Assign a Terminal first.')
+            from .bridge.lifecycle import terminal_control
+            with bridge.terminal_lock('executor:' + entry['terminal']):
+                require(terminal_control(bridge.store, bridge.settings, entry).get('phase') not in ('stopped', 'stopping', 'stop_pending', 'starting', 'unknown'),
+                        'TERMINAL_STOPPED', 'Terminal lifecycle requires explicit operator action.')
+                report = DailyGate(bridge).check(args.account)
+                return dict(report, status='ready' if report['approved'] else 'rejected')
+        if args.daily_action in ('set', 'clear'):
+            policy = None
+            if args.daily_action == 'set':
+                policy = daily_policy({'max_loss_percent': args.max_loss_percent, 'max_losses': args.max_losses,
+                                       'timezone': args.timezone, 'reset_hour': args.reset_hour})
+            with bridge.settings.edit() as data:
+                if policy is None:
+                    data['accounts'][args.account].pop('daily_rules', None)
+                else:
+                    data['accounts'][args.account]['daily_rules'] = policy
+            bridge.config = bridge.settings.data
+        policy = bridge.config['accounts'][args.account].get('daily_rules')
+        return {'account_id': args.account, 'enabled': policy is not None, 'policy': policy}
     if args.unit == "account":
         if args.action == "health": return {"unit": "account", "status": "ok", "accounts": len(accounts.list())}
         if args.action == "add": return accounts.add(args.account, args.login, args.server, args.password_env, args.terminal)
@@ -290,7 +325,7 @@ def main(argv=None):
                 result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
                 print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
                 return 0
-            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action == "check") or args.unit == "account",
+            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account",
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:

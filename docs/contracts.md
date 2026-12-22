@@ -67,3 +67,9 @@ watch در پایان تعداد چرخهٔ محدود، کد ۰ برای آخر
 خروجی JSON Lines با event=risk.guard است. حالت‌های idle/watching/blocked/paused/skipped/closed/review در [راهنمای Guard](risk-guard.md) تعریف شده‌اند. `submitted=null` ارسال قطعی را اثبات نمی‌کند. پاسخ guard_skipped همراه submitted=false فقط در عملیات close دارای guard_limits، به skipped پایدار تبدیل می‌شود. سایر پاسخ‌های تأییدنشده همچنان review هستند. شناسهٔ هر تلاش جدید مستقل است؛ وجود درخواست review/unknown، تلاش جدید را مسدود می‌کند.
 
 پس از خروج قطعی، Index ورود closed می‌شود ولی پاسخ اصلی filled تغییر نمی‌کند؛ Replay شناسهٔ ورود همچنان رسید اصلی را می‌دهد. Dry-run نه رسید خروج می‌نویسد و نه Index ورود را تغییر می‌دهد. پیش‌بررسیِ مجوز خاموش هیچ درخواست خروجی رزرو نمی‌کند. مجوزهای Broker داخل Worker مجدداً بررسی می‌شوند.
+
+## قرارداد روزانه در نسخهٔ 0.8
+
+daily_rules در متادیتای هر حساب شامل حداقل یکی از max_loss_percent/max_losses و timezone/reset_hour است. نبود تنظیم، قانون جدیدی تحمیل نمی‌کند. risk daily show/set/clear عملیات متادیتا هستند؛ status مشاهدهٔ تازه و ثبت حالت ریسک دارد. ورود مستقیم و risk check از DailyGate عبور می‌کنند. Dry-run حالت ریسک را نمی‌نویسد.
+
+Worker برای open دارای daily_gate، فقط پیش از ارسال می‌تواند daily_blocked با submitted=false برگرداند. این پاسخ rejected پایدار است. خطا یا Timeout پس از فقدان پاسخ، اثبات ارسال‌نشدن نیست و Review باقی می‌ماند. کلید روز از هویت Broker و بازهٔ UTC محاسبه می‌شود؛ Latch سیاست برای عبور مشاهده‌شده پایدار است. مدل دقیق زیان، شمارش و موارد History پشتیبانی‌نشده در [راهنمای روزانه](daily-risk.md) تعریف شده‌اند.
