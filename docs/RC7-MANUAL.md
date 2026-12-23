@@ -1,5 +1,7 @@
 # RC7 | مشاهده و پیگیری معاملهٔ دستی
 
+**A2-0007:** manual_history_offset_minutes از tick offset مستقل و هنگام مهاجرت مقدار قدیمی حفظ می‌شود.
+
 **A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. قرارداد snapshot offset قدیمی برای position/deal دستی حفظ شده و واحد ms کنترل می‌شود؛ tick evidence دلیل صحت history نیست.
 
 

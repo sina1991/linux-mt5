@@ -218,14 +218,15 @@ class TimeManagerTests(unittest.TestCase):
         self.assertEqual(120,json.loads(self.config.read_text())['accounts']['PROP']['tick_offset_minutes'])
 
     def test_daily_history_requires_separate_confirmed_convention(self):
-        self.b.config['accounts']['PROP']['daily_rules']={'max_loss_percent':'5'}
+        with self.b.settings.edit() as data:
+            data['accounts']['PROP']['daily_rules']={'max_loss_percent':'5'}
+        self.b.config=self.b.settings.data
         self.validate_roles('PROP')
         self.assertEqual('HISTORY_TIME_UNVERIFIED',self.manager.show('PROP')['entry_blocking_reason'])
         with self.assertRaises(TradeError) as error:
             self.manager.entry_guard('PROP','XAUUSD')
         self.assertEqual('HISTORY_TIME_UNVERIFIED',error.exception.code)
         self.manager.offset('PROP',120,history_source='utc_epoch',manual_history_offset=0)
-        self.b.config['accounts']['PROP']['daily_rules']={'max_loss_percent':'5'}
         self.advance(1)
         self.validate_roles('PROP')
         self.assertEqual('utc_epoch',self.manager.show('PROP')['history_source'])
@@ -282,6 +283,17 @@ class WorkerTimeTests(unittest.TestCase):
             self.assertEqual('TICK_STALE',worker.time_guard_check(mt,'XAUUSD',guard,(UTC,100)))
         with patch.object(worker.time,'time',return_value=UTC+10),patch.object(worker.time,'monotonic',return_value=100):
             self.assertEqual('CLOCK_DISCONTINUITY_OR_EXPIRED',worker.time_guard_check(mt,'XAUUSD',guard,(UTC,100)))
+
+    def test_worker_wire_missing_guard_does_not_initialize(self):
+        import sys
+        mt=Mock()
+        req=['C:\\PROP\\terminal64.exe',{'diagnostics':True},'open',{}]
+        stdin=SimpleNamespace(buffer=io.BytesIO((json.dumps(req)+'\n').encode()))
+        with patch.dict(sys.modules,MetaTrader5=mt),patch.object(worker.sys,'stdin',stdin),contextlib.redirect_stdout(io.StringIO()) as out:
+            worker.serve()
+        self.assertEqual('time_blocked',json.loads(out.getvalue())['state'])
+        mt.initialize.assert_not_called()
+        mt.order_send.assert_not_called()
 
     def test_worker_missing_guard_never_sends(self):
         mt=Mock()

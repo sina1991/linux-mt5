@@ -1,5 +1,7 @@
 # قوانین روزانه — نسخهٔ 0.8
 
+**A2-0007:** ورود حساب با daily_rules تنها با history_source=utc_epoch صریح پس از تطبیق A3 مجاز است؛ تاریخچه shifted چندفصلی پشتیبانی نمی‌شود. گزارش موجود بدون تأیید history نباید مبنای ورود شود.
+
 **A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. بازه UTC و timezone IANA حفظ شده؛ tick offset به deal history اعمال نمی‌شود. صحت قرارداد تاریخی Broker در A3 بررسی شود.
 
 

@@ -3,7 +3,7 @@
 A2-0007، شاخه `feat/time-manager` بر مبنای `1979cb37698f4338aa5798927d43e78bbaf7f871`. A2-0006 روی شاخه خودش باقی است؛ هیچ Merge یا VPS operation مجاز نیست.
 
 ## معماری و قرارداد
-`time_policy.py` توابع خالص برای timestamp، health، offset و samples؛ همان کد در Worker ویندوز تعبیه می‌شود. `clock_observation.py` wall/monotonic/boot تزریق‌پذیر. `time_manager.py` متادیتای اتمیک و شواهد SQLite در broker store. هیچ ساعت سراسری mutable و هیچ شبکه یا نیاز به NTP package وجود ندارد. CLI time فرمان عملیاتی مستقل از هشت واحد معاملاتی است. Linux پیش از رزرو BrokerExecutor و قبل از درخواست open در Bridge بررسی می‌کند. Worker قبل از prepare و قبل از order_send دوباره زمان و quote را بررسی می‌کند. گواهی گذرا در identity است نه payload canonical؛ replay و reconciliation بدون ارسال مجدد حفظ می‌شوند. time_blocked/submitted=false فقط شاهد no-send از قبل از dispatch است؛ timeout همچنان unknown.
+`time_policy.py` توابع خالص برای timestamp، health، offset و samples؛ همان کد در Worker ویندوز تعبیه می‌شود. `clock_observation.py` wall/monotonic/boot تزریق‌پذیر. `time_manager.py` متادیتای اتمیک و شواهد SQLite در broker store. هیچ ساعت سراسری mutable و هیچ شبکه یا نیاز به NTP package وجود ندارد. CLI time فرمان عملیاتی مستقل از هشت واحد معاملاتی است. Linux پیش از رزرو BrokerExecutor و قبل از درخواست open در Bridge بررسی می‌کند. Worker قبل از prepare و قبل از order_send دوباره زمان و quote را بررسی می‌کند؛ wire open بدون گواهی پیش از initialize رد می‌شود. Pair هر دو leg اجرایی را پیش از رزرو بررسی می‌کند، با gate مستقل lane و Worker برای race. گواهی گذرا در identity است نه payload canonical؛ replay و reconciliation بدون ارسال مجدد حفظ می‌شوند. time_blocked/submitted=false فقط شاهد no-send از قبل از dispatch است؛ timeout همچنان unknown.
 
 ## ممیزی منبع
 | مسیر | واحد/قرارداد | استفاده/محدودیت |
@@ -16,13 +16,13 @@ A2-0007، شاخه `feat/time-manager` بر مبنای `1979cb37698f4338aa579892
 | legacy_signals / strategy_engine | UTC epoch s | confirmed_at و expires_at؛ دقیقهٔ بسته، source و session بدون تغییر؛ historical override فقط generate |
 | legacy_m1 trading_session | IANA London/New_York به UTC | DST از zoneinfo؛ نه offset Broker |
 | chain_policy news | UTC epoch s | تقویم و lead موجود؛ ورود Chain نیازمند health؛ مسیر pending/reconcile/exit بدون gate |
-| daily.py / daily_math.py | UTC epoch s و raw deal ms با فرض UTC API | timezone/reset_hour IANA و بازه half-open؛ tick offset به history منتقل نمی‌شود؛ قرارداد تاریخچه واقعی باید A3 تأیید کند |
-| manual.py / manual_read | plan host ms؛ position/deal raw ms | offset ثبت‌شده قدیمی فقط در manual observation؛ normalized once؛ matching/financial logic حفظ؛ tick validation به معنی تأیید history نیست |
+| daily.py / daily_math.py | UTC epoch s و raw deal ms با فرض UTC API | timezone/reset_hour IANA و بازه half-open؛ tick offset به history منتقل نمی‌شود؛ ورود دارای daily rules نیازمند history_source=utc_epoch صریح پس از تطبیق A3 |
+| manual.py / manual_read | plan host ms؛ position/deal raw ms | manual_history_offset_minutes مستقل (مهاجرت از snapshot offset قدیمی)؛ normalized once؛ matching/financial logic حفظ؛ tick validation به معنی تأیید history نیست |
 | worker.status/recover_acknowledged | deal/position raw ms، sent_ms host wall | شناسه و ترتیب نسبی تاریخچه؛ timestamp به صورت خودکار جابه‌جا نمی‌شود؛ بازه fallback موجود؛ شواهد نامعلوم review |
 | audit/monitor/ledger | host wall epoch s | برچسب زمان مشاهده، نه اثبات UTC؛ داده تاریخی بازنویسی نمی‌شود |
 | transport/startup/monitor polling/latency | monotonic s/ns | deadline، backoff، elapsed؛ بدون offset |
 | recovery.py | monotonic + Boot ID | بعد از reboot fallback wall برای دفتر قدیمی؛ محدودیت موجود |
-| watchdog.py | wall epoch برای بودجه persisted | محدودیت موجود، clock discontinuity به بررسی A1/A3 نیاز دارد |
+| watchdog.py | monotonic s + Boot ID | بودجه persisted همان بوت؛ در migration/reboot شمار قدیمی محافظه‌کارانه تا پنجره جدید نگه‌داری؛ wall فقط audit/compatibility |
 | simulation | زمان سناریو/ورودی | مستقل؛ هیچ نیاز به شاهد UTC زنده؛ پول و تاریخچه مصنوعی به broker منتقل نمی‌شوند |
 
 Conventionهای تاریخی که A3 هنوز تأیید نکرده، شاهد قطعی broker time نیستند. تبدیل timestamp با `tm_epoch` source و unit مشخص دارد، normalized UTC با offset غیرصفر رد می‌شود. M1 و deal تاریخچه نباید صرفاً به دلیل tick shifted جابه‌جا شوند. Receipt یا ledger گذشته اصلاح خودکار نمی‌شود.
@@ -35,11 +35,13 @@ Conventionهای تاریخی که A3 هنوز تأیید نکرده، شاهد 
     "offset_mode": "manual",
     "automatic_detection": false,
     "offset_validation": true,
-    "tick_source": "broker_shifted"
+    "tick_source": "broker_shifted",
+    "history_source": "unknown",
+    "manual_history_offset_minutes": 120
   }
 }
 ```
-قرارداد قدیمی tick_offset_minutes مرجع ذخیره‌سازی است. مقدار صریح 0 بدون جایگزینی حفظ؛ نبود فیلد در legacy به معنای effective 0 و configured=null است، candidate=120 فقط برای بررسی اولیه XAUUSD. -840..+840 دقیقه integer (مثلاً -210، 30، 45، 180). جهت: UTC = raw - offset*60؛ raw tick age=VPS UTC - raw، adjusted age=raw age + offset. UTC-native effective 0، broker_shifted offset صریح؛ normalized UTC دوباره تبدیل نمی‌شود. تغییر فقط metadata اتمیک با revision هر حساب؛ رزرو حل‌نشده و broker jobs فعال یا unknown مانع تغییر هستند. Root profile legacy seed است؛ match_bridge برای offset در حضور time_manager به Bridge رجوع می‌کند، سایر کنترل‌ها ثابت‌اند. هیچ restart یا enable trading.
+قرارداد قدیمی tick_offset_minutes مرجع ذخیره‌سازی است. مقدار صریح 0 بدون جایگزینی حفظ؛ نبود فیلد در legacy به معنای effective 0 و configured=null است، candidate=120 فقط برای بررسی اولیه XAUUSD. -840..+840 دقیقه integer (مثلاً -210، 30، 45، 180). جهت: UTC = raw - offset*60؛ raw tick age=VPS UTC - raw، adjusted age=raw age + offset. UTC-native effective 0، broker_shifted offset صریح؛ normalized UTC دوباره تبدیل نمی‌شود. تغییر فقط metadata اتمیک با revision هر حساب؛ رزرو حل‌نشده و broker jobs فعال یا unknown مانع تغییر هستند. Root profile legacy seed است؛ match_bridge برای offset در حضور time_manager به Bridge رجوع می‌کند، سایر کنترل‌ها ثابت‌اند. هیچ restart یا enable trading. تغییر tick offset، manual history offset قدیمی را freeze می‌کند و آن را خودکار تغییر نمی‌دهد. پس از تطبیق جداگانه position/deal history، تنظیم صریح --manual-history-offset ممکن است. history_source پیش‌فرض unknown است؛ فقط برای حساب دارای daily_rules در ورود جدید، UTC-native بودن history باید پس از بررسی A3 با --history-source utc_epoch تصریح شود. تاریخچه broker-shifted چندفصلی به دلیل نبود mapping معتبر پشتیبانی نشده و باید blocked بماند. این declaration اپراتور است، نه کشف خودکار. گزارش روزانه قدیمی قرارداد UTC را حفظ می‌کند و بدون این شاهد نباید مبنای ورود قرار گیرد.
 
 ## شواهد UTC و سلامت ساعت
 `time attest` یک measurement مستقل و همزمان UTC با uncertainty شامل resolution/roundtrip/collection delay و provenance اپراتور را ثبت می‌کند. این دستور ساعت OS را تنظیم نمی‌کند. اگر مرجع خارجی قابل اعتماد نیست، نباید attest کرد؛ واردکردن خروجی همان ساعت محلی، شاهد مستقل نیست. htpdate فعال یا systemd status به معنی صحت مطلق نیست. حالت healthy مشروط به صحت شاهد ارائه‌شده است، نه تأیید مستقل سرویس ما.
@@ -60,6 +62,8 @@ trade --backend mt5 time show PROP
 trade --backend mt5 time show PERSONAL
 trade --backend mt5 time offset PROP 120
 trade --backend mt5 time offset PERSONAL 180
+# فقط بعد از تایید قرارداد UTC native تاریخچه و offset دستی مستقل:
+# trade --backend mt5 time offset PROP 120 --history-source utc_epoch --manual-history-offset 0
 trade --backend mt5 time validate PROP --symbol XAUUSD
 trade --backend mt5 time validate PERSONAL --symbol XAUUSD
 trade --backend mt5 time suggest PROP --symbol XAUUSD

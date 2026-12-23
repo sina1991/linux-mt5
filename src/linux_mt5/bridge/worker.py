@@ -1089,7 +1089,12 @@ def serve():
             raise ValueError("WORKER_INPUT")
         terminal, identity, operation, payload = json.loads(line)
         started = time.monotonic_ns()
-        if operation=='open' and identity.get('time_guard'):
+        if operation=='open':
+            if not identity.get('time_guard'):
+                print(json.dumps(dict(state='time_blocked',submitted=False,time_error='CLOCK_EVIDENCE_MISSING',
+                                      worker_ms=(time.monotonic_ns()-started)/1e6)),flush=True)
+                continue
+            identity['time_guard_required'] = True
             identity['_time_origin'] = (time.time(),time.monotonic())
         try:
             if operation in ("terminal_status", "terminal_start", "terminal_stop"):
