@@ -118,8 +118,51 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"EXPOSURE_NOT_CLEAR_PERSONAL"):
             validate_exposure(sample,SHA,110)
 
+
+    def test_completed_compatible_rollback_keeps_receipts_and_secrets(self):
+        from linux_mt5.ops.coordinated import render_isolated, fingerprint
+        import shutil
+        # A previous fully installed adapter and user units are prerequisites.
+        original = self.root/"old-render"
+        render_isolated(SOURCE, original, 1000, "linux-mt5",
+                        Path("/home/linux-mt5"), ":97")
+        for item in original.rglob("*"):
+            if not item.is_file():
+                continue
+            dest = self.root/item.relative_to(original)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(item, dest)
+        old = self.root/"home/linux-mt5/.local/opt/linux-mt5/releases/prior"
+        old.mkdir(parents=True, exist_ok=True)
+        (old/".managed").touch()
+        from linux_mt5.ops.coordinated import CHECKED_CODE
+        for name in ("src/linux_mt5/bridge/time_manager.py",
+                     "src/linux_mt5/bridge/time_policy.py",
+                     "src/linux_mt5/bridge/terminal_policy.py",
+                     "src/linux_mt5/bridge/desired_state.py",
+                     "src/linux_mt5/bridge/settings.py",
+                     "src/linux_mt5/bridge/watchdog.py",
+                     "src/linux_mt5/bridge/worker.py",
+                     "src/linux_mt5/bridge/executor.py"):
+            (old/name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(SOURCE/name, old/name)
+        previous = old.parents[1]/"previous"
+        previous.symlink_to(old)
+        ledger = self.root/"home/linux-mt5/.local/state/linux-mt5/broker/simulator.sqlite"
+        protected = {str(p):p.read_bytes() for p in (self.root/"etc/linux-mt5/credentials").glob("*")}
+        for _ in range(9):
+            self.deploy.advance(authorized=True)
+        done = self.deploy.rollback(authorized=True)
+        self.assertEqual(done["rollback"], "completed")
+        self.assertFalse(done["database_restored"])
+        self.assertTrue(self.deploy.recovery()["rolled_back"])
+        self.assertTrue(all(Path(p).read_bytes() == value for p,value in protected.items()))
+        self.assertEqual(read_ledger(ledger)["schema"], 1)
+        with self.assertRaisesRegex(ValueError, "INCOMPLETE"):
+            self.deploy.rollback(authorized=True)
+
     def test_rollback_requires_complete_verified_backup(self):
         with self.assertRaisesRegex(ValueError,"EXPLICIT"):
             self.deploy.rollback()
-        with self.assertRaisesRegex(ValueError,"UNBACKED"):
+        with self.assertRaisesRegex(ValueError,"INCOMPLETE"):
             self.deploy.rollback(authorized=True)
