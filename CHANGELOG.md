@@ -1,3 +1,7 @@
+# 1.0.0rc9
+
+- Add a repository-only read-only two-demo preflight and evidence matrix. Connected tests remain pending.
+
 # 1.0.0rc8
 
 - Index unresolved pairs, open positions and broker jobs. Coordinate local SQLite writers without serializing broker requests. Reuse Worker source and overlap Personal probe with closed-bar reads.

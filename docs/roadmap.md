@@ -1,5 +1,8 @@
 > RC6 · [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
+[پیش‌بررسی RC9](RC9-DEMO.md) آمادهٔ آزمون است. اتصال دو دموی مجاز و شواهد بروکر هنوز ثبت نشده‌اند.
+
+
 > [۷. مراحل پیشنهادی باقی‌مانده](REMAINING-STAGES.md) و [نصب RC5](ubuntu-operations.md) مرجع جاری هستند. جدول قدیمی پایین تاریخچهٔ مراحل است.
 
 > در RC4 [انتخاب مستقل حالت حساب‌ها](account-dry-run.md) به phase chain اضافه شد. رفتار قدیمی در غیاب --account-modes و --paper-only حفظ می‌شود.

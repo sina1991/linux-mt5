@@ -128,3 +128,5 @@ CLI از bridge.manual به manual_policy و manual_ledger متصل است. مج
 ## RC8
 
 زمان‌سنجی در units/latency.py به کتابخانهٔ استاندارد محدود است. لایهٔ پایین فقط مدت را ثبت می‌کند. کنترلرها به آمار یا اجرای طرف دیگر دسترسی ندارند. قفل محلی نویسندگان فقط تراکنش دو Lane همان هماهنگ‌کننده را مرتب می‌کند. قفل فایل، BEGIN IMMEDIATE، WAL و کنترل هویت همچنان برقرارند. مسیر آماری از report_snapshot بدون Worker می‌خواند.
+
+RC9 uses scripts/rc9_preflight.py → Bridge, terminal_control and terminal_key. It only requests probe, configuration and exposure and never authorizes execution.

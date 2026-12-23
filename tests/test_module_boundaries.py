@@ -72,3 +72,13 @@ class ModuleTests(unittest.TestCase):
         state = dict(prop_balance='5875',day_pnl='-125')
         self.assertTrue(equity_breach(config,state,5700))
         self.assertFalse(equity_breach(config,state,5700.01))
+
+
+class PreflightBoundary(unittest.TestCase):
+    def test_preflight_has_only_observation_calls(self):
+        path = Path(__file__).resolve().parents[1] / 'scripts/rc9_preflight.py'
+        calls = [node for node in ast.walk(ast.parse(path.read_text()))
+                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                 and node.func.attr == 'request']
+        self.assertEqual(sorted(ast.literal_eval(call.args[1]) for call in calls),
+                         ['configuration', 'exposure', 'probe'])

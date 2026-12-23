@@ -2,7 +2,7 @@
 
 [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
-نسخه 1.0.0rc8 — شاخه release/v1.0.0
+نسخه 1.0.0rc9 — شاخه release/v1.0.0
 
 [۷. مراحل پیشنهادی باقی‌مانده برای ایجنت بعدی](REMAINING-STAGES.md)
 
@@ -180,6 +180,13 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 [گزارش آزمون RC8](RC8-LATENCY.md) در بخش ۵، میانهٔ ورود گرم ۱٫۲۰ میلی‌ثانیه در ۶۰۰ نمونه و ۱٫۵۱ در ۱۰هزار جفت را ثبت کرده است. جهش تطبیق خروج تا ۱۰۱ میلی‌ثانیه در شبیه‌ساز نیازمند بررسی است.
 
+
+### RC9 — مشاهدهٔ دو حساب
+
+در scripts/rc9_preflight.py تابع main ورودی و خروجی پالایش‌شده، inspect_pair تخصیص مستقل و قفل دو ترمینال و observe هویت، نوع دمو، مجوز، قرارداد، تیک و وضعیت باز را کنترل می‌کند. number مقادیر غیرمتناهی و بولی را رد می‌کند. تست مستقل tests/test_rc9.py است.
+
+[پیش‌بررسی RC9](RC9-DEMO.md) آمادهٔ آزمون است. اتصال دو دموی مجاز و شواهد بروکر هنوز ثبت نشده‌اند.
+
 <!-- GENERATED INDEX -->
 
 ## فصل ۱۲ — فهرست خودکار توابع و کلاس‌ها
@@ -188,7 +195,7 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `c62b23ee78ca75de7757f4a653d7c319cab4c5f1feea555d4d00dcec5d57196a`
+SHA256: `d8a6b35b2e9068f42f65ed46a66014ea35a18a8e3d3d98c05f9d630e38dcd104`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -1329,7 +1336,7 @@ Read-only manual trade workflows with a fake terminal and real SQLite.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `6d3c7c27f52ca53801b59ed60c63d7daef4285c34d842aea93c0ba0ece9f84f4`
+SHA256: `6eb4348046e9a012b2e1b4b953c1bc18bdf1fc70dbc951075310990acd91a94b`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
@@ -1338,6 +1345,8 @@ Exercise the reporting and policy components independently of the trading runtim
 - `ModuleTests.test_ops_dependencies(self)` — L43–53
 - `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L55–65
 - `ModuleTests.test_limits_without_broker(self)` — L67–74
+- `PreflightBoundary` — L77–84
+- `PreflightBoundary.test_preflight_has_only_observation_calls(self)` — L78–84
 
 ### `tests/test_ops.py`
 
@@ -1456,6 +1465,18 @@ SHA256: `cdcd388200513dd61d5710bda0a45290a6dc48dc4297287c2892411398ece65c`
 - `PlatformTest.test_cli_eight_units_run_in_separate_processes(self)` — L260–264
 - `PlatformTest.test_cli_retry_without_explicit_expiry(self)` — L266–272
 - `PlatformTest.test_cli_validation_errors_are_json(self)` — L274–280
+
+### `tests/test_rc9.py`
+
+SHA256: `95d10857a73ca3e4b68a1fe4dd941ecd0ea3e45623fa07cfbdbe9629df02277c`
+
+- `DemoTests` — L8–61
+- `DemoTests.setUp(self)` — L9–27
+- `DemoTests.inspect(self)` — L29–31
+- `DemoTests.test_only_reads_and_redaction(self)` — L33–40
+- `DemoTests.test_real_or_unknown_stops_at_probe(self)` — L42–47
+- `DemoTests.test_bad_evidence(self)` — L49–56
+- `DemoTests.test_duplicate(self)` — L58–61
 
 ### `tests/test_recovery.py`
 
@@ -1606,6 +1627,17 @@ Versioned, offline, user-scoped CLI deployment. No access to trading state.
 - `switch(link, target)` — L19–22
 - `owned(link)` — L25–31
 - `main()` — L34–85
+
+### `scripts/rc9_preflight.py`
+
+SHA256: `e2cb62ace4a84ca0f7f061391e4337ad5fed1204a6c6fda51719159445855a3c`
+
+One-shot observation for two authorized demo terminals. No order operations.
+
+- `number(value)` — L14–15
+- `observe(bridge, alias, entry, volume)` — L18–59
+- `inspect_pair(bridge, aliases, volumes)` — L62–83
+- `main()` — L86–102
 
 ### `scripts/update_handbook.py`
 
