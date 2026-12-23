@@ -48,6 +48,7 @@
 - [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
 - [docs/STARTUP-COORDINATION.md](STARTUP-COORDINATION.md) — Stage 10.1.2-B/C — هماهنگی شروع ترمینال
 - [docs/TASKS.md](TASKS.md) — کارهای پروژه
+- [docs/TERMINAL-DESIRED-STATE.md](TERMINAL-DESIRED-STATE.md) — مدیریت مستقل وضعیت مطلوب ترمینال — A2-0006
 - [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
 - [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay آفلاین سه فاز (تحویل جزئی)
 - [docs/account-dry-run.md](account-dry-run.md) — تمرین روی یک حساب و مقایسه با معامله دستی
@@ -81,6 +82,7 @@
 - [src/linux_mt5/bridge/client.py](../src/linux_mt5/bridge/client.py) — Configured MT5 worker client with exclusive terminal ownership and durable reservations.
 - [src/linux_mt5/bridge/daily.py](../src/linux_mt5/bridge/daily.py) — Account daily policy, trading-day boundaries and durable observed-breach latch.
 - [src/linux_mt5/bridge/daily_math.py](../src/linux_mt5/bridge/daily_math.py) — Standalone daily-risk calculation, also injected into Windows Python.
+- [src/linux_mt5/bridge/desired_state.py](../src/linux_mt5/bridge/desired_state.py) — Persistent per-path desired state using the existing SQLite state ledger.
 - [src/linux_mt5/bridge/errors.py](../src/linux_mt5/bridge/errors.py) — تعریف WorkerError
 - [src/linux_mt5/bridge/evidence.py](../src/linux_mt5/bridge/evidence.py) — Read-only validation of transport and delayed MT5 acknowledgements.
 - [src/linux_mt5/bridge/executor.py](../src/linux_mt5/bridge/executor.py) — Public broker execution over the migrated bridge, with policy and durable decisions.
@@ -92,6 +94,7 @@
 - [src/linux_mt5/bridge/settings.py](../src/linux_mt5/bridge/settings.py) — Locked, atomic metadata configuration. Password values never belong here.
 - [src/linux_mt5/bridge/signal_feed.py](../src/linux_mt5/bridge/signal_feed.py) — Read closed M1 bars through one explicitly read-only terminal operation.
 - [src/linux_mt5/bridge/startup.py](../src/linux_mt5/bridge/startup.py) — Per-terminal startup coordination, boot identity and read-only readiness.
+- [src/linux_mt5/bridge/terminal_policy.py](../src/linux_mt5/bridge/terminal_policy.py) — Pure desired-state policy, independent of process ownership and broker I/O.
 - [src/linux_mt5/bridge/terminals.py](../src/linux_mt5/bridge/terminals.py) — Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 - [src/linux_mt5/bridge/transport.py](../src/linux_mt5/bridge/transport.py) — One bounded request stream per terminal. Never replay a failed request.
 - [src/linux_mt5/bridge/watchdog.py](../src/linux_mt5/bridge/watchdog.py) — One bounded process check. No account login, orders, adoption or forced stops.
@@ -186,6 +189,7 @@
 - [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
 - [tests/test_startup_coordination.py](../tests/test_startup_coordination.py) — Cross-process startup lock and managed readiness regression tests.
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests
+- [tests/test_terminal_desired_state.py](../tests/test_terminal_desired_state.py) — Persistent desired state, boot-scoped holds and independent lifecycle concurrency.
 - [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests
 - [tests/test_watchdog.py](../tests/test_watchdog.py) — One-terminal recovery with fake Windows inventory and real persistent SQLite.
 - [trade](../trade) — CLI
