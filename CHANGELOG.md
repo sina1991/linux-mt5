@@ -1,3 +1,10 @@
+# 1.0.0rc1
+
+- Pair V2: separate orders, parallel lanes, persistent reservation, follower/compensation exits.
+- Fix legacy pair dry-run state mutation.
+- Read-only MT5 M1 feed, lifecycle entry gate, installer, optional watch service, simulator benchmark and agent handbook.
+- No real broker validation; automatic phase settlement and signal-to-pair chain remain open.
+
 # Changelog
 
 ## 0.11.0 — 2026-12-23

@@ -596,7 +596,7 @@ def execute(mt, c, op, p):
             if not a.trade_allowed or not a.trade_expert:
                 return dict(state="ACCOUNT_TRADING_DISABLED")
     else:
-        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status", "risk_day") or (op == "spec" and c.get("chain_demo")))
+        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status", "risk_day", "bars_m1") or (op == "spec" and c.get("chain_demo")))
     if op == 'risk_day':
         observe, _, _ = daily_functions()
         result = observe(mt, p['window'])
@@ -632,6 +632,26 @@ def execute(mt, c, op, p):
                       python_api=bool(info and not info.tradeapi_disabled),
                       account_trading=bool(a.trade_allowed and a.trade_expert))
         return report
+    if op == "bars_m1":
+        count = p.get("count")
+        symbol = p.get("symbol")
+        validate(type(count) is int and 1 <= count <= 31 and isinstance(symbol, str)
+                 and 0 < len(symbol) <= 128, "BARS_INPUT")
+        validate(mt.symbol_select(symbol, True), "SYMBOL_SELECT_FAILED")
+        rows = mt.copy_rates_from_pos(symbol, mt.TIMEFRAME_M1, 1, count)
+        validate(rows is not None and len(rows) == count, "BARS_UNAVAILABLE")
+        bars = []
+        for row in rows:
+            stamp = int(row["time"])
+            prices = {k:float(row[k]) for k in ("open","high","low","close")}
+            validate(stamp % 60 == 0 and stamp + 60 <= time.time() and
+                     all(math.isfinite(v) and v > 0 for v in prices.values()) and
+                     prices["low"] <= min(prices["open"],prices["close"]) <= max(prices["open"],prices["close"]) <= prices["high"],
+                     "BARS_INVALID")
+            bars.append(dict(openTime=datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+                             isOpen=False, **prices))
+        validate(len({b["openTime"] for b in bars}) == count, "BARS_INVALID")
+        return {"state":"bars_m1","symbol":symbol,"bars":sorted(bars,key=lambda b:b["openTime"])}
     if op == "positions":
         rows = mt.positions_get()
         validate(rows is not None, "POSITIONS_UNAVAILABLE")

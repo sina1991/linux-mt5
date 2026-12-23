@@ -91,3 +91,7 @@ confirmed_at باید مرز دقیقه و پس از armed_at باشد؛ expires
 تنظیمات Run نسخهٔ ۱، profile صریح، run_id، روز، پایه‌های مالی، ارز/نماد و دو شبکهٔ حجم را می‌گیرد. source دفتر operator است. Preview با scope=phase-policy-only و broker_verified=false گزارش می‌شود؛ entry_allowed تنها محاسبهٔ سیاست است و از Risk عبور نمی‌دهد.
 
 Record شامل event_id/day/prop_net/personal_net است. کلید رسید از Phase، Run و Event به‌شکل بدون ابهام ساخته می‌شود؛ یک رخداد تکراری مانده یا Counter را دوباره تغییر نمی‌دهد. Next day، شمارندهٔ کلی را صفر نمی‌کند. Archive، Run را حفظ و setup را بازسازی می‌کند و Run ID قدیمی قابل استفادهٔ مجدد نیست. backendها Store مستقل دارند؛ هیچ‌یک از این فرمان‌ها سفارش یا عملیات Terminal انجام نمی‌دهد. جزئیات [Phase](phase-policy.md) تعریف درصدها و تفاوت با DailyGate را مشخص می‌کند.
+
+## Pair V2
+
+قرارداد ورودی شامل request_id، prop و personal است. هر سفارش مستقل از قالب Strategy Order بدون request_id (حجم، نماد، جهت، SL/TP، واحد و انقضا) استفاده می‌کند. وضعیت protocol=2، payload و binding در states با کلید pair:ID نگهداری می‌شوند. مدل قدیمی با فرمان‌های قدیمی سازگار است. جزئیات [RC](release-candidate.md).

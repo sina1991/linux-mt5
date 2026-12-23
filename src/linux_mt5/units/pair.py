@@ -11,7 +11,7 @@ class Pair:
 
     def status(self, request_id):
         result = self.store.state("pair:" + request_id)
-        require(result is not None, "PAIR_NOT_FOUND", "Unknown pair.")
+        require(result is not None and result.get("protocol") != 2, "PAIR_NOT_FOUND", "Unknown pair.")
         return result
 
     def run(self, intent, personal, *, fault="none", dry_run=False):
@@ -25,8 +25,8 @@ class Pair:
         key = "pair:" + intent.request_id
         old = self.store.state(key)
         if old:
-            require(old["payload"] == payload, "REQUEST_CONFLICT", "Pair ID reused with different payload.")
-            if old["status"] == "opening":
+            require(old.get("protocol") != 2 and old["payload"] == payload, "REQUEST_CONFLICT", "Pair ID reused with different payload.")
+            if old["status"] == "opening" and not dry_run:
                 with self.store.transaction():
                     old.update(status="review", reason="interrupted_pair_no_automatic_replay")
                     self.store.set_state(key, old)

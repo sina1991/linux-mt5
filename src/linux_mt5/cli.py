@@ -143,6 +143,7 @@ def parser():
     q.add_argument('--fault', default='none', choices=('none', 'reject', 'timeout', 'lost-response', 'partial'))
     q = subs['strategy'].add_parser('generate'); q.add_argument('--input', required=True)
     q.add_argument('--now', type=float)
+    q = subs['strategy'].add_parser('generate-live'); q.add_argument('--input', required=True)
     q = subs['strategy'].add_parser('run-generated'); q.add_argument('--input', required=True)
     q.add_argument('--dry-run', action='store_true')
     q.add_argument('--fault', default='none', choices=('none', 'reject', 'timeout', 'lost-response', 'partial'))
@@ -185,6 +186,14 @@ def parser():
     q.add_argument("--fault", default="none", choices=("none", "reject", "timeout", "lost-response", "partial"))
     for name in ("status", "reconcile", "close"):
         subs["pair"].add_parser(name).add_argument("request_id")
+    q = subs["pair"].add_parser("run-v2")
+    q.add_argument("--input", required=True)
+    q.add_argument("--dry-run", action="store_true")
+    for name in ("status-v2", "reconcile-v2", "close-v2"):
+        subs["pair"].add_parser(name).add_argument("request_id")
+    q = subs["pair"].add_parser("watch-v2")
+    q.add_argument("--interval", type=float, default=1.0)
+    q.add_argument("--count", type=int, default=0)
     subs["data"].add_parser("status")
     subs["data"].add_parser("events").add_argument("--limit", type=int, default=100)
     subs["dashboard"].add_parser("show")
@@ -256,7 +265,9 @@ def dispatch(args, store):
         if action == "exposure": return {"positions": len(mt5.positions(args.account)), "orders": 0, "simulated": True}
         if action == "close": return mt5.close_position(args.account, args.ticket, args.request_id)
         if action == "reconcile": return mt5.reconcile(args.request_id)
-    if unit == "strategy": return strategy_dispatch(args, store)
+    if unit == "strategy":
+        require(action != "generate-live", "BACKEND_OPERATION_UNAVAILABLE", "Live candles require MT5.")
+        return strategy_dispatch(args, store)
     if unit == "risk":
         require(action != 'daily', 'BACKEND_OPERATION_UNAVAILABLE', 'Daily broker rules require --backend mt5.')
         if action == "guard":
@@ -266,6 +277,7 @@ def dispatch(args, store):
     if unit == "phase":
         return phase_dispatch(args,store)
     if unit == "pair":
+        if action.endswith("-v2"): return pair_v2_dispatch(args, store)
         pair = Pair(store)
         if action == "run": return pair.run(intent_from(args, store), args.personal, fault=args.fault, dry_run=args.dry_run)
         return getattr(pair, action)(args.request_id)
@@ -276,10 +288,58 @@ def dispatch(args, store):
     return {"schema_version": store.db.execute("PRAGMA user_version").fetchone()[0], "backend": "simulator"}
 
 
+def pair_v2_dispatch(args, store, bridge=None):
+    from .units.coordinator import Coordinator, FINAL
+    from .units.strategy_engine import read_request, order_from
+    unit = Coordinator(store, bridge)
+    if args.action == 'run-v2':
+        value = read_request(args.input)
+        require(isinstance(value, dict) and set(value) == {'request_id','prop','personal'},
+                'PAIR_INPUT', 'Provide request_id, prop and personal orders.')
+        key = value['request_id']
+        return unit.run(key, [order_from(value[role], key+':'+role) for role in ('prop','personal')],
+                        dry_run=args.dry_run)
+    if args.action == 'watch-v2':
+        require(0.1 <= args.interval <= 60 and args.count >= 0, 'PAIR_INPUT', 'Invalid watch interval/count.')
+        count = 0
+        with unit.lanes() as lanes:
+            while not args.count or count < args.count:
+                rows = store.db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'").fetchall()
+                for row in rows:
+                    state = json.loads(row[0])
+                    if state.get('protocol') == 2 and state['status'] not in FINAL:
+                        try:
+                            result = unit.reconcile(state['request_id'], lanes=lanes)
+                            print(json.dumps({'event':'pair.watch','data':result}), flush=True)
+                        except TradeError as exc:
+                            print(json.dumps({'event':'pair.watch','error':exc.code}), flush=True)
+                count += 1
+                if not args.count or count < args.count:
+                    time.sleep(args.interval)
+        return {'status':'watch_finished','cycles':count}
+    if args.action == 'status-v2':
+        return unit.status(args.request_id)
+    return unit.reconcile(args.request_id, close=args.action == 'close-v2')
+
+
 def broker_dispatch(args, bridge):
     from .bridge.accounts import BrokerAccounts
     from .bridge.executor import BrokerExecutor
+    if args.unit == 'pair':
+        return pair_v2_dispatch(args, bridge.store, bridge)
     if args.unit == 'strategy':
+        if args.action == 'generate-live':
+            from .units.strategy_engine import read_request
+            from .units.legacy_signals import generate
+            value = read_request(args.input)
+            require(isinstance(value, dict) and 'bars' not in value and isinstance(value.get('order'),dict),
+                    'STRATEGY_INPUT', 'Provide legacy template without bars.')
+            account = value['order'].get('account_id')
+            require(account in bridge.config['accounts'] and value.get('symbol') == 'XAUUSD',
+                    'STRATEGY_INPUT', 'Provide configured account and XAUUSD.')
+            response = bridge.request(account, 'bars_m1', {'symbol':value['symbol'],'count':31})
+            require(response.get('state') == 'bars_m1', 'BARS_UNAVAILABLE', 'No verified closed candles.')
+            return generate(dict(value,bars=response['bars']))
         return strategy_dispatch(args, bridge.store, bridge)
     if args.unit == 'phase':
         return phase_dispatch(args,bridge.store)
@@ -407,7 +467,7 @@ def main(argv=None):
                 result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
                 print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
                 return 0
-            require((args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit == 'phase' or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'status', 'reconcile')),
+            require((args.unit == "pair" and args.action.endswith("-v2")) or (args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit == 'phase' or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'generate-live', 'status', 'reconcile')),
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:

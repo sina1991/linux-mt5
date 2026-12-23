@@ -1,0 +1,15 @@
+[Unit]
+Description=Linux MT5 pair recovery and follower exit (operator configured)
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/linux-mt5/runtime.env
+ExecStart=%h/.local/bin/trade --backend mt5 pair watch-v2 --interval 1
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

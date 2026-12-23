@@ -98,3 +98,7 @@ legacy_m1 توابع خالص parse/build/signal و Session مرجع را نگه
 ## هستهٔ Phase در نسخهٔ 0.11
 
 phase_policy محاسبات خالص حجم، TP، حد توقف و گزارش نقدی/فرضی را نگه می‌دارد. Phase دفتر اختیاری اپراتور را با Configure، Record تراکنشی، Next day و Archive در Data Store مدیریت می‌کند. تنظیمات قبلی بدون Configure حفظ می‌شوند. Evaluate مستقل از Store/Bridge است و Preview دستور معامله نمی‌سازد. این دفتر به هویت حساب یا رسید Broker متصل نشده و broker_verified=false دارد؛ Pair Coordinator آینده باید نتایج قطعی و تخصیص حساب را به آن متصل کند.
+
+## Pair V2 و Release Candidate 1
+
+Coordinator در units/coordinator.py وضعیت جفت مستقل را در states ذخیره می‌کند. Lane مالک thread، Store و Bridge است. preflight و dispatch موازی روی دو Lane انجام می‌شوند. BrokerExecutor همچنان مرجع Risk و رسیدهای کارگزار است. watch-v2 برای خروج دنبال‌کننده و Recovery فراخوانی می‌شود. قرارداد و محدودیت‌ها در [راهنمای RC](release-candidate.md) ثبت شده‌اند.

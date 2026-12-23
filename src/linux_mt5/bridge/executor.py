@@ -25,8 +25,11 @@ class BrokerExecutor:
             require(row['payload'] == canonical, 'REQUEST_CONFLICT', 'Request ID reused with another intent or identity.')
             return json.loads(row['result']) | {'replayed': True}
 
-    def reserve(self, request_id, account, canonical):
+    def reserve(self, request_id, account, canonical, *, pair_id=None, entry=False):
         with self.store.transaction():
+            if entry:
+                from ..units.coordinator import check_reservation
+                check_reservation(self.store, account, pair_id)
             require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (account,)).fetchone(),
                     'ACCOUNT_UNRESOLVED', 'Resolve the previous uncertain operation before submitting another request.')
             self.store.db.execute('INSERT INTO broker_jobs VALUES(?,?,?,?,?,?)',
@@ -45,21 +48,27 @@ class BrokerExecutor:
                                   (encode(response), status, encode(execution), request_id))
         return response
 
-    def entry(self, intent, *, dry_run=False):
+    def entry(self, intent, *, dry_run=False, pair_id=None):
         identity = self.identity(intent.account_id)
         payload = intent.payload()
         payload.pop('expires_at')  # Retries return original outcome even after expiry.
-        canonical = encode({'action': 'entry', 'intent': payload, 'identity': identity})
+        canonical = encode({'action': 'entry', 'intent': payload, 'identity': identity} | ({'pair_id': pair_id} if pair_id else {}))
         with self.bridge.terminal_lock('executor:' + identity['terminal']):
             previous = self.previous(intent.request_id, canonical)
             if previous:
                 return previous
             intent.validate()
+            from .lifecycle import terminal_control
+            from ..units.coordinator import check_reservation
+            check_reservation(self.store, intent.account_id, pair_id)
+            require(terminal_control(self.store, self.bridge.settings, self.bridge.config['accounts'][intent.account_id]).get('phase')
+                    not in ('stopped', 'stopping', 'stop_pending', 'starting', 'unknown'),
+                    'TERMINAL_STOPPED', 'Terminal lifecycle requires explicit operator action.')
             require(len(intent.request_id) <= 100, 'INVALID_ID', 'Broker request IDs must be <=100 characters.')
             policy = self.bridge.config.get('risk_percent')
             positive(policy, 'risk_percent')
             if not dry_run:
-                self.reserve(intent.request_id, intent.account_id, canonical)
+                self.reserve(intent.request_id, intent.account_id, canonical, pair_id=pair_id, entry=True)
             try:
                 account = self.bridge.request(intent.account_id, 'probe')
                 budget = BrokerRisk().budget(account, policy)

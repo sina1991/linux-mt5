@@ -16,3 +16,6 @@
 - Run PYTHONPATH=src python3 -m unittest discover -s tests -v after behavior changes.
 - Update README, docs and CHANGELOG for changed behavior; report local tests separately from live MT5 tests.
 - Source migration reference and remaining work are in docs/legacy-baseline.md and docs/roadmap.md.
+
+- Update docs/AGENT-HANDBOOK.md on every release and behavior change; maintain the narrative and regenerate the API index with python3 scripts/update_handbook.py. CI checks the index with --check.
+- Pair V2 is a release candidate. Keep v1 compatibility, and never describe fake broker tests as live MT5 verification.
