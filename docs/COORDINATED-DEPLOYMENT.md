@@ -1,4 +1,4 @@
-# نصب و مهاجرت هماهنگ Linux-MT5 — A2-0009 / Stage 10.1.12
+# نصب و مهاجرت هماهنگ Linux-MT5 — A2-0010 / Stage 10.1.12
 
 وضعیت: **تحویل شاخه آزمایشی، بدون مجوز نصب یا ادغام نهایی**. مرجع توسعه پس از ادغام مصوب Time Manager:
 `07f7ce844eae6226fd8d1835de88eefe39edbd9d`.
@@ -164,3 +164,13 @@ id linux-mt5
 loginctl show-user linux-mt5 -p RuntimePath -p Linger
 sudo systemctl show linux-mt5-account-prop.service linux-mt5-account-personal.service -p ActiveState -p UnitFileState
 ```
+
+## A2-0010 — سازگاری unit instance و اعتبار maintenance window
+
+- قالب‌های systemd در پوشهٔ user systemd و system units ثابت می‌مانند. لینک فعال‌سازی `linux-mt5-terminal@PROP.service` یا `linux-mt5-terminal@PERSONAL.service` تنها زمانی پذیرفته می‌شود که در پوشهٔ `.wants`/`.requires` قرار گرفته و مستقیماً و نسبی به `../linux-mt5-terminal@.service` (فایل regular همان پوشه) اشاره کند. همین قاعده برای `linux-mt5-watchdog@PROP.timer` و `linux-mt5-watchdog@PERSONAL.timer` و template `linux-mt5-watchdog@.timer` اعمال می‌شود. هیچ link خارج از پروژه، مسیر مطلق، escaping، chain یا symlink target دنبال نمی‌شود؛ لینک‌های متعلق به سایر سرویس‌ها نادیده گرفته می‌شوند.
+- manifest مقصد خام link را ثبت می‌کند. Snapshot هیچ enablement فعالی را حذف، disable یا بازنویسی نمی‌کند؛ rollback/recovery تغییرات غیرمنتظره در link را متوقف می‌کنند.
+- هنگام `quiesced`، اعتبار evidence مستقل دو حساب با TTL حداکثر ۶۰ ثانیه، بعد از اخذ exclusive deployment journal lock و قبل از ثبت مرحلهٔ inflight و توقف observers مجدداً بررسی می‌شود؛ خطای شاهد منقضی یا نامعتبر مانع هرگونه توقف service است.
+- seal ثبت‌شده با schema 2 دارای `source_sha`، `boot_id` واقعی Kernel، hash محتوای همان evidence، `captured_at`، `maintenance_started_at` و شناسهٔ مرحلهٔ journal است. ادامهٔ مراحل فقط در همان boot و پنجرهٔ نگهداری حداکثر ۲۴ ساعت مجاز است و وضعیت writerها در هر گام همچنان fail-closed بررسی می‌شود. مهر قدیمی schema 1 بدون Boot ID معتبر قابل قبول نیست. این مهر اثبات وضعیت Broker پس از خاموش‌شدن observers نیست.
+- اگر reboot، گذشت زمان پنجره، قطع ارتباط، تغییر ابهام‌آمیز سرویس یا `inflight` حل‌نشده رخ دهد، ادامهٔ خودکار ممنوع است. `recover` فقط پس از شواهد مستقل جدید و تصمیم A1/A3 قابل پیگیری است؛ هیچ ساختگی‌کردن evidence یا ازسرگیری خودکار معاملات مجاز نیست.
+
+**دامنه:** بدون طراحی تازهٔ Time Manager، اتصال Broker، استقرار VPS، merge و اجرای سفارش.
