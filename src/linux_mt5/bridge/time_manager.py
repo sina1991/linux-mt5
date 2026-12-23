@@ -49,7 +49,7 @@ class TimeManager:
         identity = [alias,entry.get('login'),entry.get('server'),entry.get('terminal'),entry.get('time_revision',0),profile,symbol]
         return 'time:offset:v1:'+hashlib.sha256(encode(identity).encode()).hexdigest()
 
-    def offset(self, alias, minutes, *, automatic_detection=None, validation=None):
+    def offset(self, alias, minutes, *, automatic_detection=None, validation=None, history_source=None, manual_history_offset=None):
         require(type(minutes) is int and -840 <= minutes <= 840,'TICK_OFFSET_INVALID','Offset must be integer minutes from -840 to 840.')
         entry, profile = self.account(alias)
         # Existing metadata update is atomic; no broker calls or terminal changes.
@@ -66,7 +66,12 @@ class TimeManager:
             target = data['accounts'][alias]
             target['tick_offset_minutes'] = minutes
             options = dict(target.get('time_manager',{}), offset_mode='manual',
-                           tick_source='broker_shifted' if minutes else 'utc_epoch')
+                           tick_source='broker_shifted' if minutes else 'utc_epoch',
+                           manual_history_offset_minutes=profile['manual_history_offset_minutes'])
+            if history_source is not None:
+                options['history_source'] = history_source
+            if manual_history_offset is not None:
+                options['manual_history_offset_minutes'] = tm_offset(manual_history_offset)
             if automatic_detection is not None:
                 options['automatic_detection'] = automatic_detection
             if validation is not None:
@@ -93,9 +98,10 @@ class TimeManager:
         samples = self.samples(alias,symbol,obs)
         result = tm_samples(samples,self.thresholds)
         clock = self.status(obs)
-        reason = clock['blocking_reason'] or ('OFFSET_VALIDATION_DISABLED' if not profile['offset_validation'] else
-                  None if result['validation_status']=='validated' else 'OFFSET_UNVERIFIED')
         entry, profile = self.account(alias)
+        reason = clock['blocking_reason'] or ('OFFSET_VALIDATION_DISABLED' if not profile['offset_validation'] else
+                  'HISTORY_TIME_UNVERIFIED' if entry.get('daily_rules') and profile['history_source']!='utc_epoch' else
+                  None if result['validation_status']=='validated' else 'OFFSET_UNVERIFIED')
         latest = self.store.state(self.key(alias,symbol,entry,profile)+':diagnostic',{})
         return dict(profile, account_id=alias,symbol=symbol, **clock, offset_evidence_age=obs['mono']-samples[-1]['mono'] if samples else None,
                     timestamp_source=profile['tick_source'], broker_timestamp=latest.get('raw_timestamp'),
@@ -168,6 +174,8 @@ class TimeManager:
         health = self.status(obs)
         require(health['clock_health']=='healthy', health['blocking_reason'] or 'CLOCK_UNVERIFIED','New entries require current UTC evidence.')
         require(profile['offset_validation'],'OFFSET_VALIDATION_DISABLED','New entries require offset validation.')
+        require(not entry.get('daily_rules') or profile['history_source']=='utc_epoch',
+                'HISTORY_TIME_UNVERIFIED','Daily risk requires explicitly verified UTC-native deal history.')
         samples = self.samples(alias,symbol,obs)
         require(tm_samples(samples,self.thresholds)['validation_status']=='validated',
                 'OFFSET_UNVERIFIED','Validate fresh advancing ticks for this account and symbol.')

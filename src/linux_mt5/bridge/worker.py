@@ -623,7 +623,7 @@ def manual_read(mt, c, op, p):
     result = dict(state=op, login=str(a.login), server=a.server, currency=a.currency)
     if op == 'manual_quote':
         symbol = p['symbol']
-        tick = quote(mt, symbol, {}, False, offset)
+        tick = quote(mt, symbol, {}, False, p.get('tick_offset_minutes',offset))
         buy = p['side'] == 'BUY'
         entry = tick.ask if buy else tick.bid
         kind = mt.ORDER_TYPE_BUY if buy else mt.ORDER_TYPE_SELL
@@ -668,8 +668,10 @@ def execute(mt, c, op, p):
     guard = c.get('time_guard') if op=='open' else None
     if op=='open' and c.get('time_guard_required') and not guard:
         return dict(state='time_blocked',submitted=False,time_error='CLOCK_EVIDENCE_MISSING')
-    origin = (time.time(),time.monotonic()) if guard else None
+    origin = c.get('_time_origin') or (time.time(),time.monotonic()) if guard else None
     if guard:
+        if 'daily_gate' in p and guard['profile'].get('history_source') != 'utc_epoch':
+            return dict(state='time_blocked',submitted=False,time_error='HISTORY_TIME_UNVERIFIED')
         # Only the Bridge-provided profile determines the effective entry offset.
         p = dict(p,tick_offset_minutes=guard['profile']['effective_offset_minutes'])
     if op in ('manual_quote','manual_positions','manual_history'):
@@ -1087,6 +1089,8 @@ def serve():
             raise ValueError("WORKER_INPUT")
         terminal, identity, operation, payload = json.loads(line)
         started = time.monotonic_ns()
+        if operation=='open' and identity.get('time_guard'):
+            identity['_time_origin'] = (time.time(),time.monotonic())
         try:
             if operation in ("terminal_status", "terminal_start", "terminal_stop"):
                 if operation == "terminal_stop" and mt is not None:

@@ -3,6 +3,7 @@ import time
 from ..contracts import TradeError, identifier, require, positive
 from ..units import manual_policy as policy, manual_ledger as ledger
 from .lifecycle import terminal_control
+from .time_policy import tm_profile
 
 
 class Manual:
@@ -21,7 +22,9 @@ class Manual:
         self.account = bridge.config['accounts'].get(self.alias,{})
         require(self.account.get('dry_run') is True and all(self.account.get(k)==self.binding[k]
                 for k in ('login','server','terminal')),'MANUAL_IDENTITY','Protected account assignment changed.')
-        self.offset = self.account.get('tick_offset_minutes',0)
+        profile = tm_profile(self.account)
+        self.offset = profile['manual_history_offset_minutes']
+        self.tick_offset = profile['effective_offset_minutes']
         self.pair = pair
         self.saved = self.store.state(ledger.key(pair_id,role))
         if self.saved:
@@ -34,6 +37,8 @@ class Manual:
             require(terminal_control(self.store,self.bridge.settings,self.account).get('phase') not in
                     ('stopped','stopping','starting','stop_pending','unknown'),
                     'TERMINAL_STOPPED','Check terminal status.')
+            if op=='manual_quote':
+                extra['tick_offset_minutes'] = self.tick_offset
             result = self.bridge.request(self.alias,op,dict(symbol=self.order['symbol'],offset=self.offset,**extra))
         require(result.get('state')==op,'MANUAL_UNAVAILABLE','No verified response from terminal.')
         require(result.get('login')==str(self.binding['login'])

@@ -113,6 +113,8 @@ def parser():
     offset.add_argument("minutes",type=int)
     offset.add_argument("--automatic-detection",choices=("on","off"))
     offset.add_argument("--validation",choices=("on","off"))
+    offset.add_argument("--history-source",choices=("unknown","utc_epoch"))
+    offset.add_argument("--manual-history-offset",type=int)
     a = subs["account"]
     q = a.add_parser("add")
     q.add_argument("account"); q.add_argument("--login", required=True); q.add_argument("--server")
@@ -435,7 +437,8 @@ def broker_dispatch(args, bridge):
         if args.action == 'offset':
             return manager.offset(args.account,args.minutes,
                 automatic_detection=None if args.automatic_detection is None else args.automatic_detection=='on',
-                validation=None if args.validation is None else args.validation=='on')
+                validation=None if args.validation is None else args.validation=='on',
+                history_source=args.history_source,manual_history_offset=args.manual_history_offset)
         return getattr(manager,args.action)(args.account,args.symbol)
     from .bridge.accounts import BrokerAccounts
     from .bridge.executor import BrokerExecutor

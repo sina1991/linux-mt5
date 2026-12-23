@@ -35,19 +35,23 @@ def tm_thresholds(overrides=None):
 
 def tm_profile(entry):
     options = entry.get('time_manager', {})
-    if not isinstance(options, dict) or set(options) - {'offset_mode','automatic_detection','offset_validation','tick_source'}:
+    if not isinstance(options, dict) or set(options) - {'offset_mode','automatic_detection','offset_validation','tick_source','history_source','manual_history_offset_minutes'}:
         raise ValueError('TIME_PROFILE_INVALID')
     offset = tm_offset(entry.get('tick_offset_minutes', 0))
     mode = options.get('offset_mode', 'manual')
     auto = options.get('automatic_detection', False)
     validation = options.get('offset_validation', True)
     source = options.get('tick_source', 'broker_shifted' if offset else 'utc_epoch')
+    history = options.get('history_source','unknown')
+    manual_offset = tm_offset(options.get('manual_history_offset_minutes',offset))
     if (mode != 'manual' or type(auto) is not bool or type(validation) is not bool
+            or history not in ('unknown','utc_epoch')
             or source not in ('utc_epoch','broker_shifted') or source == 'utc_epoch' and offset != 0):
         raise ValueError('TIME_PROFILE_INVALID')
     return dict(offset_mode=mode, offset_minutes=offset if 'tick_offset_minutes' in entry else None,
                 effective_offset_minutes=offset, initial_candidate_minutes=120,
-                automatic_detection=auto, offset_validation=validation, tick_source=source)
+                automatic_detection=auto, offset_validation=validation, tick_source=source,
+                history_source=history, manual_history_offset_minutes=manual_offset)
 
 
 def tm_epoch(value, unit, source, offset=0):

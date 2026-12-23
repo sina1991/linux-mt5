@@ -146,6 +146,13 @@ class Coordinator:
                     return {'status': 'validated', 'submitted': False, 'dry_run':True,
                             'protected_accounts':protected, 'checks':checks, 'exit_policy':payload['exit_policy'],
                             'latency_ms':dict(preflight=preflight,**latency.summarize(lanes,live,checking))}
+                # Reject known unsafe time on either executing leg before the pair
+                # reservation. Per-lane and final worker gates still close races.
+                if self.bridge:
+                    from ..bridge.time_manager import TimeManager
+                    manager = TimeManager(self.bridge)
+                    for i in live:
+                        manager.entry_guard(orders[i].account_id,orders[i].symbol)
                 state = dict(protocol=2, request_id=key, prop=prop.account_id, personal=personal.account_id,
                              payload=payload, status='opening', started_at=time.time())
                 reserving = time.monotonic_ns()

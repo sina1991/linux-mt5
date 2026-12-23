@@ -149,9 +149,6 @@ class Chain:
         exit_policy = state.get('exit_policy','synchronized')
 
         def reserve(pair):
-            if execute:
-                from ..bridge.time_manager import TimeManager
-                TimeManager(self.unit.bridge).require_clock()
             stamp = time.time()
             validate_source(request, now=stamp)
             require(not self.news(stamp,3600), 'CHAIN_NEWS', 'Calendar blocks entry.')

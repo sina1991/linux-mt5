@@ -142,7 +142,7 @@ class BrokerExecutor:
             except TradeError as exc:
                 if exc.code not in ('ENTRY_HALTED','CLOCK_EVIDENCE_MISSING','CLOCK_DISCONTINUITY','CLOCK_EVIDENCE_STALE',
                                     'CLOCK_UNCERTAINTY','CLOCK_ERROR','CLOCK_UNVERIFIED','OFFSET_UNVERIFIED',
-                                    'OFFSET_VALIDATION_DISABLED'):
+                                    'OFFSET_VALIDATION_DISABLED','HISTORY_TIME_UNVERIFIED'):
                     raise
                 with self.store.transaction():
                     self.store.db.execute('UPDATE broker_jobs SET result=?,state=? WHERE id=?',
