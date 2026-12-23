@@ -31,6 +31,18 @@ class ModuleTests(unittest.TestCase):
                 if isinstance(node, ast.Import):
                     self.assertFalse(any(a.name.startswith(('linux_mt5','MetaTrader5')) for a in node.names))
 
+    def test_ops_dependencies(self):
+        ops = Path(__file__).resolve().parents[1] / "src/linux_mt5/ops"
+        for name, allowed in {"admin": {"runtime", "services", "snapshot", "contracts"},
+                              "runtime": {"bridge.settings"}, "services": set(), "snapshot": set()}.items():
+            for node in ast.walk(ast.parse((ops / (name + ".py")).read_text())):
+                if isinstance(node, ast.ImportFrom) and node.level:
+                    refs = {node.module} if node.module else {a.name for a in node.names}
+                    self.assertTrue(refs <= allowed, (name, refs))
+                elif isinstance(node, (ast.ImportFrom, ast.Import)):
+                    refs = [node.module] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names]
+                    self.assertFalse(any(ref.startswith(("linux_mt5", "MetaTrader5")) for ref in refs))
+
     def test_tracking_read_only_with_concurrent_writer(self):
         with tempfile.TemporaryDirectory() as home:
             store = Store(home)

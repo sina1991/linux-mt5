@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# No sudo, no Wine mutation, no activation of trading services.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-prefix="${LINUX_MT5_INSTALL_DIR:-$HOME/.local/opt/linux-mt5}"
-python3 -c 'import sys; assert sys.version_info >= (3,11), "Python 3.11+ required"'
-mkdir -p "$prefix" "$HOME/.local/bin"
-python3 -m venv "$prefix/venv"
-"$prefix/venv/bin/python" -m pip install "$root"
-link="$HOME/.local/bin/trade"
-if [[ -e "$link" || -L "$link" ]]; then
-    [[ "$(readlink "$link" || true)" == "$prefix/venv/bin/trade" ]] || { echo "Existing trade at $link; leaving it untouched"; exit 1; }
-else
-    ln -s "$prefix/venv/bin/trade" "$link"
-fi
-"$prefix/venv/bin/trade" --version
-scratch="$(mktemp -d)"
-trap 'rm -rf -- "$scratch"' EXIT
-"$prefix/venv/bin/trade" --home "$scratch" mt5 health
-echo "Installed. No trading service enabled."
+case "${1:-install}" in
+  --ubuntu)
+    shift
+    if [[ $EUID -eq 0 ]]; then echo "Use a regular deployment user with sudo." >&2; exit 2; fi
+    . /etc/os-release
+    [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && "$(uname -m)" == x86_64 ]] || { echo "Expected Ubuntu 24.04 amd64" >&2; exit 2; }
+    sudo apt-get update
+    sudo apt-get install -y python3 wine wine64 xvfb xauth x11-utils ca-certificates dbus-user-session
+    python3 "$root/scripts/deploy.py" install
+    "$HOME/.local/bin/mt5-admin" units
+    if [[ " $* " != *" --interactive "* ]]; then
+      "$HOME/.local/bin/mt5-admin" service display start
+      eval "$("$HOME/.local/bin/mt5-admin" env)"
+    fi
+    "$HOME/.local/bin/mt5-admin" provision "$@"
+    ;;
+  *) exec python3 "$root/scripts/deploy.py" "$@" ;;
+esac

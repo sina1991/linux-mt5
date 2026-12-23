@@ -1,4 +1,6 @@
-# Linux MT5 — 1.0.0rc4
+# Linux MT5 — 1.0.0rc5
+
+[۷. مراحل پیشنهادی باقی‌مانده برای ایجنت بعدی](docs/REMAINING-STAGES.md) · [نصب و مدیریت Ubuntu در RC5](docs/ubuntu-operations.md)
 
 [تمرین مستقل هر حساب و مقایسه با تیکت دستی](docs/account-dry-run.md)
 

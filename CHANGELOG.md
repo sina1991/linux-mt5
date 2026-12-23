@@ -1,3 +1,7 @@
+# 1.0.0rc5
+
+- User-scoped CLI deployment, Ubuntu provisioning, systemd user services and staged SQLite recovery. See [remaining stages](docs/REMAINING-STAGES.md). Wine and connected demo validation pending.
+
 # 1.0.0rc4
 
 - Explicit account routing, sampled paper Prop, display-only Personal, persistent mixed-mode settlement and paper-only CLI guard. Offline verification only.

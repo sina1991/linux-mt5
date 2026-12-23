@@ -110,3 +110,7 @@ Coordinator در units/coordinator.py وضعیت جفت مستقل را در sta
 ## تنظیم تمرین هر حساب در RC3
 
 [راهنمای کاربری](account-dry-run.md) شامل فرمان‌ها، محدودیت‌ها و معنای فیلدهای مقایسه است. BrokerAccounts.dry_run تنظیم را زیر قفل فایل مدیریت می‌کند. settings.validate مقدار غیر Boolean را رد می‌کند. client.Bridge.request جلوی open و close را قبل از ثبت درخواست می‌گیرد. executor.entry و StrategyRunner پیش از رزرو به بررسی تغییر حالت می‌دهند. Coordinator.run با یک حساب محافظت‌شده هر دو طرف را بررسی می‌کند. Preview.check تنها با --save زیر کلید preview:ID طرح را ثبت می‌کند. Preview.compare هویت تخصیص و تیکت باز را کنترل می‌کند. دفتر زنجیره از این داده تغذیه نمی‌شود. تست مستقل tests/test_account_preview.py را هنگام تغییر این مسیر اجرا کنید.
+
+## استقرار مستقل RC5
+
+فرمان mt5-admin بیرون از هشت واحد معاملاتی است. ops.admin به runtime، services، snapshot و contracts وابسته است. runtime تنها از bridge.settings تنظیمات می‌گیرد. services و snapshot فقط کتابخانهٔ استاندارد را مصرف می‌کنند. مدیر سرویس، CLI را از طریق فایل واحد systemd اجرا می‌کند. مسیر نصب به اجرای سفارش وابستگی ندارد. [قرارداد عملیات](ubuntu-operations.md)

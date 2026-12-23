@@ -46,7 +46,7 @@ bash install.sh
 ~/.local/bin/trade mt5 health
 ```
 
-نصب‌کننده فقط محیط Python را در HOME می‌سازد و نیاز به Python 3.11+ و venv دارد. Wine و Windows Python/MetaTrader5 و نسخه فیزیکی Terminal باید مطابق docs/mt5-bridge.md جداگانه آماده و آزمایش شوند. هیچ سرویس خودکار فعال نمی‌شود. اطلاعات احراز هویت فقط از محیط فرآیند خوانده شوند. runtime.env خصوصی با سطح دسترسی 0600 باشد و هرگز به Git اضافه نشود. تنظیمات نمونه را از راهنمای Bridge بسازید. پس از آزمون اختصاصی Demo، فایل systemd کاربر را در ~/.config/systemd/user نصب و با systemctl --user daemon-reload ثبت کنید. شروع سرویس تنها با دستور صریح اپراتور انجام شود.
+در RC5 نصب CLI بدون venv انجام می‌شود. برای Wine و systemd و محدودیت‌های عملی به [راهنمای عملیات](ubuntu-operations.md) مراجعه کنید.
 
 ## داده زنده
 

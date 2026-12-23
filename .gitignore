@@ -8,3 +8,9 @@ dist/
 .env
 *.key
 .sim-demo/
+bridge.json
+chain.json
+runtime.env
+Xauthority
+*.exe
+*.dll

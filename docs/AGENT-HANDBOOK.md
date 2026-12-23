@@ -1,6 +1,8 @@
 # دفترچه توسعه و تحویل Linux MT5
 
-نسخه 1.0.0rc4 — شاخه release/v1.0.0
+نسخه 1.0.0rc5 — شاخه release/v1.0.0
+
+[۷. مراحل پیشنهادی باقی‌مانده برای ایجنت بعدی](REMAINING-STAGES.md)
 
 این دفترچه راهنمای معماری، قرارداد، مسیر ویرایش و نقاط آزمون است. فهرست انتهایی از سورس تولید می‌شود و شماره خطوط و امضای توابع را ثبت می‌کند. برای تغییر رفتار، متن همین فصل‌ها و آزمون مرتبط باید با کد همگام بماند. برای اطمینان از صحت تغییرات، ایجنت باید همان تابع هدف را پیش از اصلاح باز کند؛ هیچ دفترچه‌ای جای بررسی کد تغییرکرده را به‌طور کامل نمی‌گیرد.
 
@@ -76,7 +78,7 @@ units/pair.py مسیر قدیمی ترتیبی است و برای سازگاری
 
 ## فصل ۱۰ — نصب و آزمون
 
-install.sh محیط venv و symlink کاربر را می‌سازد. systemd/linux-mt5-pair-watch.service نمونه اختیاری Recovery است و خود فعال نمی‌شود. docs/release-candidate.md مراحل نصب و محدودیت Wine/MT5 را ثبت کرده است. checks/windows_process_check.py تست Windows Process است. هیچ تستی نباید به حساب واقعی متصل شود.
+[راهنمای عملیات RC5](ubuntu-operations.md) مراحل نصب و بازگشت را شرح می‌دهد. install.sh نصب کاربر را به scripts/deploy.py می‌سپارد. این فایل با قفل نصب، آزمون سلامت و تعویض پیوند current نسخه را فعال می‌کند. mt5-admin از ops/admin.py فرمان می‌گیرد. ops/runtime.py فقط برای تنظیم ترمینال‌ها به bridge/settings.py وابسته است. ops/services.py وظیفهٔ ثبت واحدها، کنترل systemd و ساخت نمایشگر را دارد. ops/snapshot.py با API پشتیبان SQLite و manifest بازیابی جداگانه انجام می‌دهد. tests/test_ops.py این مسیرها را آفلاین می‌سنجد. checks/windows_process_check.py بررسی مستقل Windows است. سرویس recovery امکان بستن معامله را دارد و خودکار فعال نمی‌شود.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
@@ -128,7 +130,7 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `523d6bdeaf63db870531ed39fb99f2c8cd5d90a73f41bd4869c5608c691ab628`
+SHA256: `04f24cc6bfbe38a6e5cc8837835242ba0cefe1edb46de5bbc63c6a14bde246d3`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -429,6 +431,55 @@ Versioned domain contracts. No broker or shell dependencies.
 - `OrderIntent` — L37–67
 - `OrderIntent.validate(self, now=None)` — L49–61
 - `OrderIntent.payload(self)` — L63–67
+
+### `src/linux_mt5/ops/__init__.py`
+
+SHA256: `87804ad620f4fdb27a4f10bc5f620d50f19418f97378291e89a9cef3615c6282`
+
+Deployment tools independent of broker execution.
+
+
+### `src/linux_mt5/ops/admin.py`
+
+SHA256: `2e4608f852e719525ac78670c9ac82bbe05dba61d82e92b1d0c014ffa288d0cf`
+
+Administrative command router. Does not instantiate a trading client.
+
+- `main()` — L13–63
+
+### `src/linux_mt5/ops/runtime.py`
+
+SHA256: `4e6344a1d7a3d0c2fd0063107a4719b4858ff2ef07a98c23a5fbd57ac064e809`
+
+Provision a dedicated Wine prefix with separate portable MT5 slots.
+
+- `checked(path, expected)` — L16–21
+- `slot_path(name)` — L24–25
+- `copy_slots(source, prefix)` — L28–52
+- `register(config)` — L55–69
+- `provision(args, prefix, config)` — L72–101
+- `health(prefix, config)` — L104–123
+
+### `src/linux_mt5/ops/services.py`
+
+SHA256: `d458fe2095579dbe9eba35cd50645da08c21314433d2ea17e16ac8ec69d66509`
+
+User services, never auto-enable order submission.
+
+- `control(action, module)` — L12–15
+- `install_units(root, home)` — L18–31
+- `display()` — L34–45
+
+### `src/linux_mt5/ops/snapshot.py`
+
+SHA256: `ee6493ad0af2d04fc523bb6e44c48242314491e7fa36585e3dafcfdd4e8664b9`
+
+Offline recovery bundles. Always restore to a fresh staging directory.
+
+- `digest(path)` — L12–14
+- `validate_db(path)` — L17–24
+- `database_copy(source, target)` — L27–38
+- `bundle(state, config, destination, restore=None)` — L41–86
 
 ### `src/linux_mt5/units/__init__.py`
 
@@ -1043,14 +1094,29 @@ SHA256: `31471716a03aa3aca663f189075424d6d8b78b282595d31302e01bccffbe942b`
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `7f40d4e04a3d13eefdd25a6616ae82a462aae6ecb4f896581dec0e8f67b8439f`
+SHA256: `5e98c41d9adbca6a3317840939285ba04bade7babf28ff77b3f529a889262ccb`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
-- `ModuleTests` — L13–53
+- `ModuleTests` — L13–65
 - `ModuleTests.test_allowed_project_dependencies(self)` — L14–32
-- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L34–44
-- `ModuleTests.test_limits_without_broker(self)` — L46–53
+- `ModuleTests.test_ops_dependencies(self)` — L34–44
+- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L46–56
+- `ModuleTests.test_limits_without_broker(self)` — L58–65
+
+### `tests/test_ops.py`
+
+SHA256: `7843979d2c7bdc4d756e21868543536e12eb8d3567a2e93bd1a40e6067549d96`
+
+- `DeploymentTests` — L14–107
+- `DeploymentTests.setUp(self)` — L15–18
+- `DeploymentTests.deploy(self, action='install', success=True)` — L20–23
+- `DeploymentTests.test_install_upgrade_rollback_uninstall_keeps_state(self)` — L25–38
+- `DeploymentTests.test_foreign_binary_protected(self)` — L40–45
+- `DeploymentTests.test_snapshot_consistent_wal_restore_and_tamper(self)` — L47–69
+- `DeploymentTests.test_clean_slots_no_login_copy_and_repeat(self)` — L71–84
+- `DeploymentTests.test_units_do_not_enable_or_start(self)` — L86–92
+- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L94–107
 
 ### `tests/test_phase_policy.py`
 
@@ -1238,3 +1304,23 @@ SHA256: `350f91e50189e85056ac1104d6231ef90b19d179fcb6e236e24abba5159108b4`
 Measure local simulator end-to-end entry and dispatch; no broker calls.
 
 - `main()` — L11–37
+
+### `scripts/deploy.py`
+
+SHA256: `83188e2afa8eebde3673149919f8ca2ee0c8d0537a9f290df0dddfaeaa12d4f1`
+
+Versioned, offline, user-scoped CLI deployment. No access to trading state.
+
+- `switch(link, target)` — L19–22
+- `owned(link)` — L25–31
+- `main()` — L34–85
+
+### `scripts/update_handbook.py`
+
+SHA256: `3923b637a53bea6fe1d9b27cd80d88ef846b7a8852a89ea6b3001ef636a3264e`
+
+Refresh and verify the source API inventory in the agent handbook.
+
+- `describe(node, prefix='')` — L11–22
+- `index()` — L24–45
+- `main()` — L47–57

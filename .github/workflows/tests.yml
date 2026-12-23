@@ -26,3 +26,18 @@ jobs:
         with:
           python-version: '3.12'
       - run: python checks/windows_process_check.py
+  ubuntu-deployment:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CLI in disposable HOME and verify units
+        run: |
+          export HOME="$(mktemp -d)"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          bash install.sh
+          "$HOME/.local/bin/trade" --version
+          test -x "$HOME/.local/bin/mt5-admin"
+          systemd-analyze --user verify systemd/*.service
+          bash install.sh update
+          bash install.sh rollback
+          bash install.sh uninstall

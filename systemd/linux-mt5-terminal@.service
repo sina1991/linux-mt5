@@ -1,0 +1,24 @@
+# Managed by linux-mt5
+[Unit]
+Description=Linux MT5 terminal@
+Wants=linux-mt5-xvfb.service
+After=linux-mt5-xvfb.service
+[Service]
+UMask=0077
+NoNewPrivileges=true
+Environment=DISPLAY=:97
+Environment="XAUTHORITY=%h/.config/linux-mt5/Xauthority"
+Environment="WINEPREFIX=%h/.local/share/linux-mt5/wine"
+Environment="LINUX_MT5_BRIDGE_CONFIG=%h/.config/linux-mt5/bridge.json"
+Environment="LINUX_MT5_HOME=%h/.local/state/linux-mt5"
+PassEnvironment=MT5_PROP_PASSWORD MT5_PERSONAL_PASSWORD
+Type=oneshot
+RemainAfterExit=true
+ExecStart=%h/.local/bin/trade --backend mt5 mt5 terminal start %i
+ExecStop=%h/.local/bin/trade --backend mt5 mt5 terminal stop %i
+KillMode=process
+TimeoutStartSec=120
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target

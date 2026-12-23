@@ -1,0 +1,19 @@
+# Managed by linux-mt5
+[Unit]
+Description=Linux MT5 xvfb
+
+[Service]
+UMask=0077
+NoNewPrivileges=true
+Environment=DISPLAY=:97
+Environment="XAUTHORITY=%h/.config/linux-mt5/Xauthority"
+Environment="WINEPREFIX=%h/.local/share/linux-mt5/wine"
+Environment="LINUX_MT5_BRIDGE_CONFIG=%h/.config/linux-mt5/bridge.json"
+Environment="LINUX_MT5_HOME=%h/.local/state/linux-mt5"
+ExecStart=%h/.local/bin/mt5-admin display
+ExecStartPost=/usr/bin/timeout 15 /bin/sh -c 'until /usr/bin/xdpyinfo >/dev/null 2>&1; do sleep 0.25; done'
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -26,3 +26,4 @@
 - Test each changed component independently and exercise affected integrations. Update the dependency map and tests/test_module_boundaries.py whenever the architecture changes.
 - Keep strategy signal-only independent of all trade execution, reservation and phase mutations. Manual side selection is display-only.
 - Respect per-account dry_run at the transport boundary. Default V2 previews both legs if either is protected. Only explicit chain account routing can dispatch to the unprotected leg. Preserve paper-only fail-closed checks and never promote simulated P&L to broker evidence. Keep saved previews and manual comparisons outside execution and settlement ledgers.
+- Start with docs/REMAINING-STAGES.md and refresh it alongside the handbook on every update. Keep offline checks, Ubuntu deployment and connected demo evidence separate.
