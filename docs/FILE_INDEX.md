@@ -35,7 +35,7 @@
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
 - [docs/CHANGELOG.md](CHANGELOG.md) — تاریخچه تغییرات
-- [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0010 / Stage 10.1.12
+- [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/MODULES.md](MODULES.md) — نقشهٔ مسئولیت ماژول‌ها
@@ -175,7 +175,7 @@
 - [tests/test_broker_accounts.py](../tests/test_broker_accounts.py) — آزمون AccountTests
 - [tests/test_broker_executor.py](../tests/test_broker_executor.py) — آزمون ExecutionTests
 - [tests/test_chain.py](../tests/test_chain.py) — آزمون ChainTests
-- [tests/test_coordinated_deployment.py](../tests/test_coordinated_deployment.py) — Isolated A2-0010 deployment compatibility regression; no broker orders.
+- [tests/test_coordinated_deployment.py](../tests/test_coordinated_deployment.py) — Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 - [tests/test_coordinator.py](../tests/test_coordinator.py) — آزمون CoordinatorTests, BrokerCoordinatorTests
 - [tests/test_crash_windows.py](../tests/test_crash_windows.py) — Hard process exits against temporary SQLite and an in-memory fake broker.
 - [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
