@@ -13,7 +13,7 @@
 - `accounts/*.json`، `credentials/*.cred` (فقط ciphertext)، `bridge.json`، فایل‌های unit و ledgerها در backup محافظت‌شده می‌مانند. offset صفر یا غیرصفر، `dry_run`، `desired_running`، `autostart` و `watchdog_recovery` نباید با profile پیش‌فرض بازنویسی شوند.
 - `safe_migration` فقط رکورد **مفقود** `terminal-desired:...` را با `desired_running=false` و `autostart=false` ایجاد می‌کند؛ policy موجود تغییر نمی‌کند، PID/UID/Boot ID و receipt دست‌نخورده هستند. این مهاجرت **adopt** یا `resume` انجام نمی‌دهد.
 - حفاظت از protective exit، reconciliation، historical ledger و emergency مستقل باقی می‌ماند؛ هیچ operation معاملاتی در ابزار deployment وجود ندارد.
-- مراحل در دو service manager و filesystem اتمیک نیستند؛ backup SQLite فقط snapshot سازگار **هر پایگاه به‌صورت مستقل** است، نه snapshot هم‌زمان چند پایگاه یا Broker. در فاصلهٔ مشاهده و تغییر نیز race بیرونی ممکن است؛ سرویس‌های نویسنده باید توسط A3 در پنجرهٔ نگهداری کنترل شوند.
+- مراحل در دو service manager و filesystem اتمیک نیستند؛ backup SQLite فقط snapshot سازگار **هر پایگاه به‌صورت مستقل** است، نه snapshot هم‌زمان چند پایگاه یا Broker. در فاصلهٔ مشاهده و تغییر نیز race بیرونی ممکن است؛ سرویس‌های نویسنده و Terminal user-unitها باید توسط A3 در پنجرهٔ نگهداری کنترل شوند؛ plan/advance در مرحلهٔ عملیاتی در صورت نبود شاهد معتبر inactive/failed بودن واحدهای معاملاتی متوقف می‌شوند.
 
 ## ترتیب مراحل پایدار
 
@@ -104,7 +104,7 @@ EVIDENCE=/run/linux-mt5-approved-exposure.json
 sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated rollback --source "$ADMIN_CHECKOUT" --sha "$APPROVED_SHA" --evidence "$EVIDENCE" --authorize
 ```
 
-Rollback قبل از هر تغییری journal، backup، schema، snapshot hash و وجود Time Manager و Desired State در نسخه قبلی را بررسی می‌کند. بازگرداندن یک نسخه فاقد گیت‌های ایمنی ممنوع است. **در وضعیت فعلی، بازگشت عملیاتی چندسرویسی به بازبینی A1 نیاز دارد و ابزار به‌صورت fail-closed متوقف می‌شود.** این محدودیت به‌جای ادعای نادرست «rollback خودکار کامل» صریح ثبت شده است. هیچ دیتابیس زنده، credential یا تنظیم offset از snapshot قدیمی به‌صورت خودکار روی دادهٔ جدید overwrite نمی‌شود.
+Rollback قبل از هر تغییری journal، backup، schema، snapshot hash و وجود Time Manager و Desired State در نسخه قبلی را بررسی می‌کند. بازگرداندن یک نسخه فاقد گیت‌های ایمنی ممنوع است. **بازگشت خودکار فقط پس از تکمیل deployment، سلامت journal و backup، حفظ تطبیق SHA256 گیت‌های ایمنی Time Manager/Desired State در نسخه قبلی، وجود نسخهٔ قبلی همهٔ فایل‌های نصب‌شده و توقف قطعی ناظرها/تایمرها مجاز است.** هر عدم‌قطعیت یا قطع میان مرحله، rollback را fail-closed و نیازمند بررسی A1/A3 می‌کند؛ سرویس‌ها خودکار restart نمی‌شوند. این محدودیت به‌جای ادعای نادرست «rollback خودکار کامل» صریح ثبت شده است. هیچ دیتابیس زنده، credential یا تنظیم offset از snapshot قدیمی به‌صورت خودکار روی دادهٔ جدید overwrite نمی‌شود.
 
 ## Phase C — عملیات شواهد زمان
 
