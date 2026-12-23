@@ -1,5 +1,10 @@
 # نقشهٔ مسئولیت ماژول‌ها
 
+**A2-0008 / 10.1.12 / Stage 8 — Coordinated Deployment:** با تأیید A1، Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` به‌صورت Fast-forward در `feat/rc9-2-project-standard` ادغام شد. توسعهٔ نصب هماهنگ فقط در `feat/coordinated-deployment` است و ادغام/استقرار آن هنوز مجاز نیست. [قرارداد مهاجرت و اجرای A3](COORDINATED-DEPLOYMENT.md)؛ نصب SHA-pinned، backup، journal و gateهای برگشت. هیچ وضعیت CI یا Broker متصل بدون شاهد اعلام نشود. مطالب تاریخی A2-0007 دربارهٔ ممنوعیت ادغام با این تصمیم A1 جایگزین شده‌اند.
+
+`ops/deployment_policy.py` برای گیت‌های فقط‌خواندنی و مهاجرت fail-closed؛ `ops/deployment_journal.py` برای fsync و interruption؛ `ops/coordinated.py` orchestration با مرحله‌بندی صریح؛ `deploy/accounts/install.py` renderer واقعی؛ `ops/snapshot.py` مسیر backup تاریخی که رفتار قبلی‌اش حفظ شده است. این ماژول‌ها به trade execution وابسته نیستند.
+
+
 **A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. `bridge/time_policy.py` مستقل از I/O، `clock_observation.py` تزریق wall/monotonic/boot، `time_manager.py` تنظیم و cache SQLite، Bridge/Worker مصرف‌کننده در مرز dispatch؛ Chain فقط قبل از تصمیم ورود جدید.
 **A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام در توسعه انجام شد و استقرار مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست. `bridge/terminal_policy.py` منطق خالص، `bridge/desired_state.py` ذخیرهٔ SQLite، `Terminals` هماهنگی زیر قفل همان مسیر؛ startup و watchdog مصرف‌کنندهٔ سیاست هستند.
 
