@@ -1,5 +1,8 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+**A2-0008 — Coordinated Deployment:** با مجوز A1 Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` در development ادغام شد. شاخهٔ deployment مستقل و هنوز بدون مجوز نصب/ادغام است. [راهنما](COORDINATED-DEPLOYMENT.md). آزمون آفلاین جایگزین شواهد A3 نیست.
+
+
 **A2-0007 / 10.1.11 — Time Manager:** توسعه روی شاخهٔ مستقل `feat/time-manager`؛ [راهنمای زمان](TIME-MANAGER.md). قرارداد tick_offset_minutes مستقل هر حساب، مشاهده UTC با شاهد مستقل و TTL، نمونه‌های advancing tick و کنترل fail-closed ورود جدید اضافه شده‌اند. عدد 120 فقط نامزد تنظیم اولیه است؛ UTC مطلق VPS و قرارداد timestamp واقعی Broker هنوز به تأیید A3 نیاز دارند. ادغام و استقرار غیرمجاز؛ Stage 6 ناقص و A2-0006 با تأیید A1 در شاخهٔ توسعه به صورت fast-forward تا `bc0937141aee15b5476fe5b75e11d390b8a49662` ادغام شد.
 
 `bridge/time_policy.py` توابع خالص و مستقل از I/O؛ `clock_observation.py` ساعت تزریق‌پذیر و Boot ID؛ `time_manager.py` تنظیمات و شواهد SQLite؛ Bridge/Worker و Chain فقط در ورود جدید مصرف می‌کنند. clock observation و raw/normalized tick تشخیص را از اجرای معامله جدا می‌کنند.
