@@ -1,5 +1,8 @@
 # آزمون و معیار پذیرش
 
+**A2-0008 — Coordinated Deployment:** با مجوز A1 Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` در development ادغام شد. شاخهٔ deployment مستقل و هنوز بدون مجوز نصب/ادغام است. [راهنما](COORDINATED-DEPLOYMENT.md). آزمون آفلاین جایگزین شواهد A3 نیست.
+
+
 **A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. `PYTHONPATH=src python3 -m unittest discover -s tests -p test_time_manager.py -v`؛ ساعت تزریق‌شده و Broker ساختگی، جدا از آزمون VPS. fixtureهای قدیمی برای تست هدف خاص خود از clock gate ساختگی استفاده می‌کنند؛ تست اختصاصی بدون آن mock، gate واقعی را بررسی می‌کند.
 **A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام در توسعه انجام شد و استقرار مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست. آزمون هدفمند: `PYTHONPATH=src python3 -m unittest discover -s tests -p test_terminal_desired_state.py -v`؛ reboot با تغییر Boot ID و بازگشایی SQLite مدل می‌شود و شاهد Wine/VPS نیست.
 
