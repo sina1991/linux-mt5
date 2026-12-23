@@ -35,6 +35,7 @@
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
 - [docs/CHANGELOG.md](CHANGELOG.md) — تاریخچه تغییرات
+- [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0008 / Stage 10.1.12
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/MODULES.md](MODULES.md) — نقشهٔ مسئولیت ماژول‌ها
@@ -108,6 +109,9 @@
 - [src/linux_mt5/contracts.py](../src/linux_mt5/contracts.py) — Versioned domain contracts. No broker or shell dependencies.
 - [src/linux_mt5/ops/__init__.py](../src/linux_mt5/ops/__init__.py) — Deployment tools independent of broker execution.
 - [src/linux_mt5/ops/admin.py](../src/linux_mt5/ops/admin.py) — Administrative command router. Does not instantiate a trading client.
+- [src/linux_mt5/ops/coordinated.py](../src/linux_mt5/ops/coordinated.py) — Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
+- [src/linux_mt5/ops/deployment_journal.py](../src/linux_mt5/ops/deployment_journal.py) — Durable, fsynced multi-step deployment journal; never describes upgrades as atomic.
+- [src/linux_mt5/ops/deployment_policy.py](../src/linux_mt5/ops/deployment_policy.py) — Pure fail-closed deployment compatibility and ledger inspection.
 - [src/linux_mt5/ops/runtime.py](../src/linux_mt5/ops/runtime.py) — Provision a dedicated Wine prefix with separate portable MT5 slots.
 - [src/linux_mt5/ops/services.py](../src/linux_mt5/ops/services.py) — User services, never auto-enable order submission.
 - [src/linux_mt5/ops/snapshot.py](../src/linux_mt5/ops/snapshot.py) — Offline recovery bundles. Always restore to a fresh staging directory.
@@ -171,6 +175,7 @@
 - [tests/test_broker_accounts.py](../tests/test_broker_accounts.py) — آزمون AccountTests
 - [tests/test_broker_executor.py](../tests/test_broker_executor.py) — آزمون ExecutionTests
 - [tests/test_chain.py](../tests/test_chain.py) — آزمون ChainTests
+- [tests/test_coordinated_deployment.py](../tests/test_coordinated_deployment.py) — Isolated A2-0008 deployment tests. No real credentials, services or broker orders.
 - [tests/test_coordinator.py](../tests/test_coordinator.py) — آزمون CoordinatorTests, BrokerCoordinatorTests
 - [tests/test_crash_windows.py](../tests/test_crash_windows.py) — Hard process exits against temporary SQLite and an in-memory fake broker.
 - [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
