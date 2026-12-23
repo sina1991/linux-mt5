@@ -169,6 +169,8 @@ class Terminals:
         with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
             state = self.inspect(terminal_id, path)
             require(not state['processes'], 'TERMINAL_RUNNING', 'Reset requires an empty verified process inventory.')
+            self.local_idle(path)
+            self.set_desired(path, 'persistent')
             self.save(path, 'stopped', action='reset')
             self.event('ownership_reset', terminal_id)
             return self.inspect(terminal_id, path)
@@ -213,6 +215,9 @@ class Terminals:
             require(record.get('phase') not in ('starting', 'unknown', 'stopping', 'stop_pending'),
                     'TERMINAL_STOP_UNCONFIRMED', 'Review the unresolved receipt; do not overwrite it.')
             self.local_idle(path)
+            if mode != 'persistent' and record.get('phase') == 'stopped' and record.get('action') == 'stop' and not self.desired(path)['desired_running']:
+                # A subsequent service shutdown is not a new operator decision.
+                return dict(state, already_stopped=True)
             desired = self.set_desired(path, mode)
             self.save(path, 'stopped', action=action)
             return dict(state, desired=desired, last_operation='stopped', already_stopped=True,

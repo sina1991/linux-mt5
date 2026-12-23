@@ -1,7 +1,7 @@
 name: Startup documentation generation
 on:
   push:
-    branches: [fix/rc9-startup-coordination, feat/rc9-2-project-standard]
+    branches: [fix/rc9-startup-coordination, feat/rc9-2-project-standard, feat/terminal-desired-state]
 permissions:
   contents: read
 jobs:

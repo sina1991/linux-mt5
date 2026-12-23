@@ -84,6 +84,27 @@ class DesiredStateTests(unittest.TestCase):
         self.terminals.stop('T01', mode='shutdown')
         self.assertFalse(self.desired()['desired_running'])
 
+    def test_shutdown_preserves_legacy_explicit_stop_record(self):
+        path = self.terminals.path('T01')
+        before = self.terminals.save(path, 'stopped', action='stop')
+        self.terminals.stop('T01', mode='shutdown')
+        self.assertEqual(before, self.terminals.record(path))
+        self.assertEqual('legacy_stop', self.desired()['source'])
+        self.reboot()
+        self.assertEqual('skipped', self.terminals.start('T01', autostart=True)['status'])
+
+    def test_reset_requires_explicit_resume_even_when_autostart_on(self):
+        self.running()
+        self.api.processes.clear()
+        self.fail_start_before = True
+        with self.assertRaises(TradeError):
+            self.terminals.start('T01')
+        self.fail_start_before = False
+        self.terminals.reset('T01')
+        self.assertFalse(self.desired()['desired_running'])
+        self.assertTrue(self.desired()['autostart'])
+        self.assertEqual('skipped', self.terminals.start('T01', autostart=True)['status'])
+
     def test_autostart_off_and_recovery_independent(self):
         self.terminals.start('T01')
         self.assertFalse(self.desired()['autostart'])

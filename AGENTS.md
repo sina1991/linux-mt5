@@ -67,3 +67,5 @@ Codex و RTK اختیاری‌اند. اجرای واقعی VPS از CI و آز�
 - Keep timing outside receipt keys, preserve database durability and test old-ledger migration and recovery. Report simulator and connected measurements separately in docs/RC8-LATENCY.md.
 
 - Terminal startup and account monitoring share per-terminal lifecycle coordination; observers must verify managed current-boot identity before initialize. Never adopt/reset stale or unknown records automatically. See docs/STARTUP-COORDINATION.md.
+
+- Keep per-terminal desired state independent of process ownership, account switches and systemd enablement. Automatic launch requires explicit persisted intent; missing or uncertain state fails closed. Service shutdown must preserve persistent operator intent. See docs/TERMINAL-DESIRED-STATE.md.
