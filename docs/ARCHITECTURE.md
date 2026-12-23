@@ -32,6 +32,7 @@ CLI → units/resolution.py → Chain و Lane. تابع receipt رسید دو ل
 # معماری و مرز واحدها
 
 **A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. `bridge/time_policy.py` مستقل از I/O، `clock_observation.py` تزریق wall/monotonic/boot، `time_manager.py` تنظیم و cache SQLite، Bridge/Worker مصرف‌کننده در مرز dispatch؛ Chain فقط قبل از تصمیم ورود جدید.
+**A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام در توسعه انجام شد و استقرار مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست. `bridge/terminal_policy.py` منطق خالص، `bridge/desired_state.py` ذخیرهٔ SQLite، `Terminals` هماهنگی زیر قفل همان مسیر؛ startup و watchdog مصرف‌کنندهٔ سیاست هستند.
 
 
 ۸ واحد، ۱۴ مسئولیت ماژولی. در v0.1 مرزها در Package و CLI مستقل‌اند؛ سرویس‌های شبکه‌ای جدا ایجاد نشده‌اند. هیچ واحدی برای فراخوانی واحد دیگر Shell اجرا نمی‌کند.

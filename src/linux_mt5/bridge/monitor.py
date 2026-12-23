@@ -67,7 +67,7 @@ class Samples:
                           'last_success_at': checked, 'data': data, 'error': None,
                           'consecutive_failures': 0, 'next_delay': interval}
             else:
-                paused = error in ('TERMINAL_STOPPED', 'TERMINAL_START_UNCONFIRMED')
+                paused = error in ('TERMINAL_STOPPED', 'TERMINAL_START_UNCONFIRMED', 'TERMINAL_DISABLED')
                 failures = 0 if paused else (previous['consecutive_failures'] if previous else 0) + 1
                 delay = interval if failures <= 1 else min(cap, max(interval, previous['next_delay'] * 2))
                 record = {'account_id': alias, 'status': 'paused' if paused else 'unavailable', 'checked_at': checked,
@@ -202,7 +202,7 @@ class Monitor:
                 except TradeError as exc:
                     if bridge and exc.code in ('TERMINAL_STOPPED', 'TERMINAL_START_UNCONFIRMED',
                                                 'TERMINAL_NOT_READY', 'TERMINAL_IDENTITY_UNVERIFIED',
-                                                'TERMINAL_NOT_REGISTERED'):
+                                                'TERMINAL_NOT_REGISTERED', 'TERMINAL_DISABLED', 'BOOT_ID_UNAVAILABLE'):
                         stale_worker = bridge.workers.pop(path, None)
                         if stale_worker:
                             stale_worker.close()
@@ -245,6 +245,8 @@ class Monitor:
                 if control.get('phase') in ('stopped', 'stopping', 'stop_pending', 'starting', 'unknown'):
                     code = 'TERMINAL_START_UNCONFIRMED' if control.get('action') == 'start' else 'TERMINAL_STOPPED'
                     sample.update(status='paused', stale=True, error={'code': code})
+                elif control.get('desired_block') in ('TERMINAL_STOPPED', 'TERMINAL_DISABLED', 'TERMINAL_NOT_READY', 'BOOT_ID_UNAVAILABLE'):
+                    sample.update(status='paused', stale=True, error={'code': control['desired_block']})
                 result.append(sample)
             return result
         finally:

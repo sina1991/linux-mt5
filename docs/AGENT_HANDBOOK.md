@@ -1,8 +1,11 @@
 # دفترچه توسعه و تحویل Linux MT5
 
-**A2-0007 / 10.1.11 — Time Manager:** توسعه روی شاخهٔ مستقل `feat/time-manager`؛ [راهنمای زمان](TIME-MANAGER.md). قرارداد tick_offset_minutes مستقل هر حساب، مشاهده UTC با شاهد مستقل و TTL، نمونه‌های advancing tick و کنترل fail-closed ورود جدید اضافه شده‌اند. عدد 120 فقط نامزد تنظیم اولیه است؛ UTC مطلق VPS و قرارداد timestamp واقعی Broker هنوز به تأیید A3 نیاز دارند. ادغام و استقرار غیرمجاز؛ Stage 6 ناقص و شاخه A2-0006 دست‌نخورده است.
+**A2-0007 / 10.1.11 — Time Manager:** توسعه روی شاخهٔ مستقل `feat/time-manager`؛ [راهنمای زمان](TIME-MANAGER.md). قرارداد tick_offset_minutes مستقل هر حساب، مشاهده UTC با شاهد مستقل و TTL، نمونه‌های advancing tick و کنترل fail-closed ورود جدید اضافه شده‌اند. عدد 120 فقط نامزد تنظیم اولیه است؛ UTC مطلق VPS و قرارداد timestamp واقعی Broker هنوز به تأیید A3 نیاز دارند. ادغام و استقرار غیرمجاز؛ Stage 6 ناقص و A2-0006 با تأیید A1 در شاخهٔ توسعه به صورت fast-forward تا `bc0937141aee15b5476fe5b75e11d390b8a49662` ادغام شد.
 
 `bridge/time_policy.py` توابع خالص و مستقل از I/O؛ `clock_observation.py` ساعت تزریق‌پذیر و Boot ID؛ `time_manager.py` تنظیمات و شواهد SQLite؛ Bridge/Worker و Chain فقط در ورود جدید مصرف می‌کنند. clock observation و raw/normalized tick تشخیص را از اجرای معامله جدا می‌کنند.
+**A2-0006 — Terminal Desired State:** شاخهٔ مستقل `feat/terminal-desired-state` دارای سیاست مستقل enabled، desired_running، autostart، watchdog_recovery و hold محدود به Boot ID در کنار receipt هویت فرایند است. توقف CLI پیش‌فرض دائمی است؛ توقف موقت و ExecStop سرویس قصد دائمی را تغییر نمی‌دهند. بدون سیاست صریح راه‌اندازی خودکار یا اتصال ناظر مجاز نیست. [راهنما](TERMINAL-DESIRED-STATE.md). ادغام انجام شد. استقرار به مجوز A1 و اعتبارسنجی زنده A3 نیاز دارد؛ Stage 6 و Clock Health خارج از دامنه‌اند.
+
+`terminal_policy.py` منطق خالص انتقال و مجوز؛ `desired_state.py` رکورد نسخه‌دار در Store.states؛ `Terminals` هماهنگی زیر قفل executor سپس transport؛ `startup.ready_terminal` و `watchdog.check_terminal` مصرف‌کنندهٔ سیاست. جدول terminal_processes مستقل است.
 
 
 **A2-0005 / 10.1.2-D — وضعیت مصوب A1:** توسعهٔ Startup Coordination با Fast-forward به `feat/rc9-2-project-standard` پذیرفته شد (مبنای تاییدشده: `b041d7c464e3ad166a042a2fa73d9bbca1742ca5`). اعتبارسنجی آفلاین در [CI استاندارد 51423901587](https://github.com/sina1991/linux-mt5/actions/runs/51423901587) و [تولید مستندات 51423901478](https://github.com/sina1991/linux-mt5/actions/runs/51423901478) موفق بود: 407 آزمون در هر نسخه Python 3.11–3.13، شامل 22 تست Startup و اجرای مجموعهٔ 43 تست آداپتور. تأیید زنده VPS توسط A3 هنوز باز است و استقرار مجاز نیست. Stage 6 شبیه‌سازی ناقص و متوقف است؛ Clock Health صرفاً برنامه‌ریزی شده و آغاز توسعهٔ آن یا ادامهٔ Stage 6 نیازمند مأموریت جداگانه است. این وضعیت بر یادداشت‌های تاریخی مراحل B/C مقدم است.
@@ -337,6 +340,15 @@ Standalone daily-risk calculation, also injected into Windows Python.
 - `daily_decision(policy, observation)` — L12–33
 - `daily_observe(mt, window)` — L36–110
 
+### `src/linux_mt5/bridge/desired_state.py`
+
+SHA256: `224daec73a0c47222e9e304c284a462b09d319436ebefa538a73ccded17b9bb6`
+
+Persistent per-path desired state using the existing SQLite state ledger.
+
+- `read_desired(store, path, legacy, boot)` — L6–7
+- `change_desired(store, path, legacy, boot, action, **options)` — L10–15
+
 ### `src/linux_mt5/bridge/errors.py`
 
 SHA256: `d932dbbb21eb8a6649d2196ef106a4ec6ae8c733b5a32d408e30ccbe215756a8`
@@ -389,11 +401,11 @@ Explicitly started account-scoped exit guard using fresh managed-position eviden
 
 ### `src/linux_mt5/bridge/lifecycle.py`
 
-SHA256: `e371eb0ce4c63ed8c181b353db251131ec9e494d6f11872b50bf32446df40b50`
+SHA256: `b0caf6d66c2b8b137fb377acc78acff53757e50a58c829fa96625280eabc1b62`
 
 Read operator process intent without initializing a Terminal.
 
-- `terminal_control(store, settings, entry)` — L6–12
+- `terminal_control(store, settings, entry)` — L9–18
 
 ### `src/linux_mt5/bridge/manual.py`
 
@@ -413,7 +425,7 @@ Explicit, read-only broker observation for a protected chain leg.
 
 ### `src/linux_mt5/bridge/monitor.py`
 
-SHA256: `2e95ae485701fa0defe89b92b91d9ac3750270d719d65f667bbdad09a58aff0a`
+SHA256: `b8fea183836a58f2d26f6f1863ae3e144a34adcb75ef83f630dd65371567c51c`
 
 Read-only account polling with durable samples, identity-aware caching and backoff.
 
@@ -427,7 +439,7 @@ Read-only account polling with durable samples, identity-aware caching and backo
 - `Samples.view(self, record, alias, freshness, cached, polled=False, next_poll_in=None)` — L83–94
 - `MonitorSignal` — L97–99
 - `MonitorSignal.__init__(self, number)` — L98–99
-- `Monitor` — L102–300
+- `Monitor` — L102–302
 - `Monitor.__init__(self, home, *, backend='mt5', config=None, interval=10, max_backoff=None, freshness=30, bridge_factory=None, clock=time.time, monotonic=time.monotonic, sleep=time.sleep)` — L103–121
 - `Monitor.close(self)` — L123–127
 - `Monitor.runtime(self, config)` — L129–130
@@ -435,8 +447,8 @@ Read-only account polling with durable samples, identity-aware caching and backo
 - `Monitor._pool(self, bridge, runtime)` — L139–149
 - `Monitor.control(self, settings, entry)` — L151–152
 - `Monitor.poll(self, alias=None, *, all_accounts=False)` — L154–228
-- `Monitor.last(self, alias=None, *, all_accounts=False)` — L230–252
-- `Monitor.run(self, alias=None, *, all_accounts=False, count=0, emit=None)` — L254–300
+- `Monitor.last(self, alias=None, *, all_accounts=False)` — L230–254
+- `Monitor.run(self, alias=None, *, all_accounts=False, count=0, emit=None)` — L256–302
 
 ### `src/linux_mt5/bridge/preview.py`
 
@@ -474,42 +486,59 @@ Read closed M1 bars through one explicitly read-only terminal operation.
 
 ### `src/linux_mt5/bridge/startup.py`
 
-SHA256: `0a23a9b7c6635d9c21bdd3082f1c8aad86a9ecb01c22f97668bfd133892a988e`
+SHA256: `b5c8ed3c0272dae570b711bc0869163e4f5ef8280a9884e6bae452708e1c0e78`
 
 Per-terminal startup coordination, boot identity and read-only readiness.
 
-- `boot_identity()` — L11–15
-- `startup_wait(default=0)` — L18–24
-- `backoff_bounds()` — L27–35
-- `coordinated_lock(bridge, path, wait=0)` — L39–60
-- `lifecycle_status(record, processes, runtime, boot, uid, managed)` — L63–76
-- `ready_terminal(terminals, terminal_id, timeout)` — L80–121
-- `managed_attachment(bridge, entry, timeout=0)` — L125–137
-- `diagnose_terminal(terminals, terminal_id)` — L140–148
+- `boot_identity()` — L12–16
+- `startup_wait(default=0)` — L19–25
+- `backoff_bounds()` — L28–36
+- `coordinated_lock(bridge, path, wait=0)` — L40–61
+- `lifecycle_status(record, processes, runtime, boot, uid, managed)` — L64–77
+- `ready_terminal(terminals, terminal_id, timeout)` — L81–125
+- `managed_attachment(bridge, entry, timeout=0)` — L129–141
+- `diagnose_terminal(terminals, terminal_id)` — L144–152
+
+### `src/linux_mt5/bridge/terminal_policy.py`
+
+SHA256: `c1cae65ddabceac1eb1546a35d81619adee7d0c903a005b12114c3c5188d8162`
+
+Pure desired-state policy, independent of process ownership and broker I/O.
+
+- `defaults()` — L7–9
+- `validate_policy(value)` — L12–21
+- `view(saved, legacy, boot)` — L24–29
+- `denied(state, boot, purpose)` — L32–49
+- `transition(state, action, boot, switch=None, value=None)` — L52–69
 
 ### `src/linux_mt5/bridge/terminals.py`
 
-SHA256: `0ec2aa554e9d4ba1a157d8b1f02cd9c386a4c5f77b71e5039acedaae3b4de6fc`
+SHA256: `57b9f3763161ae318cffd1f26a16b8591a2106a527ffe0656ba6a323648c63aa`
 
 Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 
-- `Terminals` — L13–194
-- `Terminals.__init__(self, bridge)` — L14–20
-- `Terminals.path(self, terminal_id)` — L22–25
-- `Terminals.record(self, path)` — L27–29
-- `Terminals.save(self, path, phase, identity=None, action=None)` — L31–37
-- `Terminals.call(self, path, operation, payload=None)` — L39–42
-- `Terminals.inspect(self, terminal_id, path)` — L44–64
-- `Terminals.status(self, terminal_id)` — L66–69
-- `Terminals.event(self, operation, terminal_id)` — L71–73
-- `Terminals.start_locked(self, terminal_id, path, *, require_managed=False)` — L75–111
-- `Terminals.start(self, terminal_id, *, require_managed=False)` — L113–116
-- `Terminals.adopt(self, terminal_id)` — L118–127
-- `Terminals.reset(self, terminal_id)` — L129–136
-- `Terminals.idle(self, path, skip_exposure)` — L138–158
-- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L160–182
-- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L184–187
-- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L189–194
+- `Terminals` — L16–262
+- `Terminals.__init__(self, bridge)` — L17–23
+- `Terminals.path(self, terminal_id)` — L25–28
+- `Terminals.record(self, path)` — L30–32
+- `Terminals.desired(self, path)` — L34–35
+- `Terminals.set_desired(self, path, action, **options)` — L37–39
+- `Terminals.configure(self, terminal_id, switch, value)` — L41–52
+- `Terminals.save(self, path, phase, identity=None, action=None)` — L54–60
+- `Terminals.call(self, path, operation, payload=None)` — L62–65
+- `Terminals.inspect(self, terminal_id, path)` — L67–87
+- `Terminals.status(self, terminal_id)` — L89–92
+- `Terminals.event(self, operation, terminal_id)` — L94–96
+- `Terminals.start_locked(self, terminal_id, path, *, require_managed=False, purpose='explicit')` — L98–149
+- `Terminals.start(self, terminal_id, *, require_managed=False, autostart=False)` — L151–155
+- `Terminals.adopt(self, terminal_id)` — L157–166
+- `Terminals.reset(self, terminal_id)` — L168–177
+- `Terminals.assigned(self, path)` — L179–181
+- `Terminals.local_idle(self, path)` — L183–195
+- `Terminals.idle(self, path, skip_exposure)` — L197–208
+- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure, mode='persistent')` — L210–248
+- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False, mode='persistent')` — L250–253
+- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L255–262
 
 ### `src/linux_mt5/bridge/time_manager.py`
 
@@ -561,28 +590,28 @@ One bounded request stream per terminal. Never replay a failed request.
 
 ### `src/linux_mt5/bridge/watchdog.py`
 
-SHA256: `0a89783a9b5edfdc98f6d11288089556eb5c58701b9c8cb07be0a807563aae5d`
+SHA256: `01757453f1edfc14d9d1de8b01bda6bee75d23a48fcecbd69ad23a4cf9a0c6e3`
 
 One bounded process check. No account login, orders, adoption or forced stops.
 
-- `check_terminal(terminals, terminal_id, *, recover=False)` — L8–73
+- `check_terminal(terminals, terminal_id, *, recover=False)` — L9–82
 
 ### `src/linux_mt5/bridge/windows_process.py`
 
-SHA256: `e19bdddb79165684a0be6108f5bb8cd7591e5f8155c5fa19f8f4b0498e4e9b55`
+SHA256: `7c9e56b8eaa074b9834d842bd2651ee0139915bab45f68eff353bdf2af77a959`
 
 Windows process lifecycle payload, injected with the MT5 worker under Wine/Windows.
 
 - `process_path(path)` — L10–11
-- `WindowsProcesses` — L14–148
+- `WindowsProcesses` — L14–151
 - `WindowsProcesses.__init__(self)` — L15–31
 - `WindowsProcesses.describe(self, handle, pid)` — L33–42
 - `WindowsProcesses.read(self, pid)` — L44–58
 - `WindowsProcesses.find(self, path)` — L60–89
 - `WindowsProcesses.start(self, path)` — L91–100
-- `WindowsProcesses.stop(self, expected, force, timeout)` — L102–148
-- `same_process(actual, expected)` — L151–153
-- `terminal_lifecycle(operation, path, payload, api=None)` — L156–178
+- `WindowsProcesses.stop(self, expected, force, timeout)` — L102–151
+- `same_process(actual, expected)` — L154–156
+- `terminal_lifecycle(operation, path, payload, api=None)` — L159–181
 
 ### `src/linux_mt5/bridge/worker.py`
 
@@ -622,7 +651,7 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `feba57d81c0901a5755ad98ac8fd960b943cbad00163dde27b64d120d177d87e`
+SHA256: `78ddcaebeb3d54a477a131a9a0edf97f0c76621c7e851a62b81980b4e2beb3cc`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -630,15 +659,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–289
-- `intent_from(args, store)` — L292–303
-- `strategy_dispatch(args, store, bridge=None)` — L306–317
-- `phase_dispatch(args, store)` — L320–330
-- `dispatch(args, store)` — L333–382
-- `pair_v2_dispatch(args, store, bridge=None)` — L385–426
-- `broker_dispatch(args, bridge)` — L429–592
-- `signal_only(args, options)` — L595–622
-- `main(argv=None)` — L625–746
+- `parser()` — L91–299
+- `intent_from(args, store)` — L302–313
+- `strategy_dispatch(args, store, bridge=None)` — L316–327
+- `phase_dispatch(args, store)` — L330–340
+- `dispatch(args, store)` — L343–394
+- `pair_v2_dispatch(args, store, bridge=None)` — L397–438
+- `broker_dispatch(args, bridge)` — L441–613
+- `signal_only(args, options)` — L616–643
+- `main(argv=None)` — L646–767
 
 ### `src/linux_mt5/contracts.py`
 
@@ -1166,45 +1195,45 @@ Read-only chain reports, derived from the durable pair journal.
 
 ### `tests/test_account_monitor.py`
 
-SHA256: `d778a01b920b61681a48bde7e218cd482cb6f293d64d0a9f3dce19ded4461b7f`
+SHA256: `34007c28aa7c807585428910a14dc7ec75732e0dbfcea31d76fe2a755cff536f`
 
 - `Clock` — L18–26
 - `Clock.__init__(self)` — L19–21
 - `Clock.__call__(self)` — L22–23
 - `Clock.sleep(self, seconds)` — L24–26
-- `MonitorTests` — L29–456
+- `MonitorTests` — L29–459
 - `MonitorTests.setUp(self)` — L30–64
-- `MonitorTests.seed_terminal(self, name, path)` — L66–73
-- `MonitorTests.tearDown(self)` — L75–78
-- `MonitorTests.monitor(self, **kwargs)` — L80–84
-- `MonitorTests.edit(self, callback)` — L86–91
-- `MonitorTests.test_snapshot_contains_metrics_permissions_and_no_credentials(self)` — L93–103
-- `MonitorTests.test_cache_survives_restart_and_last_does_not_connect(self)` — L105–117
-- `MonitorTests.test_failure_retains_last_success_data_and_marks_it_stale(self)` — L119–132
-- `MonitorTests.test_exponential_backoff_caps_and_recovery_resets_failures(self)` — L134–145
-- `MonitorTests.test_backoff_does_not_query_before_due(self)` — L147–153
-- `MonitorTests.test_idle_workers_are_reused_but_configuration_locks_are_released(self)` — L155–166
-- `MonitorTests.test_identity_change_invalidates_cached_balance_and_schedule(self)` — L168–176
-- `MonitorTests.test_credential_reference_change_invalidates_verification_cache(self)` — L178–185
-- `MonitorTests.test_removed_account_is_not_resurrected_by_cached_observations(self)` — L187–194
-- `MonitorTests.test_unassigned_account_is_not_verified(self)` — L196–202
-- `MonitorTests.test_runtime_changes_close_worker_and_invalidate_cache(self)` — L204–213
-- `MonitorTests.test_all_account_types_and_disabled_trading_are_reported(self)` — L215–224
-- `MonitorTests.test_wrong_identity_or_nonfinite_metric_is_not_success(self)` — L226–236
-- `MonitorTests.test_finite_stream_has_exact_cycle_count_and_cleans_up(self)` — L238–245
-- `MonitorTests.test_interrupt_stops_stream_and_restores_signal_handler(self)` — L247–255
-- `MonitorTests.test_sigterm_uses_cleanup_and_exit_143(self)` — L257–263
-- `MonitorTests.test_global_configuration_error_is_streamed_with_backoff(self)` — L265–274
-- `MonitorTests.test_cli_watch_emits_json_lines_and_last_uses_cache(self)` — L276–292
-- `MonitorTests.test_invalid_cli_monitor_options_return_json_errors(self)` — L294–301
-- `MonitorTests.test_simulator_watch_has_explicit_simulated_data(self)` — L303–320
-- `MonitorTests.test_explicit_terminal_stop_is_respected_without_automatic_relaunch(self)` — L322–346
-- `MonitorTests.test_each_account_has_independent_retry_schedule(self)` — L348–370
-- `MonitorTests.test_stop_completed_between_scheduling_and_probe_is_not_undone(self)` — L372–391
-- `MonitorTests.test_batch_freshness_is_recomputed_after_slow_account_checks(self)` — L393–412
-- `MonitorTests.test_clock_rollback_never_marks_old_data_fresh(self)` — L414–420
-- `MonitorTests.test_explicit_start_of_existing_unmanaged_process_blocks_monitoring(self)` — L422–437
-- `MonitorTests.test_cached_last_reflects_explicit_stop_even_before_next_monitor_cycle(self)` — L439–456
+- `MonitorTests.seed_terminal(self, name, path)` — L66–76
+- `MonitorTests.tearDown(self)` — L78–81
+- `MonitorTests.monitor(self, **kwargs)` — L83–87
+- `MonitorTests.edit(self, callback)` — L89–94
+- `MonitorTests.test_snapshot_contains_metrics_permissions_and_no_credentials(self)` — L96–106
+- `MonitorTests.test_cache_survives_restart_and_last_does_not_connect(self)` — L108–120
+- `MonitorTests.test_failure_retains_last_success_data_and_marks_it_stale(self)` — L122–135
+- `MonitorTests.test_exponential_backoff_caps_and_recovery_resets_failures(self)` — L137–148
+- `MonitorTests.test_backoff_does_not_query_before_due(self)` — L150–156
+- `MonitorTests.test_idle_workers_are_reused_but_configuration_locks_are_released(self)` — L158–169
+- `MonitorTests.test_identity_change_invalidates_cached_balance_and_schedule(self)` — L171–179
+- `MonitorTests.test_credential_reference_change_invalidates_verification_cache(self)` — L181–188
+- `MonitorTests.test_removed_account_is_not_resurrected_by_cached_observations(self)` — L190–197
+- `MonitorTests.test_unassigned_account_is_not_verified(self)` — L199–205
+- `MonitorTests.test_runtime_changes_close_worker_and_invalidate_cache(self)` — L207–216
+- `MonitorTests.test_all_account_types_and_disabled_trading_are_reported(self)` — L218–227
+- `MonitorTests.test_wrong_identity_or_nonfinite_metric_is_not_success(self)` — L229–239
+- `MonitorTests.test_finite_stream_has_exact_cycle_count_and_cleans_up(self)` — L241–248
+- `MonitorTests.test_interrupt_stops_stream_and_restores_signal_handler(self)` — L250–258
+- `MonitorTests.test_sigterm_uses_cleanup_and_exit_143(self)` — L260–266
+- `MonitorTests.test_global_configuration_error_is_streamed_with_backoff(self)` — L268–277
+- `MonitorTests.test_cli_watch_emits_json_lines_and_last_uses_cache(self)` — L279–295
+- `MonitorTests.test_invalid_cli_monitor_options_return_json_errors(self)` — L297–304
+- `MonitorTests.test_simulator_watch_has_explicit_simulated_data(self)` — L306–323
+- `MonitorTests.test_explicit_terminal_stop_is_respected_without_automatic_relaunch(self)` — L325–349
+- `MonitorTests.test_each_account_has_independent_retry_schedule(self)` — L351–373
+- `MonitorTests.test_stop_completed_between_scheduling_and_probe_is_not_undone(self)` — L375–394
+- `MonitorTests.test_batch_freshness_is_recomputed_after_slow_account_checks(self)` — L396–415
+- `MonitorTests.test_clock_rollback_never_marks_old_data_fresh(self)` — L417–423
+- `MonitorTests.test_explicit_start_of_existing_unmanaged_process_blocks_monitoring(self)` — L425–440
+- `MonitorTests.test_cached_last_reflects_explicit_stop_even_before_next_monitor_cycle(self)` — L442–459
 
 ### `tests/test_account_preview.py`
 
@@ -1544,7 +1573,7 @@ Read-only manual trade workflows with a fake terminal and real SQLite.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `7b15721f59bd957b676ee4ad29ee785eb10c2580c38edb59d1310f4fe6af4299`
+SHA256: `a5b86aee6a04f71902f445edb4eeb1d05ce511d6dd885eebda6ff173f5908604`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
@@ -1559,6 +1588,8 @@ Exercise the reporting and policy components independently of the trading runtim
 - `WatchdogBoundary.test_no_trading_or_forced_stop(self)` — L93–97
 - `TimePolicyBoundary` — L100–107
 - `TimePolicyBoundary.test_pure_time_policy_has_no_io_dependencies(self)` — L101–107
+- `DesiredPolicyBoundary` — L108–115
+- `DesiredPolicyBoundary.test_policy_is_independent_of_process_and_storage(self)` — L109–115
 
 ### `tests/test_ops.py`
 
@@ -1774,7 +1805,7 @@ Check project documentation and shell entry points in Git checkouts.
 
 ### `tests/test_startup_coordination.py`
 
-SHA256: `b1edc0989da2e46baf53fb534820adbd4a66e5310791281387282bc98c86673c`
+SHA256: `22354f731e77cfb252996a6f8c7f038f028ddfdbbe2e8e81841bc8135f037348`
 
 Cross-process startup lock and managed readiness regression tests.
 
@@ -1813,6 +1844,8 @@ Cross-process startup lock and managed readiness regression tests.
 - `WorkerStartupTests.test_warm_pid_disappears_no_blind_reconnect(self)` — L453–459
 - `WorkerStartupTests.test_worker_reconnects_only_after_new_verified_identity(self)` — L461–474
 - `WorkerStartupTests.test_live_process_checks_pid_without_enumeration(self)` — L476–484
+- `StopRaceTests` — L486–508
+- `StopRaceTests.test_failed_termination_requires_signaled_original_handle(self)` — L487–508
 
 ### `tests/test_strategy_engine.py`
 
@@ -1862,6 +1895,34 @@ SHA256: `f48a84ea7d93dbe84da60d2b7b1f3cfe6d1ede73da38c8affb551f271f0d8206`
 - `BrokerRunnerTests.test_native_dry_run_has_no_strategy_or_broker_receipts(self)` — L290–293
 - `BrokerRunnerTests.test_cli_native_strategy_routes_to_bridge(self)` — L295–302
 
+### `tests/test_terminal_desired_state.py`
+
+SHA256: `ecedccbeb067e6ce7f73620d8085f2a37869aec2071380c54afe7fb8f54fe443`
+
+Persistent desired state, boot-scoped holds and independent lifecycle concurrency.
+
+- `DesiredStateTests` — L23–194
+- `DesiredStateTests.reboot(self)` — L28–33
+- `DesiredStateTests.running(self)` — L35–37
+- `DesiredStateTests.desired(self)` — L39–40
+- `DesiredStateTests.test_persistent_stop_reboot_and_explicit_resume(self)` — L42–59
+- `DesiredStateTests.test_temporary_stop_boot_scoped_hold(self)` — L61–72
+- `DesiredStateTests.test_shutdown_preserves_intent_and_autostart(self)` — L74–85
+- `DesiredStateTests.test_shutdown_preserves_legacy_explicit_stop_record(self)` — L87–94
+- `DesiredStateTests.test_reset_requires_explicit_resume_even_when_autostart_on(self)` — L96–106
+- `DesiredStateTests.test_autostart_off_and_recovery_independent(self)` — L108–119
+- `DesiredStateTests.test_disabled_does_not_stop_a_running_process(self)` — L121–132
+- `DesiredStateTests.test_unconfigured_and_legacy_stop_fail_closed(self)` — L134–144
+- `DesiredStateTests.test_legacy_running_does_not_authorize_automation(self)` — L146–156
+- `DesiredStateTests.test_uncertain_receipt_is_not_cleared_by_resume_or_stop(self)` — L158–172
+- `DesiredStateTests.test_exposure_rejection_preserves_intent(self)` — L174–181
+- `DesiredStateTests.test_cli_routes_policy_without_launching_on_switch(self)` — L183–194
+- `stop_while_locked(home, config, entered, release, queue)` — L197–211
+- `DesiredConcurrencyTests` — L214–264
+- `DesiredConcurrencyTests.child(self, target)` — L217–230
+- `DesiredConcurrencyTests.test_stop_serializes_watchdog_and_keeps_other_role_running(self)` — L232–249
+- `DesiredConcurrencyTests.test_resume_serializes_monitor_attachment(self)` — L251–264
+
 ### `tests/test_terminal_lifecycle.py`
 
 SHA256: `b069de03d3a6713e8cafaa4383ca61d74944529dec0d2850b8983e4cbb6d57f3`
@@ -1895,7 +1956,7 @@ SHA256: `b069de03d3a6713e8cafaa4383ca61d74944529dec0d2850b8983e4cbb6d57f3`
 
 ### `tests/test_time_manager.py`
 
-SHA256: `5fce2ab147a8adbd65bd7ccb742b34900e317f23caa3a009652043d1ee13b629`
+SHA256: `3fe25b3699faee8901217396c438c6331ab7a4d10172b46c8fb0bf2a79938b5b`
 
 Deterministic time policy and real Bridge gates with fake broker observations.
 
@@ -1905,26 +1966,26 @@ Deterministic time policy and real Bridge gates with fake broker observations.
 - `TimePolicyTests.test_stale_future_missing_invalid_and_wrong_offset(self)` — L57–64
 - `TimePolicyTests.test_seasonal_suggestion_requires_advancing_evidence(self)` — L66–78
 - `TimePolicyTests.test_calendar_boundaries_and_manual_multi_deal_timestamps(self)` — L80–93
-- `TimeManagerTests` — L96–271
-- `TimeManagerTests.setUp(self)` — L97–139
-- `TimeManagerTests.advance(self, seconds)` — L141–143
-- `TimeManagerTests.attest(self)` — L145–146
-- `TimeManagerTests.validate_roles(self, *roles)` — L148–153
-- `TimeManagerTests.test_unknown_clock_and_raw_diagnostics_no_entry_but_close(self)` — L155–164
-- `TimeManagerTests.test_clock_health_steps_staleness_and_reboot(self)` — L166–182
-- `TimeManagerTests.test_independent_offsets_entry_guard_no_network_and_replay(self)` — L184–192
-- `TimeManagerTests.test_offset_changes_one_account_and_preserves_zero(self)` — L194–204
-- `TimeManagerTests.test_suggest_never_mutates_config_and_stale_sample_blocks(self)` — L206–218
-- `TimeManagerTests.test_daily_history_requires_separate_confirmed_convention(self)` — L220–234
-- `TimeManagerTests.test_executor_missing_evidence_does_not_reserve_or_probe(self)` — L236–244
-- `TimeManagerTests.test_unvalidated_symbol_and_expired_offset_block(self)` — L246–252
-- `TimeManagerTests.test_cli_status_and_offset_are_read_only_to_broker(self)` — L254–261
-- `TimeManagerTests.test_offline_gate_cost(self)` — L263–271
-- `WorkerTimeTests` — L274–313
-- `WorkerTimeTests.test_worker_rechecks_final_tick_and_clock_before_send(self)` — L275–285
-- `WorkerTimeTests.test_worker_wire_missing_guard_does_not_initialize(self)` — L287–296
-- `WorkerTimeTests.test_worker_missing_guard_never_sends(self)` — L298–303
-- `WorkerTimeTests.test_final_guard_known_no_send(self)` — L305–313
+- `TimeManagerTests` — L96–273
+- `TimeManagerTests.setUp(self)` — L97–141
+- `TimeManagerTests.advance(self, seconds)` — L143–145
+- `TimeManagerTests.attest(self)` — L147–148
+- `TimeManagerTests.validate_roles(self, *roles)` — L150–155
+- `TimeManagerTests.test_unknown_clock_and_raw_diagnostics_no_entry_but_close(self)` — L157–166
+- `TimeManagerTests.test_clock_health_steps_staleness_and_reboot(self)` — L168–184
+- `TimeManagerTests.test_independent_offsets_entry_guard_no_network_and_replay(self)` — L186–194
+- `TimeManagerTests.test_offset_changes_one_account_and_preserves_zero(self)` — L196–206
+- `TimeManagerTests.test_suggest_never_mutates_config_and_stale_sample_blocks(self)` — L208–220
+- `TimeManagerTests.test_daily_history_requires_separate_confirmed_convention(self)` — L222–236
+- `TimeManagerTests.test_executor_missing_evidence_does_not_reserve_or_probe(self)` — L238–246
+- `TimeManagerTests.test_unvalidated_symbol_and_expired_offset_block(self)` — L248–254
+- `TimeManagerTests.test_cli_status_and_offset_are_read_only_to_broker(self)` — L256–263
+- `TimeManagerTests.test_offline_gate_cost(self)` — L265–273
+- `WorkerTimeTests` — L276–315
+- `WorkerTimeTests.test_worker_rechecks_final_tick_and_clock_before_send(self)` — L277–287
+- `WorkerTimeTests.test_worker_wire_missing_guard_does_not_initialize(self)` — L289–298
+- `WorkerTimeTests.test_worker_missing_guard_never_sends(self)` — L300–305
+- `WorkerTimeTests.test_final_guard_known_no_send(self)` — L307–315
 
 ### `tests/test_watchdog.py`
 
@@ -2126,7 +2187,7 @@ Independent read-only socket service; retains one warm worker per account.
 
 ### `deploy/accounts/profiles.py`
 
-SHA256: `f3d53b3eabd3c50ad7fdbb7d16ada83514709cea0eb72f35b9ffaaebdcb4ae23`
+SHA256: `15794d0658d615378f11afaa69e5d7b37cb2177b9d3ac1a7c6dfd0d407c10a04`
 
 Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 

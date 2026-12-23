@@ -105,3 +105,11 @@ class TimePolicyBoundary(unittest.TestCase):
                 self.assertTrue(all(a.name in ('math','statistics') for a in node.names))
             elif isinstance(node, ast.ImportFrom):
                 self.fail('Time policy must not import storage or broker')
+class DesiredPolicyBoundary(unittest.TestCase):
+    def test_policy_is_independent_of_process_and_storage(self):
+        path = Path(__file__).resolve().parents[1]/'src/linux_mt5/bridge/terminal_policy.py'
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom):
+                self.assertEqual('contracts',node.module)
+            elif isinstance(node, ast.Import):
+                self.fail('Unexpected policy dependency')

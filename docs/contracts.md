@@ -11,6 +11,7 @@
 # قرارداد v1.0
 
 **A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. `tick_offset_minutes` همچنان integer دقیقه از -840 تا +840؛ صفر صریح حفظ می‌شود. UTC native و broker-shifted و normalized UTC قراردادهای مجزا هستند. time_guard در identity گذراست نه کلید receipt. `time_blocked, submitted=false` فقط در مسیر معلوم قبل از send معتبر است.
+**A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام در توسعه انجام شد و استقرار مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست.
 
 
 `OrderIntent`: schema_version، request_id، account_id، symbol، side، volume، sl، tp، unit، expires_at.

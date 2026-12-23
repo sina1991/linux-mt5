@@ -3,6 +3,7 @@ import time
 import math
 from .startup import coordinated_lock, startup_wait
 from .settings import terminal_key
+from .terminal_policy import denied
 
 
 def check_terminal(terminals, terminal_id, *, recover=False):
@@ -38,8 +39,12 @@ def check_terminal(terminals, terminal_id, *, recover=False):
 
         if record.get('runtime') != terminals.runtime:
             return report('unmanaged')
+        desired = terminals.desired(path)
         if record.get('phase') != 'running':
-            return report('manual_stop' if record.get('phase') == 'stopped' else 'review')
+            if record.get('phase') == 'stopped':
+                return report('manual_stop' if not desired['desired_running'] else 'policy_blocked') | {
+                    'desired': desired, 'stop_reason': 'TERMINAL_STOPPED'}
+            return report('review')
         if not terminals.boot or record.get('boot_id') != terminals.boot or record.get('runtime_uid') != terminals.uid:
             return report('review')
         if status['status'] == 'running':
@@ -52,6 +57,10 @@ def check_terminal(terminals, terminal_id, *, recover=False):
             return report('review')
         if not recover:
             return report('missing')
+        reason = denied(desired, terminals.boot, 'recovery')
+        if reason:
+            return report('manual_stop' if reason == 'TERMINAL_STOPPED' else 'policy_blocked') | {'stop_reason': reason}
+
         if migrated and attempts:
             with store.transaction():
                 store.set_state(key,dict(attempts=[time.time()]*len(attempts),boot_id=terminals.boot,
@@ -65,7 +74,7 @@ def check_terminal(terminals, terminal_id, *, recover=False):
                                      monotonic_attempts=attempts+[now]))
             store.event('terminal.recovery_attempt', dict(terminal_id=terminal_id))
         result['attempts'] += 1
-        after = terminals.start_locked(terminal_id, path)
+        after = terminals.start_locked(terminal_id, path, purpose='recovery')
         result.update(observed=after['status'], managed=after['managed'], phase=after['last_operation'])
         if after['status'] != 'running' or not after['managed'] or after.get('already_running'):
             return report('review')

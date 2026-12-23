@@ -1,6 +1,6 @@
 # مدیریت زمان مستقل حساب‌ها — 10.1.11
 
-A2-0007، شاخه `feat/time-manager` بر مبنای `1979cb37698f4338aa5798927d43e78bbaf7f871`. A2-0006 روی شاخه خودش باقی است؛ هیچ Merge یا VPS operation مجاز نیست.
+A2-0007، شاخه `feat/time-manager` بر مبنای `1979cb37698f4338aa5798927d43e78bbaf7f871`. توسعه با Desired State در `bc09371` به این شاخه وارد شد. ادغام معکوس منتظر A1 است و عملیات VPS مجاز نیست.
 
 ## معماری و قرارداد
 `time_policy.py` توابع خالص برای timestamp، health، offset و samples؛ همان کد در Worker ویندوز تعبیه می‌شود. `clock_observation.py` wall/monotonic/boot تزریق‌پذیر. `time_manager.py` متادیتای اتمیک و شواهد SQLite در broker store. هیچ ساعت سراسری mutable و هیچ شبکه یا نیاز به NTP package وجود ندارد. CLI time فرمان عملیاتی مستقل از هشت واحد معاملاتی است. Linux پیش از رزرو BrokerExecutor و قبل از درخواست open در Bridge بررسی می‌کند. Worker قبل از prepare و قبل از order_send دوباره زمان و quote را بررسی می‌کند؛ wire open بدون گواهی پیش از initialize رد می‌شود. Pair هر دو leg اجرایی را پیش از رزرو بررسی می‌کند، با gate مستقل lane و Worker برای race. گواهی گذرا در identity است نه payload canonical؛ replay و reconciliation بدون ارسال مجدد حفظ می‌شوند. time_blocked/submitted=false فقط شاهد no-send از قبل از dispatch است؛ timeout همچنان unknown.

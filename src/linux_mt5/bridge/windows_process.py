@@ -142,6 +142,9 @@ class WindowsProcesses:
             if not force:
                 return False
             if not self.kernel.TerminateProcess(handle, 1):
+                # WM_CLOSE may have completed during escalation. Only trust the original handle.
+                if self.kernel.WaitForSingleObject(handle, 5000) == 0:
+                    return True
                 raise ValueError('PROCESS_STOP_UNCONFIRMED')
             return self.kernel.WaitForSingleObject(handle, 5000) == 0
         finally:

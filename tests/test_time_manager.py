@@ -136,7 +136,9 @@ class TimeManagerTests(unittest.TestCase):
         self.terminals = Terminals(self.b)
         for role in ('PROP','PERSONAL'):
             path = self.terminals.path(role)
-            self.terminals.save(path,'running',dict(pid=1,created='100',path=path),'start')
+            with self.b.terminal_lock('executor:'+path), self.b.terminal_lock(path):
+                self.terminals.save(path,'running',dict(pid=1,created='100',path=path),'start')
+                self.terminals.set_desired(path, 'resume')
 
     def advance(self,seconds):
         self.wall+=seconds

@@ -68,7 +68,10 @@ class MonitorTests(unittest.TestCase):
         b = self.factory(self.home, self.config)
         try:
             BrokerAccounts(b).register_terminal(name, path)
-            Terminals(b).save(path, 'running', {'pid':123,'created':'123456','path':path}, 'start')
+            terminals = Terminals(b)
+            with b.terminal_lock('executor:'+path), b.terminal_lock(path):
+                terminals.save(path, 'running', {'pid':123,'created':'123456','path':path}, 'start')
+                terminals.set_desired(path, 'resume')
         finally:
             b.close()
 

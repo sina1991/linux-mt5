@@ -482,3 +482,27 @@ class WorkerStartupTests(unittest.TestCase):
             api.return_value.read.return_value = dict(self.expected,created='different')
             with self.assertRaisesRegex(worker.ValidationError,'TERMINAL_ATTACHMENT_CHANGED'):
                 worker.verify_live_process(self.expected)
+
+class StopRaceTests(unittest.TestCase):
+    def test_failed_termination_requires_signaled_original_handle(self):
+        from unittest.mock import Mock, patch
+        from linux_mt5.bridge import windows_process as win
+        identity = dict(pid=42, created='123', path=r'C:\terminal.exe')
+        for state in (0, 258, 0xffffffff):
+            with self.subTest(state=state), patch.object(win.ctypes, 'WINFUNCTYPE', win.ctypes.CFUNCTYPE, create=True):
+                api = object.__new__(win.WindowsProcesses)
+                api.user = Mock()
+                api.kernel = Mock()
+                api.kernel.OpenProcess.return_value = 81
+                api.describe = Mock(return_value=identity)
+                api.kernel.WaitForSingleObject.side_effect = [258, state]
+                api.kernel.TerminateProcess.return_value = False
+                if state == 0:
+                    self.assertTrue(api.stop(identity, True, 0))
+                else:
+                    with self.assertRaisesRegex(ValueError, 'PROCESS_STOP_UNCONFIRMED'):
+                        api.stop(identity, True, 0)
+                api.describe.assert_called_once_with(81, 42)
+                api.kernel.TerminateProcess.assert_called_once_with(81, 1)
+                api.kernel.WaitForSingleObject.assert_called_with(81, 5000)
+                api.kernel.CloseHandle.assert_called_once_with(81)

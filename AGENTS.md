@@ -69,3 +69,4 @@ Codex و RTK اختیاری‌اند. اجرای واقعی VPS از CI و آز�
 - Terminal startup and account monitoring share per-terminal lifecycle coordination; observers must verify managed current-boot identity before initialize. Never adopt/reset stale or unknown records automatically. See docs/STARTUP-COORDINATION.md.
 
 - Time Manager is an operational CLI outside the eight trading units. Preserve explicit tick offsets (including zero), distinguish source conventions, require independent current UTC evidence and validated per-symbol advancing ticks before new broker entries, and never time-gate protective exits or reconciliation. No network clock query on dispatch. See docs/TIME-MANAGER.md.
+- Keep per-terminal desired state independent of process ownership, account switches and systemd enablement. Automatic launch requires explicit persisted intent; missing or uncertain state fails closed. Service shutdown must preserve persistent operator intent. See docs/TERMINAL-DESIRED-STATE.md.
