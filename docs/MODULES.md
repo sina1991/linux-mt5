@@ -1,5 +1,8 @@
 # نقشهٔ مسئولیت ماژول‌ها
 
+**A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام و استقرار هنوز مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست. `bridge/terminal_policy.py` منطق خالص، `bridge/desired_state.py` ذخیرهٔ SQLite، `Terminals` هماهنگی زیر قفل همان مسیر؛ startup و watchdog مصرف‌کنندهٔ سیاست هستند.
+
+
 **A2-0004 / 10.1.2-C:** کنترل PID گرم بدون enumeration کامل، احراز دوباره در نسل اتصال جدید، و حفظ receipt نامعلوم. تأیید CI و آزمون زنده A3 مستقل‌اند.
 
 [مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.

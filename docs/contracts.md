@@ -8,6 +8,9 @@
 
 # قرارداد v1.0
 
+**A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام و استقرار هنوز مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست.
+
+
 `OrderIntent`: schema_version، request_id، account_id، symbol، side، volume، sl، tp، unit، expires_at.
 
 - Decimalها رشته‌اند؛ NaN، Infinity، مقدار صفر و منفی رد می‌شوند.
