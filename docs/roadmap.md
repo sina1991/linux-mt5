@@ -1,3 +1,5 @@
+**A2-0011:** سازگاری RC9 شامل absence watchdog قابل‌اثبات، لینک مطلق trusted، preflight backup و رسید قدیمی fail-closed، بازیابی journal بدون overwrite receipt. [راهنمای A3](COORDINATED-DEPLOYMENT.md).
+
 **A2-0010:** اصلاح سازگاری enablement لینک‌های systemd instance و محدود کردن seal شواهد به همان boot و پنجرهٔ نگهداری؛ بدون تغییر Time Manager. [راهنمای مهاجرت](COORDINATED-DEPLOYMENT.md).
 
 **A2-0009:** اصلاح متمرکز deployment و ساده‌سازی گردش شواهد زمان بدون تغییر سیاست entry؛ CI و بازیابی RC9 غیرسازگار باید مستقل بررسی شوند. [مراحل مهاجرت](COORDINATED-DEPLOYMENT.md) · [Time Manager](TIME-MANAGER.md). بدون merge یا VPS execution.
