@@ -1,5 +1,8 @@
 # نقشهٔ مسئولیت ماژول‌ها
 
+**A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. `bridge/time_policy.py` مستقل از I/O، `clock_observation.py` تزریق wall/monotonic/boot، `time_manager.py` تنظیم و cache SQLite، Bridge/Worker مصرف‌کننده در مرز dispatch؛ Chain فقط قبل از تصمیم ورود جدید.
+
+
 **A2-0004 / 10.1.2-C:** کنترل PID گرم بدون enumeration کامل، احراز دوباره در نسل اتصال جدید، و حفظ receipt نامعلوم. تأیید CI و آزمون زنده A3 مستقل‌اند.
 
 [مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.

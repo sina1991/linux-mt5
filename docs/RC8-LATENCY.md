@@ -1,5 +1,8 @@
 # RC8 | اندازه‌گیری تأخیر
 
+**A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. TIME_GATE_BENCH فقط هزینه آفلاین SQLite/cache/policy در Runner است، نه latency شبکه یا Wine. هیچ external time request در مسیر dispatch وجود ندارد.
+
+
 [دفترچه](AGENT_HANDBOOK.md) · [تحویل ایجنت](NEXT-AGENT.md) · [مراحل بعد](REMAINING-STAGES.md)
 
 ## ۱. مشاهدهٔ زمان‌های ثبت‌شده

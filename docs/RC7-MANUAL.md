@@ -1,5 +1,8 @@
 # RC7 | مشاهده و پیگیری معاملهٔ دستی
 
+**A2-0007:** [Time Manager](TIME-MANAGER.md) روی شاخهٔ مستقل؛ ورود جدید نیازمند UTC evidence و offset validation تازه است. شواهد عملی A3 و مجوز ادغام/استقرار هنوز بازند. قرارداد snapshot offset قدیمی برای position/deal دستی حفظ شده و واحد ms کنترل می‌شود؛ tick evidence دلیل صحت history نیست.
+
+
 [فهرست توسعه](AGENT_HANDBOOK.md) · [حالت‌های حساب](account-dry-run.md) · [دستور ایجنت](NEXT-AGENT.md)
 
 ## ۱. محدوده و پیش‌نیاز
