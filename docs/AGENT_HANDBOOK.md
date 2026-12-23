@@ -468,11 +468,11 @@ Per-terminal startup coordination, boot identity and read-only readiness.
 
 ### `src/linux_mt5/bridge/terminals.py`
 
-SHA256: `7b0bce37c779b74b8ca54577fcc12668eaa832fcdeaa5a1dfc0b9c6c6802cd13`
+SHA256: `07e2edfc04c51e3c3d4ddd84a0e925fa762500aba28f82ef7e06a11e76cde0d0`
 
 Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 
-- `Terminals` — L12–187
+- `Terminals` — L12–191
 - `Terminals.__init__(self, bridge)` — L13–19
 - `Terminals.path(self, terminal_id)` — L21–24
 - `Terminals.record(self, path)` — L26–28
@@ -481,14 +481,14 @@ Terminal lifecycle coordinated with execution locks and persisted Windows identi
 - `Terminals.inspect(self, terminal_id, path)` — L43–63
 - `Terminals.status(self, terminal_id)` — L65–68
 - `Terminals.event(self, operation, terminal_id)` — L70–72
-- `Terminals.start_locked(self, terminal_id, path, *, require_managed=False)` — L74–106
-- `Terminals.start(self, terminal_id, *, require_managed=False)` — L108–111
-- `Terminals.adopt(self, terminal_id)` — L113–121
-- `Terminals.reset(self, terminal_id)` — L123–130
-- `Terminals.idle(self, path, skip_exposure)` — L132–151
-- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L153–175
-- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L177–180
-- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L182–187
+- `Terminals.start_locked(self, terminal_id, path, *, require_managed=False)` — L74–110
+- `Terminals.start(self, terminal_id, *, require_managed=False)` — L112–115
+- `Terminals.adopt(self, terminal_id)` — L117–125
+- `Terminals.reset(self, terminal_id)` — L127–134
+- `Terminals.idle(self, path, skip_exposure)` — L136–155
+- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L157–179
+- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L181–184
+- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L186–191
 
 ### `src/linux_mt5/bridge/transport.py`
 
@@ -530,7 +530,7 @@ Windows process lifecycle payload, injected with the MT5 worker under Wine/Windo
 
 ### `src/linux_mt5/bridge/worker.py`
 
-SHA256: `db285ca72a16964a90b2450b2c4029ce6d429d989bd4ade3bdceaacbe6a7ef8a`
+SHA256: `38b932da8e567d256af1bee3329a3847af679b04e89f0e34a950d4cd9c0f0892`
 
 One isolated MT5 request. All data, including credentials, travels on stdin.
 
@@ -555,10 +555,11 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 - `manual_read(mt, c, op, p)` — L598–627 — No trading permissions required. Return no credentials, comments or unrelated deals.
 - `execute(mt, c, op, p)` — L630–901
 - `process_identity(terminal, expected=None)` — L904–921
-- `verify_attachment(mt, terminal, expected)` — L924–930
-- `run(mt, terminal, c, op, p)` — L933–982
-- `process_control(operation, terminal, payload)` — L985–989
-- `serve()` — L992–1065
+- `verify_live_process(expected)` — L924–937 — Check only the previously verified PID; never enumerate on a warm request.
+- `verify_attachment(mt, terminal, expected, *, warm=False)` — L940–949
+- `run(mt, terminal, c, op, p)` — L952–1001
+- `process_control(operation, terminal, payload)` — L1004–1008
+- `serve()` — L1011–1096
 
 ### `src/linux_mt5/cli.py`
 
@@ -1712,21 +1713,38 @@ Check project documentation and shell entry points in Git checkouts.
 
 ### `tests/test_startup_coordination.py`
 
-SHA256: `2c87a8e1fcbd3c4737d7c25ee1e6ae660ff41d60acb2c4873034be132b5ac6fb`
+SHA256: `08caa5bb74c86729885aa992254fa5ba22dfa06a6594b88aca9e33f6d9ccec98`
 
 Cross-process startup lock and managed readiness regression tests.
 
-- `InventoryWorker` — L14–33
-- `InventoryWorker.__init__(self, command)` — L15–16
-- `InventoryWorker.call(self, request, timeout=25)` — L18–30
-- `InventoryWorker.close(self)` — L32–33
-- `child_wait(home, config, role, started, queue)` — L36–45
-- `StartupTests` — L48–113
-- `StartupTests.setUp(self)` — L49–58
-- `StartupTests.test_monitor_first_cross_process_and_independent_peer(self)` — L60–76
-- `StartupTests.test_missing_and_stale_records_block_attachment(self)` — L78–88
-- `StartupTests.test_contention_and_no_body_retry(self)` — L90–106
-- `StartupTests.test_configurable_backoff(self)` — L108–113
+- `InventoryWorker` — L21–50
+- `InventoryWorker.__init__(self, command)` — L22–23
+- `InventoryWorker.call(self, request, timeout=25)` — L25–47
+- `InventoryWorker.close(self)` — L49–50
+- `child_wait(home, config, role, started, queue)` — L53–62
+- `StartupTests` — L65–274
+- `StartupTests.setUp(self)` — L66–75
+- `StartupTests.test_monitor_first_cross_process_and_independent_peer(self)` — L77–93
+- `StartupTests.test_missing_and_stale_records_block_attachment(self)` — L95–105
+- `StartupTests.test_contention_and_no_body_retry(self)` — L107–123
+- `StartupTests.test_configurable_backoff(self)` — L125–130
+- `StartupTests.test_terminal_first_and_missing_binary_peer(self)` — L132–141
+- `StartupTests.test_invalid_boot_and_uid(self)` — L143–155
+- `StartupTests.test_transport_contention_releases_executor(self)` — L157–168
+- `StartupTests.test_duplicate_unmanaged_and_unknown_receipts(self)` — L170–194
+- `StartupTests.test_manual_stop_persists_after_reopen(self)` — L196–209
+- `StartupTests.test_independent_watchdog_recovery(self)` — L211–221
+- `StartupTests.test_parallel_start_and_monitor_with_gate(self)` — L223–249
+- `StartupTests.test_attachment_serializes_manual_stop_and_watchdog(self)` — L251–274
+- `child_gate(home, config, role, action, gate, started, queue)` — L277–296
+- `child_hold(home, config, entered, release, queue)` — L299–308
+- `WorkerStartupTests` — L311–355
+- `WorkerStartupTests.setUp(self)` — L312–317
+- `WorkerStartupTests.serve(self, count)` — L319–325
+- `WorkerStartupTests.test_warm_worker_avoids_full_inventory(self)` — L327–333
+- `WorkerStartupTests.test_terminal_missing_before_initialize(self)` — L335–340
+- `WorkerStartupTests.test_identity_change_during_initialize(self)` — L342–347
+- `WorkerStartupTests.test_warm_pid_disappears_no_blind_reconnect(self)` — L349–355
 
 ### `tests/test_strategy_engine.py`
 
@@ -1917,7 +1935,7 @@ Refresh and verify the source API inventory in the agent handbook.
 
 ### `deploy/accounts/audit_adapter.py`
 
-SHA256: `97863ec2158a6403a2ad46c6ed0fa7b9a037c1b1a602f0f351da8bdae78caca6`
+SHA256: `eef769d758b1c2982f71c59afe29ae88e11e5099134fa9fdf7b14c6e647904ad`
 
 Read-only deployment adapter using Bridge's existing worker_factory contract.
 
@@ -2040,9 +2058,9 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_accounts.py`
 
-SHA256: `86a17b061a3dfbc20342506b583bd8a97df261d18daae3086077a8267c53b001`
+SHA256: `8d27b001a571765e873945f028e8a19e62c7119527bc5358b2ec82071ec41383`
 
-- `fixture(role='prop',login='1')` — L8–9
+- `fixture(role='prop', login='1')` — L8–9
 - `Contracts` — L11–79
 - `Contracts.test_validated_profile_and_projection(self)` — L12–14
 - `Contracts.test_disabled_profile_removes_terminal_assignment(self)` — L15–16
@@ -2060,20 +2078,21 @@ SHA256: `86a17b061a3dfbc20342506b583bd8a97df261d18daae3086077a8267c53b001`
 - `Contracts.test_unloaded_unit_does_not_block_initial_start(self)` — L67–71
 - `Contracts.test_native_error_code_is_reported_without_message(self)` — L72–77
 - `Contracts.test_os_error_message_is_not_exported(self)` — L78–79
-- `ReadOnlyAuditTests` — L85–136
-- `ReadOnlyAuditTests.harness(self,master=True)` — L86–93
+- `ReadOnlyAuditTests` — L85–142
+- `ReadOnlyAuditTests.harness(self, master=True)` — L86–93
 - `ReadOnlyAuditTests.test_probe_forces_explicit_login_and_adds_margin_fields(self)` — L94–97
 - `ReadOnlyAuditTests.test_persistent_worker_reuses_authenticated_identity(self)` — L98–101
-- `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L102–104
-- `ReadOnlyAuditTests.test_investor_permission_is_rejected(self)` — L105–107
-- `ReadOnlyAuditTests.test_login_failure_is_not_cached(self)` — L108–111
-- `ReadOnlyAuditTests.test_configuration_adds_tick_and_spread_without_claiming_offset(self)` — L112–114
-- `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L115–126
-- `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L127–131
-- `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L132–136
-- `LifecycleGuard` — L141–168
-- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L142–154
-- `LifecycleGuard.test_expected_identity_forwarded(self)` — L155–168
+- `ReadOnlyAuditTests.test_reconnect_generation_requires_explicit_login(self)` — L102–107
+- `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L108–110
+- `ReadOnlyAuditTests.test_investor_permission_is_rejected(self)` — L111–113
+- `ReadOnlyAuditTests.test_login_failure_is_not_cached(self)` — L114–117
+- `ReadOnlyAuditTests.test_configuration_adds_tick_and_spread_without_claiming_offset(self)` — L118–120
+- `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L121–132
+- `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L133–137
+- `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L138–142
+- `LifecycleGuard` — L147–174
+- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L148–160
+- `LifecycleGuard.test_expected_identity_forwarded(self)` — L161–174
 
 ### `deploy/accounts/test_install.py`
 

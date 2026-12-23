@@ -2,6 +2,7 @@
 
 پس از git add، فرمان python3 scripts/file_index.py را اجرا کنید.
 
+- [.github/workflows/startup-docs.yml](../.github/workflows/startup-docs.yml) — startup-docs
 - [.github/workflows/tests.yml](../.github/workflows/tests.yml) — آزمون خودکار GitHub
 - [.gitignore](../.gitignore) — موارد خارج از Git
 - [AGENTS.md](../AGENTS.md) — Linux MT5 — استاندارد توسعه
@@ -45,7 +46,7 @@
 - [docs/RC9-ACCOUNTS.md](RC9-ACCOUNTS.md) — RC9.2 — ناظر اختیاری حساب‌های دمو
 - [docs/RC9-DEMO.md](RC9-DEMO.md) — RC9 — پیش‌بررسی دو دموی مجاز
 - [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
-- [docs/STARTUP-COORDINATION.md](STARTUP-COORDINATION.md) — Stage 10.1.2-B — هماهنگی شروع ترمینال
+- [docs/STARTUP-COORDINATION.md](STARTUP-COORDINATION.md) — Stage 10.1.2-B/C — هماهنگی شروع ترمینال
 - [docs/TASKS.md](TASKS.md) — کارهای پروژه
 - [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
 - [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay آفلاین سه فاز (تحویل جزئی)
