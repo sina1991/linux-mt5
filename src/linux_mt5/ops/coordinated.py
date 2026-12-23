@@ -153,11 +153,31 @@ class Coordinator:
         return self.user_exec("systemctl", "--user", *args)
 
     @staticmethod
-    def service_state(*command):
+    def unit_status(*command, optional_timer=False):
+        """Inspect LoadState AND ActiveState; transport failures are never absence."""
         result = subprocess.run(command, capture_output=True, text=True, timeout=20)
-        if result.returncode != 0 or result.stdout.strip() not in ("inactive", "failed", "active", "activating", "deactivating"):
+        if result.returncode:
             raise ValueError("SERVICE_STATE_UNVERIFIED")
-        return result.stdout.strip()
+        fields = {}
+        for line in result.stdout.splitlines():
+            if "=" not in line:
+                raise ValueError("SERVICE_STATE_UNVERIFIED")
+            key, value = line.split("=", 1)
+            if key not in ("LoadState", "ActiveState") or key in fields:
+                raise ValueError("SERVICE_STATE_UNVERIFIED")
+            fields[key] = value
+        if set(fields) != {"LoadState", "ActiveState"}:
+            raise ValueError("SERVICE_STATE_UNVERIFIED")
+        if fields["LoadState"] == "not-found" and fields["ActiveState"] == "inactive" and optional_timer:
+            return "absent"
+        if fields["LoadState"] != "loaded" or fields["ActiveState"] not in (
+                "inactive", "failed", "active", "activating", "deactivating"):
+            raise ValueError("SERVICE_STATE_UNVERIFIED")
+        return fields["ActiveState"]
+
+    @staticmethod
+    def service_state(*command):
+        return Coordinator.unit_status(*command)
 
     @staticmethod
     def boot_id():
@@ -226,14 +246,79 @@ class Coordinator:
         expected = template.group(1) + suffix if template else name
         if not expected.startswith("linux-mt5-"):
             raise ValueError("BACKUP_SYMLINK_REJECTED")
-        # Never resolve absolute, chained or escaping links; the target must be a regular unit.
+        # Compare lexically: never dereference a link to decide if it is trusted.
         link = item.readlink()
-        if link.is_absolute() or link != Path("..")/expected:
-            raise ValueError("BACKUP_SYMLINK_REJECTED")
         target = base/expected
+        if link.is_absolute():
+            if link != target:
+                raise ValueError("BACKUP_SYMLINK_REJECTED")
+        elif link != Path("..")/expected:
+            raise ValueError("BACKUP_SYMLINK_REJECTED")
         if target.is_symlink() or not target.is_file() or target.parent != base:
             raise ValueError("BACKUP_SYMLINK_REJECTED")
         return link
+
+    def backup_preflight(self):
+        """Read-only backup feasibility checks before any observers are stopped."""
+        if self.backup.exists() or self.backup.is_symlink():
+            raise ValueError("BACKUP_EXISTS")
+        if self.workspace.is_symlink() or not self.workspace.is_dir():
+            raise ValueError("BACKUP_WORKSPACE_UNSAFE")
+        if not os.access(self.workspace, os.W_OK | os.X_OK):
+            raise ValueError("BACKUP_WORKSPACE_UNWRITABLE")
+        for db in self.ledgers():
+            read_ledger(db)
+        bases = (self.config, self.admin, self.home/".config/systemd/user",
+                 self.root/"etc/systemd/system", self.root/"usr/local/libexec/linux-mt5-accounts")
+        files = []
+        size = sum(db.stat().st_size for db in self.ledgers())
+        for base in bases:
+            if base.is_symlink():
+                raise ValueError("BACKUP_SOURCE_UNSAFE")
+            if not base.exists():
+                continue
+            if not base.is_dir():
+                raise ValueError("BACKUP_SOURCE_UNSAFE")
+            systemd_base = base in (bases[2], bases[3])
+            for item in base.rglob("*"):
+                if item.is_dir() and not item.is_symlink():
+                    continue
+                if systemd_base and not item.name.startswith("linux-mt5-"):
+                    continue
+                if item.is_symlink():
+                    if not systemd_base:
+                        raise ValueError("BACKUP_SYMLINK_REJECTED")
+                    self.systemd_enablement_target(item, base)
+                elif item.is_file():
+                    with item.open("rb") as stream:
+                        stream.read(1)
+                    files.append(str(item.relative_to(self.root)))
+                    size += item.stat().st_size
+                else:
+                    raise ValueError("BACKUP_SOURCE_UNSAFE")
+        entry = self.root/"usr/local/sbin/mt5-account"
+        if entry.is_symlink() or (entry.exists() and not entry.is_file()):
+            raise ValueError("BACKUP_SOURCE_UNSAFE")
+        if entry.is_file():
+            with entry.open("rb") as stream:
+                stream.read(1)
+            size += entry.stat().st_size
+        if self.live:
+            for role in ("prop", "personal"):
+                for file in (self.admin/"accounts"/(role+".json"),
+                             self.admin/"credentials"/(role+".cred")):
+                    if file.is_symlink() or not file.is_file():
+                        raise ValueError("BACKUP_ACCOUNT_PREREQUISITE_MISSING")
+        free = shutil.disk_usage(self.workspace).free
+        if free < max(16 * 1024 * 1024, size * 2):
+            raise ValueError("BACKUP_SPACE_INSUFFICIENT")
+        return {"source_files": len(files), "required_bytes": size,
+                "free_bytes": free, "backup_prerequisites_verified": True}
+
+    def watchdog_state(self, role):
+        return self.unit_status(*self.user_systemctl(
+            "show", "--property=LoadState,ActiveState",
+            "linux-mt5-watchdog@"+role+".timer"), optional_timer=True)
 
     def safety(self):
         if self.live:
@@ -251,19 +336,18 @@ class Coordinator:
                          "linux-mt5-monitor.service", "linux-mt5-terminal@PROP.service",
                          "linux-mt5-terminal@PERSONAL.service"):
                 state = self.service_state(*self.user_systemctl("show",
-                                           "--property=ActiveState", "--value", unit))
+                                           "--property=LoadState,ActiveState", unit))
                 if state not in ("inactive", "failed"):
                     raise ValueError("SERVICE_MAINTENANCE_NOT_QUIESCENT")
             if quiesced:
                 for role in ("prop", "personal"):
-                    state = self.service_state("systemctl", "show", "--property=ActiveState", "--value",
+                    state = self.service_state("systemctl", "show", "--property=LoadState,ActiveState",
                                                "linux-mt5-account-"+role+".service")
                     if state not in ("inactive", "failed"):
                         raise ValueError("ACCOUNT_OBSERVER_ACTIVE_DURING_MAINTENANCE")
                 for role in ROLES:
-                    state = self.service_state(*self.user_systemctl("show", "--property=ActiveState",
-                                               "--value", "linux-mt5-watchdog@"+role+".timer"))
-                    if state not in ("inactive", "failed"):
+                    state = self.watchdog_state(role)
+                    if state not in ("inactive", "failed", "absent"):
                         raise ValueError("WATCHDOG_ACTIVE_DURING_MAINTENANCE")
         for db in self.ledgers():
             read_ledger(db)
@@ -289,8 +373,7 @@ class Coordinator:
 
     def snapshot(self):
         """Online SQLite copies after quiesce; protected configs and ciphertext copied."""
-        if self.backup.exists() or self.backup.is_symlink():
-            raise ValueError("BACKUP_EXISTS")
+        self.backup_preflight()
         temp = Path(tempfile.mkdtemp(dir=self.workspace, prefix="backup-"))
         hashes, modes, owners, enablement_links = {}, {}, {}, {}
         try:
@@ -404,6 +487,8 @@ class Coordinator:
                 return {"complete": True, "source_sha": self.sha}
             # Recheck inside the lock; the evidence can expire while waiting.
             self.safety()
+            if step == "quiesced":
+                self.backup_preflight()
             sealed = self.seal_maintenance_evidence() if self.live and step == "quiesced" else None
             self.journal.begin(step)
             # Errors leave in-flight stage for explicit A1/A3 recovery; never blindly retry.
@@ -415,9 +500,17 @@ class Coordinator:
                     write(self.workspace/"maintenance-evidence.json", sealed)
                 for role in ("prop", "personal"):
                     self.command("systemctl", "stop", "linux-mt5-account-"+role+".service")
+                watchdog = {}
                 for role in ROLES:
-                    self.command(*self.user_systemctl("stop", "linux-mt5-watchdog@"+role+".timer"))
-                result = {"terminal_processes_untouched": True}
+                    state = self.watchdog_state(role) if self.live else "inactive"
+                    watchdog[role] = state
+                    if state == "absent":
+                        continue
+                    if state in ("active", "activating", "deactivating"):
+                        self.command(*self.user_systemctl("stop", "linux-mt5-watchdog@"+role+".timer"))
+                    elif state not in ("inactive", "failed"):
+                        raise ValueError("WATCHDOG_STATE_UNVERIFIED")
+                result = {"terminal_processes_untouched": True, "watchdogs": watchdog}
             elif step == "backed_up":
                 result = self.snapshot()
             elif step == "cli_installed":
@@ -516,8 +609,8 @@ class Coordinator:
                     if status.returncode == 0:
                         raise ValueError("ACCOUNT_OBSERVER_ACTIVE")
                 for role in ROLES:
-                    status = subprocess.run(self.user_systemctl("is-active", "--quiet", "linux-mt5-watchdog@"+role+".timer"))
-                    if status.returncode == 0:
+                    state = self.watchdog_state(role)
+                    if state not in ("inactive", "failed", "absent"):
                         raise ValueError("WATCHDOG_TIMER_ACTIVE")
             # Persist intent before crossing service-manager and filesystem boundaries.
             history["inflight"] = "rollback"
@@ -575,9 +668,8 @@ class Coordinator:
                 if state not in ("inactive", "failed"):
                     raise ValueError("ACCOUNT_OBSERVER_ACTIVE")
             for role in ROLES:
-                state = self.service_state(*self.user_systemctl("show", "--property=ActiveState", "--value",
-                                           "linux-mt5-watchdog@"+role+".timer"))
-                if state not in ("inactive", "failed"):
+                state = self.watchdog_state(role)
+                if state not in ("inactive", "failed", "absent"):
                     raise ValueError("WATCHDOG_TIMER_ACTIVE")
         elif step == "backed_up":
             if not self.backup.is_dir() or (self.backup/"manifest.json").is_symlink():
