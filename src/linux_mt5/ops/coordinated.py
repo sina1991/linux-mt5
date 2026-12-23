@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 import tomllib
-from .deployment_policy import ROLES, read_ledger, validate_exposure, safe_migration
+from .deployment_policy import ROLES, read_ledger, validate_exposure, safe_migration, legacy_receipt_inventory
 from .deployment_journal import Journal, write
 
 CHECKED_CODE = ("src/linux_mt5/bridge/time_manager.py",
@@ -135,7 +135,10 @@ class Coordinator:
             roles[role] = {"profile_present": profile.is_file(),
                            "encrypted_credential_present": credential.is_file(),
                            "broker_connected": None, "exposure_verified": False}
+        legacy = {str(p.relative_to(self.root)): legacy_receipt_inventory(p)
+                  for p in self.ledgers()}
         return {"source_sha": self.sha, "read_only": True, "ledgers": ledgers,
+                "legacy_terminal_receipts": legacy,
                 "fresh_install": not bool(ledgers),
                 "roles": roles,
                 "code_fingerprints": {x: fingerprint(self.source/x) for x in CHECKED_CODE},
@@ -498,18 +501,17 @@ class Coordinator:
                 # Seal independent exposure evidence before stopping observers.
                 if sealed is not None:
                     write(self.workspace/"maintenance-evidence.json", sealed)
+                # Inspect every timer before any observer is stopped.
+                watchdog = {role: self.watchdog_state(role) if self.live else "inactive"
+                            for role in ROLES}
+                if any(state not in ("absent", "inactive", "failed", "active",
+                                     "activating", "deactivating") for state in watchdog.values()):
+                    raise ValueError("WATCHDOG_STATE_UNVERIFIED")
                 for role in ("prop", "personal"):
                     self.command("systemctl", "stop", "linux-mt5-account-"+role+".service")
-                watchdog = {}
-                for role in ROLES:
-                    state = self.watchdog_state(role) if self.live else "inactive"
-                    watchdog[role] = state
-                    if state == "absent":
-                        continue
+                for role, state in watchdog.items():
                     if state in ("active", "activating", "deactivating"):
                         self.command(*self.user_systemctl("stop", "linux-mt5-watchdog@"+role+".timer"))
-                    elif state not in ("inactive", "failed"):
-                        raise ValueError("WATCHDOG_STATE_UNVERIFIED")
                 result = {"terminal_processes_untouched": True, "watchdogs": watchdog}
             elif step == "backed_up":
                 result = self.snapshot()
@@ -722,9 +724,19 @@ class Coordinator:
                 if db_path.parent != self.state/"broker":
                     continue
                 read_ledger(db_path)
-                with sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+                backup_db = self.backup/db_path.relative_to(self.root)
+                if backup_db.is_symlink() or not backup_db.is_file():
+                    raise ValueError("MIGRATION_BASELINE_MISSING")
+                with sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True) as db, sqlite3.connect(
+                        backup_db.resolve().as_uri() + "?mode=ro", uri=True) as baseline:
                     existing = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                    if "terminal_processes" in existing:
+                    original = {r[0] for r in baseline.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                    if "terminal_processes" in existing or "terminal_processes" in original:
+                        if "terminal_processes" not in existing or "terminal_processes" not in original:
+                            raise ValueError("MIGRATION_RECEIPTS_CHANGED")
+                        if list(db.execute("SELECT path, record FROM terminal_processes ORDER BY path")) != list(
+                                baseline.execute("SELECT path, record FROM terminal_processes ORDER BY path")):
+                            raise ValueError("MIGRATION_RECEIPTS_CHANGED")
                         for path, _ in db.execute("SELECT path, record FROM terminal_processes"):
                             import ntpath
                             key = "terminal-desired:" + ntpath.normcase(ntpath.normpath(path))
