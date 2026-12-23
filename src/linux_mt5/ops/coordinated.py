@@ -167,7 +167,7 @@ class Coordinator:
                          "linux-mt5-monitor.service", "linux-mt5-terminal@PROP.service",
                          "linux-mt5-terminal@PERSONAL.service"):
                 state = self.service_state(*self.user_systemctl("show",
-                                           "--property=ActiveState", "--value", unit)
+                                           "--property=ActiveState", "--value", unit))
                 if state not in ("inactive", "failed"):
                     raise ValueError("SERVICE_MAINTENANCE_NOT_QUIESCENT")
             completed = self.journal.read()["steps"] if self.journal.path.exists() else []
@@ -179,7 +179,7 @@ class Coordinator:
                         raise ValueError("ACCOUNT_OBSERVER_ACTIVE_DURING_MAINTENANCE")
                 for role in ROLES:
                     state = self.service_state(*self.user_systemctl("show", "--property=ActiveState",
-                                               "--value", "linux-mt5-watchdog@"+role+".timer")
+                                               "--value", "linux-mt5-watchdog@"+role+".timer"))
                     if state not in ("inactive", "failed"):
                         raise ValueError("WATCHDOG_ACTIVE_DURING_MAINTENANCE")
         for db in self.ledgers():
