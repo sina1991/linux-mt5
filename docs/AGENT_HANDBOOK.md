@@ -1414,30 +1414,30 @@ SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `b097cb417b5b789e898754acd7f0b32601291a07394a3ea3c2d10b99eabffc01`
+SHA256: `4e651b46deb50896b7ade43de68493681aa02ab6e6fb7224d9735b2838abd5f8`
 
 Isolated A2-0009 deployment regression tests; never execute broker orders.
 
-- `CoordinatedDeploymentTests` — L18–298
-- `CoordinatedDeploymentTests.setUp(self)` — L19–42
-- `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L44–52
-- `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L54–72
-- `CoordinatedDeploymentTests.test_interrupted_step_is_not_replayed(self)` — L74–80
-- `CoordinatedDeploymentTests.test_explicit_migration_never_adopts_legacy_pid(self)` — L82–98
-- `CoordinatedDeploymentTests.test_unknown_receipt_blocks_plan_and_rollback(self)` — L100–107
-- `CoordinatedDeploymentTests.test_evidence_ttl_and_two_roles(self)` — L109–119
-- `CoordinatedDeploymentTests.test_interrupted_staging_requires_explicit_verified_recovery(self)` — L122–131
-- `CoordinatedDeploymentTests.test_fresh_install_read_only_plan(self)` — L133–139
-- `CoordinatedDeploymentTests.test_unknown_legacy_receipt_prevents_migration(self)` — L141–150
-- `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L152–192
-- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L194–210
-- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L212–218
-- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L220–224
-- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L226–256
-- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L258–269
-- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L271–277
-- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L279–292
-- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L294–298
+- `CoordinatedDeploymentTests` — L18–300
+- `CoordinatedDeploymentTests.setUp(self)` — L19–43
+- `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L45–53
+- `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L55–73
+- `CoordinatedDeploymentTests.test_interrupted_step_is_not_replayed(self)` — L75–81
+- `CoordinatedDeploymentTests.test_explicit_migration_never_adopts_legacy_pid(self)` — L83–99
+- `CoordinatedDeploymentTests.test_unknown_receipt_blocks_plan_and_rollback(self)` — L101–108
+- `CoordinatedDeploymentTests.test_evidence_ttl_and_two_roles(self)` — L110–120
+- `CoordinatedDeploymentTests.test_interrupted_staging_requires_explicit_verified_recovery(self)` — L123–132
+- `CoordinatedDeploymentTests.test_fresh_install_read_only_plan(self)` — L134–140
+- `CoordinatedDeploymentTests.test_unknown_legacy_receipt_prevents_migration(self)` — L142–151
+- `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L153–193
+- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L195–211
+- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L213–219
+- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L221–225
+- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L227–257
+- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L259–271
+- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L273–279
+- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L281–294
+- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L296–300
 
 ### `tests/test_coordinator.py`
 
