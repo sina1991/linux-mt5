@@ -172,7 +172,7 @@ class Coordinator:
         if self.backup.exists() or self.backup.is_symlink():
             raise ValueError("BACKUP_EXISTS")
         temp = Path(tempfile.mkdtemp(dir=self.workspace, prefix="backup-"))
-        hashes = {}
+        hashes, modes, owners = {}, {}, {}
         try:
             for db in self.ledgers():
                 rel = db.relative_to(self.root)
@@ -180,6 +180,8 @@ class Coordinator:
                 target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
                 backup_database(db, target)
                 hashes[str(rel)] = fingerprint(target)
+                modes[str(rel)] = 0o600
+                owners[str(rel)] = [db.stat().st_uid, db.stat().st_gid]
             bases = (self.config, self.admin, self.home/".config/systemd/user",
                      self.root/"etc/systemd/system", self.root/"usr/local/libexec/linux-mt5-accounts")
             for base in bases:
@@ -196,7 +198,16 @@ class Coordinator:
                         continue
                     rel = item.relative_to(self.root)
                     hashes[str(rel)] = safe_copy(item, temp/rel)
-            write(temp/"manifest.json", {"schema": 1, "files": hashes})
+                    modes[str(rel)] = stat.S_IMODE(item.stat().st_mode)
+                    owners[str(rel)] = [item.stat().st_uid, item.stat().st_gid]
+            entry = self.root/"usr/local/sbin/mt5-account"
+            if entry.exists():
+                rel = entry.relative_to(self.root)
+                hashes[str(rel)] = safe_copy(entry, temp/rel)
+                modes[str(rel)] = stat.S_IMODE(entry.stat().st_mode)
+                owners[str(rel)] = [entry.stat().st_uid, entry.stat().st_gid]
+            write(temp/"manifest.json", {"schema": 1, "files": hashes,
+                                          "modes": modes, "owners": owners})
             temp.rename(self.backup)
         except BaseException:
             shutil.rmtree(temp)
@@ -274,34 +285,98 @@ class Coordinator:
             return {"step": step, "result": result, "source_sha": self.sha}
 
     def rollback(self, authorized=False):
-        """Reject rollback that might erase the new time/desired-state guards."""
+        """Compatible prior release only; never revert ledgers, profiles or ciphertext."""
         if not authorized:
             raise ValueError("EXPLICIT_ROLLBACK_AUTHORIZATION_REQUIRED")
         self.safety()
         with self.journal.lock():
             history = self.journal.read()
-            if history["inflight"] or "backed_up" not in history["steps"]:
-                raise ValueError("INTERRUPTED_OR_UNBACKED_DEPLOYMENT")
+            if history["inflight"] or "complete" not in history["steps"] or history.get("rolled_back"):
+                raise ValueError("INTERRUPTED_OR_INCOMPLETE_DEPLOYMENT")
             manifest = json.loads((self.backup/"manifest.json").read_text())
+            if manifest.get("schema") != 1 or not isinstance(manifest.get("files"), dict):
+                raise ValueError("BACKUP_MANIFEST_INVALID")
             for rel, expected in manifest["files"].items():
-                if fingerprint(self.backup/rel) != expected:
+                item = Path(rel)
+                if item.is_absolute() or ".." in item.parts or fingerprint(self.backup/item) != expected:
                     raise ValueError("BACKUP_CHECKSUM_MISMATCH")
             previous = self.home/".local/opt/linux-mt5/previous"
             required = ("src/linux_mt5/bridge/time_manager.py",
+                        "src/linux_mt5/bridge/time_policy.py",
                         "src/linux_mt5/bridge/terminal_policy.py",
-                        "src/linux_mt5/bridge/desired_state.py")
-            if previous.is_symlink():
-                old = previous.resolve(strict=True)
-                if any(not (old/x).is_file() or fingerprint(old/x) != fingerprint(self.source/x)
-                       for x in required):
-                    raise ValueError("ROLLBACK_SAFETY_GATES_INCOMPATIBLE")
-            elif self.live:
+                        "src/linux_mt5/bridge/desired_state.py",
+                        "src/linux_mt5/bridge/settings.py",
+                        "src/linux_mt5/bridge/watchdog.py",
+                        "src/linux_mt5/bridge/worker.py",
+                        "src/linux_mt5/bridge/executor.py")
+            if not previous.is_symlink():
                 raise ValueError("PREVIOUS_RELEASE_UNAVAILABLE")
-            # Deliberately do not restore databases, credentials or profile metadata.
-            # Root adapter/unit restoration requires an independently approved A3 plan.
+            prior = previous.resolve(strict=True)
+            releases = (self.home/".local/opt/linux-mt5/releases").resolve(strict=True)
+            if prior.parent != releases or not (prior/".managed").is_file():
+                raise ValueError("PREVIOUS_RELEASE_UNTRUSTED")
+            if any(not (prior/name).is_file() or fingerprint(prior/name) != fingerprint(self.source/name)
+                   for name in required):
+                raise ValueError("ROLLBACK_SAFETY_GATES_INCOMPATIBLE")
+            # Verify that every staged installed root/user file has a restorable original.
+            replacements = []
+            for item in self.staging.rglob("*"):
+                if not item.is_file():
+                    continue
+                rel = item.relative_to(self.staging)
+                original = self.backup/rel
+                target = self.root/rel
+                if str(rel) not in manifest["files"] or not original.is_file():
+                    raise ValueError("ROLLBACK_PREEXISTING_FILE_MISSING")
+                if target.is_symlink() or not target.is_file():
+                    raise ValueError("ROLLBACK_DESTINATION_UNTRUSTED")
+                replacements.append((rel, original, target))
             if self.live:
-                raise ValueError("COORDINATED_ROLLBACK_REQUIRES_A1_REVIEW")
-            return {"rollback": "blocked_offline", "database_restored": False}
+                if os.geteuid() != 0:
+                    raise ValueError("ROOT_REQUIRED")
+                # A3 must have quiesced both managers; a failed check is a blocker.
+                for role in ("prop", "personal"):
+                    status = subprocess.run(["systemctl", "is-active", "--quiet",
+                                             "linux-mt5-account-"+role+".service"])
+                    if status.returncode == 0:
+                        raise ValueError("ACCOUNT_OBSERVER_ACTIVE")
+                for role in ROLES:
+                    status = subprocess.run(["runuser", "-u", "linux-mt5", "--",
+                                             "systemctl", "--user", "is-active", "--quiet",
+                                             "linux-mt5-watchdog@"+role+".timer"])
+                    if status.returncode == 0:
+                        raise ValueError("WATCHDOG_TIMER_ACTIVE")
+            # Persist intent before crossing service-manager and filesystem boundaries.
+            history["inflight"] = "rollback"
+            write(self.journal.path, history)
+            self.command("runuser", "-u", "linux-mt5", "--", "python3",
+                         str(self.source/"scripts/deploy.py"), "rollback")
+            for rel, original, target in replacements:
+                mode = manifest["modes"][str(rel)]
+                uid, gid = manifest["owners"][str(rel)]
+                fd, temporary = tempfile.mkstemp(prefix=".rollback-", dir=target.parent)
+                try:
+                    with os.fdopen(fd, "wb") as stream:
+                        stream.write(original.read_bytes())
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.chmod(temporary, mode)
+                    if self.live:
+                        os.chown(temporary, uid, gid)
+                    os.replace(temporary, target)
+                finally:
+                    if os.path.exists(temporary):
+                        os.unlink(temporary)
+            self.command("systemctl", "daemon-reload")
+            self.command("runuser", "-u", "linux-mt5", "--", "systemctl", "--user", "daemon-reload")
+            # Data/ledger version is never rolled back, nor credentials or offset metadata.
+            state = self.journal.read()
+            state["inflight"] = None
+            state["rolled_back"] = True
+            write(self.journal.path, state)
+            return {"rollback": "completed", "database_restored": False,
+                    "account_profiles_preserved": True,
+                    "broker_verified": False, "services_restarted": False}
 
     def recovery(self):
         return self.journal.recovery()
