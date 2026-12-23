@@ -1,4 +1,4 @@
-"""Isolated A2-0009 deployment regression tests; never execute broker orders."""
+"""Isolated A2-0010 deployment compatibility regression; no broker orders."""
 import json
 from pathlib import Path
 import tempfile
@@ -209,6 +209,123 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertEqual("../"+source.name, manifest["enablement_links"][key])
         self.assertTrue((wanted/source.name).is_symlink())
         self.assertNotIn(str((wanted/"unrelated.service").relative_to(self.root)), manifest["files"])
+
+    def test_systemd_template_instances_preserved_for_prop_personal_and_watchdogs(self):
+        units = self.root/"home/linux-mt5/.config/systemd/user"
+        units.mkdir(parents=True, exist_ok=True)
+        for template in ("linux-mt5-terminal@.service", "linux-mt5-watchdog@.timer"):
+            (units/template).write_text("managed test unit")
+        instances = []
+        for role in ("PROP", "PERSONAL"):
+            for name, folder in (("terminal", "default.target.wants"),
+                                 ("watchdog", "timers.target.wants")):
+                suffix = ".timer" if name == "watchdog" else ".service"
+                instance = f"linux-mt5-{name}@{role}{suffix}"
+                target = f"linux-mt5-{name}@{suffix}"
+                dest = units/folder
+                dest.mkdir(exist_ok=True)
+                link = dest/instance
+                link.symlink_to("../"+target)
+                instances.append((link, target))
+        external = units/"timers.target.wants"/"unrelated.timer"
+        external.symlink_to("/does/not/exist")
+        self.deploy.snapshot()
+        manifest = json.loads((self.deploy.backup/"manifest.json").read_text())
+        for link, target in instances:
+            key = str(link.relative_to(self.root))
+            self.assertEqual(manifest["enablement_links"][key], "../"+target)
+            self.assertEqual(link.readlink(), Path("../"+target))
+        self.assertNotIn(str(external.relative_to(self.root)), manifest["enablement_links"])
+
+    def test_template_link_rejects_mismatched_target_escape_and_chain(self):
+        for target in ("../linux-mt5-monitor.service", "../../etc/passwd",
+                       "/etc/systemd/system/linux-mt5-terminal@.service",
+                       "../linux-mt5-terminal@PERSONAL.service"):
+            with self.subTest(target=target):
+                with tempfile.TemporaryDirectory() as tmp:
+                    base = Path(tmp)
+                    (base/"linux-mt5-terminal@.service").write_text("good")
+                    (base/"linux-mt5-monitor.service").write_text("other")
+                    folder = base/"default.target.wants"
+                    folder.mkdir()
+                    link = folder/"linux-mt5-terminal@PROP.service"
+                    link.symlink_to(target)
+                    with self.assertRaisesRegex(ValueError, "BACKUP_SYMLINK_REJECTED"):
+                        self.deploy.systemd_enablement_target(link, base)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base/"linux-mt5-terminal@.service").symlink_to("/etc/passwd")
+            folder = base/"default.target.wants"
+            folder.mkdir()
+            link = folder/"linux-mt5-terminal@PROP.service"
+            link.symlink_to("../linux-mt5-terminal@.service")
+            with self.assertRaisesRegex(ValueError, "BACKUP_SYMLINK_REJECTED"):
+                self.deploy.systemd_enablement_target(link, base)
+
+    def test_live_quiesce_seal_rejects_stale_evidence_under_journal_lock(self):
+        from unittest.mock import Mock
+        path = self.root/"exposure.json"
+        value = {"schema": 1, "source_sha": SHA, "captured_at": 100,
+                 "accounts": {role: {"positions": 0, "orders": 0,
+                                    "identity_verified": True, "fresh": True}
+                              for role in ("PROP", "PERSONAL")}}
+        path.write_text(json.dumps(value))
+        self.deploy.evidence = path
+        with self.deploy.journal.lock():
+            self.deploy.journal.begin("staged")
+            self.deploy.journal.complete("staged")
+        self.deploy.live = True
+        with patch.object(self.deploy, "safety"), patch("linux_mt5.ops.coordinated.time.time",
+                return_value=200), patch("linux_mt5.ops.coordinated.pwd.getpwnam",
+                return_value=Mock(pw_uid=1000)), patch.object(self.deploy, "command") as command:
+            with self.assertRaisesRegex(ValueError, "EXPOSURE_EVIDENCE_EXPIRED"):
+                self.deploy.advance(authorized=True)
+            command.assert_not_called()
+        self.assertIsNone(self.deploy.journal.read()["inflight"])
+        self.assertFalse((self.deploy.workspace/"maintenance-evidence.json").exists())
+
+    def test_maintenance_evidence_bound_to_boot_window_and_journal(self):
+        proof = self.root/"exposure.json"
+        proof.write_text(json.dumps({"schema": 1, "source_sha": SHA,
+                                     "captured_at": 100,
+                                     "accounts": {r: {"positions": 0, "orders": 0,
+                                                      "identity_verified": True, "fresh": True}
+                                                  for r in ("PROP", "PERSONAL")}}))
+        self.deploy.evidence = proof
+        with patch.object(self.deploy, "boot_id", return_value="11111111-2222-3333-4444-555555555555"), patch(
+                "linux_mt5.ops.coordinated.time.time", return_value=120):
+            sealed = self.deploy.seal_maintenance_evidence()
+        self.assertEqual(sealed["schema"], 2)
+        self.assertEqual(sealed["maintenance_started_at"], 120)
+        from linux_mt5.ops.deployment_journal import write
+        write(self.deploy.workspace/"maintenance-evidence.json", sealed)
+        with self.deploy.journal.lock():
+            for step in ("staged", "quiesced"):
+                self.deploy.journal.begin(step)
+                self.deploy.journal.complete(step)
+        with patch.object(self.deploy, "boot_id", return_value=sealed["boot_id"]), patch(
+                "linux_mt5.ops.coordinated.time.time", return_value=130):
+            self.assertEqual(self.deploy.check_maintenance_evidence(), sealed)
+        with patch.object(self.deploy, "boot_id", return_value="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), patch(
+                "linux_mt5.ops.coordinated.time.time", return_value=130):
+            with self.assertRaisesRegex(ValueError, "MAINTENANCE_EVIDENCE_INVALID"):
+                self.deploy.check_maintenance_evidence()
+        with patch.object(self.deploy, "boot_id", return_value=sealed["boot_id"]), patch(
+                "linux_mt5.ops.coordinated.time.time", return_value=120+86401):
+            with self.assertRaisesRegex(ValueError, "MAINTENANCE_EVIDENCE_INVALID"):
+                self.deploy.check_maintenance_evidence()
+
+    def test_seal_rejects_invalid_exposure_and_preserves_journal(self):
+        path = self.root/"bad-exposure.json"
+        path.write_text(json.dumps({"schema": 1, "source_sha": SHA,
+                                   "captured_at": 100,
+                                   "accounts": {"PROP": {"positions": 0, "orders": 0,
+                                                         "identity_verified": True, "fresh": True}}}))
+        self.deploy.evidence = path
+        with patch("linux_mt5.ops.coordinated.time.time", return_value=110):
+            with self.assertRaisesRegex(ValueError, "BOTH_ACCOUNT_OBSERVATIONS_REQUIRED"):
+                self.deploy.seal_maintenance_evidence()
+        self.assertEqual(self.deploy.journal.read()["steps"], [])
 
     def test_snapshot_rejects_untrusted_app_enablement_link(self):
         units = self.root/"etc/systemd/system/multi-user.target.wants"
