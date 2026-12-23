@@ -1,5 +1,6 @@
 """One bounded process check. No account login, orders, adoption or forced stops."""
 import time
+import math
 from .startup import coordinated_lock, startup_wait
 from .settings import terminal_key
 
@@ -13,8 +14,21 @@ def check_terminal(terminals, terminal_id, *, recover=False):
         status = terminals.inspect(terminal_id, path)
         record = terminals.record(path)
         history = store.state(key, {})
-        now = time.time()
-        attempts = [t for t in history.get('attempts', []) if t > now-300]
+        now = time.monotonic()
+        # Persist a boot-scoped monotonic budget. On migration/reboot, carry
+        # the previous count conservatively for a new full window rather than
+        # allowing a wall-clock jump to reset recovery attempts.
+        legacy = history.get('attempts', [])
+        recorded = history.get('monotonic_attempts', legacy)
+        migrated = history.get('boot_id') != terminals.boot or 'monotonic_attempts' not in history
+        if migrated:
+            attempts = [now]*min(len(recorded),3)
+        else:
+            attempts = [t for t in recorded if type(t) in (float,int) and math.isfinite(t) and t > now-300]
+        if len(attempts) != len(recorded) and not migrated and any(
+                type(t) not in (float,int) or not math.isfinite(t) for t in recorded):
+            attempts = [now]*3
+            migrated = True
         result = dict(terminal_id=terminal_id, observed=status['status'],
                       managed=status['managed'], phase=record.get('phase'),
                       broker_connection_checked=False, attempts=len(attempts))
@@ -38,11 +52,17 @@ def check_terminal(terminals, terminal_id, *, recover=False):
             return report('review')
         if not recover:
             return report('missing')
+        if migrated and attempts:
+            with store.transaction():
+                store.set_state(key,dict(attempts=[time.time()]*len(attempts),boot_id=terminals.boot,
+                                         monotonic_attempts=attempts))
         if len(attempts) >= 3 or (attempts and now-max(attempts) < 30):
             return report('rate_limited')
         # Consume the attempt before crossing the process boundary, even on timeout.
         with store.transaction():
-            store.set_state(key, dict(attempts=attempts+[now]))
+            wall = time.time()
+            store.set_state(key, dict(attempts=[wall]*len(attempts)+[wall], boot_id=terminals.boot,
+                                     monotonic_attempts=attempts+[now]))
             store.event('terminal.recovery_attempt', dict(terminal_id=terminal_id))
         result['attempts'] += 1
         after = terminals.start_locked(terminal_id, path)

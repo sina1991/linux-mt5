@@ -6,6 +6,7 @@ from ..units.data import encode
 from .clock_observation import ClockObservation
 from .time_policy import tm_number, tm_epoch, tm_offset, tm_thresholds, tm_profile, tm_clock, tm_tick, tm_samples
 from .startup import managed_attachment
+from .evidence import time_rejected
 
 CLOCK_KEY = 'time:clock:v1'
 
@@ -61,7 +62,8 @@ class TimeManager:
                         'ACCOUNT_BUSY','Reconcile managed orders before changing time configuration.')
             for row in self.store.db.execute('SELECT payload,result FROM broker_requests'):
                 if json.loads(row['payload']).get('account_id')==alias:
-                    require(json.loads(row['result']).get('state') in ('filled','closed','time_blocked'),
+                    result = json.loads(row['result'])
+                    require(result.get('state') in ('filled','closed') or time_rejected(result),
                             'ACCOUNT_UNRESOLVED','Resolve uncertain transport operations before changing time configuration.')
             target = data['accounts'][alias]
             target['tick_offset_minutes'] = minutes

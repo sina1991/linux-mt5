@@ -61,8 +61,25 @@ class WatchdogTests(unittest.TestCase):
                 self.b=Bridge(self.home,self.config,worker_factory=self.factory)
                 self.terminals=Terminals(self.b)
                 self.api.processes.clear()
-                clock.time.return_value=now
+                clock.monotonic.return_value=now
+                clock.time.return_value=1000000-now*1000  # wall jumps must not reset budget
                 self.assertEqual(expected,self.inspect())
+
+    def test_legacy_recovery_budget_migrates_conservatively(self):
+        self.terminals.start('T01')
+        self.api.processes.clear()
+        from linux_mt5.bridge.settings import terminal_key
+        key = 'watchdog:'+terminal_key(self.terminals.path('T01'))
+        with self.b.store.transaction():
+            self.b.store.set_state(key,dict(attempts=[1,2,3]))
+        with patch('linux_mt5.bridge.watchdog.time') as clock:
+            clock.monotonic.return_value=100
+            clock.time.return_value=10000
+            self.assertEqual('rate_limited',self.inspect())
+            self.assertEqual([100,100,100],self.b.store.state(key)['monotonic_attempts'])
+            clock.monotonic.return_value=401
+            clock.time.return_value=1
+            self.assertEqual('recovered',self.inspect())
 
     def test_other_executor_owns_lock(self):
         other=Bridge(self.home,self.config,worker_factory=self.factory)

@@ -198,6 +198,7 @@ class TimeManagerTests(unittest.TestCase):
         self.assertEqual('insufficient',self.manager.show('PROP')['validation_status'])
         self.assertEqual('validated',self.manager.show('PERSONAL')['validation_status'])
         self.assertEqual(0,self.manager.show('PERSONAL')['offset_minutes'])
+        self.assertEqual(120,self.manager.show('PROP')['manual_history_offset_minutes'])
         self.manager.offset('PROP',120)
         self.assertEqual('insufficient',self.manager.show('PROP')['validation_status'])
         self.assertFalse(any(op in ('open','close') for _,op in self.operations))
@@ -215,6 +216,31 @@ class TimeManagerTests(unittest.TestCase):
         with self.assertRaises(TradeError):
             self.manager.entry_guard('PROP','XAUUSD')
         self.assertEqual(120,json.loads(self.config.read_text())['accounts']['PROP']['tick_offset_minutes'])
+
+    def test_daily_history_requires_separate_confirmed_convention(self):
+        self.b.config['accounts']['PROP']['daily_rules']={'max_loss_percent':'5'}
+        self.validate_roles('PROP')
+        self.assertEqual('HISTORY_TIME_UNVERIFIED',self.manager.show('PROP')['entry_blocking_reason'])
+        with self.assertRaises(TradeError) as error:
+            self.manager.entry_guard('PROP','XAUUSD')
+        self.assertEqual('HISTORY_TIME_UNVERIFIED',error.exception.code)
+        self.manager.offset('PROP',120,history_source='utc_epoch',manual_history_offset=0)
+        self.b.config['accounts']['PROP']['daily_rules']={'max_loss_percent':'5'}
+        self.advance(1)
+        self.validate_roles('PROP')
+        self.assertEqual('utc_epoch',self.manager.show('PROP')['history_source'])
+        self.assertEqual(0,self.manager.show('PROP')['manual_history_offset_minutes'])
+        self.manager.entry_guard('PROP','XAUUSD')
+
+    def test_executor_missing_evidence_does_not_reserve_or_probe(self):
+        from linux_mt5.bridge.executor import BrokerExecutor
+        executor=BrokerExecutor(self.b)
+        intent=OrderIntent('blocked','PROP','XAUUSD','buy','.1','10','20','cash',time.time()+60)
+        with self.assertRaises(TradeError) as error:
+            executor.entry(intent)
+        self.assertEqual('CLOCK_EVIDENCE_MISSING',error.exception.code)
+        self.assertEqual(0,self.b.store.db.execute('SELECT count(*) FROM broker_jobs').fetchone()[0])
+        self.assertEqual([],self.operations)
 
     def test_unvalidated_symbol_and_expired_offset_block(self):
         self.validate_roles('PROP')

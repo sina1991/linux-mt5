@@ -17,6 +17,10 @@ def transport_receipt(store, row, original, execution):
     return json.loads(lower['result'])
 
 
+def time_rejected(result):
+    return result.get('state') == 'time_blocked' and result.get('submitted') is False
+
+
 def rejected(result):
     return (result.get('state') == 'rejected' and result.get('code') == 10006
             and all(result.get(field) == 0 for field in ('order_id','deal','volume')))

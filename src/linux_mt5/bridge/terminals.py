@@ -7,6 +7,7 @@ from .accounts import BrokerAccounts
 from .settings import terminal_key, runtime_identity
 from .startup import boot_identity, coordinated_lock, lifecycle_status, startup_wait
 from .windows_process import same_process
+from .evidence import time_rejected
 
 
 class Terminals:
@@ -145,7 +146,8 @@ class Terminals:
                             'ACCOUNT_UNRESOLVED', 'Resolve uncertain execution first.')
                 for row in self.store.db.execute('SELECT payload,result FROM broker_requests'):
                     if json.loads(row['payload'])['account_id'] == alias:
-                        require(json.loads(row['result']).get('state') in ('filled', 'closed'),
+                        result = json.loads(row['result'])
+                        require(result.get('state') in ('filled', 'closed') or time_rejected(result),
                                 'ACCOUNT_UNRESOLVED', 'Resolve uncertain transport operations first.')
             else:
                 self.accounts.idle(alias)

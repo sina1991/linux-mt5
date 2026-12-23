@@ -5,6 +5,7 @@ import re
 import time
 from ..contracts import identifier, require
 from .settings import terminal_key
+from .evidence import time_rejected
 
 
 class BrokerAccounts:
@@ -33,7 +34,7 @@ class BrokerAccounts:
         for row in store.db.execute('SELECT payload,result FROM broker_requests'):
             payload, result = json.loads(row['payload']), json.loads(row['result'])
             if payload['account_id'] == alias:
-                require(result.get('state') in ('filled', 'closed'), 'ACCOUNT_UNRESOLVED', 'An uncertain transport operation remains.')
+                require(result.get('state') in ('filled', 'closed') or time_rejected(result), 'ACCOUNT_UNRESOLVED', 'An uncertain transport operation remains.')
         if entry.get('terminal') is not None:
             result = self.bridge.request(alias, 'exposure')
             require(result.get('state') == 'exposure' and type(result.get('positions')) is int
