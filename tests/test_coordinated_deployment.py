@@ -439,7 +439,8 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         with patch.object(self.deploy, "safety"), patch.object(self.deploy, "seal_maintenance_evidence",
                 return_value={"schema": 2}) as seal, patch.object(
                 self.deploy, "watchdog_state", side_effect=["absent", "active"]) as watch, patch.object(
-                self.deploy, "command", return_value={"completed": True}) as command:
+                self.deploy, "command", return_value={"completed": True}) as command, patch(
+                "linux_mt5.ops.coordinated.pwd.getpwnam", return_value=Mock(pw_uid=1000)):
             result = self.deploy.advance(authorized=True)
         self.assertEqual(result["step"], "quiesced")
         self.assertEqual(result["result"]["watchdogs"], {"PROP": "absent", "PERSONAL": "active"})
