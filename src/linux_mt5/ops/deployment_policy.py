@@ -83,11 +83,37 @@ def validate_exposure(evidence, sha, now):
     return True
 
 
+
+def legacy_receipt_inventory(db_path):
+    """Read-only legacy ownership report; missing boot/uid never implies ownership."""
+    db = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
+    try:
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "terminal_processes" not in tables:
+            return {"legacy": 0, "uncertain": 0, "requires_explicit_review": False}
+        legacy, uncertain = 0, 0
+        for path, raw in db.execute("SELECT path, record FROM terminal_processes"):
+            if not isinstance(path, str) or not path.lower().endswith("terminal64.exe"):
+                raise ValueError("LEGACY_TERMINAL_PATH_INVALID")
+            record = json.loads(raw)
+            if not isinstance(record, dict):
+                raise ValueError("LEGACY_TERMINAL_RECEIPT_INVALID")
+            if not record.get("boot_id") or type(record.get("runtime_uid")) is not int:
+                legacy += 1
+            if record.get("phase") in ("unknown", "starting", "stopping", "stop_pending"):
+                uncertain += 1
+        return {"legacy": legacy, "uncertain": uncertain,
+                "requires_explicit_review": bool(legacy or uncertain)}
+    finally:
+        db.close()
+
+
 def safe_migration(db_path):
     """Persist only missing fail-closed desired states. Never edit lifecycle identity."""
     import ntpath
     from linux_mt5.bridge.terminal_policy import defaults, validate_policy
     read_ledger(db_path)
+    legacy_receipt_inventory(db_path)
     db = sqlite3.connect(db_path)
     try:
         db.execute("BEGIN IMMEDIATE")
