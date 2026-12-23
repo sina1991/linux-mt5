@@ -87,6 +87,8 @@ class DeploymentTests(unittest.TestCase):
         with patch.object(services.subprocess,'run') as run:
             services.install_units(ROOT,self.home)
             run.assert_called_once_with(['systemctl','--user','daemon-reload'],check=True)
+        self.assertIn('--recover',(self.home/'.config/systemd/user/linux-mt5-watchdog@.service').read_text())
+        self.assertTrue((self.home/'.config/systemd/user/linux-mt5-watchdog@.timer').is_file())
         for unit in (self.home/'.config/systemd/user').glob('linux-mt5-*.service'):
             self.assertNotIn('--execute',unit.read_text())
         self.assertIn('--paper-only',(ROOT/'systemd/linux-mt5-paper.service').read_text())

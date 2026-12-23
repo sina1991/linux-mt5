@@ -19,7 +19,8 @@ def install_units(root,home):
     folder=home/'.config/systemd/user'
     folder.mkdir(parents=True,exist_ok=True)
     names=[]
-    for src in sorted((root/'systemd').glob('linux-mt5-*.service')):
+    files = (root/'systemd').glob('linux-mt5-*')
+    for src in sorted(p for p in files if p.suffix in ('.service','.timer')):
         dest=folder/src.name
         if dest.is_symlink() or (dest.exists() and not dest.read_text().startswith('# Managed by linux-mt5')):
             raise ValueError('Unmanaged service file: '+dest.name)

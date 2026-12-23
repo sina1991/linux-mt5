@@ -1,0 +1,17 @@
+# Managed by linux-mt5
+[Unit]
+Description=Check managed MT5 process %i
+Requisite=linux-mt5-xvfb.service linux-mt5-terminal@%i.service
+After=linux-mt5-xvfb.service linux-mt5-terminal@%i.service
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=true
+Environment=DISPLAY=:97
+Environment="XAUTHORITY=%h/.config/linux-mt5/Xauthority"
+Environment="WINEPREFIX=%h/.local/share/linux-mt5/wine"
+Environment="LINUX_MT5_BRIDGE_CONFIG=%h/.config/linux-mt5/bridge.json"
+Environment="LINUX_MT5_HOME=%h/.local/state/linux-mt5"
+ExecStart=%h/.local/bin/trade --backend mt5 mt5 terminal watchdog %i --recover
+TimeoutStartSec=120
+KillMode=process

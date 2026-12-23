@@ -1,5 +1,8 @@
 # Unreleased — RC9.2
 
+- Add independent opt-in terminal watchdog timers, persist stop intent after a crash and respect lifecycle stops in the demo observer.
+
+
 - Reduce paired observation queries, avoid redundant retirement writes and use poll for local Worker pipes. Add opt-in exit tracing and an isolated echo benchmark.
 
 

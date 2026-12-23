@@ -1,5 +1,10 @@
 > RC6 · [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
+[مرحلهٔ ۴، پایش مستقل ترمینال](terminal-lifecycle.md) در آزمون آفلاین تأیید شد. تایمرها پیش‌فرض خاموش‌اند. پیش از فعال‌سازی، وضعیت سرویس‌های کاربر و مالکیت هر دو نقش را روی VPS بررسی کنید.
+
+CLI → bridge/watchdog.py → Terminals.inspect و start_locked. قفل‌ها و هویت در bridge/terminals.py و بودجهٔ تلاش در Store نگهداری می‌شوند. ops/services.py فایل timer را هم نصب می‌کند. ObserverBridge در deploy/accounts/credential_run.py پیش از هر درخواست خواندنی، قصد توقف را زیر قفل بررسی می‌کند. آزمون‌های test_watchdog.py به Worker ساختگی محدودند.
+
+
 [بررسی تسویه و پایان زنجیرهٔ ناموفق، بخش ۷](RC6-OPERATIONS.md) با phase resolve اضافه شد. فقط رد قطعی دوطرفه یا جبران تأییدشده با رد قطعی طرف مقابل قابل بایگانی است. آزمون روی بروکر باز است.
 
 CLI → units/resolution.py → Chain و Lane. تابع receipt رسید دو لایه را تطبیق می‌دهد. review قفل جفت را نگه می‌دارد و فقط status، probe و exposure می‌خواند. در ثبت صریح، state و نسل توقف داخل تراکنش دوباره بررسی می‌شوند. tracking گزارش resolution را مستقل از settlement نمایش می‌دهد. تست‌ها در tests/test_resolution.py هستند.

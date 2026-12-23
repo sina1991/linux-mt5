@@ -134,7 +134,9 @@ class Terminals:
     def stop_locked(self, terminal_id, path, force, skip_exposure):
         state = self.inspect(terminal_id, path)
         if state['status'] == 'stopped':
-            return state | {'already_stopped': True}
+            # Explicit stop after a crash must override the last running intent.
+            self.save(path, 'stopped', action='stop')
+            return dict(state, last_operation='stopped', already_stopped=True)
         require(state['status'] == 'running' and state['managed'], 'TERMINAL_UNMANAGED', 'Only a positively identified managed process can be stopped.')
         self.idle(path, skip_exposure)
         identity = state['processes'][0]

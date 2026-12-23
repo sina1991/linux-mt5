@@ -1,0 +1,9 @@
+# Managed by linux-mt5
+[Unit]
+Description=Periodically check MT5 process %i
+[Timer]
+OnActiveSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+[Install]
+WantedBy=timers.target

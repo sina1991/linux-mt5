@@ -61,6 +61,11 @@ units/mt5.py اجرا و ثبت اتمیک در SQLite را انجام می‌د
 
 ## فصل ۵ — MT5 Bridge
 
+[مرحلهٔ ۴، پایش مستقل ترمینال](terminal-lifecycle.md) در آزمون آفلاین تأیید شد. تایمرها پیش‌فرض خاموش‌اند. پیش از فعال‌سازی، وضعیت سرویس‌های کاربر و مالکیت هر دو نقش را روی VPS بررسی کنید.
+
+CLI → bridge/watchdog.py → Terminals.inspect و start_locked. قفل‌ها و هویت در bridge/terminals.py و بودجهٔ تلاش در Store نگهداری می‌شوند. ops/services.py فایل timer را هم نصب می‌کند. ObserverBridge در deploy/accounts/credential_run.py پیش از هر درخواست خواندنی، قصد توقف را زیر قفل بررسی می‌کند. آزمون‌های test_watchdog.py به Worker ساختگی محدودند.
+
+
 - bridge/transport.py — TerminalWorker، pipe غیرمسدودکننده، timeout، framing محدود و Process persistent. در خطا worker بسته می‌شود و درخواست mutating خودکار تکرار نمی‌شود.
 - bridge/client.py — Bridge، قفل Terminal بین Process/Thread، Store و Ledger پایین‌دست. READS باید read-only بماند؛ MUTATIONS فقط open/close.
 - bridge/worker.py — serve اتصال MT5 را برای هویت یکسان گرم نگه می‌دارد. execute یک عملیات را اجرا می‌کند. prepare و resolve_bracket بر اساس قیمت/پول و مشخصات Broker هستند. position/status/confirm_execution تطبیق معامله را انجام می‌دهند. bars_m1 فقط داده بسته را بازمی‌گرداند.
@@ -435,11 +440,11 @@ Read closed M1 bars through one explicitly read-only terminal operation.
 
 ### `src/linux_mt5/bridge/terminals.py`
 
-SHA256: `8868e1290e5102f8f69f6f07d9d2013b0675c740979d822fc8cc480bd9f4e685`
+SHA256: `5bce7dee632cad0b4296561fbc6ff682bf85239cf6a77858e7356e80d54e1f58`
 
 Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 
-- `Terminals` — L10–166
+- `Terminals` — L10–168
 - `Terminals.__init__(self, bridge)` — L11–15
 - `Terminals.path(self, terminal_id)` — L17–20
 - `Terminals.record(self, path)` — L22–24
@@ -453,9 +458,9 @@ Terminal lifecycle coordinated with execution locks and persisted Windows identi
 - `Terminals.adopt(self, terminal_id)` — L94–102
 - `Terminals.reset(self, terminal_id)` — L104–111
 - `Terminals.idle(self, path, skip_exposure)` — L113–132
-- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L134–154
-- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L156–159
-- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L161–166
+- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L134–156
+- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L158–161
+- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L163–168
 
 ### `src/linux_mt5/bridge/transport.py`
 
@@ -469,6 +474,14 @@ One bounded request stream per terminal. Never replay a failed request.
 - `TerminalWorker.__init__(self, command)` — L30–34
 - `TerminalWorker.close(self)` — L36–47
 - `TerminalWorker.call(self, request, timeout=25)` — L49–100
+
+### `src/linux_mt5/bridge/watchdog.py`
+
+SHA256: `43aa8e273b6ecc6caf07a2173763c0ecd39f6795d8194f73bc61f2930b1cd97a`
+
+One bounded process check. No account login, orders, adoption or forced stops.
+
+- `check_terminal(terminals, terminal_id, *, recover=False)` — L6–50
 
 ### `src/linux_mt5/bridge/windows_process.py`
 
@@ -519,7 +532,7 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `2683698764c21ec2ca8cb7705f3c40a52af1f9670c4185d8311f00a9caef1b63`
+SHA256: `6e086fd06b8a3149317fc2f392558f04763e49fc6797b3367c0e357e7f03682f`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -527,15 +540,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–260
-- `intent_from(args, store)` — L263–274
-- `strategy_dispatch(args, store, bridge=None)` — L277–288
-- `phase_dispatch(args, store)` — L291–301
-- `dispatch(args, store)` — L304–352
-- `pair_v2_dispatch(args, store, bridge=None)` — L355–396
-- `broker_dispatch(args, bridge)` — L399–541
-- `signal_only(args, options)` — L544–571
-- `main(argv=None)` — L574–678
+- `parser()` — L91–263
+- `intent_from(args, store)` — L266–277
+- `strategy_dispatch(args, store, bridge=None)` — L280–291
+- `phase_dispatch(args, store)` — L294–304
+- `dispatch(args, store)` — L307–356
+- `pair_v2_dispatch(args, store, bridge=None)` — L359–400
+- `broker_dispatch(args, bridge)` — L403–548
+- `signal_only(args, options)` — L551–578
+- `main(argv=None)` — L581–687
 
 ### `src/linux_mt5/contracts.py`
 
@@ -582,13 +595,13 @@ Provision a dedicated Wine prefix with separate portable MT5 slots.
 
 ### `src/linux_mt5/ops/services.py`
 
-SHA256: `d458fe2095579dbe9eba35cd50645da08c21314433d2ea17e16ac8ec69d66509`
+SHA256: `4f5ddc57ac9d5d66b803a90f3b8b39d108497d826a6751a20b21a9a96c53ddd9`
 
 User services, never auto-enable order submission.
 
 - `control(action, module)` — L12–15
-- `install_units(root, home)` — L18–31
-- `display()` — L34–45
+- `install_units(root, home)` — L18–32
+- `display()` — L35–46
 
 ### `src/linux_mt5/ops/snapshot.py`
 
@@ -1401,7 +1414,7 @@ Read-only manual trade workflows with a fake terminal and real SQLite.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `c5c5a501e0ee35072e481ef35242389f49dc8ed8d526e71878691dcc4cad810b`
+SHA256: `89e88a6b9e29340fc9869b7a8319f1b569094f144fdd328268d8b6e2e6a8fd60`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
@@ -1412,20 +1425,22 @@ Exercise the reporting and policy components independently of the trading runtim
 - `ModuleTests.test_limits_without_broker(self)` — L68–75
 - `PreflightBoundary` — L78–85
 - `PreflightBoundary.test_preflight_has_only_observation_calls(self)` — L79–85
+- `WatchdogBoundary` — L88–93
+- `WatchdogBoundary.test_no_trading_or_forced_stop(self)` — L89–93
 
 ### `tests/test_ops.py`
 
-SHA256: `cea89b54a95fadfabe8be912ecb9c3f51382257d2ac32144edea5dcfefd6fc21`
+SHA256: `52bcb25c14b5d8c9a2852e9cdc1c97f4b987084f7aaad8d5d13ee56990c1c29e`
 
-- `DeploymentTests` — L14–109
+- `DeploymentTests` — L14–111
 - `DeploymentTests.setUp(self)` — L15–18
 - `DeploymentTests.deploy(self, action='install', success=True)` — L20–23
 - `DeploymentTests.test_install_upgrade_rollback_uninstall_keeps_state(self)` — L25–38
 - `DeploymentTests.test_foreign_binary_protected(self)` — L40–45
 - `DeploymentTests.test_snapshot_consistent_wal_restore_and_tamper(self)` — L47–69
 - `DeploymentTests.test_clean_slots_no_login_copy_and_repeat(self)` — L71–84
-- `DeploymentTests.test_units_do_not_enable_or_start(self)` — L86–92
-- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L94–109
+- `DeploymentTests.test_units_do_not_enable_or_start(self)` — L86–94
+- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L96–111
 
 ### `tests/test_pair_supervisor.py`
 
@@ -1692,6 +1707,21 @@ SHA256: `b069de03d3a6713e8cafaa4383ca61d74944529dec0d2850b8983e4cbb6d57f3`
 - `LifecycleTests.test_worker_process_operations_do_not_import_or_initialize_mt5(self)` — L212–219
 - `LifecycleTests.test_running_managed_terminal_cannot_be_unregistered(self)` — L221–226
 
+### `tests/test_watchdog.py`
+
+SHA256: `f963be2378f48c31bee386b86f77d8aa7cd5ba16e7670433104e523682bdcf1b`
+
+One-terminal recovery with fake Windows inventory and real persistent SQLite.
+
+- `WatchdogTests` — L11–74
+- `WatchdogTests.inspect(self, recover=True)` — L15–16
+- `WatchdogTests.test_explicit_recovery_only(self)` — L18–28
+- `WatchdogTests.test_stop_after_crash_is_sticky(self)` — L30–35
+- `WatchdogTests.test_replacement_and_duplicates(self)` — L37–43
+- `WatchdogTests.test_lost_start_response(self)` — L45–53
+- `WatchdogTests.test_budget_survives_reopen(self)` — L55–65
+- `WatchdogTests.test_other_executor_owns_lock(self)` — L67–74
+
 ### `checks/windows_process_check.py`
 
 SHA256: `1325c3c917fd94d2918dd92ef8bba286487dd0e1294df6424f6239808e21e1ce`
@@ -1810,15 +1840,17 @@ SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
 
 ### `deploy/accounts/credential_run.py`
 
-SHA256: `dd62f449b15e19fb53678684d6ed4843ab18aafc471f499096a6e49748a10a00`
+SHA256: `454482c23907276412fc9a6339607ef15e44b99efd77dd52b0e8b7a0d56a8c4d`
 
 Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 
-- `bridge()` — L12–12
-- `environment()` — L14–20
-- `load(p)` — L22–30
-- `verify(b, p)` — L32–39
-- `main()` — L41–94
+- `ObserverBridge` — L12–20
+- `ObserverBridge.request(self, account_id, operation, payload=None, **options)` — L13–20
+- `bridge()` — L23–23
+- `environment()` — L25–31
+- `load(p)` — L33–41
+- `verify(b, p)` — L43–50
+- `main()` — L52–105
 
 ### `deploy/accounts/install.py`
 
@@ -1897,7 +1929,7 @@ Local read-only per-account RPC. No credentials in protocol.
 
 ### `deploy/accounts/test_accounts.py`
 
-SHA256: `c6597e2fcc6a03b5b6bacf1fca1a3747a9c5958f46c1699df909a702ceb6472b`
+SHA256: `00d3b9bc67f0a59a7470ec8a38b7f7aaab3aa890e9ba31fb96a0b55135c25f54`
 
 - `fixture(role='prop', login='1')` — L8–9
 - `Contracts` — L11–79
@@ -1928,6 +1960,8 @@ SHA256: `c6597e2fcc6a03b5b6bacf1fca1a3747a9c5958f46c1699df909a702ceb6472b`
 - `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L115–126
 - `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L127–131
 - `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L132–136
+- `LifecycleGuard` — L141–153
+- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L142–153
 
 ### `deploy/accounts/test_install.py`
 

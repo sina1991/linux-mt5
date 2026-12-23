@@ -136,3 +136,18 @@ class ReadOnlyAuditTests(unittest.TestCase):
    call.assert_not_called()
 
 if __name__=='__main__':unittest.main(verbosity=2)
+
+
+class LifecycleGuard(unittest.TestCase):
+ def test_observer_respects_manual_stop(self):
+  from contextlib import nullcontext
+  b=credential_run.ObserverBridge.__new__(credential_run.ObserverBridge)
+  b.config={'accounts':{'PROP':{'terminal':'test'}}}
+  b.store=b.settings=None
+  b.terminal_lock=lambda key:nullcontext()
+  with patch.object(credential_run.Bridge,'request') as call:
+   for phase in ('stopped','stopping','starting','unknown','stop_pending'):
+    with patch('linux_mt5.bridge.lifecycle.terminal_control',return_value=dict(phase=phase)):
+     with self.assertRaises(profiles.AdminError):b.request('PROP','probe')
+   with self.assertRaises(profiles.AdminError):b.request('PROP','open')
+   call.assert_not_called()

@@ -9,7 +9,18 @@ from linux_mt5.bridge.client import Bridge
 from linux_mt5.bridge.accounts import BrokerAccounts
 from audit_adapter import ReadOnlyAuditWorker
 
-def bridge():return Bridge(STATE,BRIDGE,worker_factory=ReadOnlyAuditWorker)
+class ObserverBridge(Bridge):
+    def request(self, account_id, operation, payload=None, **options):
+        from linux_mt5.bridge.lifecycle import terminal_control
+        entry = self.config['accounts'][account_id]
+        require(operation in ('probe','configuration','exposure','positions'),'RC91_READ_ONLY')
+        with self.terminal_lock('executor:' + entry['terminal']):
+            phase = terminal_control(self.store,self.settings,entry).get('phase')
+            require(phase in (None,'running','observed_running'),'TERMINAL_STOPPED')
+            return super().request(account_id,operation,payload,**options)
+
+
+def bridge():return ObserverBridge(STATE,BRIDGE,worker_factory=ReadOnlyAuditWorker)
 
 def environment():
     require(os.geteuid()!=0,'NON_ROOT_RUNTIME_REQUIRED')

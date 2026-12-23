@@ -1,5 +1,10 @@
 # نقشهٔ مسئولیت ماژول‌ها
 
+[مرحلهٔ ۴، پایش مستقل ترمینال](terminal-lifecycle.md) در آزمون آفلاین تأیید شد. تایمرها پیش‌فرض خاموش‌اند. پیش از فعال‌سازی، وضعیت سرویس‌های کاربر و مالکیت هر دو نقش را روی VPS بررسی کنید.
+
+CLI → bridge/watchdog.py → Terminals.inspect و start_locked. قفل‌ها و هویت در bridge/terminals.py و بودجهٔ تلاش در Store نگهداری می‌شوند. ops/services.py فایل timer را هم نصب می‌کند. ObserverBridge در deploy/accounts/credential_run.py پیش از هر درخواست خواندنی، قصد توقف را زیر قفل بررسی می‌کند. آزمون‌های test_watchdog.py به Worker ساختگی محدودند.
+
+
 [مرحلهٔ ۳، آزمون زمان ورود و خروج](RC8-LATENCY.md) در شبیه‌ساز اجرا شد. اعتبارسنجی روی MT5 و بررسی تأخیرهای نادر روی VPS باز است.
 
 Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را در یک خواندن می‌گیرد. در MT5، BrokerExecutor.reconcile با paired_order ابتدا قفل ترمینال مورد انتظار را می‌گیرد، سپس در _reconcile هویت، حساب، قصد و شناسهٔ جفت را از همان ردیف کنترل می‌کند. مسیر مستقل بدون paired_order حفظ شده است. رسید بسته‌شده همچنان از بروکر استعلام می‌شود. در transport.py برای دو pipe از PollSelector در صورت وجود استفاده می‌شود. exit_probe.py فقط با --diagnose فعال است. worker_roundtrip.py به MT5 وصل نمی‌شود.

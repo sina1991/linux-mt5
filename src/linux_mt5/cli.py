@@ -123,6 +123,9 @@ def parser():
     m = subs["mt5"]
     q = m.add_parser("terminal").add_subparsers(dest="terminal_action", required=True)
     q.add_parser("list")
+    watch = q.add_parser("watchdog")
+    watch.add_argument("terminal")
+    watch.add_argument("--recover", action="store_true")
     register = q.add_parser("register"); register.add_argument("terminal"); register.add_argument("--path", required=True)
     assign = q.add_parser("assign"); assign.add_argument("terminal"); assign.add_argument("--account", required=True)
     for name in ("create", "start", "stop", "restart", "remove", "status", "adopt", "reset"):
@@ -321,6 +324,7 @@ def dispatch(args, store):
         return getattr(accounts, action if action != "show" else "get")(args.account)
     if unit == "mt5":
         if action == "terminal":
+            require(args.terminal_action != 'watchdog','BACKEND_OPERATION_UNAVAILABLE','Watchdog requires MT5.')
             return mt5.terminals() if args.terminal_action == "list" else mt5.terminal(args.terminal_action, args.terminal)
         if action == "entry": return mt5.execute(intent_from(args, store), dry_run=args.dry_run, fault=args.fault)
         if action in ("show", "history"): return mt5.positions(args.account, history=action == "history")
@@ -511,6 +515,9 @@ def broker_dispatch(args, bridge):
         if args.terminal_action == "assign": return accounts.assign(args.account, args.terminal)
         from .bridge.terminals import Terminals
         terminals = Terminals(bridge)
+        if args.terminal_action == 'watchdog':
+            from .bridge.watchdog import check_terminal
+            return check_terminal(terminals,args.terminal,recover=args.recover)
         if args.terminal_action in ("status", "start", "adopt", "reset"):
             return getattr(terminals, args.terminal_action)(args.terminal)
         if args.terminal_action in ("stop", "restart"):
@@ -656,6 +663,8 @@ def main(argv=None):
                 bridge.close()
             failed = isinstance(data, dict) and "failure" in data
             print(json.dumps({"schema_version": "1.0", "ok": not failed, "backend": "mt5", "data": data}, allow_nan=False))
+            if args.unit == 'mt5' and args.action == 'terminal' and args.terminal_action == 'watchdog':
+                return 0 if data['status'] in ('healthy','recovered','manual_stop') else 3
             if args.unit == "phase" and args.action == "resolve" and data.get("status") == "blocked":
                 return 3
             return 2 if failed else (3 if isinstance(data, dict) and data.get("status") in ("review", "unknown", "partial", "rejected", "stop_pending", "ambiguous") else 0)

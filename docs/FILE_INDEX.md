@@ -25,7 +25,7 @@
 - [deploy/accounts/persistent_service.py](../deploy/accounts/persistent_service.py) — Independent read-only socket service; retains one warm worker per account.
 - [deploy/accounts/profiles.py](../deploy/accounts/profiles.py) — Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 - [deploy/accounts/rpc_client.py](../deploy/accounts/rpc_client.py) — Local read-only per-account RPC. No credentials in protocol.
-- [deploy/accounts/test_accounts.py](../deploy/accounts/test_accounts.py) — آزمون fixture, Contracts, ReadOnlyAuditTests
+- [deploy/accounts/test_accounts.py](../deploy/accounts/test_accounts.py) — آزمون fixture, Contracts, ReadOnlyAuditTests, LifecycleGuard
 - [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
 - [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
 - [docs/AGENT-HANDBOOK.md](AGENT-HANDBOOK.md) — مرجع AGENT-HANDBOOK
@@ -88,6 +88,7 @@
 - [src/linux_mt5/bridge/signal_feed.py](../src/linux_mt5/bridge/signal_feed.py) — Read closed M1 bars through one explicitly read-only terminal operation.
 - [src/linux_mt5/bridge/terminals.py](../src/linux_mt5/bridge/terminals.py) — Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 - [src/linux_mt5/bridge/transport.py](../src/linux_mt5/bridge/transport.py) — One bounded request stream per terminal. Never replay a failed request.
+- [src/linux_mt5/bridge/watchdog.py](../src/linux_mt5/bridge/watchdog.py) — One bounded process check. No account login, orders, adoption or forced stops.
 - [src/linux_mt5/bridge/windows_process.py](../src/linux_mt5/bridge/windows_process.py) — Windows process lifecycle payload, injected with the MT5 worker under Wine/Windows.
 - [src/linux_mt5/bridge/worker.py](../src/linux_mt5/bridge/worker.py) — One isolated MT5 request. All data, including credentials, travels on stdin.
 - [src/linux_mt5/cli.py](../src/linux_mt5/cli.py) — One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
@@ -134,6 +135,8 @@
 - [systemd/linux-mt5-pair-watch.service](../systemd/linux-mt5-pair-watch.service) — Linux MT5 pair-watch
 - [systemd/linux-mt5-paper.service](../systemd/linux-mt5-paper.service) — Linux MT5 paper
 - [systemd/linux-mt5-terminal@.service](../systemd/linux-mt5-terminal@.service) — Linux MT5 terminal@
+- [systemd/linux-mt5-watchdog@.service](../systemd/linux-mt5-watchdog@.service) — Check managed MT5 process %i
+- [systemd/linux-mt5-watchdog@.timer](../systemd/linux-mt5-watchdog@.timer) — linux-mt5-watchdog@
 - [systemd/linux-mt5-xvfb.service](../systemd/linux-mt5-xvfb.service) — Linux MT5 xvfb
 - [tests/fixtures/legacy/account_phase.py](../tests/fixtures/legacy/account_phase.py) — Paired execution using identities selected from the account dashboard.
 - [tests/fixtures/legacy/broker.py](../tests/fixtures/legacy/broker.py) — تعریف call, ProbeFailure, run_snapshot, probe_error
@@ -169,5 +172,6 @@
 - [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests
 - [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests
+- [tests/test_watchdog.py](../tests/test_watchdog.py) — One-terminal recovery with fake Windows inventory and real persistent SQLite.
 - [trade](../trade) — CLI
 - [update.sh](../update.sh) — به‌روزرسانی کنترل‌شده

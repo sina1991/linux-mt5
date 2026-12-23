@@ -83,3 +83,11 @@ class PreflightBoundary(unittest.TestCase):
                  and node.func.attr == 'request']
         self.assertEqual(sorted(ast.literal_eval(call.args[1]) for call in calls),
                          ['configuration', 'exposure', 'probe'])
+
+
+class WatchdogBoundary(unittest.TestCase):
+    def test_no_trading_or_forced_stop(self):
+        path = Path(__file__).resolve().parents[1]/'src/linux_mt5/bridge/watchdog.py'
+        calls = {node.func.attr for node in ast.walk(ast.parse(path.read_text()))
+                 if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute)}
+        self.assertFalse(calls & {'request','terminal_request','stop','stop_locked','adopt','reset','restart'})
