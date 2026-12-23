@@ -1,5 +1,6 @@
 """Time evidence cache, per-account configuration and read-only timestamp diagnostics."""
 import hashlib
+import json
 from ..contracts import require, TradeError
 from ..units.data import encode
 from .clock_observation import ClockObservation
@@ -49,20 +50,19 @@ class TimeManager:
         return 'time:offset:v1:'+hashlib.sha256(encode(identity).encode()).hexdigest()
 
     def offset(self, alias, minutes, *, automatic_detection=None, validation=None):
-        tm_offset(minutes)
+        require(type(minutes) is int and -840 <= minutes <= 840,'TICK_OFFSET_INVALID','Offset must be integer minutes from -840 to 840.')
         entry, profile = self.account(alias)
         # Existing metadata update is atomic; no broker calls or terminal changes.
         from ..units.reservations import check_reservation
-        check_reservation(self.store,alias,None)
-        if self.store.db.execute("SELECT 1 FROM sqlite_master WHERE name='broker_jobs'").fetchone():
-            require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review','filled')",(alias,)).fetchone(),
-                    'ACCOUNT_BUSY','Reconcile managed orders before changing time configuration.')
-        for row in self.store.db.execute('SELECT payload,result FROM broker_requests'):
-            import json
-            if json.loads(row['payload']).get('account_id')==alias:
-                require(json.loads(row['result']).get('state') in ('filled','closed','time_blocked'),
-                        'ACCOUNT_UNRESOLVED','Resolve uncertain transport operations before changing time configuration.')
         with self.bridge.settings.edit() as data:
+            check_reservation(self.store,alias,None)
+            if self.store.db.execute("SELECT 1 FROM sqlite_master WHERE name='broker_jobs'").fetchone():
+                require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review','filled')",(alias,)).fetchone(),
+                        'ACCOUNT_BUSY','Reconcile managed orders before changing time configuration.')
+            for row in self.store.db.execute('SELECT payload,result FROM broker_requests'):
+                if json.loads(row['payload']).get('account_id')==alias:
+                    require(json.loads(row['result']).get('state') in ('filled','closed','time_blocked'),
+                            'ACCOUNT_UNRESOLVED','Resolve uncertain transport operations before changing time configuration.')
             target = data['accounts'][alias]
             target['tick_offset_minutes'] = minutes
             options = dict(target.get('time_manager',{}), offset_mode='manual',
@@ -95,9 +95,12 @@ class TimeManager:
         clock = self.status(obs)
         reason = clock['blocking_reason'] or ('OFFSET_VALIDATION_DISABLED' if not profile['offset_validation'] else
                   None if result['validation_status']=='validated' else 'OFFSET_UNVERIFIED')
-        latest = samples[-1] if samples else {}
-        return dict(profile, account_id=alias,symbol=symbol, **clock, offset_evidence_age=obs['mono']-latest['mono'] if latest else None,
+        entry, profile = self.account(alias)
+        latest = self.store.state(self.key(alias,symbol,entry,profile)+':diagnostic',{})
+        return dict(profile, account_id=alias,symbol=symbol, **clock, offset_evidence_age=obs['mono']-samples[-1]['mono'] if samples else None,
                     timestamp_source=profile['tick_source'], broker_timestamp=latest.get('raw_timestamp'),
+                    raw_timestamp_ms=latest.get('raw_timestamp_ms'), observation_reason=latest.get('blocking_reason'),
+                    diagnostic_age=obs['mono']-latest['mono'] if latest and latest['boot']==obs['boot'] else None,
                     normalized_utc_timestamp=latest.get('normalized_utc'),
                     raw_tick_age=latest.get('raw_tick_age'), adjusted_tick_age=latest.get('adjusted_tick_age'),
                     validation_status=result['validation_status'], suggested_offset=result['suggested_offset'] if profile['automatic_detection'] else None,
@@ -118,20 +121,36 @@ class TimeManager:
                     'CLOCK_DISCONTINUITY','Clock or observation interval changed.')
             report = tm_tick(raw.get('time'),raw.get('time_msc'),after['wall'],profile,self.thresholds)
             key = self.key(alias,symbol,entry,profile)
-            if self.status(after)['clock_health']=='healthy' and profile['offset_validation']:
-                samples = self.samples(alias,symbol,after)
+            health = self.status(after)
+            clock_evidence = self.store.state(CLOCK_KEY)
+            samples = self.samples(alias,symbol,after)
+            # Observations never change configuration. Invalid/new seasonal series
+            # replace prior validation immediately; duplicate quotes add no evidence.
+            if health['clock_health']=='healthy' and profile['offset_validation'] and clock_evidence:
                 if report.get('raw_tick_age') is None or (samples and raw['time_msc'] < samples[-1]['raw_timestamp_ms']):
                     samples = []
-                elif not samples or raw['time_msc'] > samples[-1]['raw_timestamp_ms']:
-                    samples = (samples+[dict(report,**after,clock_mono=self.store.state(CLOCK_KEY)['mono'])])[-20:]
-                with self.store.transaction():
-                    self.store.set_state(key,samples)
+                else:
+                    if samples and (report['validation_status'] != samples[-1]['validation_status']
+                            or round(-report['raw_tick_age']/60) != round(-samples[-1]['raw_tick_age']/60)):
+                        samples = []
+                    if not samples or raw['time_msc'] > samples[-1]['raw_timestamp_ms']:
+                        samples = (samples+[dict(report,**after,clock_mono=clock_evidence['mono'])])[-20:]
+            else:
+                samples = []
+            with self.store.transaction():
+                if self.store.state(CLOCK_KEY) != clock_evidence:
+                    samples = []
+                self.store.set_state(key,samples)
+                self.store.set_state(key+':diagnostic',dict(report,**after))
             return dict(self.show(alias,symbol), observation=report, roundtrip_seconds=elapsed)
 
     def suggest(self, alias, symbol='XAUUSD'):
         result = self.show(alias,symbol)
         # Explicit request permits a suggestion even when background detection is off.
-        result.update(tm_samples(self.samples(alias,symbol,self.clock.observe()),self.thresholds))
+        if result['clock_health']=='healthy':
+            result.update(tm_samples(self.samples(alias,symbol,self.clock.observe()),self.thresholds))
+        else:
+            result['suggested_offset']=None
         result['automatic_change']=False
         return result
 
@@ -139,13 +158,14 @@ class TimeManager:
         require(isinstance(symbol,str) and bool(symbol),'INVALID_SYMBOL','A timestamp-validated symbol is required.')
         obs = self.clock.observe()
         entry, profile = self.account(alias)
+        evidence = self.store.state(CLOCK_KEY)
         health = self.status(obs)
         require(health['clock_health']=='healthy', health['blocking_reason'] or 'CLOCK_UNVERIFIED','New entries require current UTC evidence.')
         require(profile['offset_validation'],'OFFSET_VALIDATION_DISABLED','New entries require offset validation.')
         samples = self.samples(alias,symbol,obs)
         require(tm_samples(samples,self.thresholds)['validation_status']=='validated',
                 'OFFSET_UNVERIFIED','Validate fresh advancing ticks for this account and symbol.')
-        evidence = self.store.state(CLOCK_KEY)
+        require(self.store.state(CLOCK_KEY)==evidence,'CLOCK_EVIDENCE_STALE','Clock evidence changed during validation.')
         remaining = min(self.thresholds['evidence_ttl']-(obs['mono']-evidence['mono']),
                         self.thresholds['offset_ttl']-(obs['mono']-samples[0]['mono']))
         require(remaining>0,'CLOCK_EVIDENCE_STALE','Time evidence expired.')

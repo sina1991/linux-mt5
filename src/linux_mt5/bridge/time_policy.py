@@ -95,13 +95,14 @@ def tm_tick(raw, millis, now, profile, thresholds):
 
 def tm_clock(evidence, observation, thresholds):
     result = dict(clock_health='unknown', evidence_age=None, blocking_reason='CLOCK_EVIDENCE_MISSING',
-                  vps_utc=observation['wall'], source=None)
+                  vps_utc=observation['wall'], source=None, evidence_kind=None)
     if not evidence or not observation['boot'] or evidence.get('boot') != observation['boot']:
         return result
     age = observation['mono'] - evidence['mono']
     drift = observation['wall'] - evidence['wall'] - age
     result.update(evidence_age=age, source=evidence['source'], clock_error=evidence['error'],
-                  uncertainty=evidence['uncertainty'], discontinuity=drift)
+                  uncertainty=evidence['uncertainty'], discontinuity=drift,
+                  evidence_kind='operator_attested_independent_reference')
     if evidence.get('revoked') or age < 0 or abs(drift) > thresholds['max_step']:
         result.update(clock_health='unsafe', blocking_reason='CLOCK_DISCONTINUITY')
     elif age >= thresholds['evidence_ttl']:

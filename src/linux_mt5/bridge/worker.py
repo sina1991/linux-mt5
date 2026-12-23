@@ -801,9 +801,17 @@ def execute(mt, c, op, p):
         if pos is None:
             return status(mt, p)
     report = {}
+    if guard:
+        validate(mt.symbol_select(p['symbol'],True),'SYMBOL_SELECT_FAILED')
+        reason = time_guard_check(mt,p['symbol'],guard,origin)
+        if reason:
+            return dict(state='time_blocked',submitted=False,time_error=reason)
     try:
         request = prepare(mt, p, pos, report=report, demo=c.get("manual_demo") is True)
     except ValueError as exc:
+        if guard and (report.get('stage') in ('NO_TICK','INVALID_QUOTE','TICK_TIME','WAIT_NEW_TICK')
+                      or str(exc) in ('TICK_TIME_REGRESSED','TICK_TIME_INVALID','TICK_OFFSET_INVALID')):
+            return dict(state='time_blocked',submitted=False,time_error='TICK_TIME_INVALID')
         if c.get("diagnostics") and op == "check":
             details = ("stage", "retcode", "tick_age_seconds", "bid", "ask",
                        "free", "required", "deficit", "sl", "tp", "trade_stops_level",
@@ -882,6 +890,8 @@ def execute(mt, c, op, p):
     if guard:
         try:
             reason = time_guard_check(mt,p['symbol'],guard,origin)
+            if not reason and time.time() >= p['deadline']:
+                reason = 'EXPIRED'
         except Exception:
             reason = 'TIME_SAMPLE_UNAVAILABLE'
         if reason:

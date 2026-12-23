@@ -718,7 +718,13 @@ def main(argv=None):
                 return 3
             return 2 if failed else (3 if isinstance(data, dict) and data.get("status") in ("review", "unknown", "partial", "rejected", "stop_pending", "ambiguous") else 0)
         require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Unknown backend.")
-        require(args.unit != "time","BACKEND_OPERATION_UNAVAILABLE","Time diagnostics use --backend mt5; simulator uses scenario time.")
+        if args.unit == 'time' and args.action == 'status':
+            from .bridge.clock_observation import ClockObservation
+            from .bridge.time_policy import tm_clock, tm_thresholds
+            data = tm_clock(None,ClockObservation().observe(),tm_thresholds())
+            print(json.dumps(dict(schema_version='1.0',ok=True,backend='simulator',data=data),allow_nan=False))
+            return 0
+        require(args.unit != "time","BACKEND_OPERATION_UNAVAILABLE","Account time diagnostics use --backend mt5; simulator uses scenario time.")
         store = Store(options["home"])
         data = dispatch(args, store)
         result = {"schema_version": "1.0", "ok": True, "backend": "simulator", "data": data}
