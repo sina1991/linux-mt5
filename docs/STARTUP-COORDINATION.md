@@ -65,9 +65,13 @@ systemctl --user stop linux-mt5-watchdog@PROP.timer linux-mt5-watchdog@PERSONAL.
 bash update.sh check
 bash update.sh
 mt5-admin units
-sudo python3 -I deploy/accounts/install.py check --user linux-mt5 --display :97
-sudo python3 -I deploy/accounts/install.py install --user linux-mt5 --display :97
-sudo python3 -I deploy/accounts/install.py check --user linux-mt5 --display :97
+# ADMIN_CHECKOUT must be an administrator-owned, reviewed checkout at the approved SHA.
+# Do not run root installation from the runtime user's writable checkout.
+ADMIN_CHECKOUT=/root/linux-mt5-reviewed
+sudo git -C "$ADMIN_CHECKOUT" rev-parse HEAD
+sudo python3 -I "$ADMIN_CHECKOUT/deploy/accounts/install.py" check --user linux-mt5 --display :97
+sudo python3 -I "$ADMIN_CHECKOUT/deploy/accounts/install.py" install --user linux-mt5 --display :97
+sudo python3 -I "$ADMIN_CHECKOUT/deploy/accounts/install.py" check --user linux-mt5 --display :97
 trade --backend mt5 mt5 terminal diagnose PROP
 trade --backend mt5 mt5 terminal diagnose PERSONAL
 ```
@@ -88,3 +92,24 @@ Rollback: توقف ناظر و timer در پنجره مجاز، bash update.sh r
 
 ### تولید نمایه‌های واقعی
 Workflow محدود به fix/rc9-startup-coordination مولدهای اصلی را با contents:read و بدون persist-credentials اجرا می‌کند، هر دو --check را بررسی و دو سند را به artifact تبدیل می‌کند. تغییرات دقیق مولدها در log برای بازیابی متنی مجاز منتشر می‌شوند؛ هیچ commit/push خودکار یا secret access وجود ندارد. فقط خروجی مولدها با connector ثبت شود.
+
+### آزمون‌های نهایی مرحله C
+در CI، آزمون flock واقعی و SQLite روی Linux با Worker ساختگی، Event مشترک برای زمان‌بندی هم‌زمان دارد؛ watchdog و monitor در حین terminal_start واقعیِ ساختگی در برابر همان قفل بررسی می‌شوند. تغییر generation پس از reconnect و عدم initialize بدون PID معتبر یا در receipt نامعلوم، با API ساختگی آزمون می‌شود. در adopt صریح نیز boot_id معتبر الزامی است. رگرسیون استاندارد در d3310a1 با Workflow 51422482285 سبز شد؛ هر SHA بعدی نیاز به تأیید مستقل دارد.
+
+آزمون `test_uncontended_lock_cost_and_no_nested_flock` در suite اختصاصی، 500 نمونه از transport و 500 نمونه از coordinated_lock در Runner ثبت می‌کند. خروجی STARTUP_LOCK_BENCH شامل median_us و p95_us است؛ هیچ آستانه زمان غیرقطعی ندارد. این فقط هزینه محلی قفل است، نه latency Wine/MT5 یا اجرای معامله. همان آزمون ثابت می‌کند ورود مجدد همان Bridge به flock اضافی منجر نمی‌شود.
+
+### فرمان دقیق مشاهده و benchmark برای A3
+پس از مجوز جداگانه A1 برای اتصال فقط‌خواندنی دمو، نه در مرحلهٔ تشخیص بدون اتصال:
+```bash
+trade --backend mt5 mt5 terminal diagnose PROP
+trade --backend mt5 mt5 terminal diagnose PERSONAL
+sudo mt5-account health prop
+sudo mt5-account health personal
+sudo mt5-account status prop
+sudo mt5-account status personal
+sudo mt5-account benchmark prop
+sudo mt5-account benchmark personal
+trade --backend mt5 mt5 terminal diagnose PROP
+trade --backend mt5 mt5 terminal diagnose PERSONAL
+```
+benchmark یک Worker موقت و reconnect مجاز بدون سفارش دارد؛ برای جلوگیری از تداخل، ناظر همان نقش را طبق پنجرهٔ نگهداری مجاز موقتاً متوقف کنید و وضعیت قبل را بازگردانید. روی نسخه قبلی و نسخه جدید فقط با شرایط یکسان، ساعت همگام، dry_run و هویت یکسان اندازه بگیرید؛ PID و creation هر ترمینال باید ثابت بماند. فرمان health فقط وضعیت Worker/سوکت است؛ خروجی status و benchmark هویت حساب و اتصال Broker را جداگانه می‌خواند. در هر مغایرت، فرمان بعدی یا reboot را اجرا نکنید. شروع خودکار واحد terminal در reboot همچنان قصد start صریح systemd است؛ تمایز توقف دستی و shutdown نیازمند تصمیم A1 است، پس برای توقف پایدار فراتر از reboot واحد همان نقش را طبق مجوز از autostart خارج کنید.

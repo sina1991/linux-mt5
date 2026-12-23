@@ -57,7 +57,7 @@ sudo mt5-account monitor prop show
 sudo mt5-account autostart personal show
 ```
 
-برای توقف موقت ناظر شخصی از sudo mt5-account monitor personal off استفاده کنید. برای غیرفعال‌کردن بوت همان ناظر sudo mt5-account autostart personal off را جداگانه اجرا کنید. خاموش کردن ناظر پوزیشن یا ترمینال را نمی‌بندد. برای روشن کردن از on استفاده کنید. تغییر به on اعتبارسنجی زندهٔ ورود دمو دارد که می‌تواند ترمینال را راه‌اندازی کند. autostart on خود سرویس ناظر را start نمی‌کند. اگر نتیجه نامعلوم بود، ابتدا show بگیرید. فرمان قدیمی start همچنان هم enable و هم start می‌کند. این دو کلید مستقل از انتخاب dry_run در هسته هستند. ناظر دمو dry_run=false را رد می‌کند و اجازهٔ سفارش ندارد.
+برای توقف موقت ناظر شخصی از sudo mt5-account monitor personal off استفاده کنید. برای غیرفعال‌کردن بوت همان ناظر sudo mt5-account autostart personal off را جداگانه اجرا کنید. خاموش کردن ناظر پوزیشن یا ترمینال را نمی‌بندد. برای روشن کردن از on استفاده کنید. تغییر به on اعتبارسنجی زندهٔ ورود دمو دارد؛ در شاخه اصلاح، پیش از initialize رسید managed جاری لازم است و ایجاد صریح ترمینال فقط با Lifecycle Controller مجاز است. محدودیت API attach-only در STARTUP-COORDINATION.md ثبت شده است. autostart on خود سرویس ناظر را start نمی‌کند. اگر نتیجه نامعلوم بود، ابتدا show بگیرید. فرمان قدیمی start همچنان هم enable و هم start می‌کند. این دو کلید مستقل از انتخاب dry_run در هسته هستند. ناظر دمو dry_run=false را رد می‌کند و اجازهٔ سفارش ندارد.
 
 ### مقایسهٔ بدون نصب
 
