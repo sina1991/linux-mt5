@@ -99,6 +99,12 @@ class ReadOnlyAuditTests(unittest.TestCase):
   namespace,mt,c,_=self.harness()
   for _ in range(3):namespace['execute'](mt,c,'probe',{})
   self.assertEqual(mt.login.call_count,1)
+ def test_reconnect_generation_requires_explicit_login(self):
+  namespace,mt,c,_=self.harness()
+  for generation in (1,1,2,2):
+   c['connection_generation']=generation
+   namespace['execute'](mt,c,'probe',{})
+  self.assertEqual(2,mt.login.call_count)
  def test_new_password_forces_new_explicit_login(self):
   namespace,mt,c,_=self.harness();namespace['execute'](mt,c,'probe',{});c['password']=secrets.token_urlsafe(32);namespace['execute'](mt,c,'probe',{})
   self.assertEqual(mt.login.call_count,2)

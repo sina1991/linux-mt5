@@ -9,7 +9,7 @@ def execute(mt, c, op, p):
         raise ValidationError('RC91_READ_ONLY')
     global _rc91_authenticated_identity
     if op == 'probe':
-        identity=(c['login'],c['server'],c['password'])
+        identity=(c['login'],c['server'],c['password'],c.get('connection_generation'))
         if _rc91_authenticated_identity != identity:
             if not mt.login(int(c['login']),password=c['password'],server=c['server'],timeout=8000):
                 raise ValidationError('RC91_AUTHENTICATION_FAILED')

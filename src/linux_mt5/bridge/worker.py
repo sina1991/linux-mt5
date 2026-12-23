@@ -921,8 +921,27 @@ def process_identity(terminal, expected=None):
         raise ValidationError('TERMINAL_INVENTORY_UNVERIFIED') from None
 
 
-def verify_attachment(mt, terminal, expected):
-    process_identity(terminal, expected)
+def verify_live_process(expected):
+    """Check only the previously verified PID; never enumerate on a warm request."""
+    try:
+        if 'WindowsProcesses' in globals():
+            api = WindowsProcesses()
+        else:
+            from linux_mt5.bridge.windows_process import WindowsProcesses as API
+            api = API()
+        current = api.read(expected['pid'])
+        validate(current == expected, 'TERMINAL_ATTACHMENT_CHANGED')
+    except ValidationError:
+        raise
+    except Exception:
+        raise ValidationError('TERMINAL_INVENTORY_UNVERIFIED') from None
+
+
+def verify_attachment(mt, terminal, expected, *, warm=False):
+    if warm:
+        verify_live_process(expected)
+    else:
+        process_identity(terminal, expected)
     info = mt.terminal_info()
     validate(info is not None, 'TERMINAL_OFFLINE')
     path = getattr(info, 'path', None)
@@ -993,6 +1012,7 @@ def serve():
     mt = None
     connected_identity = None
     connected_process = None
+    connection_generation = 0
     for line in iter(lambda: sys.stdin.buffer.readline(32769), b""):
         if len(line) > 32768:
             raise ValueError("WORKER_INPUT")
@@ -1006,10 +1026,11 @@ def serve():
                     connected_process = None
                 result = process_control(operation, terminal, payload)
             else:
-                expected = process_identity(terminal, identity.get('expected_process')) if os.name == 'nt' or 'expected_process' in identity else None
+                guarded = os.name == 'nt' or 'expected_process' in identity
                 if mt is None:
                     import MetaTrader5 as mt
                 if operation == "terminal_exposure":
+                    expected = process_identity(terminal, identity.get('expected_process')) if guarded else None
                     connected_identity = None
                     connected_process = None
                     try:
@@ -1028,8 +1049,17 @@ def serve():
                         mt.shutdown()
                 else:
                     requested = (terminal, identity["login"], identity["server"], identity["password"])
-                    info = mt.terminal_info() if connected_identity == requested and connected_process == expected else None
-                    if not info or not info.connected:
+                    supplied = identity.get('expected_process')
+                    same_session = connected_identity == requested and (not guarded or
+                                   (connected_process is not None and (supplied is None or supplied == connected_process)))
+                    info = mt.terminal_info() if same_session else None
+                    warm = bool(info and info.connected)
+                    if warm:
+                        expected = connected_process
+                    else:
+                        # Reconnect only to a currently observed unique process, never
+                        # initialize against a missing or changed managed identity.
+                        expected = process_identity(terminal, supplied) if guarded else None
                         if connected_identity is not None:
                             mt.shutdown()
                         connected_identity = None
@@ -1043,10 +1073,11 @@ def serve():
                         validate(initialized, 'MT5_CONNECT')
                         connected_identity = requested
                         connected_process = expected
+                        connection_generation += 1
                     if expected is not None:
-                        verify_attachment(mt, terminal, expected)
+                        verify_attachment(mt, terminal, expected, warm=warm)
                     account(mt, identity, probe=True)
-                    result = execute(mt, identity, operation, payload)
+                    result = execute(mt, dict(identity, connection_generation=connection_generation), operation, payload)
         except ValidationError as exc:
             result = {"failure": str(exc)}
             if (str(exc) in ('TERMINAL_OFFLINE', 'IDENTITY_MISMATCH', 'NO_ACCOUNT', 'MT5_CONNECT',

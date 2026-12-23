@@ -76,6 +76,10 @@ class Terminals:
         require(state['status'] != 'ambiguous', 'DUPLICATE_TERMINAL', 'Multiple Terminal processes match this path.')
         record = self.record(path)
         if state['status'] == 'running':
+            uncertain = record.get('phase') in ('starting', 'unknown', 'stopping', 'stop_pending')
+            if uncertain:
+                require(not require_managed, 'TERMINAL_START_UNCONFIRMED', 'Review the unresolved lifecycle receipt.')
+                return state | {'already_running': True}
             require(not require_managed or state['managed'], 'TERMINAL_UNMANAGED', 'Explicitly adopt the verified process first.')
             # Never erase a stale or uncertain creation receipt or silently adopt.
             if state['managed'] or record.get('phase') in (None, 'stopped', 'observed_running'):
