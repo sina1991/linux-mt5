@@ -16,8 +16,14 @@ class Chain:
     def __init__(self, bridge, spec, *, account_modes=False):
         fields = {'phase', 'config', 'prop', 'personal', 'strategy', 'armed_at',
                   'daily_pairs', 'news_utc', 'news_valid_until'}
-        require(isinstance(spec, dict) and set(spec) == fields, 'CHAIN_INPUT', 'Invalid chain specification.')
+        require(isinstance(spec, dict) and fields <= set(spec) <= fields | {'personal_brackets','exit_policy'}, 'CHAIN_INPUT', 'Invalid chain specification.')
         self.config = policy.normalize(spec['phase'], spec['config'])
+        from .personal import validate_brackets
+        self.brackets = spec.get('personal_brackets')
+        if 'personal_brackets' in spec:
+            validate_brackets(self.brackets, self.config['max_pairs'])
+        require(spec.get('exit_policy','independent') in ('independent','synchronized'),
+                'EXIT_POLICY','Choose independent or synchronized.')
         self.accounts = [identifier(spec[k]) for k in ('prop','personal')]
         require(self.accounts[0] != self.accounts[1] and spec['strategy'] in ('immediate','spike')
                 and self.config['symbol'] == 'XAUUSD' and type(spec['daily_pairs']) is int
@@ -73,6 +79,10 @@ class Chain:
             if self.personal_display:
                 result = dict(result,personal_notice=pair['observed'][1])
             return result
+        if execute:
+            from .emergency import status
+            if status(self.unit.store)['halted']:
+                return dict(status='hold',reason='ENTRY_HALTED')
         if state['status'] not in ('active','day_limit'):
             return state
         if state['day'] == session['day'] and state['status']=='day_limit':
@@ -107,7 +117,10 @@ class Chain:
             return signal
         request = signal['request']
         key = request['signal_id']
-        orders = pair_orders(request, personal, self.accounts[1])
+        bracket = self.brackets[state['count']] if self.brackets else None
+        orders = pair_orders(request, personal, self.accounts[1], bracket)
+        # Keep runs created before the controller on their recorded legacy contract.
+        exit_policy = state.get('exit_policy','synchronized')
 
         def reserve(pair):
             stamp = time.time()
@@ -115,4 +128,4 @@ class Chain:
             require(not self.news(stamp,3600), 'CHAIN_NEWS', 'Calendar blocks entry.')
             self.ledger.reserve(pair, state, request)
         return self.unit.run(key, orders, dry_run=not execute, lanes=lanes, on_reserve=reserve,
-                             routing=self.routing)
+                             routing=self.routing, exit_policy=exit_policy)

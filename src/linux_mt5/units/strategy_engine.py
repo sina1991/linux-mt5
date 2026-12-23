@@ -201,6 +201,9 @@ class StrategyRunner:
             if 'source' in request:
                 from .legacy_signals import validate_source
                 validate_source(request, now=time.time())
+            if not dry_run and plan.action == "entry":
+                from .emergency import allow_entry
+                allow_entry(self.store)
             initial = {'status': 'review', 'reason': 'reserved_before_dispatch', 'plan': plan.payload(), 'retry_allowed': False}
             if not dry_run:
                 self.store.db.execute('INSERT INTO strategy_runs VALUES(?,?,?,?)',

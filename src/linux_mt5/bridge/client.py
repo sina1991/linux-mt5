@@ -10,6 +10,7 @@ import threading
 from ..contracts import TradeError, identifier, require
 from ..units.data import Store, encode
 from .transport import TerminalWorker
+from .evidence import rejected
 from .settings import Settings, terminal_key
 
 MUTATIONS = frozenset(("open", "close"))
@@ -118,6 +119,9 @@ class Bridge:
                     if row:
                         require(row["payload"] == canonical, "REQUEST_CONFLICT", "Request ID reused with another payload.")
                         return json.loads(row["result"]) | {"replayed": True}
+                    if operation == 'open':
+                        from ..units.emergency import allow_entry
+                        allow_entry(self.store)
                     self.store.db.execute("INSERT INTO broker_requests VALUES(?,?,?)", (request_id, canonical,
                         encode({"status": "unknown", "reason": "reserved_before_send", "retry_allowed": False})))
             try:
@@ -137,7 +141,7 @@ class Bridge:
                 state = result.get("state")
                 skipped = operation == 'close' and data.get('guard_limits') and state == 'guard_skipped' and result.get('submitted') is False
                 daily_blocked = operation == 'open' and data.get('daily_gate') and state == 'daily_blocked' and result.get('submitted') is False
-                if state not in ("filled", "closed") and not skipped and not daily_blocked:
+                if state != ('filled' if operation == 'open' else 'closed') and not skipped and not daily_blocked and not (operation == 'open' and rejected(result)):
                     result = {"status": "review", "broker_result": result, "retry_allowed": False}
                 with self.store.transaction():
                     self.store.db.execute("UPDATE broker_requests SET result=? WHERE id=?", (encode(result), request_id))

@@ -1,3 +1,5 @@
+> RC6 · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+
 > در RC4 [انتخاب مستقل حالت حساب‌ها](account-dry-run.md) به phase chain اضافه شد. رفتار قدیمی در غیاب --account-modes و --paper-only حفظ می‌شود.
 
 > به‌روزرسانی RC2 — [گزارش مستقل و زنجیرهٔ آزمایشی](chain-tracking.md) اضافه شد. توضیحات قدیمی دربارهٔ نبود اتصال فاز به Pair مربوط به نسخه‌های قبلی است. تأیید عملی روی دمو باقی است.
@@ -103,3 +105,9 @@ Record شامل event_id/day/prop_net/personal_net است. کلید رسید ا�
 ## تنظیم تمرین هر حساب در RC3
 
 [راهنمای کاربری](account-dry-run.md) شامل فرمان‌ها، محدودیت‌ها و معنای فیلدهای مقایسه است. BrokerAccounts.dry_run تنظیم را زیر قفل فایل مدیریت می‌کند. settings.validate مقدار غیر Boolean را رد می‌کند. client.Bridge.request جلوی open و close را قبل از ثبت درخواست می‌گیرد. executor.entry و StrategyRunner پیش از رزرو به بررسی تغییر حالت می‌دهند. Coordinator.run با یک حساب محافظت‌شده هر دو طرف را بررسی می‌کند. Preview.check تنها با --save زیر کلید preview:ID طرح را ثبت می‌کند. Preview.compare هویت تخصیص و تیکت باز را کنترل می‌کند. دفتر زنجیره از این داده تغذیه نمی‌شود. تست مستقل tests/test_account_preview.py را هنگام تغییر این مسیر اجرا کنید.
+
+## RC6
+
+- در ورودی pair run-v2 و phase chain فیلد اختیاری exit_policy یکی از independent یا synchronized است. در phase chain آرایهٔ اختیاری personal_brackets به تعداد max_pairs با دو رشتهٔ sl_cash و tp_cash برای هر ردیف پذیرفته می‌شود. جزئیات سازگاری و پیش‌فرض‌ها در [راهنما](RC6-OPERATIONS.md) است.
+- decision آخرین تصمیم و close_reason دلیل آغاز جبران است. recovery.checks شامل due، started، ended به ثانیه و outcome و statuses است. observed به معنی تکمیل فراخوانی است. تأیید نهایی هر طرف به رسید نیاز دارد.
+- safety-v2 وضعیت را می‌خواند. halt-v2 به reason و drain-v2 و resume-v2 علاوه بر آن به generation فعلی نیاز دارند. تغییر هم‌زمان خطای STOP_CHANGED می‌دهد. ENTRY_HALTED ورود را مسدود می‌کند و STOP_UNRESOLVED از رفع توقف با ماندهٔ باز جلوگیری می‌کند.

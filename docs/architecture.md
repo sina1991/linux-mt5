@@ -1,3 +1,5 @@
+> RC6 · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+
 > در RC4 [انتخاب مستقل حالت حساب‌ها](account-dry-run.md) به phase chain اضافه شد. رفتار قدیمی در غیاب --account-modes و --paper-only حفظ می‌شود.
 
 > به‌روزرسانی RC2 — [گزارش مستقل و زنجیرهٔ آزمایشی](chain-tracking.md) اضافه شد. توضیحات قدیمی دربارهٔ نبود اتصال فاز به Pair مربوط به نسخه‌های قبلی است. تأیید عملی روی دمو باقی است.
@@ -13,7 +15,7 @@
 | Strategy | Strategy Engine | Registry نسخه‌دار، Plan و Runner مستقل؛ Signal ورودی صریح |
 | Risk & Rules | Risk Manager، Personal Guard | دروازهٔ ورود Simulator و BrokerRisk؛ Guard دوره‌ای خروج حساب در MT5 |
 | Phase | Phase Manager | چرخهٔ پایهٔ پایدار |
-| Trade Coordination | Pair Coordinator | ورود ترتیبی، Review و خروج دستی جفت |
+| Trade Coordination | Pair Coordinator | ورود ترتیبی V1 و ورود موازی با ناظر مستقل V2 |
 | Data | Data Storage، Event Logger | SQLite، تراکنش، رویداد و تنظیمات اتمیک |
 | Interface | Dashboard | Snapshot JSON |
 
@@ -114,3 +116,7 @@ Coordinator در units/coordinator.py وضعیت جفت مستقل را در sta
 ## استقرار مستقل RC5
 
 فرمان mt5-admin بیرون از هشت واحد معاملاتی است. ops.admin به runtime، services، snapshot و contracts وابسته است. runtime تنها از bridge.settings تنظیمات می‌گیرد. services و snapshot فقط کتابخانهٔ استاندارد را مصرف می‌کنند. مدیر سرویس، CLI را از طریق فایل واحد systemd اجرا می‌کند. مسیر نصب به اجرای سفارش وابستگی ندارد. [قرارداد عملیات](ubuntu-operations.md)
+
+## مرزهای RC6
+
+PropController و PersonalController فقط از LegController و ابزارهای همان نقش استفاده می‌کنند. تصمیم بین حساب‌ها در pair_supervisor.decide خارج از کنترلرهاست. خروجی Decision در Coordinator به درخواست کنترلر تبدیل می‌شود. کنترلرها به ناظر یا به یکدیگر وابسته نیستند. ناظر اتصال MT5 و دسترسی به دادهٔ پایدار ندارد. [نمودار و مثال‌ها](RC6-OPERATIONS.md)

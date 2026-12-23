@@ -43,11 +43,13 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
                     (not account or leg['account_id']==account) and
                     (ticket is None or leg['ticket'] is not None and str(leg['ticket'])==str(ticket)) for leg in legs):
                 continue
-            item = dict(link, pair_id=pair['request_id'], status=pair['status'], legs=legs,
+            item = dict(link, decision=pair.get('decision'), close_reason=pair.get('close_reason'), exit_policy=pair['payload'].get('exit_policy','synchronized'), pair_id=pair['request_id'], status=pair['status'], legs=legs,
                         started_at=pair['started_at'], observed_at=pair.get('observed_at'),
                         closing=bool(pair.get('closing')), dispatch_ms=pair.get('dispatch_ms'),
                         settlement=pair.get('settlement'), signal=pair.get('source'))
             if timeline:
+                item['recovery'] = pair.get('recovery',{}).get('checks',[])
+                item['emergency'] = pair.get('emergency')
                 item['timeline'] = pair.get('timeline',[])
             pairs.append(item)
     pairs.sort(key=lambda p:(p['started_at'],p['pair_id']), reverse=True)
@@ -69,11 +71,13 @@ def render(report):
         lines.append(f"Phase {run['phase']} / {run['run_id']} | {run['status']} | settled {run['count']}/{run['max_pairs']} | remaining {run['remaining_target']} {run['currency']} | pending {run['pending'] or '-'}")
     for item in report['pairs']:
         sequence = f"Phase {item['phase']} / {item['run_id']} / #{item['number']} of {item['max_pairs']} / {item['day']} #{item['day_number']}" if 'phase' in item else 'Standalone V2'
-        lines.append(f"{sequence} | {item['pair_id']} | {item['status']} | observed UTC epoch {item['observed_at'] or '-'}")
+        lines.append(f"{sequence} | {item['pair_id']} | {item['status']} | {item['exit_policy']} | {item['decision'] or '-'} | observed UTC epoch {item['observed_at'] or '-'}")
         for leg in item['legs']:
             lines.append(f"  {leg['role']:<9} [{leg['mode']}] {leg['account_id']} {leg['symbol']} {leg['side']} {leg['volume']} | SL {leg['sl']} TP {leg['tp']} {leg['unit']} | {leg['status']} | {leg.get('manual_action') or '-'} | ticket {leg['ticket'] or '-'} | net {leg['net'] if leg['net'] is not None else '-'}")
             if leg.get('paper_net') is not None:
                 lines.append(f"    simulated net {leg['paper_net']}")
+        for check in item.get('recovery',[]):
+            lines.append(f"  T+{check['due']}s {check['outcome']} {check['started']}..{check['ended']}s " + ' / '.join(check['statuses']))
         for change in item.get('timeline',[]):
             lines.append(f"  {change['at']:.3f} {change['event']['status']} " + ' / '.join(v['status'] for v in change['event']['legs']))
     return '\n'.join(lines)

@@ -152,4 +152,6 @@ def quote(config, value):
     return dict(result, entry_allowed=True, reason=None, risk_budget=str(budget),
                 prop={'symbol':config['symbol'], 'volume':str(prop_volume), 'sl_cash':str(stop), 'tp_cash':str(take)},
                 personal={'symbol':config['symbol'], 'volume':str(personal_volume), 'expected_loss':str(expected),
-                          'guard_loss':str(cash(expected+Decimal(config['guard_margin']))), 'exit_policy':'follow-prop'})
+                          'guard_loss':str(cash(expected+Decimal(config['guard_margin']))),
+                          'sl_cash':str(cash(expected+Decimal(config['guard_margin']))),
+                          'tp_cash':str(cash(stop*personal_volume/prop_volume)), 'exit_policy':'independent'})

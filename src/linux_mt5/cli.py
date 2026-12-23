@@ -228,6 +228,12 @@ def parser():
     q.add_argument("--dry-run", action="store_true")
     for name in ("status-v2", "reconcile-v2", "close-v2"):
         subs["pair"].add_parser(name).add_argument("request_id")
+    subs["pair"].add_parser("safety-v2")
+    for action in ("halt", "drain", "resume"):
+        q = subs["pair"].add_parser(action+"-v2")
+        q.add_argument("--reason", required=True)
+        if action != "halt":
+            q.add_argument("--generation", type=int, required=True)
     q = subs["pair"].add_parser("watch-v2")
     q.add_argument("--interval", type=float, default=1.0)
     q.add_argument("--count", type=int, default=0)
@@ -332,30 +338,42 @@ def pair_v2_dispatch(args, store, bridge=None):
     from .units.coordinator import Coordinator, FINAL
     from .units.strategy_engine import read_request, order_from
     unit = Coordinator(store, bridge)
+    from .units import emergency, recovery
+    if args.action == 'safety-v2':
+        return emergency.status(store)
+    if args.action in ('halt-v2','resume-v2','drain-v2'):
+        action = args.action.split('-')[0]
+        stop = emergency.change(store, action, args.reason, getattr(args,'generation',None))
+        if action == 'drain':
+            return unit.drain(stop)
+        return stop
     if args.action == 'run-v2':
         value = read_request(args.input)
-        require(isinstance(value, dict) and set(value) == {'request_id','prop','personal'},
+        require(isinstance(value, dict) and {'request_id','prop','personal'} <= set(value) <= {'request_id','prop','personal','exit_policy'}
+                and value.get('exit_policy','independent') in ('independent','synchronized'),
                 'PAIR_INPUT', 'Provide request_id, prop and personal orders.')
         key = value['request_id']
         return unit.run(key, [order_from(value[role], key+':'+role) for role in ('prop','personal')],
-                        dry_run=args.dry_run)
+                        dry_run=args.dry_run, exit_policy=value.get('exit_policy'))
     if args.action == 'watch-v2':
         require(0.1 <= args.interval <= 60 and args.count >= 0, 'PAIR_INPUT', 'Invalid watch interval/count.')
         count = 0
         with unit.lanes() as lanes:
             while not args.count or count < args.count:
+                wake = time.monotonic() + args.interval
                 rows = store.db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'").fetchall()
                 for row in rows:
                     state = json.loads(row[0])
                     if state.get('protocol') == 2 and state['status'] not in FINAL:
                         try:
                             result = unit.reconcile(state['request_id'], lanes=lanes)
+                            wake = min(wake, time.monotonic()+recovery.delay(result,args.interval))
                             print(json.dumps({'event':'pair.watch','data':result}), flush=True)
                         except TradeError as exc:
                             print(json.dumps({'event':'pair.watch','error':exc.code}), flush=True)
                 count += 1
                 if not args.count or count < args.count:
-                    time.sleep(args.interval)
+                    time.sleep(max(0,wake-time.monotonic()))
         return {'status':'watch_finished','cycles':count}
     if args.action == 'status-v2':
         return unit.status(args.request_id)
@@ -397,7 +415,8 @@ def broker_dispatch(args, bridge):
                     if cycles == args.count or data['status'] in ('passed','ended','failed','exhausted'):
                         return data
                     print(json.dumps({'event':'phase.chain','data':data}), flush=True)
-                    time.sleep(args.interval)
+                    from .units.recovery import delay
+                    time.sleep(delay(data,args.interval) if data.get('protocol')==2 and (args.execute or args.paper_only) else args.interval)
         return phase_dispatch(args,bridge.store)
     accounts = BrokerAccounts(bridge)
     if args.unit == 'risk' and args.action == 'daily':

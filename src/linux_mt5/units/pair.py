@@ -39,6 +39,8 @@ class Pair:
         state = {"request_id": intent.request_id, "prop": intent.account_id, "personal": personal,
                  "status": "opening", "payload": payload}
         with self.store.transaction():
+            from .emergency import allow_entry
+            allow_entry(self.store)
             require(self.store.state(key) is None, "PAIR_EXISTS", "Concurrent pair request; inspect status.")
             Accounts(self.store).idle(intent.account_id)
             Accounts(self.store).idle(personal)

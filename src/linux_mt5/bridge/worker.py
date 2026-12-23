@@ -197,7 +197,7 @@ def prepare(mt, p, closing=None, *, report=None, demo=False):
         report["stage"] = "POSITIONS_OR_ORDERS"
         empty(mt)
         check(p["role"] in ("personal", "prop"))
-        if p["role"] == "prop":
+        if p["role"] == "prop" or "bracket" in p:
             sign = 1 if buy else -1
             report["stage"] = "SL_CALC"
             if "bracket" in p:
@@ -273,7 +273,7 @@ def position(mt, p):
 def status(mt, p, *, history_window=None):
     pos = position(mt, p)
     if pos:
-        if p["role"] == "prop":
+        if p["role"] == "prop" or "bracket" in p:
             check(pos.sl == p["stop_price"] and pos.tp == p["target_price"])
         else:
             expected_stop = p["stop_price"] if "guard_loss" in p else 0
@@ -805,6 +805,10 @@ def execute(mt, c, op, p):
         deal=int(response.deal),
         volume=float(response.volume),
     )
+    if c.get("diagnostics") and not close:
+        record.update(stop_price=request.get("sl", 0), target_price=request.get("tp", 0))
+        if record["code"] == 10006 and record["order_id"] == record["deal"] == record["volume"] == 0:
+            return dict(record, state="rejected")
     if response.retcode != mt.TRADE_RETCODE_DONE or response.volume != p["volume"]:
         return dict(
             record,
@@ -815,8 +819,6 @@ def execute(mt, c, op, p):
                 else "unconfirmed"
             ),
         )
-    if c.get("diagnostics") and not close:
-        record.update(stop_price=request.get("sl", 0), target_price=request.get("tp", 0))
     if c.get("manual_demo") or c.get("diagnostics"):
         return confirm_execution(mt, c, p, request, record, close)
     try:
@@ -834,7 +836,7 @@ def execute(mt, c, op, p):
             and deals[0].entry == mt.DEAL_ENTRY_IN
         )
         record["position"] = int(deals[0].position_id)
-        if p["role"] == "prop" or "guard_loss" in p:
+        if p["role"] == "prop" or "bracket" in p or "guard_loss" in p:
             record.update(stop_price=request["sl"], target_price=request.get("tp", 0))
         check(record["position"] > 0 and record["order_id"] > 0)
         observed = status(mt, dict(p, **record))

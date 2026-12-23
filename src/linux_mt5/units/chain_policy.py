@@ -1,7 +1,7 @@
 """Pure chain decisions. No transport, persistence or clock access."""
 from decimal import Decimal
 from ..contracts import OrderIntent
-from .phase_policy import cash
+from .personal import chain_order
 
 
 def equity_breach(config, state, equity):
@@ -17,10 +17,11 @@ def news_blocked(spec, now, lead):
         t - lead <= now <= t + 600 for t in spec['news_utc'])
 
 
-def pair_orders(request, personal, account):
+def pair_orders(request, personal, account, bracket=None):
     key = request['signal_id']
     first = OrderIntent(request_id=key+':prop', **request['order'])
-    target = cash(Decimal(first.sl)*Decimal(personal['volume'])/Decimal(first.volume))
-    second = OrderIntent(key+':personal', account, first.symbol, 'sell' if first.side=='buy' else 'buy',
-                         personal['volume'], personal['guard_loss'], str(target), 'cash', first.expires_at)
+    second = chain_order(key, account, personal, symbol=first.symbol,
+                         side='sell' if first.side=='buy' else 'buy',
+                         bracket=bracket,
+                         expires_at=first.expires_at)
     return first, second

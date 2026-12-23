@@ -27,3 +27,4 @@
 - Keep strategy signal-only independent of all trade execution, reservation and phase mutations. Manual side selection is display-only.
 - Respect per-account dry_run at the transport boundary. Default V2 previews both legs if either is protected. Only explicit chain account routing can dispatch to the unprotected leg. Preserve paper-only fail-closed checks and never promote simulated P&L to broker evidence. Keep saved previews and manual comparisons outside execution and settlement ledgers.
 - Start with docs/REMAINING-STAGES.md and refresh it alongside the handbook on every update. Keep offline checks, Ubuntu deployment and connected demo evidence separate.
+- Read docs/NEXT-AGENT.md and docs/RC6-OPERATIONS.md. Refresh the handoff on each update. Keep peer decisions in units/pair_supervisor.py outside both account controllers. Preserve native brackets, independent normal exits, durable emergency gates and explicit synchronized compatibility.

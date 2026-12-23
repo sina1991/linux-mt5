@@ -70,6 +70,8 @@ class MT5:
             check = self.risk.evaluate(intent, account)
             if dry_run:
                 return {"status": "validated", "submitted": False, "request_id": intent.request_id, "risk": check}
+            from .emergency import allow_entry
+            allow_entry(self.store)
             result = {"status": "filled", "request_id": intent.request_id, "account_id": intent.account_id, "risk": check}
             if fault == "reject":
                 result.update(status="rejected", code="SIM_BROKER_REJECTED")

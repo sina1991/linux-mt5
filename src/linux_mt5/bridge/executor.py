@@ -2,7 +2,8 @@
 import hashlib
 from decimal import Decimal
 import json
-from ..contracts import identifier, positive, require
+from .evidence import transport_receipt, recover_entry, rejected
+from ..contracts import TradeError, identifier, positive, require
 from ..units.data import encode
 from ..units.risk import BrokerRisk, guard_limits
 
@@ -29,6 +30,8 @@ class BrokerExecutor:
     def reserve(self, request_id, account, canonical, *, pair_id=None, entry=False):
         with self.store.transaction():
             if entry:
+                from ..units.emergency import allow_entry
+                allow_entry(self.store)
                 from ..units.reservations import check_reservation
                 check_reservation(self.store, account, pair_id)
             require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (account,)).fetchone(),
@@ -39,6 +42,8 @@ class BrokerExecutor:
     def save(self, request_id, result, execution):
         raw = result.get('state', result.get('status', 'unknown'))
         status = {'filled': 'filled', 'closed': 'closed'}.get(raw, 'review')
+        if rejected(result) and not execution.get('emergency_close'):
+            status = 'rejected'
         if raw == 'guard_skipped' and execution.get('guard_limits') and result.get('submitted') is False:
             status = 'skipped'
         if raw == 'daily_blocked' and execution.get('daily_gate') and result.get('submitted') is False:
@@ -88,7 +93,8 @@ class BrokerExecutor:
                                 Decimal(str(account['balance'])) == Decimal(expected['balance']),
                                 'CHAIN_BALANCE', 'Account changed during preflight.')
                 budget = BrokerRisk().budget(account, policy)
-                execution = dict(symbol=intent.symbol, side=intent.side.upper(), role='prop', volume=float(intent.volume),
+                role = 'personal' if pair_id and intent.request_id==pair_id+':personal' else 'prop'
+                execution = dict(symbol=intent.symbol, side=intent.side.upper(), role=role, volume=float(intent.volume),
                                  deviation=30, id='lm' + hashlib.sha256(intent.request_id.encode()).hexdigest()[:20],
                                  deadline=intent.expires_at, balance=account['balance'], sl=float(budget),
                                  risk_percent=float(policy), measure_margin=True,
@@ -122,7 +128,15 @@ class BrokerExecutor:
             # Persist the exact execution payload before any external order operation.
             with self.store.transaction():
                 self.store.db.execute('UPDATE broker_jobs SET execution=? WHERE id=?', (encode(execution), intent.request_id))
-            result = self.bridge.request(intent.account_id, 'open', execution, request_id='entry:' + intent.request_id)
+            try:
+                result = self.bridge.request(intent.account_id, 'open', execution, request_id='entry:' + intent.request_id)
+            except TradeError as exc:
+                if exc.code != 'ENTRY_HALTED':
+                    raise
+                with self.store.transaction():
+                    self.store.db.execute('UPDATE broker_jobs SET result=?,state=? WHERE id=?',
+                        (encode(dict(status='rejected',reason=exc.code,submitted=False)), 'rejected', intent.request_id))
+                raise
             response = self.save(intent.request_id, result, execution)
             if response['status'] == 'rejected' and result.get('daily_report'):
                 DailyGate(self.bridge).evaluate(intent.account_id, execution['daily_gate']['policy'], result['daily_report'], persist=True)
@@ -194,6 +208,12 @@ class BrokerExecutor:
         return managed
 
     def reconcile(self, request_id):
+        row = self.store.db.execute('SELECT account FROM broker_jobs WHERE id=?',(request_id,)).fetchone()
+        require(row is not None, 'REQUEST_NOT_FOUND', 'Unknown broker request.')
+        with self.bridge.terminal_lock('executor:' + self.identity(row['account'])['terminal']):
+            return self._reconcile(request_id)
+
+    def _reconcile(self, request_id):
         row = self.store.db.execute('SELECT * FROM broker_jobs WHERE id=?', (request_id,)).fetchone()
         require(row is not None, 'REQUEST_NOT_FOUND', 'Unknown broker request.')
         original = json.loads(row['payload'])
@@ -202,17 +222,29 @@ class BrokerExecutor:
         execution = json.loads(row['execution'])
         # If the process died after the transport committed a confirmed receipt, recover
         # that exact receipt. No new order is sent and no absence-of-position inference is used.
-        prefix = 'entry:' if original['action'] == 'entry' else 'close:'
-        lower = self.store.db.execute('SELECT result FROM broker_requests WHERE id=?', (prefix + request_id,)).fetchone()
-        if result.get('status') in ('unknown', 'review') and lower:
-            confirmed = json.loads(lower['result'])
+        uncertain = result.get('status') in ('unknown','review')
+        confirmed = transport_receipt(self.store,row,original,execution) if uncertain else None
+        if confirmed:
             daily_rejection = confirmed.get('state') == 'daily_blocked' and confirmed.get('submitted') is False and execution.get('daily_gate')
-            if confirmed.get('state') in ('filled', 'closed') or daily_rejection:
+            opening = original['action']=='entry'
+            if confirmed.get('state') == ('filled' if opening else 'closed') or (opening and (daily_rejection or rejected(confirmed))):
                 result = self.save(request_id, confirmed, execution)
                 if daily_rejection and confirmed.get('daily_report'):
                     from .daily import DailyGate
                     DailyGate(self.bridge).evaluate(row['account'], execution['daily_gate']['policy'], confirmed['daily_report'], persist=True)
-        evidence = self.bridge.request(row['account'], 'positions')
+            elif opening:
+                recovered = recover_entry(self.bridge, row['account'], execution, confirmed)
+                if recovered:
+                    receipt, execution = recovered
+                    result = self.save(request_id, receipt, execution)
+        evidence = {}
+        if result.get('status') in ('review','unknown'):
+            if original['action']=='close' and execution.get('position') and execution.get('order_id'):
+                evidence = self.bridge.request(row['account'],'status',execution)
+                if evidence.get('state')=='closed':
+                    result = self.save(request_id,dict(evidence,resolution='history_closed'),execution)
+            else:
+                evidence = self.bridge.request(row['account'], 'positions')
         if execution and result.get('status') == 'filled':
             execution.update({k: result[k] for k in ('position', 'order_id', 'stop_price', 'target_price')})
             evidence = self.bridge.request(row['account'], 'status', execution)

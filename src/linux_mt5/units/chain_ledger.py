@@ -23,7 +23,8 @@ class ChainLedger:
         if saved:
             require(saved['fingerprint'] == self.fingerprint, 'CHAIN_CHANGED', 'Run settings or accounts changed.')
             return saved
-        return dict(routing=self.routing, prop_simulated=self.paper, personal_display=self.display, fingerprint=self.fingerprint, run_id=self.config['run_id'], phase=self.config['phase'],
+        return dict(exit_policy=self.spec.get('exit_policy','synchronized' if self.paper else 'independent'),
+                    routing=self.routing, prop_simulated=self.paper, personal_display=self.display, fingerprint=self.fingerprint, run_id=self.config['run_id'], phase=self.config['phase'],
                     accounts=self.accounts, target_balance=self.config['target_balance'],
                     currency=self.config['currency'], max_pairs=self.config['max_pairs'], day=self.config['day'], phase_pnl='0.00',
                     day_pnl='0.00', personal_balance=self.config['personal_base'],

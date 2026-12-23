@@ -1,4 +1,8 @@
-# Linux MT5 — 1.0.0rc5
+# Linux MT5 — 1.0.0rc6
+
+[راهنمای RC6](docs/RC6-OPERATIONS.md) · [دستور ایجنت بعدی](docs/NEXT-AGENT.md) · [مراحل باز](docs/REMAINING-STAGES.md)
+
+در جفت‌های جدید V2 با دو حساب اجرایی، SL و TP هر طرف در سفارش خود آن طرف قرار می‌گیرند. در حالت پیش‌فرض independent خروج عادی با SL یا TP به‌تنهایی دستور خروج طرف دیگر نیست. ناظر جفت مسئول تصمیم اضطراری است. آزمون واقعی دو دمو باقی است.
 
 [۷. مراحل پیشنهادی باقی‌مانده برای ایجنت بعدی](docs/REMAINING-STAGES.md) · [نصب و مدیریت Ubuntu در RC5](docs/ubuntu-operations.md)
 

@@ -1,3 +1,8 @@
+# 1.0.0rc6
+
+- Separate Prop and Personal controllers with native brackets and an external pair supervisor. New broker pairs default to independent verified SL/TP exits. Legacy persisted pairs retain synchronized exits.
+- Add optional per-pair personal cash brackets, persistent halt/drain/resume, checkpoint reporting, strict receipt matching and single-deal recovery. See [operations](docs/RC6-OPERATIONS.md) and [agent handoff](docs/NEXT-AGENT.md). Offline verification only.
+
 # 1.0.0rc5
 
 - User-scoped CLI deployment, Ubuntu provisioning, systemd user services and staged SQLite recovery. See [remaining stages](docs/REMAINING-STAGES.md). Wine and connected demo validation pending.

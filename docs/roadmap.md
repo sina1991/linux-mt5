@@ -1,3 +1,5 @@
+> RC6 · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+
 > [۷. مراحل پیشنهادی باقی‌مانده](REMAINING-STAGES.md) و [نصب RC5](ubuntu-operations.md) مرجع جاری هستند. جدول قدیمی پایین تاریخچهٔ مراحل است.
 
 > در RC4 [انتخاب مستقل حالت حساب‌ها](account-dry-run.md) به phase chain اضافه شد. رفتار قدیمی در غیاب --account-modes و --paper-only حفظ می‌شود.

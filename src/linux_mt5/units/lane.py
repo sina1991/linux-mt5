@@ -77,8 +77,23 @@ class Lane:
                     (evidence.get('state') == 'open' and receipt.get('ticket')
                      and evidence.get('ticket') == receipt['ticket'])):
                 return {'status': 'unknown', 'reason': 'position_unverified'}
-            return dict(status=receipt['status'], ticket=receipt.get('ticket'),
-                        closed=evidence.get('state') == 'closed',
+            if receipt["status"] == "filled" and evidence.get("state") == "closed":
+                exit_id = order.request_id + ':exit'
+                pending = self.store.db.execute(
+                    "SELECT payload,execution FROM broker_jobs WHERE id=? AND state IN ('review','unknown')",
+                    (exit_id,)).fetchone()
+                if pending:
+                    close = json.loads(pending['payload'])
+                    execution = json.loads(pending['execution'])
+                    require(close.get('action')=='close' and close.get('account')==order.account_id
+                            and close.get('ticket')==str(receipt.get('ticket'))
+                            and all(execution.get(k)==receipt.get(k) for k in ('position','order_id')),
+                            'PAIR_CONFLICT', 'Unrelated close job.')
+                    if self.executor.reconcile(exit_id)['status'] != 'closed':
+                        return dict(status='review', reason='exit_unverified')
+            return dict(status='partial' if receipt.get('partial_fill') else receipt['status'], ticket=receipt.get('ticket'),
+                        partial_pending=(receipt.get('broker_result') or {}).get('state')=='partial',
+                        closed=receipt["status"]=="filled" and evidence.get("state")=="closed",
                         net=evidence.get('net'), receipt=receipt, closed_at_ms=evidence.get('closed_at'),
                         reason=evidence.get('reason'))
         try:
@@ -87,6 +102,10 @@ class Lane:
             if exc.code == 'REQUEST_NOT_FOUND':
                 return {'status': 'unknown'}
             raise
+        row = self.store.db.execute('SELECT payload FROM requests WHERE id=?',(order.request_id,)).fetchone()
+        stored = json.loads(row['payload'])
+        require(stored.get('intent')==order.payload() and stored.get('pair_id')==order.request_id.rsplit(':',1)[0],
+                'PAIR_CONFLICT','Unrelated simulator job cannot be used as evidence.')
         receipt, position = result['request'], result['position']
         status = receipt['status']
         if position and status == 'unknown':
@@ -95,8 +114,15 @@ class Lane:
                     closed=bool(position and position['status'] == 'closed'), receipt=receipt)
 
     def exit(self, order, ticket, request_id):
+        require(request_id == order.request_id+':exit', 'PAIR_CONFLICT', 'Unexpected exit ID.')
         if self.bridge:
+            row = self.store.db.execute('SELECT payload,result FROM broker_jobs WHERE id=?',
+                                        (order.request_id,)).fetchone()
+            require(row and json.loads(row['result']).get('ticket') == ticket and
+                    json.loads(row['payload']).get('pair_id')==order.request_id.rsplit(':',1)[0],
+                    'PAIR_CONFLICT','Ticket does not match the paired entry.')
             return self.executor.close(order.account_id, ticket, request_id)
+        require(ticket=='SIM:'+order.request_id,'PAIR_CONFLICT','Unexpected simulator ticket.')
         return self.executor.close_position(order.account_id, ticket, request_id)
 
     def dispose(self):

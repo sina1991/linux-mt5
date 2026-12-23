@@ -12,12 +12,11 @@ def mark(lane, order, entry=None):
     return quote
 
 
-def observe(lane, order, state, force=False):
-    old = state.get('observed',[{}])[0]
+def observe(lane, order, entry, old, force=False):
     if old.get('closed') and old.get('status')=='paper':
         return old
     try:
-        quote = mark(lane,order,state['payload']['paper_entry'])
+        quote = mark(lane,order,entry)
     except Exception:
         return dict(status='unknown',submitted=False,reason='paper_quote_unavailable')
     pnl = quote['pnl']
