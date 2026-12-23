@@ -62,6 +62,8 @@ class Journal:
         value = self.read()
         if value["inflight"]:
             raise ValueError("INTERRUPTED_DEPLOYMENT_REVIEW_REQUIRED")
+        if value.get("rolled_back"):
+            return None
         return STEPS[len(value["steps"])] if len(value["steps"]) < len(STEPS) else None
 
     def begin(self, step):
@@ -88,4 +90,5 @@ class Journal:
         return {"source_sha": self.sha, "completed": state["steps"],
                 "inflight": state["inflight"],
                 "next": None if state["inflight"] else self.next_unchecked(state),
-                "automatic_replay_allowed": False}
+                "automatic_replay_allowed": False,
+                "rolled_back": bool(state.get("rolled_back"))}
