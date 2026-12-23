@@ -396,8 +396,111 @@ class Coordinator:
                     "account_profiles_preserved": True,
                     "broker_verified": False, "services_restarted": False}
 
-    def recovery(self):
-        return self.journal.recovery()
+    def _verify_interrupted(self, step):
+        """Check evidence of a finished interrupted stage, never execute it again."""
+        if step == "staged":
+            if not self.staging.is_dir() or self.staging.is_symlink():
+                raise ValueError("STAGE_INCOMPLETE")
+            with tempfile.TemporaryDirectory(dir=self.workspace) as temporary:
+                uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
+                group = grp.getgrgid(pwd.getpwnam("linux-mt5").pw_gid).gr_name if self.live else "linux-mt5"
+                expected = Path(temporary)
+                render_isolated(self.source, expected, uid, group, Path("/home/linux-mt5"), ":97")
+                files = sorted(p.relative_to(expected) for p in expected.rglob("*") if p.is_file())
+                actual = sorted(p.relative_to(self.staging) for p in self.staging.rglob("*") if p.is_file())
+                if files != actual or any(fingerprint(expected/p) != fingerprint(self.staging/p) for p in files):
+                    raise ValueError("STAGED_RENDER_MISMATCH")
+        elif step == "quiesced":
+            if not self.live:
+                return
+            for role in ("prop", "personal"):
+                state = self.service_state("systemctl", "show", "--property=ActiveState", "--value",
+                                           "linux-mt5-account-"+role+".service")
+                if state not in ("inactive", "failed"):
+                    raise ValueError("ACCOUNT_OBSERVER_ACTIVE")
+            for role in ROLES:
+                state = self.service_state("runuser", "-u", "linux-mt5", "--",
+                                           "systemctl", "--user", "show", "--property=ActiveState", "--value",
+                                           "linux-mt5-watchdog@"+role+".timer")
+                if state not in ("inactive", "failed"):
+                    raise ValueError("WATCHDOG_TIMER_ACTIVE")
+        elif step == "backed_up":
+            if not self.backup.is_dir() or (self.backup/"manifest.json").is_symlink():
+                raise ValueError("BACKUP_MISSING")
+            manifest = json.loads((self.backup/"manifest.json").read_text())
+            if manifest.get("schema") != 1 or not isinstance(manifest.get("files"), dict):
+                raise ValueError("BACKUP_MANIFEST_INVALID")
+            for rel, digest in manifest["files"].items():
+                item = Path(rel)
+                if item.is_absolute() or ".." in item.parts or fingerprint(self.backup/item) != digest:
+                    raise ValueError("BACKUP_CHECKSUM_MISMATCH")
+            for db in self.ledgers():
+                original = self.backup/db.relative_to(self.root)
+                if not original.is_file():
+                    raise ValueError("BACKUP_DATABASE_MISSING")
+                read_ledger(original)
+        elif step == "cli_installed":
+            current = self.home/".local/opt/linux-mt5/current"
+            if not current.is_symlink():
+                raise ValueError("INSTALLED_CLI_MISSING")
+            root = current.resolve(strict=True)
+            releases = (self.home/".local/opt/linux-mt5/releases").resolve(strict=True)
+            if root.parent != releases or not (root/".managed").is_file():
+                raise ValueError("INSTALLED_CLI_UNTRUSTED")
+            for name in ("src/linux_mt5/bridge/time_manager.py",
+                         "src/linux_mt5/bridge/terminal_policy.py",
+                         "src/linux_mt5/bridge/desired_state.py"):
+                if not (root/name).is_file() or fingerprint(root/name) != fingerprint(self.source/name):
+                    raise ValueError("INSTALLED_CLI_INCOMPATIBLE")
+        elif step in ("adapter_installed", "units_installed"):
+            base = "home/linux-mt5/.config/systemd/user/"
+            for item in self.staging.rglob("*"):
+                if not item.is_file():
+                    continue
+                rel = item.relative_to(self.staging)
+                is_user = str(rel).startswith(base)
+                if is_user != (step == "units_installed"):
+                    continue
+                live = self.root/rel
+                if live.is_symlink() or not live.is_file() or fingerprint(live) != fingerprint(item):
+                    raise ValueError("INSTALLED_COMPONENT_MISMATCH")
+        elif step == "migrated":
+            for db_path in self.ledgers():
+                if db_path.parent != self.state/"broker":
+                    continue
+                read_ledger(db_path)
+                with sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+                    existing = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                    if "terminal_processes" in existing:
+                        for path, _ in db.execute("SELECT path, record FROM terminal_processes"):
+                            import ntpath
+                            key = "terminal-desired:" + ntpath.normcase(ntpath.normpath(path))
+                            if db.execute("SELECT 1 FROM states WHERE key=?", (key,)).fetchone() is None:
+                                raise ValueError("MIGRATION_MISSING_DESIRED_STATE")
+        elif step == "verified":
+            self.health()
+        elif step == "complete":
+            manifest = json.loads((self.workspace/"installed-manifest.json").read_text())
+            if manifest.get("source_sha") != self.sha or manifest.get("schema") != 1:
+                raise ValueError("INSTALLED_MANIFEST_MISMATCH")
+        else:
+            raise ValueError("UNKNOWN_RECOVERY_STEP")
+
+    def recovery(self, *, confirm_verified=False, authorized=False):
+        if not confirm_verified:
+            return self.journal.recovery()
+        if not authorized:
+            raise ValueError("RECOVERY_AUTHORIZATION_REQUIRED")
+        self.safety()
+        with self.journal.lock():
+            state = self.journal.read()
+            step = state.get("inflight")
+            if not step or step == "rollback":
+                raise ValueError("NO_SAFE_INTERRUPTED_DEPLOYMENT_TO_CONFIRM")
+            self._verify_interrupted(step)
+            self.journal.complete(step)
+            return {"verified_stage": step, "continued_automatically": False,
+                    "remaining": self.journal.recovery()["next"]}
 
 
 def main(argv=None):
@@ -408,6 +511,7 @@ def main(argv=None):
     cli.add_argument("--root", default="/")
     cli.add_argument("--evidence")
     cli.add_argument("--authorize", action="store_true")
+    cli.add_argument("--confirm-verified", action="store_true")
     args = cli.parse_args(argv)
     runner = Coordinator(args.source, args.sha, args.root, args.evidence)
     if args.action == "plan":
@@ -415,7 +519,7 @@ def main(argv=None):
     elif args.action == "advance":
         value = runner.advance(authorized=args.authorize)
     elif args.action == "recover":
-        value = runner.recovery()
+        value = runner.recovery(confirm_verified=args.confirm_verified, authorized=args.authorize)
     elif args.action == "rollback":
         value = runner.rollback(authorized=args.authorize)
     else:
