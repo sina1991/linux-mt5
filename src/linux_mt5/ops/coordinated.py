@@ -436,7 +436,7 @@ class Coordinator:
                     raise ValueError("ACCOUNT_OBSERVER_ACTIVE")
             for role in ROLES:
                 state = self.service_state(*self.user_systemctl("show", "--property=ActiveState", "--value",
-                                           "linux-mt5-watchdog@"+role+".timer")
+                                           "linux-mt5-watchdog@"+role+".timer"))
                 if state not in ("inactive", "failed"):
                     raise ValueError("WATCHDOG_TIMER_ACTIVE")
         elif step == "backed_up":
