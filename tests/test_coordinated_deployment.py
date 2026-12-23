@@ -1,0 +1,124 @@
+"""Isolated A2-0008 deployment tests. No real credentials, services or broker orders."""
+import json
+from pathlib import Path
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+from linux_mt5.ops.coordinated import Coordinator
+from linux_mt5.ops.deployment_policy import read_ledger, validate_exposure, safe_migration
+from linux_mt5.ops.deployment_journal import Journal
+from linux_mt5.units.data import Store
+
+SOURCE = Path(__file__).resolve().parents[1]
+SHA = "07f7ce844eae6226fd8d1835de88eefe39edbd9d"
+
+
+class CoordinatedDeploymentTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.root = Path(self.temp)
+        state = self.root/"home/linux-mt5/.local/state/linux-mt5/broker"
+        store = Store(state)
+        store.set_state("terminal-desired:unused", {
+            "schema_version": 1, "enabled": True, "desired_running": False,
+            "autostart": False, "watchdog_recovery": True,
+            "hold_boot": None, "hold_reason": None})
+        store.close()
+        for role in ("prop", "personal"):
+            parent = self.root/"etc/linux-mt5/accounts"
+            parent.mkdir(parents=True, exist_ok=True)
+            (parent/(role+".json")).write_text(json.dumps({
+                "role": role, "enabled": True, "dry_run": True,
+                "tick_offset_minutes": 0 if role == "prop" else 120,
+                "time_manager": {"offset_mode": "manual"}}))
+            folder = self.root/"etc/linux-mt5/credentials"
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder/(role+".cred")).write_bytes(b"synthetic-encrypted-fixture-"+role.encode())
+        self.source_patch = patch("linux_mt5.ops.coordinated.verified_source", return_value=SOURCE)
+        self.source_patch.start()
+        self.addCleanup(self.source_patch.stop)
+        self.deploy = Coordinator(SOURCE, SHA, self.root)
+
+    def test_read_only_plan_and_independent_roles(self):
+        before = sorted(str(x.relative_to(self.root)) for x in self.root.rglob("*"))
+        result = self.deploy.plan()
+        self.assertTrue(result["read_only"])
+        self.assertFalse(result["live_broker_verified"])
+        self.assertTrue(result["roles"]["PROP"]["encrypted_credential_present"])
+        self.assertTrue(result["roles"]["PERSONAL"]["encrypted_credential_present"])
+        self.assertEqual(before, sorted(str(x.relative_to(self.root)) for x in self.root.rglob("*")))
+
+    def test_staged_upgrade_preserves_metadata_credentials_and_databases(self):
+        initial = {role:(self.root/"etc/linux-mt5/credentials"/(role+".cred")).read_bytes()
+                   for role in ("prop", "personal")}
+        account_json = {role:(self.root/"etc/linux-mt5/accounts"/(role+".json")).read_bytes()
+                        for role in ("prop", "personal")}
+        self.assertFalse(self.deploy.journal.read()["steps"])
+        outputs = [self.deploy.advance(authorized=True)["step"] for _ in range(9)]
+        self.assertEqual(outputs[-1], "complete")
+        self.assertEqual(len(outputs), len(set(outputs)))
+        self.assertTrue((self.deploy.staging/"usr/local/libexec/linux-mt5-accounts/manager.py").exists())
+        self.assertTrue((self.deploy.staging/"home/linux-mt5/.config/systemd/user/linux-mt5-terminal@.service").exists())
+        self.assertTrue((self.deploy.backup/"manifest.json").is_file())
+        self.assertEqual(self.deploy.journal.next(), None)
+        manifest = json.loads((self.deploy.workspace/"installed-manifest.json").read_text())
+        self.assertEqual(manifest["source_sha"], SHA)
+        self.assertNotIn("credentials", json.dumps(manifest))
+        for role in ("prop", "personal"):
+            self.assertEqual(initial[role], (self.root/"etc/linux-mt5/credentials"/(role+".cred")).read_bytes())
+            self.assertEqual(account_json[role], (self.root/"etc/linux-mt5/accounts"/(role+".json")).read_bytes())
+
+    def test_interrupted_step_is_not_replayed(self):
+        with self.deploy.journal.lock():
+            self.deploy.journal.begin("staged")
+        self.assertEqual(self.deploy.recovery()["inflight"], "staged")
+        with self.assertRaisesRegex(ValueError, "INTERRUPTED"):
+            self.deploy.advance(authorized=True)
+        self.assertFalse(self.deploy.staging.exists())
+
+    def test_explicit_migration_never_adopts_legacy_pid(self):
+        db = self.root/"home/linux-mt5/.local/state/linux-mt5/broker/simulator.sqlite"
+        import sqlite3
+        with sqlite3.connect(db) as connection:
+            connection.execute("CREATE TABLE terminal_processes(path TEXT PRIMARY KEY, record TEXT)")
+            connection.execute("INSERT INTO terminal_processes VALUES(?, ?)",
+                               ("C:\\\\LinuxMT5\\\\PROP\\\\terminal64.exe",
+                                json.dumps({"phase":"running", "pid": 42, "boot_id":"old"})))
+        self.assertEqual(safe_migration(db), 1)
+        self.assertEqual(safe_migration(db), 0)
+        with sqlite3.connect(db) as connection:
+            desired = json.loads(connection.execute(
+                "SELECT value FROM states WHERE key LIKE 'terminal-desired:%'").fetchone()[0])
+            self.assertFalse(desired["desired_running"])
+            self.assertFalse(desired["autostart"])
+            self.assertEqual(json.loads(connection.execute(
+                "SELECT record FROM terminal_processes").fetchone()[0])["pid"],42)
+
+    def test_unknown_receipt_blocks_plan_and_rollback(self):
+        store = Store(self.root/"home/linux-mt5/.local/state/linux-mt5/broker")
+        store.set_state("pair:pending", {"status": "review", "prop": "PROP"})
+        store.close()
+        with self.assertRaisesRegex(ValueError,"PAIR_RESERVED"):
+            self.deploy.plan()
+        with self.assertRaisesRegex(ValueError,"PAIR_RESERVED"):
+            self.deploy.advance(authorized=True)
+
+    def test_evidence_ttl_and_two_roles(self):
+        sample = {"schema": 1, "source_sha": SHA, "captured_at": 100,
+                  "accounts": {name: {"positions": 0, "orders": 0,
+                                    "identity_verified": True, "fresh": True}
+                               for name in ("PROP", "PERSONAL")}}
+        self.assertTrue(validate_exposure(sample,SHA,110))
+        with self.assertRaisesRegex(ValueError,"EXPIRED"):
+            validate_exposure(sample,SHA,161)
+        sample["accounts"]["PERSONAL"]["orders"] = 1
+        with self.assertRaisesRegex(ValueError,"EXPOSURE_NOT_CLEAR_PERSONAL"):
+            validate_exposure(sample,SHA,110)
+
+    def test_rollback_requires_complete_verified_backup(self):
+        with self.assertRaisesRegex(ValueError,"EXPLICIT"):
+            self.deploy.rollback()
+        with self.assertRaisesRegex(ValueError,"UNBACKED"):
+            self.deploy.rollback(authorized=True)
