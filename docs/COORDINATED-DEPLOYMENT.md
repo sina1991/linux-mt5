@@ -73,7 +73,21 @@ sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated r
 sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated advance --source "$ADMIN_CHECKOUT" --sha "$APPROVED_SHA" --evidence "$EVIDENCE" --authorize
 ```
 
-هر invocation فقط یک گام را ثبت می‌کند. خروجی و شواهد هر مرحله را بررسی و پیش از مرحله بعد evidence تازه تهیه کنید؛ هنگام قطع یا خطا **اجرای تکراری کورکورانه ممنوع است**. مرحله `inflight` فقط بعد از بررسی دستی A1/A3 قابل ترمیم است. ابزار عمداً `recover` را به مشاهده محدود کرده و هیچ اتوماسیون replay یا پاک‌کردن journal ندارد.
+هر invocation فقط یک گام را ثبت می‌کند. خروجی و شواهد هر مرحله را بررسی و پیش از مرحله بعد evidence تازه تهیه کنید؛ هنگام قطع یا خطا **اجرای تکراری کورکورانه ممنوع است**. مرحله `inflight` هرگز خودکار replay نمی‌شود. ابتدا `recover` را بدون تغییر اجرا کنید؛ سپس فقط وقتی A3 مستقلاً ثابت کرد همان مرحله **کامل** شده و گیت ایمنی برقرار است، با `--confirm-verified --authorize` همان مرحله از حیث فایل، hash، schema و وضعیت سرویس به‌طور مستقل اعتبارسنجی و در journal تکمیل می‌شود. در صورت هر اختلاف، مرحله بدون تغییر باقی می‌ماند و باید به A1 ارجاع شود. برای `inflight=rollback` هیچ تأیید خودکار فراهم نیست.
+
+### بازیابی قطع‌شدن بعد از راستی‌آزمایی A1/A3
+
+```bash
+clear
+ADMIN_CHECKOUT=/opt/linux-mt5-reviewed
+APPROVED_SHA="$(git -C "$ADMIN_CHECKOUT" rev-parse HEAD)"
+EVIDENCE=/run/linux-mt5-approved-exposure.json
+sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated recover --source "$ADMIN_CHECKOUT" --sha "$APPROVED_SHA"
+# فقط با شواهد کامل پایان همان مرحله و مجوز مجدد A1/A3:
+sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated recover --source "$ADMIN_CHECKOUT" --sha "$APPROVED_SHA" --evidence "$EVIDENCE" --confirm-verified --authorize
+```
+
+این فرمان مرحله را مجدداً اجرا نمی‌کند؛ تنها اثبات پایان مرحلهٔ قبلاً آغازشده را کنترل می‌کند. برای دو مدیر systemd، نبود اتصال به bus یا ناتوانی تأیید به معنی **توقف** است. هیچ پاک‌سازی خودکار journal، تغییر account، جایگزینی credential، adopt یا reset مجاز نیست.
 
 ### ۴. بررسی پس از مهاجرت (هر حساب مستقل)
 
