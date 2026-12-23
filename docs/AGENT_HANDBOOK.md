@@ -702,6 +702,59 @@ Administrative command router. Does not instantiate a trading client.
 
 - `main()` — L13–63
 
+### `src/linux_mt5/ops/coordinated.py`
+
+SHA256: `b7be3fa469f4e8facfd061a0592badc2ee38750e07020626c76af51a05be9de4`
+
+Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
+
+- `fingerprint(path)` — L32–34
+- `verified_source(path, sha, production=False)` — L37–55
+- `backup_database(src, dst)` — L58–70
+- `safe_copy(src, dst)` — L73–79
+- `render_isolated(source, destination, uid, group, home, display)` — L82–104 — Use actual account adapter renderer and user-unit templates, but never live paths.
+- `Coordinator` — L107–400 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L109–122
+- `Coordinator.ledgers(self)` — L124–125
+- `Coordinator.plan(self)` — L127–141 — Read-only; reports unknown independent broker status as unknown.
+- `Coordinator.service_state(*command)` — L144–148
+- `Coordinator.safety(self)` — L150–172
+- `Coordinator.stage(self)` — L174–186
+- `Coordinator.snapshot(self)` — L188–234 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
+- `Coordinator.command(self, *args)` — L236–240
+- `Coordinator.health(self)` — L242–256
+- `Coordinator.advance(self, authorized=False)` — L258–303
+- `Coordinator.rollback(self, authorized=False)` — L305–397 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator.recovery(self)` — L399–400
+- `main(argv=None)` — L403–424
+
+### `src/linux_mt5/ops/deployment_journal.py`
+
+SHA256: `3d07b4dd447e4fa04b827da9c7733d1952be4e21357a2b4ce5f94b42d40158af`
+
+Durable, fsynced multi-step deployment journal; never describes upgrades as atomic.
+
+- `write(path, document)` — L13–32
+- `Journal` — L35–94
+- `Journal.__init__(self, path, sha)` — L36–37
+- `Journal.read(self)` — L39–49
+- `Journal.lock(self)` — L52–59
+- `Journal.next(self)` — L61–67
+- `Journal.begin(self, step)` — L69–74
+- `Journal.complete(self, step)` — L76–82
+- `Journal.next_unchecked(value)` — L85–86
+- `Journal.recovery(self)` — L88–94
+
+### `src/linux_mt5/ops/deployment_policy.py`
+
+SHA256: `99521eba4052725704e2b4feaf1c303533640b295a6856a8f6aff4b2c580bd27`
+
+Pure fail-closed deployment compatibility and ledger inspection.
+
+- `read_ledger(path)` — L14–64
+- `validate_exposure(evidence, sha, now)` — L67–83 — Operator-supplied independent broker observations; not cryptographic proof.
+- `safe_migration(db_path)` — L86–115 — Persist only missing fail-closed desired states. Never edit lifecycle identity.
+
 ### `src/linux_mt5/ops/runtime.py`
 
 SHA256: `21cea4a093ecded149f74ceb6409dd3ac5f8fe0b692a2ea0d45f31d9badba8a8`
@@ -1351,6 +1404,23 @@ SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 - `ChainTests.test_both_enabled(self)` — L232–235
 - `ChainTests.test_mode_cannot_change_mid_chain(self)` — L237–242
 - `ChainTests.test_paper_tracking_keeps_real_net_empty(self)` — L244–255
+
+### `tests/test_coordinated_deployment.py`
+
+SHA256: `dc3e3e989d90499b2158a45dbde68f06b4fdba8a56ea98b1998220ce009f80bb`
+
+Isolated A2-0008 deployment tests. No real credentials, services or broker orders.
+
+- `CoordinatedDeploymentTests` — L18–168
+- `CoordinatedDeploymentTests.setUp(self)` — L19–42
+- `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L44–52
+- `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L54–72
+- `CoordinatedDeploymentTests.test_interrupted_step_is_not_replayed(self)` — L74–80
+- `CoordinatedDeploymentTests.test_explicit_migration_never_adopts_legacy_pid(self)` — L82–98
+- `CoordinatedDeploymentTests.test_unknown_receipt_blocks_plan_and_rollback(self)` — L100–107
+- `CoordinatedDeploymentTests.test_evidence_ttl_and_two_roles(self)` — L109–119
+- `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L122–162
+- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L164–168
 
 ### `tests/test_coordinator.py`
 
