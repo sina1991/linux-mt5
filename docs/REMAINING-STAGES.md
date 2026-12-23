@@ -1,5 +1,11 @@
 # ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
 
+**A2-0008 / 10.1.12 / Stage 8 — Coordinated Deployment:** با تأیید A1، Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` به‌صورت Fast-forward در `feat/rc9-2-project-standard` ادغام شد. توسعهٔ نصب هماهنگ فقط در `feat/coordinated-deployment` است و ادغام/استقرار آن هنوز مجاز نیست. [قرارداد مهاجرت و اجرای A3](COORDINATED-DEPLOYMENT.md)؛ نصب SHA-pinned، backup، journal و gateهای برگشت. هیچ وضعیت CI یا Broker متصل بدون شاهد اعلام نشود. مطالب تاریخی A2-0007 دربارهٔ ممنوعیت ادغام با این تصمیم A1 جایگزین شده‌اند.
+
+- [x] 10.1.11: Time Manager با مجوز A1 در توسعه ادغام شد؛ شواهد UTC و MT5 زنده همچنان مسئولیت A3 است.
+- [ ] 10.1.12: بازبینی مستقل و استقرار کنترل‌شدهٔ Coordinated Deployment با A1/A3؛ مرحله ۶ همچنان ناقص است.
+
+
 **A2-0007 / 10.1.11 — Time Manager:** توسعه روی شاخهٔ مستقل `feat/time-manager`؛ [راهنمای زمان](TIME-MANAGER.md). قرارداد tick_offset_minutes مستقل هر حساب، مشاهده UTC با شاهد مستقل و TTL، نمونه‌های advancing tick و کنترل fail-closed ورود جدید اضافه شده‌اند. عدد 120 فقط نامزد تنظیم اولیه است؛ UTC مطلق VPS و قرارداد timestamp واقعی Broker هنوز به تأیید A3 نیاز دارند. ادغام و استقرار غیرمجاز؛ Stage 6 ناقص و A2-0006 با تأیید A1 در شاخهٔ توسعه به صورت fast-forward تا `bc0937141aee15b5476fe5b75e11d390b8a49662` ادغام شد.
 
 - [ ] 10.1.11: Time Manager شاخه مستقل؛ بازبینی A1 و اعتبارسنجی زنده A3 قبل از هر ادغام/استقرار. این وضعیت بر برنامه تاریخی شروع‌نشده مقدم است.
