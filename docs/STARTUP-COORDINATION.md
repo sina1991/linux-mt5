@@ -1,4 +1,4 @@
-# Stage 10.1.2-B — هماهنگی شروع ترمینال
+# Stage 10.1.2-B/C — هماهنگی شروع ترمینال
 
 A2-0003 ادامه A2-0002 است. شاخه fix/rc9-startup-coordination از 152f7a3016b126b7777f05cec58fc46b12cfcced، فرزند 3107e6cfb629b66d14f0aee3c83a647f420db0d4، آغاز شد. مرحله ۶ محفوظ است. این تحویل میانی مجوز merge یا استقرار نیست.
 
@@ -36,3 +36,55 @@ diagnose اتصال Broker انجام نمی‌دهد. قبل از ارتقا، 
 
 ## مرحله 10.1.2-C
 بازبینی diff و CI کامل، تست reconnect/unknown receipt و شرایط cross-process بیشتر، ارزیابی سربار inventory روی Wine، مهاجرت کنترل‌شده دو نقش و reboot با A3. تایید اتصال Broker و مالکیت مستقل و عدم ایجاد تکراری ثبت شود. هیچ سفارش آزمایشی لازم نیست.
+
+## A2-0004 — مسیر گرم و کنترل خطا
+Worker متصل، PID و creation timestamp و executable همان فرایند را با OpenProcess/GetProcessTimes/QueryFullProcessImageNameW بررسی می‌کند؛ دیگر در هر درخواست گرم دو inventory کامل اجرا نمی‌شود. در شروع سرد یا reconnect، inventory یکتا قبل و بعد initialize و مسیر terminal_info بررسی می‌شوند. ناظرها همچنان قبل از هر اتصال/درخواست، رسید جاری managed و inventory را زیر قفل همان مسیر احراز می‌کنند. پیدا شدن duplicate خارجی در فاصلهٔ دو مشاهدهٔ کامل در مسیر گرم عمومی تضمیناً ممکن نیست؛ PID معتبر و حساب تطبیق‌یافته لازم‌اند. اتصال گرم با هویت تغییرکرده قطع می‌شود؛ درخواست نامعلوم خودکار تکرار نمی‌شود. نسل اتصال در Worker داخلی است و فقط کش احراز مجدد آداپتور را جدا می‌کند؛ کلید receipt تغییر نمی‌کند. زمان یا سربار Wine در این تحویل اندازه‌گیری نشده است.
+
+### چک‌لیست نگهداری A3 (پس از CI سبز و مجوز A1؛ هیچ دستور روی VPS توسط A2 اجرا نشده)
+پیش از هر تغییری، با کاربر runtime:
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+eval "$(mt5-admin env)"
+git status --short --branch
+git rev-parse HEAD
+cat /proc/sys/kernel/random/boot_id
+systemctl --user show linux-mt5-terminal@PROP.service linux-mt5-terminal@PERSONAL.service -p ActiveState -p SubState -p Result -p TimeoutStartUSec
+sudo systemctl show linux-mt5-account-prop.service linux-mt5-account-personal.service -p ActiveState -p SubState -p Result -p TimeoutStartUSec
+journalctl --user -b -u linux-mt5-terminal@PROP.service -u linux-mt5-terminal@PERSONAL.service --no-pager
+sudo journalctl -b -u linux-mt5-account-prop.service -u linux-mt5-account-personal.service --no-pager
+trade --backend mt5 mt5 terminal status PROP
+trade --backend mt5 mt5 terminal status PERSONAL
+```
+ثبت نسخه فعال CLI و فایل‌های root adapter و unitها، وضعیت enablement و timer هر نقش، policy و dry_run، نبود سفارش/رزرو نامعلوم، موقعیت یا pending order و EA. هیچ credential یا environment حاوی رمز را در گزارش کپی نکنید. پس از تأیید پنجره نگهداری:
+```bash
+mt5-admin backup "$HOME/mt5-backup-$(date -u +%Y%m%dT%H%M%SZ)"
+# علاوه بر snapshot، نسخه root adapter و unitهای کاربر/سیستم را در پشتیبان دسترسی محدود حفظ کنید.
+sudo systemctl stop linux-mt5-account-prop.service linux-mt5-account-personal.service
+systemctl --user stop linux-mt5-watchdog@PROP.timer linux-mt5-watchdog@PERSONAL.timer
+# فقط پس از پایان هر watchdog در حال اجرا و بررسی وضعیت، از checkout تاییدشده:
+bash update.sh check
+bash update.sh
+mt5-admin units
+sudo python3 -I deploy/accounts/install.py check --user linux-mt5 --display :97
+sudo python3 -I deploy/accounts/install.py install --user linux-mt5 --display :97
+sudo python3 -I deploy/accounts/install.py check --user linux-mt5 --display :97
+trade --backend mt5 mt5 terminal diagnose PROP
+trade --backend mt5 mt5 terminal diagnose PERSONAL
+```
+اگر یک process موجود با سابقه قدیمی مشاهده شود، پیش از هر adopt، مسیر، PID، زمان ایجاد، UID، runtime و boot را جداگانه با A1 تطبیق دهید. فقط با مجوز صریح همان نقش، مثال PROP:
+```bash
+trade --backend mt5 mt5 terminal adopt PROP
+trade --backend mt5 mt5 terminal diagnose PROP
+systemctl --user reset-failed linux-mt5-terminal@PROP.service
+systemctl --user start linux-mt5-terminal@PROP.service
+sudo systemctl start linux-mt5-account-prop.service
+```
+برای PERSONAL جدا تکرار کنید. شروع سرویس تنها پس از running_managed یا مجوز ایجاد فرایند جدید از inventory خالی و receipt قطعی؛ در unknown یا duplicate متوقف و بررسی کنید. adopt نه اتصال بروکر را ثابت می‌کند نه سفارش را مجاز می‌کند. reset فقط پس از رفع ابهام و تأیید صریح. ترتیب monitor-first و terminal-first در reboot مجاز به صورت مستقل ثبت شود. برای توقف دستی پایدار بین reboot، enablement واحد terminal و watchdog همان نقش را طبق مجوز تنظیم کنید؛ start صریح systemd قصد start است و با stop ناظر یکی نیست. ExecStop در shutdown ممکن است stop ثبت کند؛ خودکارسازی معنای جدید توقف بین reboot نیازمند تصمیم جداگانه است.
+
+### سلامت و اندازه‌گیری A3
+پس از شروع مجاز، diagnose هر دو نقش و status واحدها را تکرار کنید. با فرمان‌های status/health موجود mt5-account و گزارش حساب، اتصال Broker و مالکیت را جدا ثبت کنید. برای latency از benchmark موجود در docs/RC9-ACCOUNTS.md (فقط probe/configuration/exposure و reconnect Worker بدون سفارش) استفاده کنید؛ اجرای سرد و گرم، P50/P95/P99 در صورت وجود نمونه کافی، شمار initialize، identity هر نقش و زمان UTC را مقایسه کنید. benchmark فعلی فقط min/median/p95/max را گزارش می‌کند؛ P99 از نمونه‌های کافی جداگانه محاسبه شود. برای reboot، تنها با تأیید A1، پس از ثبت enablement و نبود عملیات باز، بوت کنترل‌شده انجام شود. journal هر دو manager، boot_id جدید، یک process به ازای هر مسیر، readiness، dry_run و اتصال دمو ثبت شود. در هر مغایرت از retry عملیاتی، force، kill یا پاک‌کردن lock/receipt خودداری کنید.
+
+Rollback: توقف ناظر و timer در پنجره مجاز، bash update.sh rollback، بازگرداندن adapter و unitهای متناظر از پشتیبان، daemon-reload هر manager، تشخیص دوباره. ترمینال زنده را کورکورانه restart نکنید. بازگشت CLI به تنهایی adapter و schema یا وضعیت زنده را برنمی‌گرداند. در وجود receipt نامعلوم یا exposure از بازگشت به اجرای معامله خودداری کنید.
+
+### تولید نمایه‌های واقعی
+Workflow محدود به fix/rc9-startup-coordination مولدهای اصلی را با contents:read و بدون persist-credentials اجرا می‌کند، هر دو --check را بررسی و دو سند را به artifact تبدیل می‌کند. تغییرات دقیق مولدها در log برای بازیابی متنی مجاز منتشر می‌شوند؛ هیچ commit/push خودکار یا secret access وجود ندارد. فقط خروجی مولدها با connector ثبت شود.

@@ -1,5 +1,7 @@
 # Unreleased — RC9.2
 
+**A2-0004 / 10.1.2-C:** کنترل PID گرم بدون enumeration کامل، احراز دوباره در نسل اتصال جدید، و حفظ receipt نامعلوم. تأیید CI و آزمون زنده A3 مستقل‌اند.
+
 - A2-0003: intermediate independent startup coordination branch, managed observer readiness, configurable lock backoff and systemd timeouts; live acceptance pending.
 
 - Add partial offline closed-pair scenario replay under `phase simulate`; separate SQLite state, explicit phase approval, pause/resume and synthetic reports. Price-based execution, complete risk and fault simulation remain open.
