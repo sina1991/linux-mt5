@@ -89,6 +89,7 @@
 - [src/linux_mt5/bridge/preview.py](../src/linux_mt5/bridge/preview.py) — Non-executable snapshots, isolated from trading receipts and phase accounting.
 - [src/linux_mt5/bridge/settings.py](../src/linux_mt5/bridge/settings.py) — Locked, atomic metadata configuration. Password values never belong here.
 - [src/linux_mt5/bridge/signal_feed.py](../src/linux_mt5/bridge/signal_feed.py) — Read closed M1 bars through one explicitly read-only terminal operation.
+- [src/linux_mt5/bridge/startup.py](../src/linux_mt5/bridge/startup.py) — Per-terminal startup coordination, boot identity and read-only readiness.
 - [src/linux_mt5/bridge/terminals.py](../src/linux_mt5/bridge/terminals.py) — Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 - [src/linux_mt5/bridge/transport.py](../src/linux_mt5/bridge/transport.py) — One bounded request stream per terminal. Never replay a failed request.
 - [src/linux_mt5/bridge/watchdog.py](../src/linux_mt5/bridge/watchdog.py) — One bounded process check. No account login, orders, adoption or forced stops.
@@ -181,6 +182,7 @@
 - [tests/test_simulation.py](../tests/test_simulation.py) — Offline replay regression and restart equivalence without a broker.
 - [tests/test_split_recovery.py](../tests/test_split_recovery.py) — Exact order evidence from fake MT5 history. Never open or close a position.
 - [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
+- [tests/test_startup_coordination.py](../tests/test_startup_coordination.py) — Cross-process startup lock and managed readiness regression tests.
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests
 - [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests
 - [tests/test_watchdog.py](../tests/test_watchdog.py) — One-terminal recovery with fake Windows inventory and real persistent SQLite.

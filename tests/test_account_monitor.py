@@ -41,6 +41,8 @@ class MonitorTests(unittest.TestCase):
                 outer.instances.append(self)
             def call(self, request, timeout=25):
                 path, identity, operation, payload = request
+                if operation == 'terminal_status':
+                    return {'state':'observed','processes':[{'pid':123,'created':'123456','path':path}]}
                 outer.calls.append((path, operation, identity.get('login')))
                 if operation == 'exposure':
                     return {'state': 'exposure', 'positions': 0, 'orders': 0}
@@ -59,6 +61,16 @@ class MonitorTests(unittest.TestCase):
         self.worker = MonitoringWorker
         self.factory = lambda *args: Bridge(*args, worker_factory=self.worker)
         self.monitors = []
+        self.seed_terminal('T01', 'C:\\User\\terminal64.exe')
+
+    def seed_terminal(self, name, path):
+        from linux_mt5.bridge.terminals import Terminals
+        b = self.factory(self.home, self.config)
+        try:
+            BrokerAccounts(b).register_terminal(name, path)
+            Terminals(b).save(path, 'running', {'pid':123,'created':'123456','path':path}, 'start')
+        finally:
+            b.close()
 
     def tearDown(self):
         for monitor in self.monitors:
@@ -144,6 +156,7 @@ class MonitorTests(unittest.TestCase):
         monitor = self.monitor()
         monitor.poll('USER')
         self.edit(lambda accounts: accounts.add('SECOND', '456', 'AnyBroker', 'TEST_BRIDGE_PASSWORD', 'C:\\Second\\terminal64.exe'))
+        self.seed_terminal('T02', 'C:\\Second\\terminal64.exe')
         self.clock.sleep(10)
         result = monitor.poll(all_accounts=True)
         self.assertEqual(['SECOND', 'USER'], [s['account_id'] for s in result])
@@ -197,7 +210,7 @@ class MonitorTests(unittest.TestCase):
         self.assertIsNone(monitor.last('USER')[0]['data'])
         monitor.poll('USER')
         self.assertTrue(self.instances[0].closed)
-        self.assertEqual(2, len(self.instances))
+        self.assertEqual(1, len(self.instances))
 
     def test_all_account_types_and_disabled_trading_are_reported(self):
         monitor = self.monitor()
@@ -334,6 +347,7 @@ class MonitorTests(unittest.TestCase):
 
     def test_each_account_has_independent_retry_schedule(self):
         self.edit(lambda accounts: accounts.add('SECOND', '456', 'AnyBroker', 'TEST_BRIDGE_PASSWORD', 'C:\\Second\\terminal64.exe'))
+        self.seed_terminal('T02', 'C:\\Second\\terminal64.exe')
         original_factory = self.factory
         def split_factory(*args):
             bridge = original_factory(*args)
@@ -378,6 +392,7 @@ class MonitorTests(unittest.TestCase):
 
     def test_batch_freshness_is_recomputed_after_slow_account_checks(self):
         self.edit(lambda accounts: accounts.add('SECOND', '456', 'AnyBroker', 'TEST_BRIDGE_PASSWORD', 'C:\\Second\\terminal64.exe'))
+        self.seed_terminal('T02', 'C:\\Second\\terminal64.exe')
         original_factory = self.factory
         def slow_factory(*args):
             bridge = original_factory(*args)
@@ -404,12 +419,11 @@ class MonitorTests(unittest.TestCase):
         self.assertTrue(sample['clock_skew'])
         self.assertTrue(sample['stale'])
 
-    def test_explicit_start_of_existing_unmanaged_process_resumes_monitoring(self):
+    def test_explicit_start_of_existing_unmanaged_process_blocks_monitoring(self):
         from linux_mt5.bridge.terminals import Terminals
         monitor = self.monitor()
         bridge = self.factory(self.home, self.config)
         try:
-            BrokerAccounts(bridge).register_terminal('T01', 'C:\\User\\terminal64.exe')
             terminals = Terminals(bridge)
             path = 'C:\\User\\terminal64.exe'
             terminals.save(path, 'stopped', action='stop')
@@ -420,7 +434,7 @@ class MonitorTests(unittest.TestCase):
             self.assertEqual('observed_running', terminals.record(path)['phase'])
         finally:
             bridge.close()
-        self.assertEqual('connected', monitor.poll('USER')[0]['status'])
+        self.assertEqual('TERMINAL_NOT_READY', monitor.poll('USER')[0]['error']['code'])
 
     def test_cached_last_reflects_explicit_stop_even_before_next_monitor_cycle(self):
         from linux_mt5.bridge.terminals import Terminals

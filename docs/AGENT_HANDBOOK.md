@@ -1102,44 +1102,45 @@ Read-only chain reports, derived from the durable pair journal.
 
 ### `tests/test_account_monitor.py`
 
-SHA256: `a4a1da29f8455aecb92699112c88c561d09eb6884feb198467eadf6cbcc33f2f`
+SHA256: `d778a01b920b61681a48bde7e218cd482cb6f293d64d0a9f3dce19ded4461b7f`
 
 - `Clock` — L18–26
 - `Clock.__init__(self)` — L19–21
 - `Clock.__call__(self)` — L22–23
 - `Clock.sleep(self, seconds)` — L24–26
-- `MonitorTests` — L29–442
-- `MonitorTests.setUp(self)` — L30–61
-- `MonitorTests.tearDown(self)` — L63–66
-- `MonitorTests.monitor(self, **kwargs)` — L68–72
-- `MonitorTests.edit(self, callback)` — L74–79
-- `MonitorTests.test_snapshot_contains_metrics_permissions_and_no_credentials(self)` — L81–91
-- `MonitorTests.test_cache_survives_restart_and_last_does_not_connect(self)` — L93–105
-- `MonitorTests.test_failure_retains_last_success_data_and_marks_it_stale(self)` — L107–120
-- `MonitorTests.test_exponential_backoff_caps_and_recovery_resets_failures(self)` — L122–133
-- `MonitorTests.test_backoff_does_not_query_before_due(self)` — L135–141
-- `MonitorTests.test_idle_workers_are_reused_but_configuration_locks_are_released(self)` — L143–153
-- `MonitorTests.test_identity_change_invalidates_cached_balance_and_schedule(self)` — L155–163
-- `MonitorTests.test_credential_reference_change_invalidates_verification_cache(self)` — L165–172
-- `MonitorTests.test_removed_account_is_not_resurrected_by_cached_observations(self)` — L174–181
-- `MonitorTests.test_unassigned_account_is_not_verified(self)` — L183–189
-- `MonitorTests.test_runtime_changes_close_worker_and_invalidate_cache(self)` — L191–200
-- `MonitorTests.test_all_account_types_and_disabled_trading_are_reported(self)` — L202–211
-- `MonitorTests.test_wrong_identity_or_nonfinite_metric_is_not_success(self)` — L213–223
-- `MonitorTests.test_finite_stream_has_exact_cycle_count_and_cleans_up(self)` — L225–232
-- `MonitorTests.test_interrupt_stops_stream_and_restores_signal_handler(self)` — L234–242
-- `MonitorTests.test_sigterm_uses_cleanup_and_exit_143(self)` — L244–250
-- `MonitorTests.test_global_configuration_error_is_streamed_with_backoff(self)` — L252–261
-- `MonitorTests.test_cli_watch_emits_json_lines_and_last_uses_cache(self)` — L263–279
-- `MonitorTests.test_invalid_cli_monitor_options_return_json_errors(self)` — L281–288
-- `MonitorTests.test_simulator_watch_has_explicit_simulated_data(self)` — L290–307
-- `MonitorTests.test_explicit_terminal_stop_is_respected_without_automatic_relaunch(self)` — L309–333
-- `MonitorTests.test_each_account_has_independent_retry_schedule(self)` — L335–356
-- `MonitorTests.test_stop_completed_between_scheduling_and_probe_is_not_undone(self)` — L358–377
-- `MonitorTests.test_batch_freshness_is_recomputed_after_slow_account_checks(self)` — L379–397
-- `MonitorTests.test_clock_rollback_never_marks_old_data_fresh(self)` — L399–405
-- `MonitorTests.test_explicit_start_of_existing_unmanaged_process_resumes_monitoring(self)` — L407–423
-- `MonitorTests.test_cached_last_reflects_explicit_stop_even_before_next_monitor_cycle(self)` — L425–442
+- `MonitorTests` — L29–456
+- `MonitorTests.setUp(self)` — L30–64
+- `MonitorTests.seed_terminal(self, name, path)` — L66–73
+- `MonitorTests.tearDown(self)` — L75–78
+- `MonitorTests.monitor(self, **kwargs)` — L80–84
+- `MonitorTests.edit(self, callback)` — L86–91
+- `MonitorTests.test_snapshot_contains_metrics_permissions_and_no_credentials(self)` — L93–103
+- `MonitorTests.test_cache_survives_restart_and_last_does_not_connect(self)` — L105–117
+- `MonitorTests.test_failure_retains_last_success_data_and_marks_it_stale(self)` — L119–132
+- `MonitorTests.test_exponential_backoff_caps_and_recovery_resets_failures(self)` — L134–145
+- `MonitorTests.test_backoff_does_not_query_before_due(self)` — L147–153
+- `MonitorTests.test_idle_workers_are_reused_but_configuration_locks_are_released(self)` — L155–166
+- `MonitorTests.test_identity_change_invalidates_cached_balance_and_schedule(self)` — L168–176
+- `MonitorTests.test_credential_reference_change_invalidates_verification_cache(self)` — L178–185
+- `MonitorTests.test_removed_account_is_not_resurrected_by_cached_observations(self)` — L187–194
+- `MonitorTests.test_unassigned_account_is_not_verified(self)` — L196–202
+- `MonitorTests.test_runtime_changes_close_worker_and_invalidate_cache(self)` — L204–213
+- `MonitorTests.test_all_account_types_and_disabled_trading_are_reported(self)` — L215–224
+- `MonitorTests.test_wrong_identity_or_nonfinite_metric_is_not_success(self)` — L226–236
+- `MonitorTests.test_finite_stream_has_exact_cycle_count_and_cleans_up(self)` — L238–245
+- `MonitorTests.test_interrupt_stops_stream_and_restores_signal_handler(self)` — L247–255
+- `MonitorTests.test_sigterm_uses_cleanup_and_exit_143(self)` — L257–263
+- `MonitorTests.test_global_configuration_error_is_streamed_with_backoff(self)` — L265–274
+- `MonitorTests.test_cli_watch_emits_json_lines_and_last_uses_cache(self)` — L276–292
+- `MonitorTests.test_invalid_cli_monitor_options_return_json_errors(self)` — L294–301
+- `MonitorTests.test_simulator_watch_has_explicit_simulated_data(self)` — L303–320
+- `MonitorTests.test_explicit_terminal_stop_is_respected_without_automatic_relaunch(self)` — L322–346
+- `MonitorTests.test_each_account_has_independent_retry_schedule(self)` — L348–370
+- `MonitorTests.test_stop_completed_between_scheduling_and_probe_is_not_undone(self)` — L372–391
+- `MonitorTests.test_batch_freshness_is_recomputed_after_slow_account_checks(self)` — L393–412
+- `MonitorTests.test_clock_rollback_never_marks_old_data_fresh(self)` — L414–420
+- `MonitorTests.test_explicit_start_of_existing_unmanaged_process_blocks_monitoring(self)` — L422–437
+- `MonitorTests.test_cached_last_reflects_explicit_stop_even_before_next_monitor_cycle(self)` — L439–456
 
 ### `tests/test_account_preview.py`
 
@@ -1705,6 +1706,24 @@ Check project documentation and shell entry points in Git checkouts.
 - `Standard.test_inventory(self)` — L12–14
 - `Standard.test_shell_syntax(self)` — L16–17
 
+### `tests/test_startup_coordination.py`
+
+SHA256: `2c87a8e1fcbd3c4737d7c25ee1e6ae660ff41d60acb2c4873034be132b5ac6fb`
+
+Cross-process startup lock and managed readiness regression tests.
+
+- `InventoryWorker` — L14–33
+- `InventoryWorker.__init__(self, command)` — L15–16
+- `InventoryWorker.call(self, request, timeout=25)` — L18–30
+- `InventoryWorker.close(self)` — L32–33
+- `child_wait(home, config, role, started, queue)` — L36–45
+- `StartupTests` — L48–113
+- `StartupTests.setUp(self)` — L49–58
+- `StartupTests.test_monitor_first_cross_process_and_independent_peer(self)` — L60–76
+- `StartupTests.test_missing_and_stale_records_block_attachment(self)` — L78–88
+- `StartupTests.test_contention_and_no_body_retry(self)` — L90–106
+- `StartupTests.test_configurable_backoff(self)` — L108–113
+
 ### `tests/test_strategy_engine.py`
 
 SHA256: `f48a84ea7d93dbe84da60d2b7b1f3cfe6d1ede73da38c8affb551f271f0d8206`
@@ -2017,9 +2036,9 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_accounts.py`
 
-SHA256: `00d3b9bc67f0a59a7470ec8a38b7f7aaab3aa890e9ba31fb96a0b55135c25f54`
+SHA256: `86a17b061a3dfbc20342506b583bd8a97df261d18daae3086077a8267c53b001`
 
-- `fixture(role='prop', login='1')` — L8–9
+- `fixture(role='prop',login='1')` — L8–9
 - `Contracts` — L11–79
 - `Contracts.test_validated_profile_and_projection(self)` — L12–14
 - `Contracts.test_disabled_profile_removes_terminal_assignment(self)` — L15–16
@@ -2038,7 +2057,7 @@ SHA256: `00d3b9bc67f0a59a7470ec8a38b7f7aaab3aa890e9ba31fb96a0b55135c25f54`
 - `Contracts.test_native_error_code_is_reported_without_message(self)` — L72–77
 - `Contracts.test_os_error_message_is_not_exported(self)` — L78–79
 - `ReadOnlyAuditTests` — L85–136
-- `ReadOnlyAuditTests.harness(self, master=True)` — L86–93
+- `ReadOnlyAuditTests.harness(self,master=True)` — L86–93
 - `ReadOnlyAuditTests.test_probe_forces_explicit_login_and_adds_margin_fields(self)` — L94–97
 - `ReadOnlyAuditTests.test_persistent_worker_reuses_authenticated_identity(self)` — L98–101
 - `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L102–104
@@ -2048,30 +2067,32 @@ SHA256: `00d3b9bc67f0a59a7470ec8a38b7f7aaab3aa890e9ba31fb96a0b55135c25f54`
 - `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L115–126
 - `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L127–131
 - `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L132–136
-- `LifecycleGuard` — L141–153
-- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L142–153
+- `LifecycleGuard` — L141–168
+- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L142–154
+- `LifecycleGuard.test_expected_identity_forwarded(self)` — L155–168
 
 ### `deploy/accounts/test_install.py`
 
-SHA256: `34671e7fc95bc2b91517e7cb99e1f8a9d0004a7bde44061bb9376e40d5320fd0`
+SHA256: `b71f609c70623287f8a4dfe8920db3fcf0d5a34fba16ab8bc81fc624f537813b`
 
-- `Installer` — L5–31
+- `Installer` — L5–39
 - `Installer.test_render(self)` — L6–13
-- `Installer.test_root_rejected(self)` — L15–17
-- `Installer.test_inventory_read_only(self)` — L19–31
+- `Installer.test_startup_settings(self)` — L15–21
+- `Installer.test_root_rejected(self)` — L23–25
+- `Installer.test_inventory_read_only(self)` — L27–39
 
 ### `deploy/accounts/test_persistent_service.py`
 
-SHA256: `a82a79da724dff721e459107e695c3032fdce4ba13f1b471f2f2bdd344c55871`
+SHA256: `5f0c6183922185f107ae12964ce110084b6ed649ab17226b30449bf4ef327146`
 
 - `fixture()` — L9–10
-- `ServiceTests` — L12–41
+- `ServiceTests` — L12–42
 - `ServiceTests.setup_service(self)` — L13–16
 - `ServiceTests.test_order_request_rejected_before_bridge(self)` — L17–22
 - `ServiceTests.test_binding_drift_rejected_before_query(self)` — L23–27
 - `ServiceTests.test_stale_snapshot_fails_explicitly(self)` — L28–31
-- `ServiceTests.test_live_query_reuses_worker_and_releases_config(self)` — L32–39
-- `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L40–41
+- `ServiceTests.test_live_query_reuses_worker_and_releases_config(self)` — L32–40
+- `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L41–42
 
 ### `deploy/accounts/test_switches.py`
 

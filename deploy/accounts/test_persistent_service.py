@@ -37,6 +37,7 @@ class ServiceTests(unittest.TestCase):
     r=s.query('status');self.assertEqual(r['source'],'persistent_worker_live');self.assertFalse(r['stale'])
     self.assertIs(s.workers['terminal'],worker);self.assertEqual(b.workers,{})
    self.assertEqual(verify.call_count,2)
+   self.assertEqual(0,b.readiness_timeout)
  def test_rpc_rejects_order_before_socket(self):
   with self.assertRaisesRegex(profiles.AdminError,'READ_ONLY_OPERATION_REQUIRED'):rpc_client.call('personal','open')
 

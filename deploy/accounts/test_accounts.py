@@ -140,14 +140,29 @@ if __name__=='__main__':unittest.main(verbosity=2)
 
 class LifecycleGuard(unittest.TestCase):
  def test_observer_respects_manual_stop(self):
-  from contextlib import nullcontext
+  from contextlib import contextmanager
+  from linux_mt5.contracts import TradeError
   b=credential_run.ObserverBridge.__new__(credential_run.ObserverBridge)
   b.config={'accounts':{'PROP':{'terminal':'test'}}}
-  b.store=b.settings=None
-  b.terminal_lock=lambda key:nullcontext()
-  with patch.object(credential_run.Bridge,'request') as call:
-   for phase in ('stopped','stopping','starting','unknown','stop_pending'):
-    with patch('linux_mt5.bridge.lifecycle.terminal_control',return_value=dict(phase=phase)):
-     with self.assertRaises(profiles.AdminError):b.request('PROP','probe')
+  @contextmanager
+  def blocked(*args):
+   raise TradeError('TERMINAL_STOPPED','test')
+   yield
+  with patch.object(credential_run,'managed_attachment',blocked),patch.object(credential_run.Bridge,'request') as call:
+   with self.assertRaises(TradeError):b.request('PROP','probe')
    with self.assertRaises(profiles.AdminError):b.request('PROP','open')
    call.assert_not_called()
+ def test_expected_identity_forwarded(self):
+  from contextlib import contextmanager
+  b=credential_run.ObserverBridge.__new__(credential_run.ObserverBridge)
+  b.config={'accounts':{'PROP':{'terminal':'test'}}}
+  b.readiness_timeout=0
+  identity={'pid':1,'created':'123','path':'test'}
+  @contextmanager
+  def ready(*args):
+   self.assertEqual(0,args[2])
+   yield identity
+  with patch.object(credential_run,'managed_attachment',ready),patch.object(credential_run.Bridge,'request') as call:
+   b.request('PROP','probe')
+   call.assert_called_once_with('PROP','probe',None,expected_process=identity)
+  with self.assertRaises(profiles.AdminError):b.terminal_request('test','terminal_start')

@@ -12,6 +12,14 @@ class Installer(unittest.TestCase):
         self.assertIn(LIB/'rc9_preflight.py', files)
         self.assertIn(LIB/'switches.py', files)
 
+    def test_startup_settings(self):
+        files = dict(render('observer','demo',2345,'/srv/observer',':101'))
+        for role in ('prop','personal'):
+            unit = files[UNITS/('linux-mt5-account-'+role+'.service')]
+            for setting in ('LINUX_MT5_STARTUP_WAIT=45','LINUX_MT5_LOCK_BACKOFF_INITIAL_MS=20',
+                            'LINUX_MT5_LOCK_BACKOFF_MAX_MS=250','TimeoutStartSec=180'):
+                self.assertIn(setting,unit)
+
     def test_root_rejected(self):
         with self.assertRaises(ValueError):
             dict(render('root','root',0,'/root',':97'))
