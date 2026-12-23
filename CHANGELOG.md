@@ -1,5 +1,8 @@
 # Unreleased — RC9.2
 
+- Add phase resolve preview and generation-bound archival of verified rejected pairs. Keep the entry stop latched and phase totals unchanged.
+
+
 - Require exact split-fill evidence, retain reservations until chain settlement and expose pending accounting in local reports.
 
 

@@ -29,6 +29,7 @@ class ModuleTests(unittest.TestCase):
             'recovery': set(),
             'latency': set(),
             'chain_ledger': {'contracts','phase_policy','data'},
+            'resolution': {'contracts','emergency','data'},
             'reservations': {'contracts'},
             'phase_policy': {'contracts'},
             'data': {'contracts'},

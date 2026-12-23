@@ -89,6 +89,11 @@ units/phase_policy.py توابع خالص defaults، normalize، snapshot، asse
 
 Store.pending_chains از نمایهٔ pending_chains و در نبود JSON از خواندن زنجیره‌ها استفاده می‌کند. check_reservation مالکیت را پس از completed نیز کنترل می‌کند. مسیر بازیابی worker.recover_acknowledged → evidence.recover_entry → BrokerExecutor.save است. برای فیلدهای settlement_pending و entry_deals به [رهگیری](chain-tracking.md) رجوع کنید.
 
+
+[بررسی تسویه و پایان زنجیرهٔ ناموفق، بخش ۷](RC6-OPERATIONS.md) با phase resolve اضافه شد. فقط رد قطعی دوطرفه یا جبران تأییدشده با رد قطعی طرف مقابل قابل بایگانی است. آزمون روی بروکر باز است.
+
+CLI → units/resolution.py → Chain و Lane. تابع receipt رسید دو لایه را تطبیق می‌دهد. review قفل جفت را نگه می‌دارد و فقط status، probe و exposure می‌خواند. در ثبت صریح، state و نسل توقف داخل تراکنش دوباره بررسی می‌شوند. tracking گزارش resolution را مستقل از settlement نمایش می‌دهد. تست‌ها در tests/test_resolution.py هستند.
+
 ### ۹.۱. کنترل حساب و نظارت خارج از حساب‌ها
 
 units/pair.py مسیر V1 ترتیبی است. در V2، Coordinator.run ورودی دو OrderIntent مخالف را اعتبارسنجی می‌کند. مسیرها تعیین، preflight موازی، رزرو تراکنشی و ارسال موازی انجام می‌شوند. هر Lane یک Thread، Store و Worker اختصاصی دارد. کنترلرها به گزارش طرف دیگر یا اختیار تغییر دفتر دسترسی ندارند.
@@ -509,7 +514,7 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `eff748752e63a80d51fe748241ff11473973409d25041e7757a177e8351d3816`
+SHA256: `2683698764c21ec2ca8cb7705f3c40a52af1f9670c4185d8311f00a9caef1b63`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -517,15 +522,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–255
-- `intent_from(args, store)` — L258–269
-- `strategy_dispatch(args, store, bridge=None)` — L272–283
-- `phase_dispatch(args, store)` — L286–296
-- `dispatch(args, store)` — L299–347
-- `pair_v2_dispatch(args, store, bridge=None)` — L350–391
-- `broker_dispatch(args, bridge)` — L394–530
-- `signal_only(args, options)` — L533–560
-- `main(argv=None)` — L563–665
+- `parser()` — L91–260
+- `intent_from(args, store)` — L263–274
+- `strategy_dispatch(args, store, bridge=None)` — L277–288
+- `phase_dispatch(args, store)` — L291–301
+- `dispatch(args, store)` — L304–352
+- `pair_v2_dispatch(args, store, bridge=None)` — L355–396
+- `broker_dispatch(args, bridge)` — L399–541
+- `signal_only(args, options)` — L544–571
+- `main(argv=None)` — L574–678
 
 ### `src/linux_mt5/contracts.py`
 
@@ -940,6 +945,17 @@ Account ownership checks shared by broker entry and pair coordination.
 
 - `check_reservation(store, account, pair_id)` — L7–14
 
+### `src/linux_mt5/units/resolution.py`
+
+SHA256: `1653f0feb89f0de5cce34aa62fa2beb2c778ae5cdbeb87d8796b6a2e1bc16dde`
+
+Review a failed broker pair and explicitly end its run without fabricating a settlement.
+
+- `proof(condition, code='RESOLUTION_EVIDENCE')` — L10–11
+- `receipt(store, pair, index)` — L14–63 — Match the pair observation to both durable entry receipts.
+- `review(chain, key, generation=None)` — L66–71
+- `_review(chain, key, generation)` — L74–142 — Only status, probe and exposure reads. Never call execution or compensation.
+
 ### `src/linux_mt5/units/risk.py`
 
 SHA256: `713999455abe0a845dd42105b2a3c46df411685fa64cea590cf4d3a9c97f7472`
@@ -994,12 +1010,12 @@ Versioned strategy plans and durable dispatch through existing execution units.
 
 ### `src/linux_mt5/units/tracking.py`
 
-SHA256: `56932dba230b89e2ee4f06507228594253c6c7dadf3a5db764ca01a8fc9b0f3b`
+SHA256: `8981ef93b085808be3033f0029e00823bd9d1335345d726e6949422aec76754d`
 
 Read-only chain reports, derived from the durable pair journal.
 
 - `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L9–78
-- `render(report)` — L81–108 — Compact terminal view. Retain the full machine-readable contract by default.
+- `render(report)` — L81–110 — Compact terminal view. Retain the full machine-readable contract by default.
 
 ### `tests/test_account_monitor.py`
 
@@ -1377,17 +1393,17 @@ Read-only manual trade workflows with a fake terminal and real SQLite.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `6eb4348046e9a012b2e1b4b953c1bc18bdf1fc70dbc951075310990acd91a94b`
+SHA256: `c5c5a501e0ee35072e481ef35242389f49dc8ed8d526e71878691dcc4cad810b`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
-- `ModuleTests` — L13–74
-- `ModuleTests.test_allowed_project_dependencies(self)` — L14–41
-- `ModuleTests.test_ops_dependencies(self)` — L43–53
-- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L55–65
-- `ModuleTests.test_limits_without_broker(self)` — L67–74
-- `PreflightBoundary` — L77–84
-- `PreflightBoundary.test_preflight_has_only_observation_calls(self)` — L78–84
+- `ModuleTests` — L13–75
+- `ModuleTests.test_allowed_project_dependencies(self)` — L14–42
+- `ModuleTests.test_ops_dependencies(self)` — L44–54
+- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L56–66
+- `ModuleTests.test_limits_without_broker(self)` — L68–75
+- `PreflightBoundary` — L78–85
+- `PreflightBoundary.test_preflight_has_only_observation_calls(self)` — L79–85
 
 ### `tests/test_ops.py`
 
@@ -1547,6 +1563,23 @@ Offline faults, real SQLite commits, disjoint personal and prop lanes.
 - `TransportTests.test_mismatched_lower_receipt_ignored(self)` — L240–246
 - `TransportTests.test_stop_between_preflight_and_transport(self)` — L248–257
 - `TransportTests.test_lost_exit_resolved_by_position_history(self)` — L259–272
+
+### `tests/test_resolution.py`
+
+SHA256: `cce172347632a2e2ca2de8597aae21ae6bb62807a4f223bd4ddd6b5e887347db`
+
+Accounting review over real SQLite and scripted broker responses.
+
+- `ResolutionTests` — L11–110
+- `ResolutionTests.prepare(self, reject=('2',))` — L15–36
+- `ResolutionTests.halt(self)` — L38–39
+- `ResolutionTests.test_preview_archive_and_replay(self)` — L41–60
+- `ResolutionTests.test_both_rejected_have_no_profit(self)` — L62–64
+- `ResolutionTests.test_reject_stale_generation_and_mismatches(self)` — L66–78
+- `ResolutionTests.test_atomic_failure_and_missing_receipt(self)` — L80–88
+- `ResolutionTests.test_active_pair_only_reports(self)` — L90–93
+- `ResolutionTests.test_missing_exit_proof(self)` — L95–100
+- `ResolutionTests.test_cli_preview(self)` — L102–110
 
 ### `tests/test_split_recovery.py`
 

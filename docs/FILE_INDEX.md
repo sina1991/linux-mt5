@@ -123,6 +123,7 @@
 - [src/linux_mt5/units/prop.py](../src/linux_mt5/units/prop.py) — Prop order and quote-only Prop simulation. No peer or pair state.
 - [src/linux_mt5/units/recovery.py](../src/linux_mt5/units/recovery.py) — Persisted monotonic reconciliation schedule. Never infer a fill from elapsed time.
 - [src/linux_mt5/units/reservations.py](../src/linux_mt5/units/reservations.py) — Account ownership checks shared by broker entry and pair coordination.
+- [src/linux_mt5/units/resolution.py](../src/linux_mt5/units/resolution.py) — Review a failed broker pair and explicitly end its run without fabricating a settlement.
 - [src/linux_mt5/units/risk.py](../src/linux_mt5/units/risk.py) — Execution gate and personal guard; this is a deliberately bounded simulator policy.
 - [src/linux_mt5/units/strategy.py](../src/linux_mt5/units/strategy.py) — Manual signal source for contract and pipeline testing, not an investment algorithm.
 - [src/linux_mt5/units/strategy_engine.py](../src/linux_mt5/units/strategy_engine.py) — Versioned strategy plans and durable dispatch through existing execution units.
@@ -161,6 +162,7 @@
 - [tests/test_platform.py](../tests/test_platform.py) — آزمون PlatformTest
 - [tests/test_rc9.py](../tests/test_rc9.py) — آزمون DemoTests
 - [tests/test_recovery.py](../tests/test_recovery.py) — Offline faults, real SQLite commits, disjoint personal and prop lanes.
+- [tests/test_resolution.py](../tests/test_resolution.py) — Accounting review over real SQLite and scripted broker responses.
 - [tests/test_split_recovery.py](../tests/test_split_recovery.py) — Exact order evidence from fake MT5 history. Never open or close a position.
 - [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests

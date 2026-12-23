@@ -61,7 +61,7 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
             item = dict(link, decision=pair.get('decision'), close_reason=pair.get('close_reason'), exit_policy=pair['payload'].get('exit_policy','synchronized'), pair_id=pair['request_id'], status=pair['status'], legs=legs,
                         started_at=pair['started_at'], latency_ms=pair.get('latency_ms',{}), observed_at=pair.get('observed_at'),
                         closing=bool(pair.get('closing')), dispatch_ms=pair.get('dispatch_ms'),
-                        settlement=pair.get('settlement'), signal=pair.get('source'))
+                        resolution=pair.get('resolution'), settlement=pair.get('settlement'), signal=pair.get('source'))
             item['settlement_pending'] = (link.get('run_id'),pair['request_id']) in pending
             if timeline:
                 item['recovery'] = pair.get('recovery',{}).get('checks',[])
@@ -88,6 +88,8 @@ def render(report):
     for item in report['pairs']:
         sequence = f"Phase {item['phase']} / {item['run_id']} / #{item['number']} of {item['max_pairs']} / {item['day']} #{item['day_number']}" if 'phase' in item else 'Standalone V2'
         lines.append(f"{sequence} | {item['pair_id']} | {item['status']} | {item['exit_policy']} | {item['decision'] or '-'} | observed UTC epoch {item['observed_at'] or '-'}")
+        if item.get('resolution'):
+            lines.append('  ARCHIVED | run ended without phase settlement')
         if item.get('settlement_pending') and item['status'] in ('completed','rejected'):
             lines.append('  SETTLEMENT PENDING | account reservation retained')
         for leg in item['legs']:

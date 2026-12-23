@@ -211,6 +211,11 @@ def parser():
     q.add_argument("--offset",type=int,default=0)
     q.add_argument("--timeline",action="store_true")
     q.add_argument("--table",action="store_true")
+    q = subs["phase"].add_parser("resolve")
+    q.add_argument("--input", required=True)
+    q.add_argument("--pair-id", required=True)
+    q.add_argument("--archive-at-generation", type=int)
+    q.add_argument("--account-modes", action="store_true")
     q = subs["phase"].add_parser("chain")
     q.add_argument("--input", required=True)
     activation = q.add_mutually_exclusive_group()
@@ -333,7 +338,7 @@ def dispatch(args, store):
             return Risk(store).guard(args.account, args.pnl, args.loss_limit)
         return Risk(store).evaluate(intent_from(args, store), accounts.get(args.account))
     if unit == "phase":
-        require(action != "chain", "BACKEND_OPERATION_UNAVAILABLE", "Chain requires MT5.")
+        require(action not in ("chain","resolve"), "BACKEND_OPERATION_UNAVAILABLE", "Chain requires MT5.")
         return phase_dispatch(args,store)
     if unit == "pair":
         if action.endswith("-v2"): return pair_v2_dispatch(args, store)
@@ -430,6 +435,12 @@ def broker_dispatch(args, bridge):
             return generate(dict(value,bars=response['bars']))
         return strategy_dispatch(args, bridge.store, bridge)
     if args.unit == 'phase':
+        if args.action == "resolve":
+            from .units.chain import Chain
+            from .units.resolution import review
+            from .units.strategy_engine import read_request
+            return review(Chain(bridge,read_request(args.input),account_modes=args.account_modes),
+                          args.pair_id,args.archive_at_generation)
         if args.action == 'chain':
             from .units.chain import Chain
             from .units.strategy_engine import read_request
@@ -645,6 +656,8 @@ def main(argv=None):
                 bridge.close()
             failed = isinstance(data, dict) and "failure" in data
             print(json.dumps({"schema_version": "1.0", "ok": not failed, "backend": "mt5", "data": data}, allow_nan=False))
+            if args.unit == "phase" and args.action == "resolve" and data.get("status") == "blocked":
+                return 3
             return 2 if failed else (3 if isinstance(data, dict) and data.get("status") in ("review", "unknown", "partial", "rejected", "stop_pending", "ambiguous") else 0)
         require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Unknown backend.")
         store = Store(options["home"])
