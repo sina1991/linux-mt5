@@ -1,5 +1,8 @@
 # Unreleased — RC9.2
 
+**A2-0006 — Terminal Desired State:** شاخهٔ مستقل `feat/terminal-desired-state` دارای سیاست مستقل enabled، desired_running، autostart، watchdog_recovery و hold محدود به Boot ID در کنار receipt هویت فرایند است. توقف CLI پیش‌فرض دائمی است؛ توقف موقت و ExecStop سرویس قصد دائمی را تغییر نمی‌دهند. بدون سیاست صریح راه‌اندازی خودکار یا اتصال ناظر مجاز نیست. [راهنما](docs/TERMINAL-DESIRED-STATE.md). ادغام و استقرار نیازمند مجوز جداگانه A1 و اعتبارسنجی زنده A3 است؛ Stage 6 و Clock Health خارج از دامنه‌اند.
+
+
 **A2-0005 / 10.1.2-D — وضعیت مصوب A1:** توسعهٔ Startup Coordination با Fast-forward به `feat/rc9-2-project-standard` پذیرفته شد (مبنای تاییدشده: `b041d7c464e3ad166a042a2fa73d9bbca1742ca5`). اعتبارسنجی آفلاین در [CI استاندارد 51423901587](https://github.com/sina1991/linux-mt5/actions/runs/51423901587) و [تولید مستندات 51423901478](https://github.com/sina1991/linux-mt5/actions/runs/51423901478) موفق بود: 407 آزمون در هر نسخه Python 3.11–3.13، شامل 22 تست Startup و اجرای مجموعهٔ 43 تست آداپتور. تأیید زنده VPS توسط A3 هنوز باز است و استقرار مجاز نیست. Stage 6 شبیه‌سازی ناقص و متوقف است؛ Clock Health صرفاً برنامه‌ریزی شده و آغاز توسعهٔ آن یا ادامهٔ Stage 6 نیازمند مأموریت جداگانه است. این وضعیت بر یادداشت‌های تاریخی مراحل B/C مقدم است.
 
 
