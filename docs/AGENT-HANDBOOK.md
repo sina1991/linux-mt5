@@ -1,5 +1,9 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+شاهد استقرار RC9: دو فرایند Portable با WineHQ stable 11.0 شناسایی شدند؛ Wine 9 برای MT5 جدید کافی نبود. محدودیت oneshot سرویس ترمینال، NTP و آزمون‌های متصل در راهنمای ubuntu-operations ثبت شده‌اند. اتصال حساب، Worker متصل، crash recovery و reboot هنوز تأیید نشده‌اند.
+
+پیش‌نیاز Windows در ops/runtime.py به numpy<2 محدود است: NumPy 2.4.6 روی Wine 9 هنگام import در ucrtbase.crealf متوقف شد. import با Windows Python 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 موفق شد؛ این شاهد اتصال بروکر نیست. tests/test_ops.py محدودیت نصب binary را بررسی می‌کند.
+
 [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
 نسخه 1.0.0rc9 — شاخه release/v1.0.0
@@ -101,6 +105,8 @@ units/pair.py مسیر V1 ترتیبی است. در V2، Coordinator.run ورو�
 تست‌های tests/test_pair_supervisor.py برای سیاست و تقدم خروج هر طرف و tests/test_recovery.py برای توقف و سناریوهای اختلال هستند. مرزهای import در tests/test_module_boundaries.py بررسی می‌شوند. فهرست وظایف باز در [تحویل ایجنت](NEXT-AGENT.md) ثبت شده است.
 
 ## فصل ۱۰ — نصب و آزمون
+
+در Ubuntu 24.04 و Wine 9، install.sh پیش از ساخت Prefix معماری i386 و wine32:i386 را برای bootstrapper نصب Windows Python آماده می‌کند. نبود این بسته در استقرار اولیه باعث خطای syswow64/ntdll و Prefix ناقص شد. تغییر فقط در پیش‌نیازهای نصب است؛ الگوریتم، قراردادهای Bridge و واحدهای معاملاتی تغییر نکرده‌اند.
 
 [راهنمای عملیات RC5](ubuntu-operations.md) مراحل نصب و بازگشت را شرح می‌دهد. install.sh نصب کاربر را به scripts/deploy.py می‌سپارد. این فایل با قفل نصب، آزمون سلامت و تعویض پیوند current نسخه را فعال می‌کند. mt5-admin از ops/admin.py فرمان می‌گیرد. ops/runtime.py فقط برای تنظیم ترمینال‌ها به bridge/settings.py وابسته است. ops/services.py وظیفهٔ ثبت واحدها، کنترل systemd و ساخت نمایشگر را دارد. ops/snapshot.py با API پشتیبان SQLite و manifest بازیابی جداگانه انجام می‌دهد. tests/test_ops.py این مسیرها را آفلاین می‌سنجد. checks/windows_process_check.py بررسی مستقل Windows است. سرویس recovery امکان بستن معامله را دارد و خودکار فعال نمی‌شود.
 
@@ -544,7 +550,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/runtime.py`
 
-SHA256: `4e6344a1d7a3d0c2fd0063107a4719b4858ff2ef07a98c23a5fbd57ac064e809`
+SHA256: `21cea4a093ecded149f74ceb6409dd3ac5f8fe0b692a2ea0d45f31d9badba8a8`
 
 Provision a dedicated Wine prefix with separate portable MT5 slots.
 
@@ -552,8 +558,8 @@ Provision a dedicated Wine prefix with separate portable MT5 slots.
 - `slot_path(name)` — L24–25
 - `copy_slots(source, prefix)` — L28–52
 - `register(config)` — L55–69
-- `provision(args, prefix, config)` — L72–101
-- `health(prefix, config)` — L104–123
+- `provision(args, prefix, config)` — L72–102
+- `health(prefix, config)` — L105–124
 
 ### `src/linux_mt5/ops/services.py`
 
@@ -1350,9 +1356,9 @@ Exercise the reporting and policy components independently of the trading runtim
 
 ### `tests/test_ops.py`
 
-SHA256: `7843979d2c7bdc4d756e21868543536e12eb8d3567a2e93bd1a40e6067549d96`
+SHA256: `cea89b54a95fadfabe8be912ecb9c3f51382257d2ac32144edea5dcfefd6fc21`
 
-- `DeploymentTests` — L14–107
+- `DeploymentTests` — L14–109
 - `DeploymentTests.setUp(self)` — L15–18
 - `DeploymentTests.deploy(self, action='install', success=True)` — L20–23
 - `DeploymentTests.test_install_upgrade_rollback_uninstall_keeps_state(self)` — L25–38
@@ -1360,7 +1366,7 @@ SHA256: `7843979d2c7bdc4d756e21868543536e12eb8d3567a2e93bd1a40e6067549d96`
 - `DeploymentTests.test_snapshot_consistent_wal_restore_and_tamper(self)` — L47–69
 - `DeploymentTests.test_clean_slots_no_login_copy_and_repeat(self)` — L71–84
 - `DeploymentTests.test_units_do_not_enable_or_start(self)` — L86–92
-- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L94–107
+- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L94–109
 
 ### `tests/test_pair_supervisor.py`
 

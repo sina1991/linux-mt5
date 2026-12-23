@@ -1,5 +1,8 @@
 # 1.0.0rc9
 
+Provision Windows Python with NumPy <2 for Ubuntu Wine 9 compatibility; NumPy 2.4.6 failed on missing ucrtbase.crealf. Verified import with NumPy 1.26.4 and MetaTrader5 5.0.6231; no account connection.
+
+- Install i386 Wine support before provisioning the amd64 Windows Python bootstrapper on Ubuntu 24.04; include Python venv support.
 - Add a repository-only read-only two-demo preflight and evidence matrix. Connected tests remain pending.
 
 # 1.0.0rc8

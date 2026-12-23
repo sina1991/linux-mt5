@@ -104,4 +104,6 @@ class DeploymentTests(unittest.TestCase):
             result=runtime.provision(args,self.home/'prefix',self.home/'config/bridge.json')
             self.assertEqual(run.call_args_list[0].args[0],('wineboot','-u'))
             self.assertIn('/quiet',run.call_args_list[1].args[0])
+            self.assertIn('numpy<2',run.call_args_list[2].args[0])
+            self.assertIn('--only-binary=:all:',run.call_args_list[2].args[0])
             self.assertFalse(result['services_enabled'])

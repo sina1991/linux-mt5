@@ -1,5 +1,9 @@
 # ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
 
+شاهد استقرار RC9: دو فرایند Portable با WineHQ stable 11.0 شناسایی شدند؛ Wine 9 برای MT5 جدید کافی نبود. محدودیت oneshot سرویس ترمینال، NTP و آزمون‌های متصل در راهنمای ubuntu-operations ثبت شده‌اند. اتصال حساب، Worker متصل، crash recovery و reboot هنوز تأیید نشده‌اند.
+
+اصلاح سازگاری Windows Python: NumPy 2.4.6 روی Wine 9 خطای ucrtbase.crealf داد؛ محدودیت numpy<2 و import محلی با NumPy 1.26.4 تأیید شد. این نتیجه تأیید حساب یا اجرای سفارش نیست.
+
 این سند نقطهٔ شروع ایجنت بعدی است. آن را در هر تحویل همراه با [دفترچهٔ توسعه](AGENT-HANDBOOK.md)، [نقشهٔ راه](roadmap.md) و CHANGELOG به‌روز کنید. علامت انجام‌شده نشان می‌دهد برای همان محدوده کد یا شاهد آزمون موجود است. وضعیت محیط واقعی را تنها با خروجی ثبت‌شدهٔ همان محیط تغییر دهید.
 
 [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
@@ -35,6 +39,8 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 <a id="rc5"></a>
 ## ۷.۱. RC5 — نصب و مدیریت VPS
+
+اصلاح پیش‌نیاز نصب Ubuntu: i386 و wine32:i386 برای bootstrapper نصب Windows Python، همراه python3-venv، به install.sh افزوده شد. کامل شدن نصب و آزمون متصل باید با شواهد همان میزبان تأیید شود.
 
 **اولویت محیط متصل** اجرای [راهنمای نصب](ubuntu-operations.md) روی Ubuntu 24.04 amd64 تمیز و ثبت شواهد است. نبود Wine یا حساب دمو مانع تکمیل آزمون‌های آفلاین RC6 نیست.
 

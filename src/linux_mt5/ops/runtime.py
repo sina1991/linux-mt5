@@ -89,7 +89,8 @@ def provision(args,prefix,config):
     if not (prefix/'drive_c/LinuxMT5Python/python.exe').is_file():
         run('wine',str(python),'/quiet','InstallAllUsers=0','TargetDir=C:\\LinuxMT5Python',
             'Include_pip=1','Include_test=0','Include_launcher=0','Shortcuts=0')
-    run('wine',PYTHON,'-m','pip','install','--only-binary=:all:','MetaTrader5')
+    # NumPy 2 Windows wheels call crealf, absent from Ubuntu Wine 9's UCRT.
+    run('wine',PYTHON,'-m','pip','install','--only-binary=:all:','numpy<2','MetaTrader5')
     run('wine',PYTHON,'-c','import MetaTrader5 as mt; print(mt.__version__)')
     if setup:
         run('wine',str(setup))
