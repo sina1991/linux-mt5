@@ -470,11 +470,11 @@ Per-terminal startup coordination, boot identity and read-only readiness.
 
 ### `src/linux_mt5/bridge/terminals.py`
 
-SHA256: `07e2edfc04c51e3c3d4ddd84a0e925fa762500aba28f82ef7e06a11e76cde0d0`
+SHA256: `d15337be003d1164b40ea51756246e7ba365ae42e526aed3b0112c405769c1c2`
 
 Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 
-- `Terminals` — L12–191
+- `Terminals` — L12–192
 - `Terminals.__init__(self, bridge)` — L13–19
 - `Terminals.path(self, terminal_id)` — L21–24
 - `Terminals.record(self, path)` — L26–28
@@ -485,12 +485,12 @@ Terminal lifecycle coordinated with execution locks and persisted Windows identi
 - `Terminals.event(self, operation, terminal_id)` — L70–72
 - `Terminals.start_locked(self, terminal_id, path, *, require_managed=False)` — L74–110
 - `Terminals.start(self, terminal_id, *, require_managed=False)` — L112–115
-- `Terminals.adopt(self, terminal_id)` — L117–125
-- `Terminals.reset(self, terminal_id)` — L127–134
-- `Terminals.idle(self, path, skip_exposure)` — L136–155
-- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L157–179
-- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L181–184
-- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L186–191
+- `Terminals.adopt(self, terminal_id)` — L117–126
+- `Terminals.reset(self, terminal_id)` — L128–135
+- `Terminals.idle(self, path, skip_exposure)` — L137–156
+- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L158–180
+- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L182–185
+- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L187–192
 
 ### `src/linux_mt5/bridge/transport.py`
 
@@ -1715,38 +1715,45 @@ Check project documentation and shell entry points in Git checkouts.
 
 ### `tests/test_startup_coordination.py`
 
-SHA256: `08caa5bb74c86729885aa992254fa5ba22dfa06a6594b88aca9e33f6d9ccec98`
+SHA256: `b1edc0989da2e46baf53fb534820adbd4a66e5310791281387282bc98c86673c`
 
 Cross-process startup lock and managed readiness regression tests.
 
-- `InventoryWorker` — L21–50
-- `InventoryWorker.__init__(self, command)` — L22–23
-- `InventoryWorker.call(self, request, timeout=25)` — L25–47
-- `InventoryWorker.close(self)` — L49–50
-- `child_wait(home, config, role, started, queue)` — L53–62
-- `StartupTests` — L65–274
-- `StartupTests.setUp(self)` — L66–75
-- `StartupTests.test_monitor_first_cross_process_and_independent_peer(self)` — L77–93
-- `StartupTests.test_missing_and_stale_records_block_attachment(self)` — L95–105
-- `StartupTests.test_contention_and_no_body_retry(self)` — L107–123
-- `StartupTests.test_configurable_backoff(self)` — L125–130
-- `StartupTests.test_terminal_first_and_missing_binary_peer(self)` — L132–141
-- `StartupTests.test_invalid_boot_and_uid(self)` — L143–155
-- `StartupTests.test_transport_contention_releases_executor(self)` — L157–168
-- `StartupTests.test_duplicate_unmanaged_and_unknown_receipts(self)` — L170–194
-- `StartupTests.test_manual_stop_persists_after_reopen(self)` — L196–209
-- `StartupTests.test_independent_watchdog_recovery(self)` — L211–221
-- `StartupTests.test_parallel_start_and_monitor_with_gate(self)` — L223–249
-- `StartupTests.test_attachment_serializes_manual_stop_and_watchdog(self)` — L251–274
-- `child_gate(home, config, role, action, gate, started, queue)` — L277–296
-- `child_hold(home, config, entered, release, queue)` — L299–308
-- `WorkerStartupTests` — L311–355
-- `WorkerStartupTests.setUp(self)` — L312–317
-- `WorkerStartupTests.serve(self, count)` — L319–325
-- `WorkerStartupTests.test_warm_worker_avoids_full_inventory(self)` — L327–333
-- `WorkerStartupTests.test_terminal_missing_before_initialize(self)` — L335–340
-- `WorkerStartupTests.test_identity_change_during_initialize(self)` — L342–347
-- `WorkerStartupTests.test_warm_pid_disappears_no_blind_reconnect(self)` — L349–355
+- `InventoryWorker` — L24–53
+- `InventoryWorker.__init__(self, command)` — L25–26
+- `InventoryWorker.call(self, request, timeout=25)` — L28–50
+- `InventoryWorker.close(self)` — L52–53
+- `child_wait(home, config, role, started, queue)` — L56–65
+- `StartupTests` — L68–359
+- `StartupTests.setUp(self)` — L69–78
+- `StartupTests.test_monitor_first_cross_process_and_independent_peer(self)` — L80–96
+- `StartupTests.test_missing_and_stale_records_block_attachment(self)` — L98–108
+- `StartupTests.test_contention_and_no_body_retry(self)` — L110–126
+- `StartupTests.test_configurable_backoff(self)` — L128–133
+- `StartupTests.test_readiness_timeout_without_record(self)` — L135–147
+- `StartupTests.test_uncontended_lock_cost_and_no_nested_flock(self)` — L149–169
+- `StartupTests.test_terminal_first_and_missing_binary_peer(self)` — L171–180
+- `StartupTests.test_invalid_boot_and_uid(self)` — L182–194
+- `StartupTests.test_transport_contention_releases_executor(self)` — L196–207
+- `StartupTests.test_adopt_refuses_missing_boot_without_overwriting_record(self)` — L209–217
+- `StartupTests.test_duplicate_unmanaged_and_unknown_receipts(self)` — L219–243
+- `StartupTests.test_manual_stop_persists_after_reopen(self)` — L245–258
+- `StartupTests.test_independent_watchdog_recovery(self)` — L260–270
+- `StartupTests.test_parallel_start_and_monitor_with_gate(self)` — L272–298
+- `StartupTests.test_reconnect_and_watchdog_during_active_creation(self)` — L300–334
+- `StartupTests.test_attachment_serializes_manual_stop_and_watchdog(self)` — L336–359
+- `child_gate(home, config, role, action, gate, started, queue)` — L362–381
+- `child_blocked_start(home, config, entered, release, queue)` — L384–400
+- `child_hold(home, config, entered, release, queue)` — L403–412
+- `WorkerStartupTests` — L415–484
+- `WorkerStartupTests.setUp(self)` — L416–421
+- `WorkerStartupTests.serve(self, count, identities=None)` — L423–429
+- `WorkerStartupTests.test_warm_worker_avoids_full_inventory(self)` — L431–437
+- `WorkerStartupTests.test_terminal_missing_before_initialize(self)` — L439–444
+- `WorkerStartupTests.test_identity_change_during_initialize(self)` — L446–451
+- `WorkerStartupTests.test_warm_pid_disappears_no_blind_reconnect(self)` — L453–459
+- `WorkerStartupTests.test_worker_reconnects_only_after_new_verified_identity(self)` — L461–474
+- `WorkerStartupTests.test_live_process_checks_pid_without_enumeration(self)` — L476–484
 
 ### `tests/test_strategy_engine.py`
 
