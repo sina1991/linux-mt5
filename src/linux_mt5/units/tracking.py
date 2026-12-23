@@ -10,10 +10,12 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
           ticket=None, status=None, timeline=False, limit=100, offset=0):
     require(1 <= limit <= 1000 and offset >= 0 and (number is None or number > 0),
             'TRACK_INPUT', 'Check limit, offset and sequence number.')
-    runs, pairs = [], []
+    runs, pairs, pending = [], [], set()
     with report_snapshot(home) as db:
         for row in db.execute("SELECT value FROM states WHERE key LIKE 'chain:%'"):
             state = json.loads(row[0])
+            if state.get('pending'):
+                pending.add((state['run_id'], state['pending']))
             if phase and state['phase'] != phase or run_id and state['run_id'] != run_id:
                 continue
             if account and account not in state['accounts']:
@@ -32,12 +34,14 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
             for i, order in enumerate(pair['payload']['orders']):
                 obs = pair.get('observed',[{},{}])[i]
                 result = pair.get('results',[{},{}])[i]
-                receipt = obs.get('receipt',result)
+                result = result or {}
+                receipt = obs.get('receipt') or result
                 leg = dict(order, mode=link.get('routing',['broker','broker'] if link else ['unspecified']*2)[i],
                            paper_net=obs.get('paper_net'), manual_action=obs.get('action'), role=('prop','personal')[i], status='closed' if obs.get('closed')
                            else obs.get('status',result.get('status','unknown')),
                            ticket=obs.get('ticket') or receipt.get('ticket'),position=receipt.get('position'),
                            order_id=receipt.get('order_id'),deal=receipt.get('deal'),
+                           entry_deals=receipt.get('entry_deals',[]),
                            net=obs.get('net'),closed_at_ms=obs.get('closed_at_ms'),reason=obs.get('reason'))
                 row = db.execute('SELECT value FROM states WHERE key=?',
                                  (manual_key(pair['request_id'],leg['role']),)).fetchone()
@@ -58,6 +62,7 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
                         started_at=pair['started_at'], latency_ms=pair.get('latency_ms',{}), observed_at=pair.get('observed_at'),
                         closing=bool(pair.get('closing')), dispatch_ms=pair.get('dispatch_ms'),
                         settlement=pair.get('settlement'), signal=pair.get('source'))
+            item['settlement_pending'] = (link.get('run_id'),pair['request_id']) in pending
             if timeline:
                 item['recovery'] = pair.get('recovery',{}).get('checks',[])
                 item['emergency'] = pair.get('emergency')
@@ -83,8 +88,12 @@ def render(report):
     for item in report['pairs']:
         sequence = f"Phase {item['phase']} / {item['run_id']} / #{item['number']} of {item['max_pairs']} / {item['day']} #{item['day_number']}" if 'phase' in item else 'Standalone V2'
         lines.append(f"{sequence} | {item['pair_id']} | {item['status']} | {item['exit_policy']} | {item['decision'] or '-'} | observed UTC epoch {item['observed_at'] or '-'}")
+        if item.get('settlement_pending') and item['status'] in ('completed','rejected'):
+            lines.append('  SETTLEMENT PENDING | account reservation retained')
         for leg in item['legs']:
             lines.append(f"  {leg['role']:<9} [{leg['mode']}] {leg['account_id']} {leg['symbol']} {leg['side']} {leg['volume']} | SL {leg['sl']} TP {leg['tp']} {leg['unit']} | {leg['status']} | {leg.get('manual_action') or '-'} | ticket {leg['ticket'] or '-'} | net {leg['net'] if leg['net'] is not None else '-'}")
+            if leg.get('entry_deals'):
+                lines.append('    entry deals '+', '.join(map(str,leg['entry_deals'])))
             if leg.get('paper_net') is not None:
                 lines.append(f"    simulated net {leg['paper_net']}")
             if 'manual' in leg:

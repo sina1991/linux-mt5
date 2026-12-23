@@ -309,10 +309,13 @@ def status(mt, p, *, history_window=None):
         )
     )
     if "recover_ticket" in p:
-        check(len(incoming) == 1 and incoming[0].ticket == p["recover_ticket"])
+        check(sorted(d.ticket for d in incoming) == p.get("recover_deals", [p["recover_ticket"]]))
+        check(len({d.ticket for d in history}) == len(history))
+        check(all(d.type == (mt.ORDER_TYPE_BUY if p["side"] == "BUY" else mt.ORDER_TYPE_SELL)
+                  for d in incoming))
         check(all(d.volume > 0 and math.isfinite(d.volume) for d in history))
         check(all(d.type != incoming[0].type for d in outgoing))
-        check(min(d.time_msc for d in outgoing) >= incoming[0].time_msc)
+        check(min(d.time_msc for d in outgoing) >= max(d.time_msc for d in incoming))
     reasons = {d.reason for d in outgoing}
     reason = (
         "tp"
@@ -372,13 +375,13 @@ def recover_acknowledged(mt, c, p, *, observe_only=False):
                 if by_position:
                     window = by_position
                     deals = tuple(row for row in by_position
-                                  if row.ticket == p["deal"] and row.order == p["order_id"])
+                                  if row.order == p["order_id"])
         if not deals and 0 < stamp <= time.time() + 120:
             since = datetime.fromtimestamp(max(0, stamp - 6 * 3600), timezone.utc)
             until = datetime.fromtimestamp(max(time.time(), stamp) + 24 * 3600, timezone.utc)
             window = mt.history_deals_get(since, until)
             report["date_range"] = summary(window)
-            deals = tuple(d for d in window or () if d.ticket == p["deal"] and d.order == p["order_id"])
+            deals = tuple(d for d in window or () if d.order == p["order_id"])
             if observe_only and not deals:
                 broad_orders = mt.history_orders_get(since, until)
                 report["orders_date_range"] = summary(broad_orders)
@@ -392,7 +395,7 @@ def recover_acknowledged(mt, c, p, *, observe_only=False):
                     if by_position:
                         window = by_position
                         deals = tuple(row for row in by_position
-                                      if row.ticket == p["deal"] and row.order == p["order_id"])
+                                      if row.order == p["order_id"])
     if not deals:
         evidence = dict(state="waiting", diagnostic="ORDER_HISTORY_MISSING", history_probe=report)
         if observe_only:
@@ -407,14 +410,20 @@ def recover_acknowledged(mt, c, p, *, observe_only=False):
                 evidence.update(balance=info.balance, equity=info.equity,
                                 order_id=p["order_id"], deal=p["deal"])
         return evidence
-    check(len(deals) == 1)
-    d = deals[0]
-    check(d.ticket == p["deal"] and d.order == p["order_id"]
-          and d.magic == MAGIC and d.entry == mt.DEAL_ENTRY_IN
-          and d.symbol == p["symbol"] and d.volume == p["volume"]
-          and d.type == (mt.ORDER_TYPE_BUY if p["side"] == "BUY" else mt.ORDER_TYPE_SELL)
-          and d.position_id > 0)
-    receipt = dict(p, position=d.position_id)
+    # A single acknowledged order may be split into several entry deals.
+    # Require the anchor ticket, every leg of the same order, and exact total.
+    tickets = [row.ticket for row in deals]
+    check(all(type(t) is int and t > 0 for t in tickets)
+          and len(set(tickets)) == len(tickets) and p["deal"] in tickets)
+    d = deals[tickets.index(p["deal"])]
+    check(d.position_id > 0 and p["side"] in ("BUY", "SELL"))
+    kind = mt.ORDER_TYPE_BUY if p["side"] == "BUY" else mt.ORDER_TYPE_SELL
+    check(all(row.order == p["order_id"] and row.position_id == d.position_id
+              and row.magic == MAGIC and row.entry == mt.DEAL_ENTRY_IN
+              and row.symbol == p["symbol"] and row.type == kind
+              and math.isfinite(row.volume) and row.volume > 0 for row in deals))
+    check(sum(Decimal(str(row.volume)) for row in deals) == Decimal(str(p["volume"])))
+    receipt = dict(p, position=d.position_id, recover_deals=sorted(tickets))
     if observe_only:
         open_position = position(mt, receipt)
         if open_position is not None:
@@ -422,12 +431,14 @@ def recover_acknowledged(mt, c, p, *, observe_only=False):
             return dict(state="open", ticket=open_position.ticket, position=d.position_id,
                         order_id=p["order_id"], deal=p["deal"], entry_price=open_position.price_open,
                         stop_price=open_position.sl, target_price=open_position.tp,
-                        volume=open_position.volume, evidence="exact_entry_deal")
+                        volume=open_position.volume, evidence="exact_entry_deal", entry_deals=sorted(tickets))
     observed = status(mt, dict(receipt, recover_ticket=d.ticket), history_window=window)
     account(mt, c, probe=True)
-    observed.update(position=d.position_id, evidence="exact_entry_deal", history_probe=report)
+    observed.update(position=d.position_id, evidence="exact_entry_deal", history_probe=report,
+                    entry_deals=sorted(tickets))
     if observe_only:
-        observed.update(order_id=p["order_id"], deal=p["deal"], entry_price=d.price)
+        observed.update(order_id=p["order_id"], deal=p["deal"],
+                        entry_price=sum(x.price*x.volume for x in deals)/p["volume"])
     return observed
 
 

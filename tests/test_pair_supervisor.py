@@ -129,8 +129,22 @@ class IndependentChainTests(unittest.TestCase):
         self.assertEqual(1,self.operations.count((0,'close')))
         self.assertEqual(0,self.operations.count((1,'close')))
         self.assertEqual(0,self.chain.state()['count'])
+        from linux_mt5.units.reservations import check_reservation
+        from linux_mt5.units.data import Store
         with self.assertRaises(TradeError):
             self.step()
+        fresh = Store(self.bridge.store.home)
+        self.addCleanup(fresh.close)
+        for alias in ('P', 'S'):
+            with self.assertRaises(TradeError) as error:
+                check_reservation(fresh, alias, 'different')
+            self.assertEqual('ACCOUNT_RESERVED', error.exception.code)
+        from linux_mt5.units.tracking import track, render
+        report = track(fresh.home, pair_id=pair['request_id'])
+        self.assertTrue(report['pairs'][0]['settlement_pending'])
+        self.assertIn('SETTLEMENT PENDING', render(report))
+        self.assertEqual(pair['request_id'], self.chain.state()['pending'])
+        self.assertEqual(1,self.operations.count((0,'close')))
 
     def test_late_fill_after_compensation_is_closed_once(self):
         original=self.bridge.worker_factory

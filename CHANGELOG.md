@@ -1,5 +1,8 @@
 # Unreleased — RC9.2
 
+- Require exact split-fill evidence, retain reservations until chain settlement and expose pending accounting in local reports.
+
+
 - Adopt the eleven-part project standard, canonical handbook and architecture paths, tracked file index, deployment checks and managed CLI rollback.
 
 - Integrate the optional demo observer, credential delivery, RPC, service templates and host tests. No execution enablement.

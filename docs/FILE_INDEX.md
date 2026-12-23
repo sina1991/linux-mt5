@@ -146,6 +146,7 @@
 - [tests/test_broker_executor.py](../tests/test_broker_executor.py) — آزمون ExecutionTests
 - [tests/test_chain.py](../tests/test_chain.py) — آزمون ChainTests
 - [tests/test_coordinator.py](../tests/test_coordinator.py) — آزمون CoordinatorTests, BrokerCoordinatorTests
+- [tests/test_crash_windows.py](../tests/test_crash_windows.py) — Hard process exits against temporary SQLite and an in-memory fake broker.
 - [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
 - [tests/test_guard.py](../tests/test_guard.py) — آزمون GuardTests, WorkerGuardTests
 - [tests/test_host_accounts.py](../tests/test_host_accounts.py) — Run observer tests in isolation from the trading package.
@@ -160,6 +161,7 @@
 - [tests/test_platform.py](../tests/test_platform.py) — آزمون PlatformTest
 - [tests/test_rc9.py](../tests/test_rc9.py) — آزمون DemoTests
 - [tests/test_recovery.py](../tests/test_recovery.py) — Offline faults, real SQLite commits, disjoint personal and prop lanes.
+- [tests/test_split_recovery.py](../tests/test_split_recovery.py) — Exact order evidence from fake MT5 history. Never open or close a position.
 - [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests
 - [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests

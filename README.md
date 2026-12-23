@@ -1,5 +1,8 @@
 # Linux MT5 — 1.0.0rc9
 
+آزمون قطع فرایند در چهار نقطه، بازیابی اجرای چندبخشی و حفظ رزرو تا تسویه در [راهنمای بازیابی](docs/RC6-OPERATIONS.md) ثبت شده‌اند. آزمون متصل سفارش و تسویهٔ دستی مغایرت باز است.
+
+
 [وضعیت](docs/PROJECT_STATE.md) · [دفترچه](docs/AGENT_HANDBOOK.md) · [معماری](docs/ARCHITECTURE.md) · [ماژول‌ها](docs/MODULES.md) · [فایل‌ها](docs/FILE_INDEX.md) · [مراحل](docs/TASKS.md) · [تاریخچه](docs/CHANGELOG.md) · [استقرار](docs/DEPLOYMENT.md) · [تست](docs/TESTING.md)
 
 [ادغام ابزار حساب‌ها](docs/RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.

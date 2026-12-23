@@ -84,6 +84,11 @@ units/phase_policy.py توابع خالص defaults، normalize، snapshot، asse
 
 ## فصل ۹ — Pair و Recovery
 
+
+آزمون قطع فرایند در چهار نقطه، بازیابی اجرای چندبخشی و حفظ رزرو تا تسویه در [راهنمای بازیابی](RC6-OPERATIONS.md) ثبت شده‌اند. آزمون متصل سفارش و تسویهٔ دستی مغایرت باز است.
+
+Store.pending_chains از نمایهٔ pending_chains و در نبود JSON از خواندن زنجیره‌ها استفاده می‌کند. check_reservation مالکیت را پس از completed نیز کنترل می‌کند. مسیر بازیابی worker.recover_acknowledged → evidence.recover_entry → BrokerExecutor.save است. برای فیلدهای settlement_pending و entry_deals به [رهگیری](chain-tracking.md) رجوع کنید.
+
 ### ۹.۱. کنترل حساب و نظارت خارج از حساب‌ها
 
 units/pair.py مسیر V1 ترتیبی است. در V2، Coordinator.run ورودی دو OrderIntent مخالف را اعتبارسنجی می‌کند. مسیرها تعیین، preflight موازی، رزرو تراکنشی و ارسال موازی انجام می‌شوند. هر Lane یک Thread، Store و Worker اختصاصی دارد. کنترلرها به گزارش طرف دیگر یا اختیار تغییر دفتر دسترسی ندارند.
@@ -292,13 +297,13 @@ SHA256: `d932dbbb21eb8a6649d2196ef106a4ec6ae8c733b5a32d408e30ccbe215756a8`
 
 ### `src/linux_mt5/bridge/evidence.py`
 
-SHA256: `76d09d4b9f01a6cc8cc201a28075fa81b28bdf8fbe90052ae81af24ba92c3709`
+SHA256: `a85e195d6acc5dbf9f4145eb74cb1a1da379afdb506f3c7919dd323257919e01`
 
 Read-only validation of transport and delayed MT5 acknowledgements.
 
 - `transport_receipt(store, row, original, execution)` — L7–17
 - `rejected(result)` — L20–22
-- `recover_entry(bridge, account, execution, lower)` — L25–48 — Only an acknowledged single fill with matching deal, volume and protection can be managed.
+- `recover_entry(bridge, account, execution, lower)` — L25–52 — Only an acknowledged order with matching deal, volume and protection can be managed.
 
 ### `src/linux_mt5/bridge/executor.py`
 
@@ -474,7 +479,7 @@ Windows process lifecycle payload, injected with the MT5 worker under Wine/Windo
 
 ### `src/linux_mt5/bridge/worker.py`
 
-SHA256: `992676f018c9668eaf5b0563de822f66d98c578b8a7dfce69c0d72a98deb13ef`
+SHA256: `b11bf4c3bc931feae9cddc0d85e9cf23e7ccabad057a16e343b5cbff2f4d2561`
 
 One isolated MT5 request. All data, including credentials, travels on stdin.
 
@@ -490,17 +495,17 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 - `resolve_bracket(mt, p, entry, kind, meta)` — L136–151
 - `prepare(mt, p, closing=None, *, report=None, demo=False)` — L154–249
 - `position(mt, p)` — L252–272
-- `status(mt, p, *, history_window=None)` — L275–328
-- `inspect_demo(mt, c)` — L331–338
-- `recover_acknowledged(mt, c, p, *, observe_only=False)` — L341–431 — Resolve an acknowledged entry from its exact deal, without submitting orders.
-- `confirm_execution(mt, c, p, req, record, closing)` — L434–513
-- `configuration_tick(mt, symbol)` — L516–524
-- `configuration(mt, a, p, *, require_trade=False)` — L527–582
-- `manual_read(mt, c, op, p)` — L585–614 — No trading permissions required. Return no credentials, comments or unrelated deals.
-- `execute(mt, c, op, p)` — L617–888
-- `run(mt, terminal, c, op, p)` — L891–926
-- `process_control(operation, terminal, payload)` — L929–933
-- `serve()` — L936–987
+- `status(mt, p, *, history_window=None)` — L275–331
+- `inspect_demo(mt, c)` — L334–341
+- `recover_acknowledged(mt, c, p, *, observe_only=False)` — L344–442 — Resolve an acknowledged entry from its exact deal, without submitting orders.
+- `confirm_execution(mt, c, p, req, record, closing)` — L445–524
+- `configuration_tick(mt, symbol)` — L527–535
+- `configuration(mt, a, p, *, require_trade=False)` — L538–593
+- `manual_read(mt, c, op, p)` — L596–625 — No trading permissions required. Return no credentials, comments or unrelated deals.
+- `execute(mt, c, op, p)` — L628–899
+- `run(mt, terminal, c, op, p)` — L902–937
+- `process_control(operation, terminal, payload)` — L940–944
+- `serve()` — L947–998
 
 ### `src/linux_mt5/cli.py`
 
@@ -679,22 +684,23 @@ Pair V2 lifecycle, parallel dispatch and compensation.
 
 ### `src/linux_mt5/units/data.py`
 
-SHA256: `9cac52d8647d788d81fb256dd0b59b5b7d815af0af7dc980d5112c39fe493834`
+SHA256: `027cb800c66fe058e0391232eeaa103e688ad65fa577d6e795a9b081211a387d`
 
 SQLite state and durable receipts for the simulator, with atomic transactions.
 
 - `encode(value)` — L10–11
-- `Store` — L19–98
-- `Store.__init__(self, home)` — L20–57
-- `Store.active_pairs(self)` — L59–63
-- `Store.transaction(self)` — L66–70
-- `Store._transaction(self)` — L73–80
-- `Store.close(self)` — L82–83
-- `Store.event(self, kind, payload)` — L85–86
-- `Store.state(self, key, default=None)` — L88–90
-- `Store.set_state(self, key, value)` — L92–94
-- `Store.events(self, limit=100)` — L96–98
-- `report_snapshot(home)` — L102–111 — Read the same WAL snapshot for runs and pairs without taking a writer lock.
+- `Store` — L22–110
+- `Store.__init__(self, home)` — L23–63
+- `Store.pending_chains(self)` — L65–69
+- `Store.active_pairs(self)` — L71–75
+- `Store.transaction(self)` — L78–82
+- `Store._transaction(self)` — L85–92
+- `Store.close(self)` — L94–95
+- `Store.event(self, kind, payload)` — L97–98
+- `Store.state(self, key, default=None)` — L100–102
+- `Store.set_state(self, key, value)` — L104–106
+- `Store.events(self, limit=100)` — L108–110
+- `report_snapshot(home)` — L114–123 — Read the same WAL snapshot for runs and pairs without taking a writer lock.
 
 ### `src/linux_mt5/units/display_leg.py`
 
@@ -928,11 +934,11 @@ Persisted monotonic reconciliation schedule. Never infer a fill from elapsed tim
 
 ### `src/linux_mt5/units/reservations.py`
 
-SHA256: `ac7faa1214ff5e0939b700f59b3e065144a08010d2a34b27e32b5cd09d3786fa`
+SHA256: `b9541df2f5a75904741e5f7f401a369c1cf45370e87692d3b5a01e36de2ca747`
 
 Account ownership checks shared by broker entry and pair coordination.
 
-- `check_reservation(store, account, pair_id)` — L7–10
+- `check_reservation(store, account, pair_id)` — L7–14
 
 ### `src/linux_mt5/units/risk.py`
 
@@ -988,12 +994,12 @@ Versioned strategy plans and durable dispatch through existing execution units.
 
 ### `src/linux_mt5/units/tracking.py`
 
-SHA256: `fbe4c60b57968f897aca0f3aad9c83ce41c8d0294f6f49f69518ebdd3f759397`
+SHA256: `56932dba230b89e2ee4f06507228594253c6c7dadf3a5db764ca01a8fc9b0f3b`
 
 Read-only chain reports, derived from the durable pair journal.
 
-- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L9–73
-- `render(report)` — L76–99 — Compact terminal view. Retain the full machine-readable contract by default.
+- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L9–78
+- `render(report)` — L81–108 — Compact terminal view. Retain the full machine-readable contract by default.
 
 ### `tests/test_account_monitor.py`
 
@@ -1165,6 +1171,21 @@ SHA256: `a0e66990f542af34d738c040dd034a34fd4578d88c89913ded13550d922d0156`
 - `BrokerCoordinatorTests` — L68–122
 - `BrokerCoordinatorTests.test_parallel_fake_broker_and_follower_exit(self)` — L69–122
 
+### `tests/test_crash_windows.py`
+
+SHA256: `dd9e072cd286a436664405e56159ac3d4f10d864a1613f7133506c5db1e6ad34`
+
+Hard process exits against temporary SQLite and an in-memory fake broker.
+
+- `fixture(home)` — L18–22
+- `crash(home, stage)` — L25–56
+- `CrashWindows` — L59–96
+- `CrashWindows.exercise(self, stage)` — L60–84
+- `CrashWindows.test_committed_reservation(self)` — L86–87
+- `CrashWindows.test_committed_transport_before_open_reply(self)` — L89–90
+- `CrashWindows.test_both_entries_before_replies(self)` — L92–93
+- `CrashWindows.test_committed_transport_before_close_reply(self)` — L95–96
+
 ### `tests/test_daily_risk.py`
 
 SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
@@ -1262,22 +1283,23 @@ Run observer tests in isolation from the trading package.
 
 ### `tests/test_latency.py`
 
-SHA256: `755ed22f60441cbac157493c74e81455a91421cee334e934cb86ac6382588ae3`
+SHA256: `d80ef0c1963785f7e4fc05f471189b3119ecab2d541c449e15149bf0cc4ab641`
 
 Hot-path invariants. No absolute timing thresholds on shared CI runners.
 
-- `StorageTests` — L20–62
+- `StorageTests` — L20–83
 - `StorageTests.test_existing_database_backfill_and_rollback(self)` — L21–50
-- `StorageTests.test_failure_does_not_leak_context(self)` — L52–59
-- `StorageTests.fail_timeout(self)` — L61–62
-- `SimulatorTimingTests` — L65–87
-- `SimulatorTimingTests.test_timings_persist_outside_replay_key(self)` — L70–87
-- `BridgeTimingTests` — L90–142
-- `BridgeTimingTests.test_parallel_market_read_and_worker_durations(self)` — L95–128
-- `BridgeTimingTests.test_display_and_paper_have_no_execution_timings(self)` — L130–135
-- `BridgeTimingTests.test_dry_run_measures_checks_without_creating_pair(self)` — L137–142
-- `BenchmarkTests` — L145–167
-- `BenchmarkTests.test_summary_and_offline_aggregation(self)` — L146–167
+- `StorageTests.test_pending_index_migration_and_release(self)` — L52–71
+- `StorageTests.test_failure_does_not_leak_context(self)` — L73–80
+- `StorageTests.fail_timeout(self)` — L82–83
+- `SimulatorTimingTests` — L86–108
+- `SimulatorTimingTests.test_timings_persist_outside_replay_key(self)` — L91–108
+- `BridgeTimingTests` — L111–163
+- `BridgeTimingTests.test_parallel_market_read_and_worker_durations(self)` — L116–149
+- `BridgeTimingTests.test_display_and_paper_have_no_execution_timings(self)` — L151–156
+- `BridgeTimingTests.test_dry_run_measures_checks_without_creating_pair(self)` — L158–163
+- `BenchmarkTests` — L166–188
+- `BenchmarkTests.test_summary_and_offline_aggregation(self)` — L167–188
 
 ### `tests/test_legacy_signals.py`
 
@@ -1383,7 +1405,7 @@ SHA256: `cea89b54a95fadfabe8be912ecb9c3f51382257d2ac32144edea5dcfefd6fc21`
 
 ### `tests/test_pair_supervisor.py`
 
-SHA256: `0bee316b398edb27fd49b2ac53e05966777ee759833c8b15adf0fed52e30f23d`
+SHA256: `97966e4a9a8eaabbc8acaa11227b1b20648087689f00e3b6c0830ced4f330d1e`
 
 Cross-leg policy, actual worker request construction and independent settlement.
 
@@ -1391,13 +1413,13 @@ Cross-leg policy, actual worker request construction and independent settlement.
 - `PolicyTests.test_symmetric_sl_tp_no_peer_order(self)` — L14–23
 - `PolicyTests.test_uncertainty_never_authorizes_unknown_ticket(self)` — L25–31
 - `PolicyTests.test_personal_native_request_and_position_protection(self)` — L33–52
-- `IndependentChainTests` — L55–163
+- `IndependentChainTests` — L55–177
 - `IndependentChainTests.configure(self)` — L59–71
 - `IndependentChainTests.test_prop_stops_first_personal_stays_until_own_target(self)` — L73–94
 - `IndependentChainTests.test_personal_stops_first_no_prop_close(self)` — L96–105
 - `IndependentChainTests.test_invalid_or_over_budget_schedule(self)` — L107–115
-- `IndependentChainTests.test_definitive_personal_rejection_immediate_prop_compensation(self)` — L117–133
-- `IndependentChainTests.test_late_fill_after_compensation_is_closed_once(self)` — L135–163
+- `IndependentChainTests.test_definitive_personal_rejection_immediate_prop_compensation(self)` — L117–147
+- `IndependentChainTests.test_late_fill_after_compensation_is_closed_once(self)` — L149–177
 
 ### `tests/test_phase_policy.py`
 
@@ -1525,6 +1547,20 @@ Offline faults, real SQLite commits, disjoint personal and prop lanes.
 - `TransportTests.test_mismatched_lower_receipt_ignored(self)` — L240–246
 - `TransportTests.test_stop_between_preflight_and_transport(self)` — L248–257
 - `TransportTests.test_lost_exit_resolved_by_position_history(self)` — L259–272
+
+### `tests/test_split_recovery.py`
+
+SHA256: `274d2decf86366c42f4e15354f35b7a6ff7f4ef40ed09fbb790084411d67bfd0`
+
+Exact order evidence from fake MT5 history. Never open or close a position.
+
+- `SplitTests` — L11–66
+- `SplitTests.setUp(self)` — L12–26
+- `SplitTests.observe(self)` — L28–29
+- `SplitTests.test_exact_split_closed(self)` — L31–37
+- `SplitTests.test_exact_split_live_window(self)` — L39–48
+- `SplitTests.test_empty_history_and_missing_ack(self)` — L50–55
+- `SplitTests.test_ambiguous_evidence_is_not_a_fill(self)` — L57–66
 
 ### `tests/test_standard.py`
 

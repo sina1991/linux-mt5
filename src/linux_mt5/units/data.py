@@ -16,6 +16,9 @@ ACTIVE = ("lower(substr(key,1,5))='pair:' AND "
           "coalesce(json_extract(value,'$.status'),'') NOT IN ('completed','rejected')")
 
 
+PENDING = "lower(substr(key,1,6))='chain:' AND json_extract(value,'$.pending') IS NOT NULL"
+
+
 class Store:
     def __init__(self, home):
         self.home = Path(home)
@@ -50,11 +53,20 @@ class Store:
         try:
             self.db.execute("SELECT json_extract('{}','$.status')")
         except sqlite3.OperationalError:
+            self.pending_sql = "SELECT value FROM states WHERE key LIKE 'chain:%'"
             self.active_sql = "SELECT value FROM states WHERE key LIKE 'pair:%'"
         else:
+            self.db.execute('CREATE INDEX IF NOT EXISTS pending_chains ON states(key) WHERE '+PENDING)
+            self.pending_sql = 'SELECT value FROM states INDEXED BY pending_chains WHERE '+PENDING
             self.db.execute('CREATE INDEX IF NOT EXISTS unresolved_pairs ON states(key) WHERE '+ACTIVE)
             self.active_sql = 'SELECT value FROM states INDEXED BY unresolved_pairs WHERE '+ACTIVE
         (self.home / "simulator.sqlite").chmod(0o600)
+
+    def pending_chains(self):
+        for row in self.db.execute(self.pending_sql):
+            chain = json.loads(row[0])
+            if chain.get('pending') is not None:
+                yield chain
 
     def active_pairs(self):
         for row in self.db.execute(self.active_sql):

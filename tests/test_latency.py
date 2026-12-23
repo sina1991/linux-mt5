@@ -49,6 +49,27 @@ class StorageTests(unittest.TestCase):
             finally:
                 store.close()
 
+    def test_pending_index_migration_and_release(self):
+        with tempfile.TemporaryDirectory() as home:
+            store = Store(home)
+            store.db.execute('DROP INDEX IF EXISTS pending_chains')
+            chain = dict(accounts=['P','S'],pending='held')
+            store.set_state('chain:legacy',chain)
+            store.close()
+            store = Store(home)
+            try:
+                for sql in (store.pending_sql, "SELECT value FROM states WHERE key LIKE 'chain:%'"):
+                    store.pending_sql = sql
+                    store.set_state('chain:legacy',chain)
+                    with self.assertRaises(TradeError):
+                        check_reservation(store,'P','new')
+                    check_reservation(store,'S','held')
+                    check_reservation(store,'unrelated','new')
+                    store.set_state('chain:legacy',dict(chain,pending=None))
+                    check_reservation(store,'P','new')
+            finally:
+                store.close()
+
     def test_failure_does_not_leak_context(self):
         sample={}
         with self.assertRaises(TimeoutError):

@@ -23,7 +23,7 @@ def rejected(result):
 
 
 def recover_entry(bridge, account, execution, lower):
-    """Only an acknowledged single fill with matching deal, volume and protection can be managed."""
+    """Only an acknowledged order with matching deal, volume and protection can be managed."""
     ack = lower.get('broker_result') or {}
     if ack.get('state') not in ('partial','unconfirmed'):
         return None
@@ -43,6 +43,10 @@ def recover_entry(bridge, account, execution, lower):
     if seen['state']=='open' and not (type(seen.get('ticket')) is int and seen['ticket']>0
             and all(seen.get(k)==ack[k] for k in ('volume','stop_price','target_price'))):
         return None
+    tickets = seen.get('entry_deals', [ack['deal']])
+    if not (isinstance(tickets, list) and all(type(t) is int and t > 0 for t in tickets)
+            and ack['deal'] in tickets and len(set(tickets)) == len(tickets)):
+        return None
     partial = volume < execution['volume'] or ack['state']=='partial'
     return dict(ack, state='filled', partial_fill=partial, position=seen['position'],
-                ticket=seen.get('ticket'), evidence='exact_entry_deal'), dict(execution,volume=volume)
+                ticket=seen.get('ticket'), entry_deals=tickets, evidence='exact_entry_deal'), dict(execution,volume=volume)
