@@ -1,4 +1,4 @@
-# نصب و مهاجرت هماهنگ Linux-MT5 — A2-0010 / Stage 10.1.12
+# نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
 
 وضعیت: **تحویل شاخه آزمایشی، بدون مجوز نصب یا ادغام نهایی**. مرجع توسعه پس از ادغام مصوب Time Manager:
 `07f7ce844eae6226fd8d1835de88eefe39edbd9d`.
@@ -174,3 +174,54 @@ sudo systemctl show linux-mt5-account-prop.service linux-mt5-account-personal.se
 - اگر reboot، گذشت زمان پنجره، قطع ارتباط، تغییر ابهام‌آمیز سرویس یا `inflight` حل‌نشده رخ دهد، ادامهٔ خودکار ممنوع است. `recover` فقط پس از شواهد مستقل جدید و تصمیم A1/A3 قابل پیگیری است؛ هیچ ساختگی‌کردن evidence یا ازسرگیری خودکار معاملات مجاز نیست.
 
 **دامنه:** بدون طراحی تازهٔ Time Manager، اتصال Broker، استقرار VPS، merge و اجرای سفارش.
+
+## A2-0011 — RC9 Migration Compatibility / رویهٔ عملی و کنترل‌شدهٔ A3
+
+**مبنای شواهد:** این تغییرات از الزامات صریح مأموریت A2-0011 استخراج شده‌اند؛ گزارش کامل و raw از VPS مأموریت A3-0012 در این تحویل در دسترس نبود. وضعیت واقعی سرویس‌ها، receiptها، نام terminalها و layout لینک‌های VPS باید پیش از نصب با خروجی A3 تطبیق داده شوند؛ موارد زیر دادهٔ ساختگی از VPS نیستند.
+
+### ۱. پیش‌بررسی بدون توقف
+
+در checkout تأییدشدهٔ root-owned با SHA مجاز، ابتدا `plan` و `recover` را به‌صورت read-only اجرا کنید. `plan.legacy_terminal_receipts` تعداد رسیدهای فاقد `boot_id` یا `runtime_uid` و تعداد phaseهای نامعلوم را نشان می‌دهد، نه هویت تأییدشدهٔ فرایند. برای هر دو نقش، `terminal status` و `diagnose` را مستقل مشاهده کنید؛ عدد PID یا `phase=running` قدیمی مجوز مالکیت نیست:
+
+```bash
+ADMIN_CHECKOUT=/opt/linux-mt5-reviewed
+APPROVED_SHA="$(git -C "$ADMIN_CHECKOUT" rev-parse HEAD)"
+sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated plan --source "$ADMIN_CHECKOUT" --sha "$APPROVED_SHA"
+sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated recover --source "$ADMIN_CHECKOUT" --sha "$APPROVED_SHA"
+# فقط مشاهده از CLI موجود؛ با کاربر runtime:
+trade --backend mt5 mt5 terminal status PROP
+trade --backend mt5 mt5 terminal status PERSONAL
+trade --backend mt5 mt5 terminal diagnose PROP
+trade --backend mt5 mt5 terminal diagnose PERSONAL
+```
+
+A3 باید `LoadState` و `ActiveState` دقیق واحدهای `linux-mt5-watchdog@PROP.timer` و `@PERSONAL.timer` را با `systemctl --user show -p LoadState -p ActiveState` زیر bus کاربر runtime بسنجد. فقط `LoadState=not-found` همراه `ActiveState=inactive` و return code صفر، نبود معتبرِ timer اختیاری محسوب می‌شود؛ خطای DBus، خروجی ناقص یا وضعیت نامتعارف توقف است، نه «نبود سرویس».
+
+پیش از `quiesced`، `backup_preflight()` زیر همان قفل journal اجرا می‌شود: نبود backup قبلی، سلامت و دسترس‌پذیری ledger، regular بودن فایل‌های configuration/credential، سالم بودن enablement linkهای پروژه، توان خواندن فایل‌های موجود، و فضای آزاد لازم بررسی می‌شود. در صورت شکست، هیچ account observer یا timer خاموش نمی‌شود. آزمون موفق preflight به‌معنی اثبات مستقل نبود exposure در Broker نیست؛ evidence تازهٔ هر دو حساب الزام جداگانه است.
+
+لینک enablement معتبر می‌تواند `../linux-mt5-terminal@.service` یا مسیر مطلق دقیق همان فایل در trusted unit directory باشد؛ مشابه آن برای PROP/PERSONAL watchdog timer و واحدهای بدون instance برقرار است. `source` باید regular file باشد؛ link chain، لینک خارج از پوشهٔ trusted، traversal، نام instance نادرست و symlink در target رد می‌شوند. متن link در manifest بدون تغییر نگهداری می‌شود.
+
+### ۲. رسید قدیمی RC9 بدون Boot ID / runtime UID
+
+1. قبل از مهاجرت وضعیت `terminal status`، `diagnose`، هویت Windows process شامل PID و creation time، terminal path، runtime user، kernel Boot ID، ledger و broker exposure دو حساب را با شواهد مستقل ثبت کنید. نبود Boot ID یا UID در receipt قدیمی یعنی `managed=false`؛ **هرگز `boot_id` یا `runtime_uid` را دستی یا با مقدار حدسی در SQLite پر نکنید**.
+2. اگر process در حال اجراست، deployment آن را خودکار adopt/stop/restart نمی‌کند. تا وقتی وضعیت exposure/ownership یا reservation نامعلوم است از تغییر receipt خودداری کنید. فقط پس از کنترل مستقل هویت و مجوز مجزای اپراتور، مسیر رسمی `terminal adopt` برای دقیقاً یک process مشاهده‌شده قابل بررسی است؛ این تصمیم **در این مأموریت نه اجرا و نه به‌صورت خودکار زمان‌بندی** می‌شود.
+3. اگر هیچ process مشاهده نشد و ledger و Broker هر دو بی‌خطر بودند، مسیر رسمی `terminal reset` فقط پس از بازبینی A3/اپراتور و کنترل صف عملیات قابل استفاده است؛ reset نیز کار خودکار migration نیست.
+4. مهاجرت `safe_migration` فقط `terminal-desired` مفقود را با `desired_running=false` و `autostart=false` ایجاد می‌کند. متن تمامی receiptهای `terminal_processes`، تنظیمات PROP/PERSONAL، رمزهای ciphertext، dry-run، الگوریتم chain و سیاست‌های قبلی بدون تغییر می‌ماند. تست آفلاین `test_legacy_rc9_receipt_inventory_and_migration_never_adopt` این قرارداد و idempotence را می‌سنجد.
+
+### ۳. قطع در میانهٔ RC9 migration
+
+1. **بدون replay خودکار** و بدون پاک‌کردن journal، `recover` را read-only اجرا و stage `inflight` را شناسایی کنید. نویسنده‌ها، ورود جدید و terminal autostart غیرفعال بمانند؛ امکان protective exit و reconciliation باید از مسیرهای ایمن مستقل سنجیده شود.
+2. اگر `inflight=migrated` است، با snapshot معتبر مرحلهٔ `backed_up` و SQLite خواندنی، وجود desired-state مفقودِ تکمیل‌شده و **برابری بایت‌به‌بایت مقادیر `path,record` در `terminal_processes` میان backup و ledger فعلی** را بررسی کنید. اگر حتی یک receipt تغییر کرده، احتمال عملیات هم‌زمان یا دستکاری وجود دارد و `MIGRATION_RECEIPTS_CHANGED` مانع تأیید است. اگر تغییرات migration ناقص است، `MIGRATION_MISSING_DESIRED_STATE` مانع ادامه می‌شود.
+3. فقط برای مرحله‌ای که پایانش از فایل‌ها/ledger/broker independently اثبات و از نظر A1/A3 تأیید شده است، `recover --confirm-verified --authorize` همان stage را در journal تکمیل می‌کند؛ دوباره اجرا نمی‌کند. این فراخوانی نیازمند maintenance window همان boot و کنترل inactivity است.
+4. اگر یک مرحله ناقص، شاهد منقضی، boot تغییرکرده، backup ناسازگار، receipt تغییرکرده یا rollbackِ در حال اجراست، **متوقف** شوید و با A1/A3 مسیر ایزولهٔ بازیابی همان نسخه را بررسی کنید؛ `journal` را دستی ویرایش یا پاک نکنید و به RC9 فاقد safety gates rollback نکنید. هیچ دادهٔ اجرایی، credential، account config، offset، dry-run یا chain record را از backup قدیمی برنگردانید.
+
+آزمون‌های رگرسیون این مسیر (فاقد اتصال Broker و فاقد سفارش):
+
+```bash
+python3 -m unittest discover -s tests -p test_coordinated_deployment.py -v
+python3 -m unittest discover -s tests -v
+python3 scripts/update_handbook.py --check
+python3 scripts/file_index.py --check
+```
+
+**وضعیت:** این فصل راهنمای آزمایش و اجرای بعدی A3 است، نه گزارش موفقیت مهاجرت واقعی VPS؛ انتشار Stable و VPS deployment در A2-0011 انجام نمی‌شود.
