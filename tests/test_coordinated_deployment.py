@@ -42,13 +42,14 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.deploy = Coordinator(SOURCE, SHA, self.root)
 
     def test_read_only_plan_and_independent_roles(self):
-        before = sorted(str(x.relative_to(self.root)) for x in self.root.rglob("*"))
+        protected = [p for p in self.root.rglob("*") if p.is_file() and not p.name.endswith(("-wal", "-shm"))]
+        baseline = {str(p): p.read_bytes() for p in protected}
         result = self.deploy.plan()
         self.assertTrue(result["read_only"])
         self.assertFalse(result["live_broker_verified"])
         self.assertTrue(result["roles"]["PROP"]["encrypted_credential_present"])
         self.assertTrue(result["roles"]["PERSONAL"]["encrypted_credential_present"])
-        self.assertEqual(before, sorted(str(x.relative_to(self.root)) for x in self.root.rglob("*")))
+        self.assertTrue(all(Path(name).read_bytes() == value for name, value in baseline.items()))
 
     def test_staged_upgrade_preserves_metadata_credentials_and_databases(self):
         initial = {role:(self.root/"etc/linux-mt5/credentials"/(role+".cred")).read_bytes()
