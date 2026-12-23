@@ -1,0 +1,24 @@
+# آزمون و معیار پذیرش
+
+از ریشهٔ مخزن با Python 3.11 یا جدیدتر اجرا کنید. در تغییر رفتار همیشه رگرسیون کامل را انجام دهید. تست اصلی ناظرها را در فرایند مستقل اجرا می‌کند.
+
+```bash
+clear
+PYTHONPATH=src python3 -m unittest discover -s deploy/accounts -v
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+bash -n update.sh
+python3 scripts/update_handbook.py --check
+python3 scripts/file_index.py --check
+git diff --check
+```
+
+پس از ویرایش، ابتدا مسیرهای موردنظر را stage کنید. سپس python3 scripts/update_handbook.py و python3 scripts/file_index.py را اجرا و خروجی‌ها را بازبینی و stage کنید. CI کنترل تازگی هر دو نمایه را در مجموعه unittest انجام می‌دهد.
+
+آزمون اختیاری تحویل رمز فقط روی نصب آزمایشی systemd با داده تصادفی است. نیازمند کلید میزبان و کاربر runtime است. روی نسخهٔ نصب شده و بازبینی‌شده اجرا کنید.
+
+```bash
+clear
+sudo /usr/bin/python3 -I /usr/local/libexec/linux-mt5-accounts/check_systemd_credentials.py
+```
+
+برای [بنچمارک](RC8-LATENCY.md) و [دموی مجاز](RC9-DEMO.md) گزارش جداگانه تهیه کنید. وضعیت health شبیه‌ساز تأیید اتصال بروکر نیست.

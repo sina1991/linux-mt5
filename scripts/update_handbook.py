@@ -5,7 +5,7 @@ import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDE = ROOT / 'docs' / 'AGENT-HANDBOOK.md'
+GUIDE = ROOT / 'docs' / 'AGENT_HANDBOOK.md'
 MARKER = '<!-- GENERATED INDEX -->'
 
 def describe(node, prefix=''):

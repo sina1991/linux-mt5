@@ -1,12 +1,14 @@
 # Linux MT5 — 1.0.0rc9
 
+[وضعیت](docs/PROJECT_STATE.md) · [دفترچه](docs/AGENT_HANDBOOK.md) · [معماری](docs/ARCHITECTURE.md) · [ماژول‌ها](docs/MODULES.md) · [فایل‌ها](docs/FILE_INDEX.md) · [مراحل](docs/TASKS.md) · [تاریخچه](docs/CHANGELOG.md) · [استقرار](docs/DEPLOYMENT.md) · [تست](docs/TESTING.md)
+
 [ادغام ابزار حساب‌ها](docs/RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.
 
 در استقرار Ubuntu با Wine 9، محدودیت numpy<2 از خطای ucrtbase.crealf جلوگیری می‌کند. ترکیب Windows Python 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 بدون اتصال حساب import شد.
 
 نصب Ubuntu به Wine32 برای bootstrapper نصب Windows Python نیاز دارد؛ گزینهٔ --ubuntu معماری i386 و wine32:i386 را پیش از ساخت Prefix آماده می‌کند. [جزئیات نصب](docs/ubuntu-operations.md)
 
-[پیش‌بررسی RC9](docs/RC9-DEMO.md) آمادهٔ آزمون است. اتصال دو دموی مجاز و شواهد بروکر هنوز ثبت نشده‌اند.
+[پیش‌بررسی RC9](docs/RC9-DEMO.md) آمادهٔ آزمون است. اتصال دو دمو گزارش شده و آزمون سفارش باز است.
 
 
 [RC8 · اندازه‌گیری تأخیر](docs/RC8-LATENCY.md) · زمان‌بندی هر طرف، مقایسهٔ اجرای سرد و گرم و گزارش محلی بدون اتصال به ترمینال.
@@ -31,11 +33,11 @@ Backend پیش‌فرض Simulator است. Backend مستقل MT5 برای وضع
 
 ## گزارش و زنجیره در RC2
 
-[راهنمای phase track و phase chain](docs/chain-tracking.md) · [دفترچهٔ توسعه](docs/AGENT-HANDBOOK.md)
+[راهنمای phase track و phase chain](docs/chain-tracking.md) · [دفترچهٔ توسعه](docs/AGENT_HANDBOOK.md)
 
 ## توسعه نسخه ۱
 
-[راهنمای Release Candidate](docs/release-candidate.md) و [دفترچه جامع ایجنت](docs/AGENT-HANDBOOK.md) نقطه شروع هستند. Pair V2 با سفارش‌های مستقل، اعتبارسنجی موازی، رزرو پایدار و خروج جبرانی اضافه شده است. نسخه هنوز برای دو حساب واقعی تأیید نشده است.
+[راهنمای Release Candidate](docs/release-candidate.md) و [دفترچه جامع ایجنت](docs/AGENT_HANDBOOK.md) نقطه شروع هستند. Pair V2 با سفارش‌های مستقل، اعتبارسنجی موازی، رزرو پایدار و خروج جبرانی اضافه شده است. نسخه هنوز برای دو حساب واقعی تأیید نشده است.
 
 ## اجرای سریع
 
@@ -137,7 +139,7 @@ export LINUX_MT5_HOME="$PWD/.sim-example"
 - Dashboard در این نسخه Snapshot JSON است، نه Web UI.
 - فرمان‌های `connect`, `disconnect`, `modify`, `close-all` و مدیریت رمز عبور برای Backend واقعی هنوز اضافه نشده‌اند.
 
-جزئیات: [معماری](docs/architecture.md)، [قراردادها](docs/contracts.md)، [انتقال زیرساخت موجود](docs/legacy-baseline.md)، [نقشهٔ اجرا](docs/roadmap.md).
+جزئیات: [معماری](docs/ARCHITECTURE.md)، [قراردادها](docs/contracts.md)، [انتقال زیرساخت موجود](docs/legacy-baseline.md)، [نقشهٔ اجرا](docs/roadmap.md).
 
 ## تست
 

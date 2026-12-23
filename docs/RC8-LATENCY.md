@@ -1,6 +1,6 @@
 # RC8 | اندازه‌گیری تأخیر
 
-[دفترچه](AGENT-HANDBOOK.md) · [تحویل ایجنت](NEXT-AGENT.md) · [مراحل بعد](REMAINING-STAGES.md)
+[دفترچه](AGENT_HANDBOOK.md) · [تحویل ایجنت](NEXT-AGENT.md) · [مراحل بعد](REMAINING-STAGES.md)
 
 ## ۱. مشاهدهٔ زمان‌های ثبت‌شده
 

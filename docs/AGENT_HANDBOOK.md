@@ -1,0 +1,1853 @@
+# دفترچه توسعه و تحویل Linux MT5
+
+[وضعیت](PROJECT_STATE.md) · [معماری](ARCHITECTURE.md) · [ماژول‌ها](MODULES.md) · [فایل‌ها](FILE_INDEX.md) · [مراحل](TASKS.md) · [تاریخچه](CHANGELOG.md) · [استقرار](DEPLOYMENT.md) · [تست](TESTING.md)
+
+[ادغام ابزار حساب‌ها](RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.
+
+شاهد استقرار RC9: دو فرایند Portable با WineHQ stable 11.0 شناسایی شدند؛ Wine 9 برای MT5 جدید کافی نبود. محدودیت oneshot سرویس ترمینال، NTP و آزمون‌های متصل در راهنمای ubuntu-operations ثبت شده‌اند. شاهد اتصال و بازیابی Worker در [گزارش میزبان](RC9-ACCOUNTS.md) آمده است. بازیابی سفارش مبهم و reboot بازند.
+
+پیش‌نیاز Windows در ops/runtime.py به numpy<2 محدود است: NumPy 2.4.6 روی Wine 9 هنگام import در ucrtbase.crealf متوقف شد. import با Windows Python 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 موفق شد؛ این شاهد اتصال بروکر نیست. tests/test_ops.py محدودیت نصب binary را بررسی می‌کند.
+
+[RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+
+نسخه 1.0.0rc9 — شاخه feat/rc9-2-project-standard
+
+[۷. مراحل پیشنهادی باقی‌مانده برای ایجنت بعدی](REMAINING-STAGES.md)
+
+این دفترچه راهنمای معماری، قرارداد، مسیر ویرایش و نقاط آزمون است. فهرست انتهایی از سورس تولید می‌شود و شماره خطوط و امضای توابع را ثبت می‌کند. برای تغییر رفتار، متن همین فصل‌ها و آزمون مرتبط باید با کد همگام بماند. برای اطمینان از صحت تغییرات، ایجنت باید همان تابع هدف را پیش از اصلاح باز کند؛ هیچ دفترچه‌ای جای بررسی کد تغییرکرده را به‌طور کامل نمی‌گیرد.
+
+## فهرست فصل‌ها
+
+1. هدف و مرزهای نسخه
+2. قراردادهای مشترک و CLI
+3. Data و مدیریت هویت
+4. Simulator
+5. Bridge و Worker
+6. Risk و Guard
+7. Strategy و داده M1
+8. Phase و الگوریتم زنجیره
+9. Pair و بازیابی
+10. نصب، عملیات و آزمون
+11. انتشار و نگهداری
+12. فهرست خودکار فایل‌ها، کلاس‌ها و توابع
+
+## فصل ۱ — هدف و مرجع
+
+پلتفرم Python با هشت واحد مستقل در سطح Package، هدف اجرای مدیریت‌شده MT5 و زنجیره سه فاز است. Backend پیش‌فرض Simulator است. مرجع Legacy مخزن trading-2sides در commit b0eaf0228d95330513a1efb48c1dd5ec208d8881 و مرجع نسخه پایه linux-mt5 در commit 267eac6819a1d48e192fcf5cd2f4a60e4deed588 است. قواعد انتقال و فایل‌های Golden در docs/legacy-baseline.md، docs/legacy-signals.md و tests/fixtures/legacy قرار دارند.
+
+وضعیت واقعی نسخه در docs/release-candidate.md و docs/roadmap.md نگهداری می‌شود. در این نسخه، Pair V2 با Worker ساختگی آزمایش شده است. اتصال آنلاین تضمین‌شده، خودکارسازی کامل زنجیره و تأیید دو حساب Demo هنوز باز است.
+
+## فصل ۲ — قرارداد و CLI
+
+- src/linux_mt5/contracts.py — OrderIntent، schema_version=1.0، شناسه، ارز/مقادیر Decimal، expiry. اعتبارسنجی مرکزی را در همه مسیرها حفظ کنید.
+- src/linux_mt5/cli.py — Parser، normalize برای سازگاری دستورات قدیمی، dispatch برای Simulator، broker_dispatch برای MT5، pair_v2_dispatch و main. CLI فقط Router است؛ تصمیم ریسک را وارد آن نکنید.
+- src/linux_mt5/__init__.py و pyproject.toml — هر دو نسخه باید یکی باشند. trade و __main__.py ورودی برنامه هستند.
+
+خروجی JSON شامل ok، backend، data یا error است. کد ۰ پردازش موفق، ۲ خطای ورودی/ذخیره‌سازی، ۳ وضعیت نیازمند بررسی. ok=true به‌تنهایی معنای سفارش موفق ندارد. قرارداد کامل در docs/contracts.md.
+
+## فصل ۳ — Data و هویت
+
+- units/data.py — SQLite در HOME؛ WAL، foreign_keys، BEGIN IMMEDIATE، جدول states و events. Broker مسیر HOME/broker دارد و جداول broker_requests، broker_jobs و strategy_runs و جداول پایش و روزانه در زمان نیاز ایجاد می‌شوند.
+- units/accounts.py — تعریف، تخصیص، بررسی idle و مجوز شبیه‌ساز.
+- bridge/settings.py — تنظیمات JSON اتمیک و قفل فایل Shared/Exclusive، کنترل تکراری نبودن login/server و مسیر Terminal.
+- bridge/accounts.py — ثبت حساب Broker، تخصیص و بررسی exposure، جلوگیری از تغییر حساب نامشخص.
+- units/interface.py — Snapshot برای رابط JSON.
+
+مهاجرت DB باید با تست نسخه قبلی انجام شود. درخواست‌ها را پاک یا بازفرستادن خودکار نکنید. نام حساب Alias است؛ هویت واقعی login/server/terminal است. رمز فقط مرجع env دارد. از log کردن configuration خام یا credential اجتناب کنید.
+
+## فصل ۴ — Simulator
+
+units/mt5.py اجرا و ثبت اتمیک در SQLite را انجام می‌دهد. units/risk.py اعتبارسنجی حجم، قیمت، SL/TP و بودجه را انجام می‌دهد. Simulator نرخ ثابت EURUSD دارد و خروج سود صفر ثبت می‌کند. faultهای reject، timeout، lost-response و partial برای تست هستند. رفتار این موتور را با واقعیت MT5 تعمیم ندهید. tests/test_platform.py و tests/test_coordinator.py مسیر لازم برای Regression هستند.
+
+## فصل ۵ — MT5 Bridge
+
+- bridge/transport.py — TerminalWorker، pipe غیرمسدودکننده، timeout، framing محدود و Process persistent. در خطا worker بسته می‌شود و درخواست mutating خودکار تکرار نمی‌شود.
+- bridge/client.py — Bridge، قفل Terminal بین Process/Thread، Store و Ledger پایین‌دست. READS باید read-only بماند؛ MUTATIONS فقط open/close.
+- bridge/worker.py — serve اتصال MT5 را برای هویت یکسان گرم نگه می‌دارد. execute یک عملیات را اجرا می‌کند. prepare و resolve_bracket بر اساس قیمت/پول و مشخصات Broker هستند. position/status/confirm_execution تطبیق معامله را انجام می‌دهند. bars_m1 فقط داده بسته را بازمی‌گرداند.
+- bridge/executor.py — BrokerExecutor: identity، reserve، entry، close، reconcile و managed. قبل از I/O رسید می‌نویسد. entry از BrokerRisk و DailyGate می‌گذرد. close فقط Ticket تأییدشده را هدف می‌گیرد. Ledger بالا و پایین هرگز نباید با حدس تبدیل به filled شود.
+- bridge/terminals.py، lifecycle.py و windows_process.py — start/stop/adopt/reset، مالکیت PID و creation time، توقف آگاهانه از exposure.
+- bridge/monitor.py — پایش خواندنی، cache و backoff. docs/mt5-bridge.md، docs/terminal-lifecycle.md و docs/account-monitor.md مدارک عملیات هستند.
+
+## فصل ۶ — Risk و Guard
+
+units/risk.py — بودجه ریسک، بررسی Simulator و BrokerRisk و guard_limits. bridge/daily_math.py — محاسبات history و روز بدون وابستگی به CLI. bridge/daily.py — DailyGate و latch روز. bridge/guard.py — خروج مبتنی بر PnL پوزیشن مدیریت‌شده. ورود و خروج دو مسیر مستقل‌اند؛ بستن نباید با محدودیت ورود مسدود شود. هیچ آستانه‌ای به تنهایی جایگزین شواهد broker نیست. docs/daily-risk.md و docs/risk-guard.md مرجع تعریف سیاست و تست هستند.
+
+## فصل ۷ — Strategy و داده M1
+
+units/strategy.py — واسط استراتژی پایه. units/strategy_engine.py — registry نسخه‌دار، strict_json، StrategyPlan، StrategyRunner، receipt سیگنال و dispatch به backend. units/legacy_m1.py — Detector و Session. units/legacy_signals.py — ساخت Signal ID، validate_source، generate و prop_side. Immediate خلاف جهت شکاف و Spike هم‌جهت حرکت است. expiry در دقیقه بعد از تأیید است. زمان پژوهشی تنها در generate مجاز است. generate-live داده بسته از Worker می‌گیرد و صرفا تولید سیگنال می‌کند. نسخه ۱ strategy pair به مسیر قدیمی محدود است. برای اتصال آزمایشی از phase chain استفاده کنید.
+
+## فصل ۸ — Phase و زنجیره
+
+units/phase_policy.py توابع خالص defaults، normalize، snapshot، assess، quote را دارد. مقدار پیش‌فرض اهداف ۸/۵/۶ درصد، ریسک معامله ۲ درصد، زیان روز ۵ و زیان کلی ۱۰ درصد است. Target balance از base balance تعیین می‌شود. TP با مانده هدف بعد از زیان واقعی تغییر می‌کند. حجم بر اساس شبکه broker به پایین گرد می‌شود. Guard موقت و نسبت شخصی خروجی policy هستند. units/phase.py دفتر اپراتور، Configure/Record/Next day/Archive را نگه می‌دارد. Ledger فعلی operator و broker_verified=false است. با داده مشاهده‌شده و رسید قطعی Broker اشتباه نشود.
+
+پروفایل five-pairs و legacy-selected سقف ۵ و ۱ را در فاز اول دارند. تصمیم قبلی کاربر مبنی بر چهار معامله و دو معامله روزانه باید طی توسعه قرارداد زنجیره صریح شود. max_pairs قابل تنظیم است؛ daily_max_losses شمارش زیان است. بعد از رسیدن هدف، توقف و عدم شروع خودکار فاز بعد حفظ شود. تغییر سیاست نیاز به Regression علیه Fixtureهای legacy و آزمون slippage دارد. docs/phase-policy.md مرجع جزئیات.
+
+## فصل ۹ — Pair و Recovery
+
+### ۹.۱. کنترل حساب و نظارت خارج از حساب‌ها
+
+units/pair.py مسیر V1 ترتیبی است. در V2، Coordinator.run ورودی دو OrderIntent مخالف را اعتبارسنجی می‌کند. مسیرها تعیین، preflight موازی، رزرو تراکنشی و ارسال موازی انجام می‌شوند. هر Lane یک Thread، Store و Worker اختصاصی دارد. کنترلرها به گزارش طرف دیگر یا اختیار تغییر دفتر دسترسی ندارند.
+
+| مسیر زیر src/linux_mt5 | محل تغییر و قرارداد |
+|---|---|
+| units/leg.py | LegController با entry و observe و exit فقط برای همان order و شناسهٔ خروج ثابت. در حالت محافظت‌شده مسیر اجرایی ندارد |
+| units/prop.py و units/paper.py | PropController و مشاهدهٔ فرضی با ورودی قیمت اولیه، نتیجهٔ قبلی همان طرف و پرچم خروج |
+| units/personal.py | PersonalController و validate_brackets و chain_order. حدود نقدی و سقف Guard پیش از ارسال بررسی می‌شوند |
+| units/phase_policy.py و units/chain_policy.py | quote اندازه‌ها و حدود پیش‌فرض را می‌سازد. pair_orders پیش از ارسال از آن‌ها دو OrderIntent مستقل می‌سازد |
+| units/pair_supervisor.py | decide تابع خالص مقایسهٔ دو گزارش است. Decision شامل status، reason، closing و اندیس‌های exits است. notice پیام دستی می‌سازد. ناظر مجوز I/O ندارد |
+| units/coordinator.py | inspect ابتدا گزارش دو کنترلر را می‌گیرد. تصمیم جبران قبل از خروج ثبت می‌شود. سپس شواهد جدید خوانده می‌شوند. drain فقط جفت‌های فعال V2 را بررسی می‌کند |
+| units/recovery.py | start و elapsed زمان همان بوت و fallback را نگه می‌دارند. record نوبت‌های انجام‌شده و ازدست‌رفته را ثبت می‌کند. delay برای حلقهٔ فعال است |
+| units/emergency.py | status و change و allow_entry با کلید safety:emergency و generation. کنترل در رزرو و مرز ارسال نیز انجام می‌شود |
+| bridge/evidence.py | transport_receipt تطبیق payload و هویت، rejected رد قطعی و recover_entry بازیابی بر اساس deal مشخص و حجم واقعی |
+| bridge/worker.py | prepare حدود هر نقش دارای bracket را در همان درخواست قرار می‌دهد. status حفاظت و تاریخچه را بررسی می‌کند. recover_acknowledged فقط می‌خواند |
+| units/tracking.py | تصمیم و دلیل جبران به همراه سیاست خروج و در حالت timeline نوبت‌ها و توقف اضطراری در گزارش محلی |
+
+### ۹.۲. قواعد تغییر و آزمون
+
+[راهنمای اجرایی](RC6-OPERATIONS.md) جدول تصمیم، فرمول، تنظیم personal_brackets، exit_policy، فرمان توقف و محدودیت‌ها را دارد. ترتیب اندیس‌ها همواره پراپ صفر و شخصی یک است. در مسیر display طرف دوم در تصمیم جبران شرکت ندارد. خروج عادی مستقل به مدرک sl یا tp نیاز دارد. تیکت نامشخص، پوزیشن دستی یا سود فرضی مدرک خروج نیست. تکمیل جفت و تسویهٔ فاز دو وضعیت جدا هستند. هرگز روی خروجی completed به‌تنهایی زنجیره را جلو نبرید.
+
+تست‌های tests/test_pair_supervisor.py برای سیاست و تقدم خروج هر طرف و tests/test_recovery.py برای توقف و سناریوهای اختلال هستند. مرزهای import در tests/test_module_boundaries.py بررسی می‌شوند. فهرست وظایف باز در [تحویل ایجنت](NEXT-AGENT.md) ثبت شده است.
+
+## فصل ۱۰ — نصب و آزمون
+
+در Ubuntu 24.04 و Wine 9، install.sh پیش از ساخت Prefix معماری i386 و wine32:i386 را برای bootstrapper نصب Windows Python آماده می‌کند. نبود این بسته در استقرار اولیه باعث خطای syswow64/ntdll و Prefix ناقص شد. تغییر فقط در پیش‌نیازهای نصب است؛ الگوریتم، قراردادهای Bridge و واحدهای معاملاتی تغییر نکرده‌اند.
+
+[راهنمای عملیات RC5](ubuntu-operations.md) مراحل نصب و بازگشت را شرح می‌دهد. install.sh نصب کاربر را به scripts/deploy.py می‌سپارد. این فایل با قفل نصب، آزمون سلامت و تعویض پیوند current نسخه را فعال می‌کند. mt5-admin از ops/admin.py فرمان می‌گیرد. ops/runtime.py فقط برای تنظیم ترمینال‌ها به bridge/settings.py وابسته است. ops/services.py وظیفهٔ ثبت واحدها، کنترل systemd و ساخت نمایشگر را دارد. ops/snapshot.py با API پشتیبان SQLite و manifest بازیابی جداگانه انجام می‌دهد. tests/test_ops.py این مسیرها را آفلاین می‌سنجد. checks/windows_process_check.py بررسی مستقل Windows است. سرویس recovery امکان بستن معامله را دارد و خودکار فعال نمی‌شود.
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 benchmarks/pair_latency.py
+python3 scripts/update_handbook.py --check
+./trade --version
+./trade mt5 health
+```
+
+Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر باید روی Demo اندازه‌گیری شوند. tests/test_coordinator.py آزمون v2 و parallel fake broker را دارد. تست‌های سایر فایل‌ها نام هم‌خانواده با واحد مربوط دارند. تست‌ها از نسخه‌های 3.11، 3.12 و 3.13 در GitHub Actions استفاده می‌کنند و Windows process check جداست.
+
+## فصل ۱۱ — انتشار و نگهداری
+
+برای هر تغییر رفتار، فایل هدف، تست مرتبط، مستند قرارداد، roadmap و CHANGELOG را به‌روز کنید. سپس فصل‌های روایی این دفترچه و فهرست خودکار را به‌روز کنید. دستور regenerate: python3 scripts/update_handbook.py. CI خطای اختلاف فهرست را گزارش می‌کند. شناسه commit، نتیجه تست‌ها، latency و محدودیت‌ها در گزارش انتشار ثبت شوند. پیش از Stable لازم است دو حساب Demo، نصب Wine، شبکه، قطع ارتباط، partial/late fills، سه فاز، خبر و emergency و تکمیل settlement بررسی شوند. هیچ حساب واقعی برای آزمون CI استفاده نشود.
+
+### مرزهای الزامی در تمام وظایف RC2 و بعد از آن
+
+برای نمایش جهت بدون معامله، units/advisory.py فقط روی کندل و زمان تصمیم می‌گیرد. bridge/signal_feed.py فقط bars_m1 را می‌خواند. CLI با strategy signal-only این دو را به هم وصل می‌کند. این مسیر نباید به Executor یا Phase متصل شود. tests/test_advisory.py نبود ارسال و رد --execute را کنترل می‌کند.
+
+
+هر وظیفه باید مالک مشخص داشته باشد. قواعد زیر برای توسعه، اصلاح، آزمون و به‌روزرسانی اعمال می‌شوند. [راهنمای گزارش و زنجیره](chain-tracking.md) قرارداد ورودی، نحوهٔ پیگیری، زمان خبرها و فرض‌های مالی را شرح می‌دهد.
+
+| فایل زیر units | مسئولیت و محل تغییر | آزمون |
+|---|---|---|
+| chain.py | هماهنگی دریافت کندل، سیگنال، کنترل مانده و اجرای چرخه با Laneهای ماندگار | test_chain |
+| chain_policy.py | محاسبات خالص آستانهٔ اکویتی، بازهٔ خبر و دو سفارش مستقل | test_module_boundaries و test_chain |
+| chain_ledger.py | رزرو در تراکنش جفت، شماره در فاز و روز، تطبیق دو مانده و تسویهٔ یک‌باره | test_chain |
+| coordinator.py | قفل، اجرای موازی، شواهد و تغییرات timeline | test_coordinator |
+| lane.py | مالک thread، اتصال و تطبیق شناسهٔ درخواست با رسید اجرایی | test_coordinator |
+| reservations.py | قاعدهٔ مشترک مالکیت حساب بدون وابستگی به هماهنگ‌کننده | test_module_boundaries |
+| tracking.py | انتخاب، فیلتر و نمایش سوابق بدون اتصال MT5 | test_chain و test_module_boundaries |
+| data.py | report_snapshot برای خواندن هم‌زمان در حالت SQLite mode=ro | test_module_boundaries |
+
+دفتر دستی phase و دفتر chain مستقل‌اند. کلید chain:run_id به جفت pending متصل می‌شود. با رسید قطعی هر دو طرف و تطبیق مانده، settlement و به‌روزرسانی شمارنده در یک تراکنش ثبت می‌شوند. گزارش از همین رکوردها می‌خواند. در تغییرات بعدی هیچ مسیر گزارش‌گیری نباید reconcile را فراخوانی کند، چون آن مسیر می‌تواند خروج بفرستد.
+
+## تنظیم تمرین هر حساب در RC3
+
+[راهنمای کاربری](account-dry-run.md) شامل فرمان‌ها، محدودیت‌ها و معنای فیلدهای مقایسه است. BrokerAccounts.dry_run تنظیم را زیر قفل فایل مدیریت می‌کند. settings.validate مقدار غیر Boolean را رد می‌کند. client.Bridge.request جلوی open و close را قبل از ثبت درخواست می‌گیرد. executor.entry و StrategyRunner پیش از رزرو به بررسی تغییر حالت می‌دهند. Coordinator.run بدون سوئیچ مستقل هر دو را فقط بررسی می‌کند. Preview.check تنها با --save زیر کلید preview:ID طرح را ثبت می‌کند. Preview.compare هویت تخصیص و تیکت باز را کنترل می‌کند. دفتر زنجیره از این داده تغذیه نمی‌شود. تست مستقل tests/test_account_preview.py را هنگام تغییر این مسیر اجرا کنید.
+
+### انتخاب مستقل طرفین در RC4
+
+راهنمای [سوئیچ‌های حساب](account-dry-run.md) قرارداد رفتاری را مشخص می‌کند. units/display_leg.py مسئول انتخاب مسیر و پیام ورود یا خروج دستی است. units/paper.py فقط با خواندن paper_mark سود فرضی را محاسبه می‌کند. bridge/worker.py قیمت خرید و فروش و محاسبهٔ سود را پیاده می‌کند. Coordinator فقط برای اندیس‌های broker درخواست اجرایی می‌فرستد. routing در payload ذخیره می‌شود تا پس از شروع مجدد، watch-v2 نیز همان مسیر را حفظ کند. ChainLedger در حالت paper از paper_net برای زنجیرهٔ فرضی استفاده می‌کند و هیچ رسید بروکر نمی‌سازد. در حالت display سود یا ماندهٔ حساب شخصی در تسویه وارد نمی‌شود. tests/test_chain.py هر چهار حالت و بازیابی، tests/test_live_bars.py محاسبهٔ Bid و Ask و tests/test_module_boundaries.py استقلال ماژول‌ها را می‌سنجد.
+
+### RC7 — مسیر ویرایش مشاهدهٔ دستی
+
+[فرمان‌ها، سناریو و رفع خطا](RC7-MANUAL.md) را قبل از تغییر بخوانید. هر نقش دفتر مستقل دارد. شناسهٔ جفت، run_id، phase و number از رزرو موجود خوانده می‌شوند. هیچ مسیر بازگشتی از پیوند دستی به ناظر جفت، حسابداری فاز یا ارسال سفارش وجود ندارد.
+
+| فایل در src/linux_mt5 | مسئولیت |
+|---|---|
+| cli.py | ثبت چهار فرمان manual و تکرار اختیاری refresh |
+| bridge/client.py و bridge/worker.py | فهرست READS و manual_read برای دریافت quote، positions و history با بررسی هویت پیش و پس از خواندن |
+| bridge/manual.py | Manual اعتبارسنجی نقش و dry_run، ثبت طرح، فیلتر، پیوند و بازبینی مستقل هر نقش را هماهنگ می‌کند |
+| units/manual_policy.py | candidates، compare و outcome توابع بدون I/O هستند. هویت Deal، جهت، یک سفارش اولیه، حجم خروج و هزینه‌ها را بررسی می‌کنند |
+| units/manual_ledger.py | save در یک تراکنش نسخهٔ قبلی و مالک یکتای پوزیشن را کنترل می‌کند. timeline فقط برای تغییر وضعیت، تیکت، ماندهٔ حجم، علت یا سود رشد می‌کند |
+| units/tracking.py | track خواندن محلی و فیلتر تمام تیکت‌های ثبت‌شده، render نمایش سطر مستقل MANUAL |
+
+آزمون هدف tests/test_manual.py شامل بازیابی با Bridge تازه، وضعیت جزئی، تعویض تیکت، بستن کامل، تاریخچهٔ ناقص، تعارض هویت، اتصال تکراری، نوشتن هم‌زمان و عدم تغییر دفتر فاز است. برای افزودن عملیات جدید آن را در هر دو فهرست مجاز بررسی کنید. تغییر عملیات هرگز نباید اجرای معامله را به ماژول دستی اضافه کند.
+
+### RC8 — مسیر اندازه‌گیری و بهینه‌سازی
+
+[تعریف شاخص‌ها و روش اجرای آزمون](RC8-LATENCY.md) را قبل از تغییر ابزار اندازه‌گیری بخوانید. زمان‌ها فقط برای گزارش هستند. Worker از ساعت خودش فقط مدت تحویل می‌دهد. زمان شروع دو فراخوانی با همان ساعت یکنواخت پردازهٔ هماهنگ‌کننده مقایسه می‌شود.
+
+| فایل | مسئولیت و قرارداد |
+|---|---|
+| units/data.py | Store.active_pairs با نمایهٔ جزئی unresolved_pairs یا پیمایش سازگار، رزروهای V1 و V2 را برمی‌گرداند. ایجاد نمایه روی دیتابیس قدیمی داده‌ها را حذف نمی‌کند. transaction قفل دو نویسندهٔ همکار را فقط هنگام تراکنش می‌گیرد |
+| units/reservations.py، accounts.py، mt5.py، emergency.py | بررسی مالکیت و توقف فقط روی رزروهای حل‌نشده. گزارش تاریخچه همچنان همهٔ جفت‌ها را می‌بیند |
+| units/latency.py | measure و ContextVar برای هر عملیات جدا، risk برای زمان تصمیم و worker_call برای انتظار، summarize برای اختلاف شروع و زمان نسبی. ورودی درخواست یا رمز ذخیره نمی‌شود |
+| units/coordinator.py، lane.py | ساخت قفل مشترک دو اتصال SQLite و جمع‌آوری timing بعد از اتمام Futureها. زمان‌ها در latency_ms و بیرون payload می‌مانند |
+| bridge/client.py، executor.py | اندازه‌گیری مرز Worker پس از رزرو نهایی، نمایهٔ account و state، کنترل دوبارهٔ ریسک. قفل SQLite پیش از I/O آزاد می‌شود |
+| bridge/transport.py و worker.py | ذخیرهٔ درون‌پردازه‌ای متن Worker و نسخهٔ کدگذاری‌شده بدون تنظیمات حساب، ثبت زمان قیمت و اعتبارسنجی کندل |
+| units/chain.py و cli.py | دریافت هم‌زمان M1 و probe حساب شخصی اجرایی. کنترل هویت و اعتبار سیگنال برقرار است. زمان کار هر دور از فاصلهٔ حلقه کم می‌شود |
+| benchmarks/pair_latency.py و ledger_latency.py | سنجش قابل تکرار شبیه‌ساز و آمار فقط‌خواندنی دفتر. tests/test_latency.py انتقال دفتر، rollback، هم‌زمانی، عدم نشت زمان‌ها و صدک‌ها را می‌آزماید |
+
+هنگام افزودن وضعیت تازه، پیش‌فرض مسدودکننده را حفظ کنید. نام وضعیت نهایی تازه باید با ACTIVE و active_pairs و FINAL و آزمون‌های بازگشت همگام شود. در صورت تغییر شرط نمایه، نام آن را نسخه‌دار و مهاجرت را آزمایش کنید. تغییر کد Worker به راه‌اندازی دوبارهٔ پردازهٔ میزبان در زمان امن نیاز دارد.
+
+[گزارش آزمون RC8](RC8-LATENCY.md) در بخش ۵، میانهٔ ورود گرم ۱٫۲۰ میلی‌ثانیه در ۶۰۰ نمونه و ۱٫۵۱ در ۱۰هزار جفت را ثبت کرده است. جهش تطبیق خروج تا ۱۰۱ میلی‌ثانیه در شبیه‌ساز نیازمند بررسی است.
+
+
+### RC9 — مشاهدهٔ دو حساب
+
+در scripts/rc9_preflight.py تابع main ورودی و خروجی پالایش‌شده، inspect_pair تخصیص مستقل و قفل دو ترمینال و observe هویت، نوع دمو، مجوز، قرارداد، تیک و وضعیت باز را کنترل می‌کند. number مقادیر غیرمتناهی و بولی را رد می‌کند. تست مستقل tests/test_rc9.py است.
+
+[پیش‌بررسی RC9](RC9-DEMO.md) آمادهٔ آزمون است. [اتصال دمو در RC9.1](RC9-ACCOUNTS.md) گزارش شده است. آزمون سفارش باز است.
+
+<!-- GENERATED INDEX -->
+
+## فصل ۱۲ — فهرست خودکار توابع و کلاس‌ها
+
+هش SHA256 فایل‌ها برای تشخیص تغییر و شماره خطوط برای مراجعه سریع به سورس است.
+
+### `src/linux_mt5/__init__.py`
+
+SHA256: `d8a6b35b2e9068f42f65ed46a66014ea35a18a8e3d3d98c05f9d630e38dcd104`
+
+Linux MT5 modular CLI with simulator and configured MT5 worker transport.
+
+
+### `src/linux_mt5/__main__.py`
+
+SHA256: `935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d`
+
+
+### `src/linux_mt5/bridge/__init__.py`
+
+SHA256: `bdfca9995d05834d6009acbe9699a4efcb853d8d49cca8d99a6341a56e324813`
+
+MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
+
+
+### `src/linux_mt5/bridge/accounts.py`
+
+SHA256: `6ac018f9a2ccd858ae1d86973d9bd61918c059fbdf0cf121ccdeca10adc58b46`
+
+Broker account metadata and exclusive assignment managed through CLI.
+
+- `BrokerAccounts` — L10–178
+- `BrokerAccounts.__init__(self, bridge)` — L11–12
+- `BrokerAccounts.get(self, alias)` — L14–17
+- `BrokerAccounts.list(self)` — L19–20
+- `BrokerAccounts._exists(self, table)` — L22–23
+- `BrokerAccounts.idle(self, alias)` — L25–41
+- `BrokerAccounts._commit(self, kind, alias, change)` — L43–48
+- `BrokerAccounts.resolve_terminal(self, value, data=None)` — L50–55
+- `BrokerAccounts.add(self, alias, login, server, password_env, terminal=None)` — L57–68
+- `BrokerAccounts.dry_run(self, alias, mode)` — L70–83
+- `BrokerAccounts.remove(self, alias)` — L85–90
+- `BrokerAccounts.assign(self, alias, terminal)` — L92–105
+- `BrokerAccounts.unassign(self, alias)` — L107–112
+- `BrokerAccounts.edit(self, alias, login=None, server=None, password_env=None)` — L114–129
+- `BrokerAccounts.status(self, alias, *, record_event=True)` — L131–143
+- `BrokerAccounts.terminals(self)` — L145–154
+- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L156–164
+- `BrokerAccounts.remove_terminal(self, terminal_id)` — L166–178
+
+### `src/linux_mt5/bridge/client.py`
+
+SHA256: `93e29db90b39e315cd3e4deb7bbd0e25121f8cbf1607f5fb51f9f95197d1ac7f`
+
+Configured MT5 worker client with exclusive terminal ownership and durable reservations.
+
+- `Bridge` — L21–151
+- `Bridge.__init__(self, home, config, worker_factory=TerminalWorker)` — L22–39
+- `Bridge.close(self)` — L41–46
+- `Bridge.terminal_lock(self, terminal)` — L49–72
+- `Bridge.terminal_request(self, terminal, operation, payload=None)` — L74–89
+- `Bridge.request(self, account_id, operation, payload=None, *, request_id=None, timeout=25)` — L91–151
+
+### `src/linux_mt5/bridge/daily.py`
+
+SHA256: `62e524fb016bf44d4c719f6bb532f3c1d06e8d3b370c9f90ed83fcb1fd49868d`
+
+Account daily policy, trading-day boundaries and durable observed-breach latch.
+
+- `daily_policy(value)` — L11–30
+- `day_window(policy, now=None)` — L33–46
+- `DailyGate` — L49–90
+- `DailyGate.__init__(self, bridge)` — L50–51
+- `DailyGate.keys(self, account, policy, window)` — L53–56
+- `DailyGate.evaluate(self, account, policy, observation, *, persist)` — L58–78
+- `DailyGate.check(self, account, *, persist=True)` — L80–90
+
+### `src/linux_mt5/bridge/daily_math.py`
+
+SHA256: `f878a5e2f9250f029833482f9975615643ea5adb29bbebbf72842f4032369781`
+
+Standalone daily-risk calculation, also injected into Windows Python.
+
+- `daily_number(value)` — L5–9
+- `daily_decision(policy, observation)` — L12–33
+- `daily_observe(mt, window)` — L36–110
+
+### `src/linux_mt5/bridge/errors.py`
+
+SHA256: `d932dbbb21eb8a6649d2196ef106a4ec6ae8c733b5a32d408e30ccbe215756a8`
+
+- `WorkerError` — L1–2 — Bounded worker protocol failure. Contains no request or credentials.
+
+### `src/linux_mt5/bridge/evidence.py`
+
+SHA256: `76d09d4b9f01a6cc8cc201a28075fa81b28bdf8fbe90052ae81af24ba92c3709`
+
+Read-only validation of transport and delayed MT5 acknowledgements.
+
+- `transport_receipt(store, row, original, execution)` — L7–17
+- `rejected(result)` — L20–22
+- `recover_entry(bridge, account, execution, lower)` — L25–48 — Only an acknowledged single fill with matching deal, volume and protection can be managed.
+
+### `src/linux_mt5/bridge/executor.py`
+
+SHA256: `32114b1b6b2bac3f26eb1b1e8e7a9cdec738c679ca4b86ff628ef54346834ad1`
+
+Public broker execution over the migrated bridge, with policy and durable decisions.
+
+- `BrokerExecutor` — L12–262
+- `BrokerExecutor.__init__(self, bridge)` — L13–19
+- `BrokerExecutor.identity(self, account)` — L21–25
+- `BrokerExecutor.previous(self, request_id, canonical)` — L27–31
+- `BrokerExecutor.reserve(self, request_id, account, canonical, *, pair_id=None, entry=False)` — L33–43
+- `BrokerExecutor.save(self, request_id, result, execution)` — L45–58
+- `BrokerExecutor.entry(self, intent, *, dry_run=False, pair_id=None)` — L60–148
+- `BrokerExecutor.close(self, account, ticket, request_id, *, guard=None)` — L150–184
+- `BrokerExecutor.retire(self, request_id)` — L186–189
+- `BrokerExecutor.managed(self, account, *, retire_closed=True)` — L191–217
+- `BrokerExecutor.reconcile(self, request_id)` — L219–223
+- `BrokerExecutor._reconcile(self, request_id)` — L225–262
+
+### `src/linux_mt5/bridge/guard.py`
+
+SHA256: `039c94bfcc4b6aa058b0d85ff5382cb567409a53ecdc1d786955ff58ef0e0d66`
+
+Explicitly started account-scoped exit guard using fresh managed-position evidence.
+
+- `GuardSignal` — L17–19
+- `GuardSignal.__init__(self, number)` — L18–19
+- `Guard` — L22–150
+- `Guard.__init__(self, home, config, account, *, loss_limit=None, profit_limit=None, interval=1, dry_run=False, bridge_factory=None, sleep=time.sleep)` — L23–32
+- `Guard.close(self)` — L34–37
+- `Guard.poll(self)` — L39–102
+- `Guard.run(self, *, count=0, emit=None)` — L104–150
+
+### `src/linux_mt5/bridge/lifecycle.py`
+
+SHA256: `e371eb0ce4c63ed8c181b353db251131ec9e494d6f11872b50bf32446df40b50`
+
+Read operator process intent without initializing a Terminal.
+
+- `terminal_control(store, settings, entry)` — L6–12
+
+### `src/linux_mt5/bridge/manual.py`
+
+SHA256: `e0e71a37f7ff6c0d3c7e0aa2712d318d6e84cb834319f0ee464390af46f50925`
+
+Explicit, read-only broker observation for a protected chain leg.
+
+- `Manual` — L8–108
+- `Manual.__init__(self, bridge, pair_id, role)` — L9–29
+- `Manual.read(self, op, **extra)` — L31–43
+- `Manual.save(self, data)` — L45–47
+- `Manual.plan(self)` — L49–67
+- `Manual.find(self, volume=None)` — L69–74
+- `Manual.link(self, ticket, position_id, volume=None)` — L76–86
+- `Manual.observe(self, original)` — L88–93
+- `Manual.refresh(self)` — L95–108
+
+### `src/linux_mt5/bridge/monitor.py`
+
+SHA256: `a0245f1a346841362182a0bcfb2a977500ab61554fbd38db68b957ca5d0fc436`
+
+Read-only account polling with durable samples, identity-aware caching and backoff.
+
+- `identity(entry, runtime)` — L22–25
+- `finite_number(value, name)` — L28–35
+- `sample_data(result)` — L38–47
+- `Samples` — L50–94
+- `Samples.__init__(self, store, clock=time.time)` — L51–55
+- `Samples.get(self, scope, alias, fingerprint)` — L57–59
+- `Samples.put(self, scope, alias, fingerprint, data, error, interval, cap)` — L61–81
+- `Samples.view(self, record, alias, freshness, cached, polled=False, next_poll_in=None)` — L83–94
+- `MonitorSignal` — L97–99
+- `MonitorSignal.__init__(self, number)` — L98–99
+- `Monitor` — L102–299
+- `Monitor.__init__(self, home, *, backend='mt5', config=None, interval=10, max_backoff=None, freshness=30, bridge_factory=None, clock=time.time, monotonic=time.monotonic, sleep=time.sleep)` — L103–121
+- `Monitor.close(self)` — L123–127
+- `Monitor.runtime(self, config)` — L129–130
+- `Monitor.selection(self, entries, alias, all_accounts)` — L132–137
+- `Monitor._pool(self, bridge, runtime)` — L139–149
+- `Monitor.control(self, settings, entry)` — L151–152
+- `Monitor.poll(self, alias=None, *, all_accounts=False)` — L154–227
+- `Monitor.last(self, alias=None, *, all_accounts=False)` — L229–251
+- `Monitor.run(self, alias=None, *, all_accounts=False, count=0, emit=None)` — L253–299
+
+### `src/linux_mt5/bridge/preview.py`
+
+SHA256: `f8a97f4c93cfa649f132880a7856b976989683cacdb8e47e6ae6a8bd9f8d5481`
+
+Non-executable snapshots, isolated from trading receipts and phase accounting.
+
+- `Preview` — L8–52
+- `Preview.__init__(self, bridge, executor)` — L9–11
+- `Preview.check(self, intent, *, save=False)` — L13–22
+- `Preview.compare(self, alias, key, ticket)` — L24–52
+
+### `src/linux_mt5/bridge/settings.py`
+
+SHA256: `a5e5d4bd6772cb7f381c99816574038e45cbd92cfd4e9db5ac670371fd0a3676`
+
+Locked, atomic metadata configuration. Password values never belong here.
+
+- `terminal_key(value)` — L16–19
+- `runtime_identity(config, config_path)` — L22–24
+- `validate(data)` — L27–57
+- `initialize(path, command, risk_percent=None)` — L60–84
+- `Settings` — L87–136
+- `Settings.__init__(self, path)` — L88–99
+- `Settings.close(self)` — L101–104
+- `Settings.edit(self)` — L107–136
+
+### `src/linux_mt5/bridge/signal_feed.py`
+
+SHA256: `6e4c379ae1ede67ef34349c18381914d29dee416d4e2db32fcf138c978161106`
+
+Read closed M1 bars through one explicitly read-only terminal operation.
+
+- `read_gold(bridge, alias)` — L6–16
+
+### `src/linux_mt5/bridge/terminals.py`
+
+SHA256: `8868e1290e5102f8f69f6f07d9d2013b0675c740979d822fc8cc480bd9f4e685`
+
+Terminal lifecycle coordinated with execution locks and persisted Windows identity.
+
+- `Terminals` — L10–166
+- `Terminals.__init__(self, bridge)` — L11–15
+- `Terminals.path(self, terminal_id)` — L17–20
+- `Terminals.record(self, path)` — L22–24
+- `Terminals.save(self, path, phase, identity=None, action=None)` — L26–31
+- `Terminals.call(self, path, operation, payload=None)` — L33–36
+- `Terminals.inspect(self, terminal_id, path)` — L38–53
+- `Terminals.status(self, terminal_id)` — L55–58
+- `Terminals.event(self, operation, terminal_id)` — L60–62
+- `Terminals.start_locked(self, terminal_id, path)` — L64–87
+- `Terminals.start(self, terminal_id)` — L89–92
+- `Terminals.adopt(self, terminal_id)` — L94–102
+- `Terminals.reset(self, terminal_id)` — L104–111
+- `Terminals.idle(self, path, skip_exposure)` — L113–132
+- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L134–154
+- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L156–159
+- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L161–166
+
+### `src/linux_mt5/bridge/transport.py`
+
+SHA256: `71a7f2028d2c37ca77366d2ad90c484a5e52f86b990d18c22673b11c8bdac863`
+
+One bounded request stream per terminal. Never replay a failed request.
+
+- `source_text()` — L15–17
+- `source_line(source)` — L21–22
+- `TerminalWorker` — L25–96
+- `TerminalWorker.__init__(self, command)` — L26–30
+- `TerminalWorker.close(self)` — L32–43
+- `TerminalWorker.call(self, request, timeout=25)` — L45–96
+
+### `src/linux_mt5/bridge/windows_process.py`
+
+SHA256: `86f6fa9582d98da6347fd9036a17864e218f89d34913217b7e65467af07f6e24`
+
+Windows process lifecycle payload, injected with the MT5 worker under Wine/Windows.
+
+- `process_path(path)` — L10–11
+- `WindowsProcesses` — L14–148
+- `WindowsProcesses.__init__(self)` — L15–31
+- `WindowsProcesses.describe(self, handle, pid)` — L33–42
+- `WindowsProcesses.read(self, pid)` — L44–58
+- `WindowsProcesses.find(self, path)` — L60–89
+- `WindowsProcesses.start(self, path)` — L91–100
+- `WindowsProcesses.stop(self, expected, force, timeout)` — L102–148
+- `same_process(actual, expected)` — L151–153
+- `terminal_lifecycle(operation, path, payload, api=None)` — L156–175
+
+### `src/linux_mt5/bridge/worker.py`
+
+SHA256: `992676f018c9668eaf5b0563de822f66d98c578b8a7dfce69c0d72a98deb13ef`
+
+One isolated MT5 request. All data, including credentials, travels on stdin.
+
+- `daily_functions()` — L13–17
+- `check(ok)` — L20–22
+- `ValidationError` — L25–26
+- `validate(condition, code)` — L29–31
+- `account(mt, c, *, probe=False)` — L34–46
+- `empty(mt)` — L49–53
+- `price_for_cash(mt, kind, p, entry, cash, sign, meta)` — L56–76
+- `quote(mt, symbol, report, demo, offset_minutes=None)` — L79–113 — Use UTC by default, or validate an explicitly configured server clock.
+- `bracket_values(mt, p, entry, kind, meta)` — L116–133
+- `resolve_bracket(mt, p, entry, kind, meta)` — L136–151
+- `prepare(mt, p, closing=None, *, report=None, demo=False)` — L154–249
+- `position(mt, p)` — L252–272
+- `status(mt, p, *, history_window=None)` — L275–328
+- `inspect_demo(mt, c)` — L331–338
+- `recover_acknowledged(mt, c, p, *, observe_only=False)` — L341–431 — Resolve an acknowledged entry from its exact deal, without submitting orders.
+- `confirm_execution(mt, c, p, req, record, closing)` — L434–513
+- `configuration_tick(mt, symbol)` — L516–524
+- `configuration(mt, a, p, *, require_trade=False)` — L527–582
+- `manual_read(mt, c, op, p)` — L585–614 — No trading permissions required. Return no credentials, comments or unrelated deals.
+- `execute(mt, c, op, p)` — L617–888
+- `run(mt, terminal, c, op, p)` — L891–926
+- `process_control(operation, terminal, payload)` — L929–933
+- `serve()` — L936–987
+
+### `src/linux_mt5/cli.py`
+
+SHA256: `eff748752e63a80d51fe748241ff11473973409d25041e7757a177e8351d3816`
+
+One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
+
+- `Parser` — L23–25
+- `Parser.error(self, message)` — L24–25
+- `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
+- `order_args(p)` — L78–88
+- `parser()` — L91–255
+- `intent_from(args, store)` — L258–269
+- `strategy_dispatch(args, store, bridge=None)` — L272–283
+- `phase_dispatch(args, store)` — L286–296
+- `dispatch(args, store)` — L299–347
+- `pair_v2_dispatch(args, store, bridge=None)` — L350–391
+- `broker_dispatch(args, bridge)` — L394–530
+- `signal_only(args, options)` — L533–560
+- `main(argv=None)` — L563–665
+
+### `src/linux_mt5/contracts.py`
+
+SHA256: `feb8ac3bec257d0a93ac76d77f30312a5ffa19c94a3117af49d2daad3a9e2e3a`
+
+Versioned domain contracts. No broker or shell dependencies.
+
+- `TradeError` — L10–13
+- `TradeError.__init__(self, code, message)` — L11–13
+- `require(condition, code, message)` — L16–18
+- `identifier(value)` — L21–24
+- `positive(value, name)` — L27–33
+- `OrderIntent` — L37–67
+- `OrderIntent.validate(self, now=None)` — L49–61
+- `OrderIntent.payload(self)` — L63–67
+
+### `src/linux_mt5/ops/__init__.py`
+
+SHA256: `87804ad620f4fdb27a4f10bc5f620d50f19418f97378291e89a9cef3615c6282`
+
+Deployment tools independent of broker execution.
+
+
+### `src/linux_mt5/ops/admin.py`
+
+SHA256: `2e4608f852e719525ac78670c9ac82bbe05dba61d82e92b1d0c014ffa288d0cf`
+
+Administrative command router. Does not instantiate a trading client.
+
+- `main()` — L13–63
+
+### `src/linux_mt5/ops/runtime.py`
+
+SHA256: `21cea4a093ecded149f74ceb6409dd3ac5f8fe0b692a2ea0d45f31d9badba8a8`
+
+Provision a dedicated Wine prefix with separate portable MT5 slots.
+
+- `checked(path, expected)` — L16–21
+- `slot_path(name)` — L24–25
+- `copy_slots(source, prefix)` — L28–52
+- `register(config)` — L55–69
+- `provision(args, prefix, config)` — L72–102
+- `health(prefix, config)` — L105–124
+
+### `src/linux_mt5/ops/services.py`
+
+SHA256: `d458fe2095579dbe9eba35cd50645da08c21314433d2ea17e16ac8ec69d66509`
+
+User services, never auto-enable order submission.
+
+- `control(action, module)` — L12–15
+- `install_units(root, home)` — L18–31
+- `display()` — L34–45
+
+### `src/linux_mt5/ops/snapshot.py`
+
+SHA256: `ee6493ad0af2d04fc523bb6e44c48242314491e7fa36585e3dafcfdd4e8664b9`
+
+Offline recovery bundles. Always restore to a fresh staging directory.
+
+- `digest(path)` — L12–14
+- `validate_db(path)` — L17–24
+- `database_copy(source, target)` — L27–38
+- `bundle(state, config, destination, restore=None)` — L41–86
+
+### `src/linux_mt5/units/__init__.py`
+
+SHA256: `b7283fc619e1f09bc24c80a6b664ba3bb51684d72d011d4f3ef428f0cb69c8fa`
+
+Independently callable domain units sharing typed contracts.
+
+
+### `src/linux_mt5/units/accounts.py`
+
+SHA256: `d7a5f0623b12e6c3d4ba65b525ce01238aee5524360941cfa341cc5886245cd0`
+
+Identity registry, assignment ownership and simulator account monitoring.
+
+- `Accounts` — L5–76
+- `Accounts.__init__(self, store)` — L6–7
+- `Accounts.get(self, account)` — L9–12
+- `Accounts.list(self)` — L14–15
+- `Accounts.add(self, account, login, server)` — L17–26
+- `Accounts.idle(self, account)` — L28–33
+- `Accounts.remove(self, account)` — L35–43
+- `Accounts.assign(self, account, terminal)` — L45–55
+- `Accounts.unassign(self, account)` — L57–63
+- `Accounts.algo(self, account, enabled)` — L65–70
+- `Accounts.status(self, account)` — L72–76
+
+### `src/linux_mt5/units/advisory.py`
+
+SHA256: `bc2ca5e31f7ece0197c28ea4143581ce76e3133521e397e4b50f4cd2176c9f44`
+
+Signal-only domain. No account, ledger, trade request or executor.
+
+- `advise(bars, algorithm, manual, now)` — L7–28
+
+### `src/linux_mt5/units/chain.py`
+
+SHA256: `9aefd909c8aa3c9c15d7600cac761d5d7c843b376546fa94dd5bf29274aa6dae`
+
+Broker-only chain. Commit the pending pair with its reservation and settle once.
+
+- `Chain` — L15–159
+- `Chain.__init__(self, bridge, spec, *, account_modes=False)` — L16–43
+- `Chain.state(self)` — L45–46
+- `Chain.probes(self, lanes)` — L48–50
+- `Chain.verify_probes(self, values)` — L52–57
+- `Chain.news(self, now, lead)` — L59–60
+- `Chain.step(self, lanes, execute=False)` — L62–159
+
+### `src/linux_mt5/units/chain_ledger.py`
+
+SHA256: `2b867645f420ca5d5353850610ac7d2fb1569160c0c4bfa3a130167628ea6019`
+
+Durable chain accounting. No terminal connection or order submission.
+
+- `ChainLedger` — L10–95
+- `ChainLedger.__init__(self, store, spec, config, accounts, binding)` — L11–19
+- `ChainLedger.state(self)` — L21–32
+- `ChainLedger.settle(self, pair, probes)` — L34–74
+- `ChainLedger.snapshot(self, state, probes)` — L76–79
+- `ChainLedger.reserve(self, pair, state, request)` — L81–95 — Called inside the pair reservation transaction.
+
+### `src/linux_mt5/units/chain_policy.py`
+
+SHA256: `9573d8a3bbe70f9772d566390a3b48263a83edd0d22a2d1406b4b86f2cd335e7`
+
+Pure chain decisions. No transport, persistence or clock access.
+
+- `equity_breach(config, state, equity)` — L7–12
+- `news_blocked(spec, now, lead)` — L15–17
+- `pair_orders(request, personal, account, bracket=None)` — L20–27
+
+### `src/linux_mt5/units/coordinator.py`
+
+SHA256: `6ac0b565797ac2b25f3b47b0d1bb80ef2dfd54152f1dc3905e1d919b6d20247c`
+
+Pair V2 lifecycle, parallel dispatch and compensation.
+
+- `Coordinator` — L17–258 — Explicit independent legs; one coordinator per durable pair ID.
+- `Coordinator.__init__(self, store, bridge=None)` — L19–20
+- `Coordinator.lock(self, key)` — L23–30
+- `Coordinator.status(self, key)` — L32–35
+- `Coordinator.journal(state)` — L38–45
+- `Coordinator.save(self, state)` — L47–50
+- `Coordinator.identity(self, account)` — L52–57
+- `Coordinator.lanes(self)` — L60–69
+- `Coordinator.parallel(lanes, operation, arguments)` — L72–74
+- `Coordinator.collect(futures)` — L77–84
+- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None, routing=None, exit_policy=None)` — L86–175
+- `Coordinator.inspect(self, state, orders, lanes)` — L177–227
+- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L229–243
+- `Coordinator.drain(self, stop)` — L245–258 — One pass over V2 only. The persistent drain also covers busy pairs on later checks.
+
+### `src/linux_mt5/units/data.py`
+
+SHA256: `9cac52d8647d788d81fb256dd0b59b5b7d815af0af7dc980d5112c39fe493834`
+
+SQLite state and durable receipts for the simulator, with atomic transactions.
+
+- `encode(value)` — L10–11
+- `Store` — L19–98
+- `Store.__init__(self, home)` — L20–57
+- `Store.active_pairs(self)` — L59–63
+- `Store.transaction(self)` — L66–70
+- `Store._transaction(self)` — L73–80
+- `Store.close(self)` — L82–83
+- `Store.event(self, kind, payload)` — L85–86
+- `Store.state(self, key, default=None)` — L88–90
+- `Store.set_state(self, key, value)` — L92–94
+- `Store.events(self, limit=100)` — L96–98
+- `report_snapshot(home)` — L102–111 — Read the same WAL snapshot for runs and pairs without taking a writer lock.
+
+### `src/linux_mt5/units/display_leg.py`
+
+SHA256: `8e13f859b1ae62fdfdd2a45d8bff95196c3ba797b7a05f5bdd27f087a2f6e56e`
+
+Pure account routing and non-executable follower presentation.
+
+- `modes(config, accounts)` — L5–7
+- `verify(config, accounts, routing)` — L10–11
+- `suggestion(order, prop)` — L14–23
+
+### `src/linux_mt5/units/emergency.py`
+
+SHA256: `edc159a3f48f5c0232f22314718a434f9b9ce3c4c4857637f97a8971329adb38`
+
+Backend-local persistent entry gate and explicit V2 liquidation intent.
+
+- `status(store)` — L8–9
+- `allow_entry(store)` — L12–13
+- `change(store, action, reason, generation=None)` — L16–36 — Serialize with entry reservation. Never clear a newer stop or unresolved exposure.
+
+### `src/linux_mt5/units/interface.py`
+
+SHA256: `92ea41e61c6dd00bbee03ab58dd436b88d979f7186d50e5da0c68d39dc20523d`
+
+JSON dashboard snapshot. Web rendering is deliberately a separate later adapter.
+
+- `snapshot(store)` — L7–11
+
+### `src/linux_mt5/units/lane.py`
+
+SHA256: `d0d092e18600093ee9fbd82bed95a07425435addc0ca7100373202d22547be30`
+
+Thread-local simulator or MT5 execution adapter.
+
+- `Lane` — L11–147 — Single-thread-owned database and persistent terminal worker.
+- `Lane.__init__(self, store, bridge)` — L13–21
+- `Lane.initialize(self)` — L23–35
+- `Lane.call(self, operation, *args)` — L37–38
+- `Lane.invoke(self, operation, *args)` — L40–46
+- `Lane.read(self, account, operation, payload=None)` — L48–57
+- `Lane.entry(self, order, pair_id, dry_run, fault)` — L59–64
+- `Lane.observe(self, order)` — L66–123
+- `Lane.exit(self, order, ticket, request_id)` — L125–135
+- `Lane.dispose(self)` — L137–141
+- `Lane.close(self)` — L143–147
+
+### `src/linux_mt5/units/latency.py`
+
+SHA256: `4abe47e0a13b4ed1e9cbd760758cc8f3e6d66d3ad22f7a9bb87200d24c4faa37`
+
+Per-call timing only. No account data, wall-clock subtraction or execution policy.
+
+- `ms(start)` — L9–10
+- `measure(sample, operation, *args)` — L13–21
+- `risk(start)` — L24–27
+- `worker_call(call, request, timeout)` — L30–46
+- `summarize(lanes, indices, origin, prefix='')` — L49–67 — Compare only timestamps taken in the coordinator process.
+
+### `src/linux_mt5/units/leg.py`
+
+SHA256: `14cf5096c7ff1883db7fa04d85cbb382b5c1fb5682a4c1c40206af93a283022c`
+
+One-account execution port. No peer observations or authority to select an exit.
+
+- `LegController` — L5–29
+- `LegController.__init__(self, lane, order, key, mode)` — L9–13
+- `LegController._submit(self, operation, *args)` — L15–17
+- `LegController.entry(self, preview, fault='none')` — L19–20
+- `LegController.observe(self)` — L22–23
+- `LegController.exit(self, evidence)` — L25–29
+
+### `src/linux_mt5/units/legacy_m1.py`
+
+SHA256: `6d85a6b3b5c5f99bd3f6656327de393457eec220a2db8195da3962416dc2bc39`
+
+Closed-M1 signal detector ported from the pinned Two Sides legacy ref.
+
+- `FeedPending` — L9–10 — Retryable absence of a usable market snapshot.
+- `FeedRejected` — L13–14 — Feed response that requires operator attention.
+- `parse(raw)` — L17–33
+- `is_spike(bar, bull)` — L36–40
+- `build(rows, now, strategy='immediate')` — L43–79
+- `signal(payload, now, strategy='immediate')` — L82–110
+- `trading_session(timestamp)` — L118–125
+
+### `src/linux_mt5/units/legacy_signals.py`
+
+SHA256: `7478993d1340644e3d690f37234efd47107f60d8d291c510affd35461d970ffb`
+
+Pure legacy M1 signal-to-request adapter; no data fetching or order I/O.
+
+- `signal_id(algorithm, symbol, scope, stamp)` — L14–15
+- `prop_side(algorithm, direction)` — L18–21
+- `validate_source(request, *, now=None)` — L24–51
+- `generate(spec, *, now=None)` — L54–100
+
+### `src/linux_mt5/units/manual_ledger.py`
+
+SHA256: `3f8cfe9249bec35b0ffd1174758f24d143d6ffde5eec22cc0b4cb23c2f37358c`
+
+Manual observations only. Never write pair, chain or execution records.
+
+- `key(pair_id, role)` — L8–9
+- `save(store, previous, record)` — L12–37
+
+### `src/linux_mt5/units/manual_policy.py`
+
+SHA256: `c0af5fdefec529af2751287fe24314ddb027c8439693b4a0a729e511e13be079`
+
+Pure manual-trade matching and accounting. No access to trading or phase state.
+
+- `number(value)` — L6–10
+- `manual(row)` — L13–15
+- `candidates(plan, positions, volume=None)` — L18–23
+- `compare(plan, actual)` — L26–29
+- `outcome(plan, original, positions, deals)` — L32–65 — Rebuild from the complete history every time. Never sum previous polls.
+
+### `src/linux_mt5/units/mt5.py`
+
+SHA256: `4c390fa66f49ca90b7245dd7a505c31c9d5baeef533889d09901364a7d4bd629`
+
+Terminal and position operations against the persistent simulator only.
+
+- `MT5` — L11–125
+- `MT5.__init__(self, store)` — L12–13
+- `MT5.terminals(self)` — L15–16
+- `MT5.terminal(self, action, terminal)` — L18–38
+- `MT5.connected(self, account)` — L40–43
+- `MT5.positions(self, account=None, history=False)` — L45–52
+- `MT5.execute(self, intent, *, dry_run=False, fault='none', pair_id=None)` — L54–98
+- `MT5.close_position(self, account, ticket, request_id)` — L100–117
+- `MT5.reconcile(self, request_id)` — L119–125
+
+### `src/linux_mt5/units/pair.py`
+
+SHA256: `77196744cdda1ae3fce302784ae970c496e36ba4b7691d2657caaee75d5c3f74`
+
+Recoverable non-atomic two-account coordinator for the simulator.
+
+- `Pair` — L8–89
+- `Pair.__init__(self, store)` — L9–10
+- `Pair.status(self, request_id)` — L12–15
+- `Pair.run(self, intent, personal, *, fault='none', dry_run=False)` — L17–67
+- `Pair.reconcile(self, request_id)` — L69–72
+- `Pair.close(self, request_id)` — L74–89
+
+### `src/linux_mt5/units/pair_supervisor.py`
+
+SHA256: `a825ecdfade2b0c2c164092555b836b6fea97056ae29197ee5f1ba7b323e18f8`
+
+Pure cross-leg decisions. No transport, database, clock or account controller.
+
+- `Decision` — L7–11
+- `notice(order, signal, now, closing=False)` — L14–18
+- `decide(legs, routing, policy, age, *, closing=False, drain=False)` — L21–54 — Observe both reports, never authorize an exit from an unverified ticket.
+
+### `src/linux_mt5/units/paper.py`
+
+SHA256: `4a2687df74f9b5944b40f29793c0c74ad83360fb48157f6e75f01f580870067d`
+
+Read-only Prop model using sampled executable quotes, never a broker receipt.
+
+- `mark(lane, order, entry=None)` — L6–12
+- `observe(lane, order, entry, old, force=False)` — L15–26
+
+### `src/linux_mt5/units/personal.py`
+
+SHA256: `4e7851c48a245f3329292bb4c11c1118e1606d0e91189c3c92ab4bb1cd77d89a`
+
+Personal leg only. No Prop connection, phase storage or broker client.
+
+- `validate_brackets(brackets, limit)` — L9–18 — The schedule is indexed by pair number, not by daily loss count.
+- `chain_order(key, account, terms, *, symbol, side, expires_at, bracket=None)` — L21–27 — Build the Personal order before dispatch. No Prop receipt is needed.
+- `PersonalController` — L30–33 — Manage a Personal bracket independently. Display mode has no execution lane.
+
+### `src/linux_mt5/units/phase.py`
+
+SHA256: `4c419347688b3b5f4faf6e194ddfe70ac688d5a2b2c99791af2cfb5f1262f9b7`
+
+Persisted phase lifecycle with opt-in operator-observed closed-ledger policies.
+
+- `Phase` — L11–122
+- `Phase.__init__(self, store)` — L12–13
+- `Phase.status(self, phase)` — L15–17
+- `Phase.change(self, phase, action)` — L19–35
+- `Phase.configure(self, phase, value)` — L37–53
+- `Phase.preview(self, phase, equity)` — L55–64
+- `Phase.record(self, phase, value)` — L66–95
+- `Phase.next_day(self, phase, day)` — L97–107
+- `Phase.archive(self, phase)` — L109–118
+- `Phase.history(self, phase)` — L120–122
+
+### `src/linux_mt5/units/phase_policy.py`
+
+SHA256: `aad10c156c377a90087eb51137bd8b6073a6813a395a81be2ddda792a19c24f6`
+
+Pure closed-ledger phase policy and broker-grid sizing; no order transport.
+
+- `number(value, field)` — L13–17
+- `cash(value)` — L20–21
+- `day(value)` — L24–26
+- `defaults(phase)` — L29–35
+- `normalize(phase, value)` — L38–79
+- `snapshot(config, value)` — L82–94
+- `assess(config, observed)` — L97–111
+- `quote(config, value)` — L114–157
+
+### `src/linux_mt5/units/prop.py`
+
+SHA256: `64b4f3c9fc3a32e669f3689da52133c681162faaf61f593e091f4d3a72beedff`
+
+Prop order and quote-only Prop simulation. No peer or pair state.
+
+- `PropController` — L7–23
+- `PropController.__init__(self, lane, order, key, mode)` — L11–13
+- `PropController.paper_entry(self)` — L15–19
+- `PropController.paper_status(self, entry, previous, closing)` — L21–23
+
+### `src/linux_mt5/units/recovery.py`
+
+SHA256: `dab48ab8c10026b99170a4b19b61afac046fd800ee9e22c962a39d6aa3a6e0df`
+
+Persisted monotonic reconciliation schedule. Never infer a fill from elapsed time.
+
+- `boot_id()` — L6–10
+- `start(state)` — L16–17
+- `elapsed(state)` — L20–26
+- `record(state, began, statuses)` — L29–42 — Charge a check to its start window, not to the time a slow read returned.
+- `delay(state, interval)` — L45–49
+
+### `src/linux_mt5/units/reservations.py`
+
+SHA256: `ac7faa1214ff5e0939b700f59b3e065144a08010d2a34b27e32b5cd09d3786fa`
+
+Account ownership checks shared by broker entry and pair coordination.
+
+- `check_reservation(store, account, pair_id)` — L7–10
+
+### `src/linux_mt5/units/risk.py`
+
+SHA256: `713999455abe0a845dd42105b2a3c46df411685fa64cea590cf4d3a9c97f7472`
+
+Execution gate and personal guard; this is a deliberately bounded simulator policy.
+
+- `guard_limits(loss_limit=None, profit_limit=None)` — L6–10
+- `guard_decision(pnl, limits)` — L13–19
+- `Risk` — L26–58
+- `Risk.__init__(self, store)` — L27–28
+- `Risk.evaluate(self, intent, account)` — L30–53
+- `Risk.guard(self, account, pnl, loss_limit)` — L55–58
+- `BrokerRisk` — L61–75 — Broker policy uses account currency and observed funds, never simulator fixtures.
+- `BrokerRisk.budget(self, account, percent)` — L63–68
+- `BrokerRisk.approve(self, report, budget)` — L70–75
+
+### `src/linux_mt5/units/strategy.py`
+
+SHA256: `f048e28761742d46ff8bd6eef0e73e1d1f15b692b53f7154e4ca200b38f4d223`
+
+Manual signal source for contract and pipeline testing, not an investment algorithm.
+
+- `Strategy` — L5–9
+- `Strategy.signal(self, side, symbol)` — L6–9
+
+### `src/linux_mt5/units/strategy_engine.py`
+
+SHA256: `98701dbb321668ac4935a2f7da1dcc7252d24a7d8008c76ed548895b5f2c73cd`
+
+Versioned strategy plans and durable dispatch through existing execution units.
+
+- `strict_json(text)` — L17–38
+- `read_request(path)` — L41–48
+- `strategy_key(name, version, signal_id)` — L51–54
+- `StrategyPlan` — L58–75
+- `StrategyPlan.payload(self)` — L68–75
+- `manual_orders(request, request_id)` — L78–80
+- `pair_orders(request, request_id)` — L83–90
+- `order_from(value, request_id)` — L93–99
+- `StrategyEngine` — L102–151
+- `StrategyEngine.__init__(self)` — L103–106
+- `StrategyEngine.register(self, name, version, mode, builder)` — L108–112
+- `StrategyEngine.list(self)` — L114–116
+- `StrategyEngine.evaluate(self, request, *, check_expiry=True, now=None)` — L118–151
+- `StrategyRunner` — L154–274
+- `StrategyRunner.__init__(self, store, *, bridge=None, engine=None)` — L155–160
+- `StrategyRunner.row(self, name, version, signal_id)` — L162–165
+- `StrategyRunner.status(self, name, version, signal_id)` — L167–168
+- `StrategyRunner.identities(self, accounts)` — L170–177
+- `StrategyRunner.run(self, request, *, dry_run=False, fault='none')` — L179–230
+- `StrategyRunner.reconcile(self, name, version, signal_id)` — L232–274
+
+### `src/linux_mt5/units/tracking.py`
+
+SHA256: `fbe4c60b57968f897aca0f3aad9c83ce41c8d0294f6f49f69518ebdd3f759397`
+
+Read-only chain reports, derived from the durable pair journal.
+
+- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L9–73
+- `render(report)` — L76–99 — Compact terminal view. Retain the full machine-readable contract by default.
+
+### `tests/test_account_monitor.py`
+
+SHA256: `a4a1da29f8455aecb92699112c88c561d09eb6884feb198467eadf6cbcc33f2f`
+
+- `Clock` — L18–26
+- `Clock.__init__(self)` — L19–21
+- `Clock.__call__(self)` — L22–23
+- `Clock.sleep(self, seconds)` — L24–26
+- `MonitorTests` — L29–442
+- `MonitorTests.setUp(self)` — L30–61
+- `MonitorTests.tearDown(self)` — L63–66
+- `MonitorTests.monitor(self, **kwargs)` — L68–72
+- `MonitorTests.edit(self, callback)` — L74–79
+- `MonitorTests.test_snapshot_contains_metrics_permissions_and_no_credentials(self)` — L81–91
+- `MonitorTests.test_cache_survives_restart_and_last_does_not_connect(self)` — L93–105
+- `MonitorTests.test_failure_retains_last_success_data_and_marks_it_stale(self)` — L107–120
+- `MonitorTests.test_exponential_backoff_caps_and_recovery_resets_failures(self)` — L122–133
+- `MonitorTests.test_backoff_does_not_query_before_due(self)` — L135–141
+- `MonitorTests.test_idle_workers_are_reused_but_configuration_locks_are_released(self)` — L143–153
+- `MonitorTests.test_identity_change_invalidates_cached_balance_and_schedule(self)` — L155–163
+- `MonitorTests.test_credential_reference_change_invalidates_verification_cache(self)` — L165–172
+- `MonitorTests.test_removed_account_is_not_resurrected_by_cached_observations(self)` — L174–181
+- `MonitorTests.test_unassigned_account_is_not_verified(self)` — L183–189
+- `MonitorTests.test_runtime_changes_close_worker_and_invalidate_cache(self)` — L191–200
+- `MonitorTests.test_all_account_types_and_disabled_trading_are_reported(self)` — L202–211
+- `MonitorTests.test_wrong_identity_or_nonfinite_metric_is_not_success(self)` — L213–223
+- `MonitorTests.test_finite_stream_has_exact_cycle_count_and_cleans_up(self)` — L225–232
+- `MonitorTests.test_interrupt_stops_stream_and_restores_signal_handler(self)` — L234–242
+- `MonitorTests.test_sigterm_uses_cleanup_and_exit_143(self)` — L244–250
+- `MonitorTests.test_global_configuration_error_is_streamed_with_backoff(self)` — L252–261
+- `MonitorTests.test_cli_watch_emits_json_lines_and_last_uses_cache(self)` — L263–279
+- `MonitorTests.test_invalid_cli_monitor_options_return_json_errors(self)` — L281–288
+- `MonitorTests.test_simulator_watch_has_explicit_simulated_data(self)` — L290–307
+- `MonitorTests.test_explicit_terminal_stop_is_respected_without_automatic_relaunch(self)` — L309–333
+- `MonitorTests.test_each_account_has_independent_retry_schedule(self)` — L335–356
+- `MonitorTests.test_stop_completed_between_scheduling_and_probe_is_not_undone(self)` — L358–377
+- `MonitorTests.test_batch_freshness_is_recomputed_after_slow_account_checks(self)` — L379–397
+- `MonitorTests.test_clock_rollback_never_marks_old_data_fresh(self)` — L399–405
+- `MonitorTests.test_explicit_start_of_existing_unmanaged_process_resumes_monitoring(self)` — L407–423
+- `MonitorTests.test_cached_last_reflects_explicit_stop_even_before_next_monitor_cycle(self)` — L425–442
+
+### `tests/test_account_preview.py`
+
+SHA256: `d78f7d84b4489115c13f5e12a1ca4f68cfcfba2825ba20da85ede1e7c1130bac`
+
+- `PreviewTests` — L18–97
+- `PreviewTests.test_account_policy_persists_blocks_both_mutations(self)` — L22–42
+- `PreviewTests.test_one_protected_account_previews_both_without_reserving(self)` — L44–56
+- `PreviewTests.test_saved_snapshot_and_ticket_comparison(self)` — L58–85
+- `PreviewTests.test_cli_reopen(self)` — L87–97
+
+### `tests/test_advisory.py`
+
+SHA256: `e1b98bac408b98e5a03bce6f7f7a2cd00afc6978d5fda485e83b8b08d71a1287`
+
+- `AdvisoryTests` — L13–45
+- `AdvisoryTests.test_manual_side_and_expiry(self)` — L14–21
+- `AdvisoryTests.test_file_never_creates_store_or_accepts_execute(self)` — L23–31
+- `AdvisoryTests.test_live_uses_only_read_operation(self)` — L33–45
+
+### `tests/test_bridge.py`
+
+SHA256: `d06a09bae5c260d59959d0e48d018d82ad277ab661179e77a1b6827f19a03558`
+
+- `FakeWorker` — L19–34
+- `FakeWorker.__init__(self, command)` — L24–25
+- `FakeWorker.call(self, request, timeout=25)` — L27–31
+- `FakeWorker.close(self)` — L33–34
+- `BridgeTests` — L37–172
+- `BridgeTests.setUp(self)` — L38–49
+- `BridgeTests.tearDown(self)` — L51–53
+- `BridgeTests.bridge(self)` — L55–56
+- `BridgeTests.test_persistent_request_replay_and_credentials_not_in_database(self)` — L58–72
+- `BridgeTests.test_timeout_remains_unknown_after_restart_without_resend(self)` — L74–86
+- `BridgeTests.test_reservation_survives_interrupted_operation(self)` — L88–102
+- `BridgeTests.test_terminal_lock_excludes_another_process_client(self)` — L104–113
+- `BridgeTests.test_cli_status_routes_through_configured_bridge(self)` — L115–125
+- `BridgeTests.test_all_account_types_pass_identity_checks_in_worker_serve(self)` — L127–140
+- `BridgeTests.test_identity_mismatch_and_permissions_remain_enforced(self)` — L142–152
+- `BridgeTests.test_real_transport_reuses_process_and_closes_after_timeout(self)` — L154–172
+
+### `tests/test_broker_accounts.py`
+
+SHA256: `b6b59d33cb040c310d087a4e50ef84ac3ce28f1e02a5319ca0d9c49ac53f0de6`
+
+- `AccountTests` — L16–177
+- `AccountTests.setUp(self)` — L17–21
+- `AccountTests.tearDown(self)` — L23–25
+- `AccountTests.assert_code(self, code, function)` — L27–30
+- `AccountTests.add(self, alias='SECOND', login='456', terminal=None)` — L32–33
+- `AccountTests.test_registration_persists_without_storing_password(self)` — L35–45
+- `AccountTests.test_terminal_registry_and_assignment_survive_reload(self)` — L47–57
+- `AccountTests.test_existing_unregistered_terminal_appears_in_inventory(self)` — L59–60
+- `AccountTests.test_duplicate_identity_and_normalized_terminal_are_rejected_atomically(self)` — L62–69
+- `AccountTests.test_open_positions_and_pending_orders_prevent_assignment_or_removal(self)` — L71–78
+- `AccountTests.test_unavailable_exposure_prevents_changes(self)` — L80–83
+- `AccountTests.test_unresolved_domain_or_transport_request_blocks_reassignment(self)` — L85–92
+- `AccountTests.test_edit_credentials_reference_does_not_change_identity_or_send_request(self)` — L94–98
+- `AccountTests.test_identity_edit_requires_idle_and_is_persistent(self)` — L100–104
+- `AccountTests.test_status_uses_verified_identity_and_observed_balance(self)` — L106–113
+- `AccountTests.test_an_active_bridge_prevents_config_mutation(self)` — L115–121
+- `AccountTests.test_atomic_write_failure_keeps_original_config(self)` — L123–130
+- `AccountTests.test_unassigned_accounts_do_not_require_credentials_for_removal(self)` — L132–136
+- `AccountTests.test_unassigned_account_cannot_execute_bridge_request(self)` — L138–140
+- `AccountTests.test_config_initialization_is_exclusive_and_complete(self)` — L142–146
+- `AccountTests.test_cli_setup_account_and_assignment_in_separate_invocations(self)` — L148–162
+- `AccountTests.test_bridge_cannot_open_during_exclusive_metadata_edit(self)` — L164–166
+- `AccountTests.test_failed_initial_write_does_not_publish_partial_file(self)` — L168–173
+- `AccountTests.test_repeated_assignment_is_idempotent_without_network_check(self)` — L175–177
+
+### `tests/test_broker_executor.py`
+
+SHA256: `9e7fcc96bccf52de1262b5826c68e1554fb29a559606bab9f8d917cc2b803ab3`
+
+- `ExecutionTests` — L14–185
+- `ExecutionTests.setUp(self)` — L15–48
+- `ExecutionTests.tearDown(self)` — L50–52
+- `ExecutionTests.test_broker_entry_uses_actual_account_funds_and_arbitrary_symbol(self)` — L54–61
+- `ExecutionTests.test_replay_does_not_send_or_probe_again_even_after_expiry(self)` — L63–68
+- `ExecutionTests.test_price_and_distance_are_preserved_for_worker(self)` — L70–76
+- `ExecutionTests.test_risk_rejection_prevents_send(self)` — L78–83
+- `ExecutionTests.test_failed_send_cannot_retry_with_same_or_different_id(self)` — L85–93
+- `ExecutionTests.test_close_only_managed_ticket_and_idempotent(self)` — L95–104
+- `ExecutionTests.test_direct_executor_rejects_missing_policy(self)` — L106–110
+- `ExecutionTests.test_policy_is_in_account_currency_and_requires_positive_equity(self)` — L112–115
+- `ExecutionTests.test_worker_brackets_use_broker_profit_calculation(self)` — L117–134
+- `ExecutionTests.test_reservation_exists_before_external_open(self)` — L136–147
+- `ExecutionTests.test_cli_executes_entry_and_close_through_native_backend(self)` — L149–165
+- `ExecutionTests.test_reconcile_recovers_committed_transport_receipt_after_domain_crash(self)` — L167–176
+- `ExecutionTests.test_reassigned_identity_cannot_close_previous_accounts_position(self)` — L178–185
+
+### `tests/test_chain.py`
+
+SHA256: `e9003dc36f1b010d1fb799ada28cc837b1bf35ad088bf5e43aef242c534b2073`
+
+- `ChainTests` — L16–252
+- `ChainTests.setUp(self)` — L17–77
+- `ChainTests.step(self)` — L79–80
+- `ChainTests.test_slippage_recovery_and_next_target(self)` — L82–100
+- `ChainTests.test_unverified_status_never_paired(self)` — L102–106
+- `ChainTests.test_freeze(self)` — L108–115
+- `ChainTests.test_mismatch_blocks_settlement(self)` — L117–123
+- `ChainTests.test_news_and_expired_calendar(self)` — L125–131
+- `ChainTests.test_phase_two_and_three_targets(self)` — L133–141
+- `ChainTests.test_calendar_close_both_legs(self)` — L143–147
+- `ChainTests.test_changed_account_mapping_blocks_replay(self)` — L149–154
+- `ChainTests.test_track_pair_number_legs_and_settlement(self)` — L156–175
+- `ChainTests.switch(self, prop, personal)` — L177–182
+- `ChainTests.test_broker_prop_display_personal(self)` — L184–202
+- `ChainTests.test_paper_prop_broker_personal(self)` — L204–215
+- `ChainTests.test_both_protected_no_mutation(self)` — L217–227
+- `ChainTests.test_both_enabled(self)` — L229–232
+- `ChainTests.test_mode_cannot_change_mid_chain(self)` — L234–239
+- `ChainTests.test_paper_tracking_keeps_real_net_empty(self)` — L241–252
+
+### `tests/test_coordinator.py`
+
+SHA256: `a0e66990f542af34d738c040dd034a34fd4578d88c89913ded13550d922d0156`
+
+- `CoordinatorTests` — L9–66
+- `CoordinatorTests.orders(self, key='new-pair')` — L13–16
+- `CoordinatorTests.test_v2_independent_and_replay(self)` — L18–26
+- `CoordinatorTests.test_v2_compensates_either_rejection(self)` — L28–34
+- `CoordinatorTests.test_v2_unknown_reserved_then_compensated(self)` — L36–45
+- `CoordinatorTests.test_v2_follower_close(self)` — L47–52
+- `CoordinatorTests.test_v2_dry_run_no_reservation(self)` — L54–58
+- `CoordinatorTests.test_v1_dry_run_does_not_change_opening(self)` — L60–66
+- `BrokerCoordinatorTests` — L68–122
+- `BrokerCoordinatorTests.test_parallel_fake_broker_and_follower_exit(self)` — L69–122
+
+### `tests/test_daily_risk.py`
+
+SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
+
+- `observation(equity='10000', losses=0, flows='0', reference='10000', window=None)` — L19–21
+- `DailyMathTests` — L24–66
+- `DailyMathTests.test_exact_drawdown_and_count_limits(self)` — L25–29
+- `DailyMathTests.test_funding_does_not_hide_loss_and_withdrawal_is_not_loss(self)` — L31–34
+- `DailyMathTests.test_invalid_limits_and_zone(self)` — L36–41
+- `DailyMathTests.test_loss_count_does_not_require_positive_percentage_reference(self)` — L43–46
+- `DailyMathTests.test_utc_boundary_is_half_open_and_custom_reset(self)` — L48–52
+- `DailyMathTests.test_dst_days_have_23_or_25_hours(self)` — L54–58
+- `DailyMathTests.test_ambiguous_and_nonexistent_reset_hour(self)` — L60–66
+- `HistoryTests` — L69–139
+- `HistoryTests.setUp(self)` — L70–77
+- `HistoryTests.history(self, *args, **kwargs)` — L78–79
+- `HistoryTests.deal(self, ticket, pid=1, entry=1, profit=0, timestamp=150000, **kwargs)` — L80–83
+- `HistoryTests.observe(self)` — L84–86
+- `HistoryTests.closed(self, pid=1, profit=-10)` — L87–91
+- `HistoryTests.test_overnight_closed_loss_counts_all_costs_once(self)` — L92–96
+- `HistoryTests.test_deposits_reconstruct_start_balance(self)` — L97–102
+- `HistoryTests.test_partial_close_still_open_is_not_counted(self)` — L103–106
+- `HistoryTests.test_multiple_partial_exit_deals_count_one_losing_position(self)` — L107–113
+- `HistoryTests.test_missing_entry_history_blocks(self)` — L114–117
+- `HistoryTests.test_none_history_and_credit_and_unknown_deal_block(self)` — L118–124
+- `HistoryTests.test_balance_change_during_snapshot_blocks(self)` — L125–129
+- `HistoryTests.test_duplicate_deal_and_position_change_block(self)` — L130–136
+- `HistoryTests.test_new_history_during_read_blocks_even_if_balance_is_unchanged(self)` — L137–139
+- `GateTests` — L142–238
+- `GateTests.setUp(self)` — L143–159
+- `GateTests.tearDown(self)` — L160–161
+- `GateTests.test_entry_checks_day_and_passes_gate_to_worker(self)` — L162–166
+- `GateTests.test_losing_positions_block_direct_entry_without_send(self)` — L167–172
+- `GateTests.test_latch_survives_new_gate_and_equity_recovery(self)` — L173–180
+- `GateTests.test_dry_run_writes_no_reference_or_latch_or_receipt(self)` — L181–185
+- `GateTests.test_missing_history_blocks_and_reference_drift_is_detected(self)` — L186–192
+- `GateTests.test_sl_cannot_exceed_remaining_daily_budget(self)` — L193–199
+- `GateTests.test_latch_survives_database_and_bridge_reopen(self)` — L200–210
+- `GateTests.test_final_worker_rejection_is_known_no_send_and_latches(self)` — L211–218
+- `GateTests.test_daily_limit_never_blocks_manual_close(self)` — L219–222
+- `GateTests.test_known_daily_rejection_recovers_after_domain_crash(self)` — L223–229
+- `GateTests.test_cli_set_show_clear_never_calls_broker(self)` — L230–238
+- `FinalGateTests` — L241–314
+- `FinalGateTests.test_injected_payload_has_standalone_daily_functions(self)` — L242–248
+- `FinalGateTests.test_allowed_entry_reaches_order_send_after_refresh(self)` — L250–263
+- `FinalGateTests.test_slow_history_cannot_submit_expired_entry(self)` — L265–278
+- `FinalGateTests.test_worker_rechecks_remaining_sl_budget(self)` — L280–292
+- `FinalGateTests.test_recheck_blocks_after_prepare_without_order_send(self)` — L294–304
+- `FinalGateTests.test_history_failure_before_send_is_known_rejection(self)` — L305–314
+
+### `tests/test_guard.py`
+
+SHA256: `a68c98915e97a8e546211924846d67a5dd7d185d33d07a69f1617ad78d519e72`
+
+- `GuardTests` — L21–298
+- `GuardTests.setUp(self)` — L22–57
+- `GuardTests.tearDown(self)` — L59–62
+- `GuardTests.guard(self, **kwargs)` — L64–69
+- `GuardTests.closes(self)` — L71–72
+- `GuardTests.test_loss_and_profit_thresholds_include_swap_and_are_inclusive(self)` — L74–82
+- `GuardTests.test_invalid_or_missing_limits_and_nonfinite_pnl_are_rejected(self)` — L84–92
+- `GuardTests.test_fresh_observations_and_healthy_worker_reuse(self)` — L94–101
+- `GuardTests.test_dry_run_never_creates_close_receipts_or_retires_entries(self)` — L103–113
+- `GuardTests.test_confirmed_close_retires_entry_but_preserves_original_receipt(self)` — L115–123
+- `GuardTests.test_broker_closed_position_retires_without_close_request(self)` — L125–129
+- `GuardTests.test_existing_confirmed_close_receipt_retires_legacy_entry_index(self)` — L131–135
+- `GuardTests.test_permissions_can_recover_without_poisoning_close_ledger(self)` — L137–144
+- `GuardTests.test_wrong_ticket_does_not_close(self)` — L146–151
+- `GuardTests.test_execution_lock_prevents_two_guards_from_closing_together(self)` — L153–160
+- `GuardTests.test_configuration_lock_is_released_between_cycles(self)` — L162–172
+- `GuardTests.test_interrupted_close_stays_unresolved_after_restart(self)` — L174–190
+- `GuardTests.test_confirmed_transport_receipt_recovers_after_domain_crash(self)` — L192–212
+- `GuardTests.test_unknown_close_is_not_repeated_after_guard_restart(self)` — L214–221
+- `GuardTests.test_known_not_sent_threshold_skip_can_be_checked_again(self)` — L223–230
+- `GuardTests.test_wrong_ticket_or_changed_assignment_never_closes(self)` — L232–242
+- `GuardTests.test_stopped_terminal_is_not_initialized_and_no_trade_sent(self)` — L244–252
+- `GuardTests.test_read_failure_retries_without_closing_from_previous_sample(self)` — L254–263
+- `GuardTests.test_review_stops_loop_without_another_close(self)` — L265–270
+- `GuardTests.test_json_lines_count_and_cleanup(self)` — L272–279
+- `GuardTests.test_sigterm_cleanup_returns_143(self)` — L281–287
+- `GuardTests.test_cli_routes_guard_and_preserves_legacy_evaluator(self)` — L289–298
+- `WorkerGuardTests` — L301–330
+- `WorkerGuardTests.test_threshold_is_rechecked_after_prepare_before_order_send(self)` — L302–309
+- `WorkerGuardTests.test_worker_does_not_apply_entry_risk_to_close(self)` — L311–320
+- `WorkerGuardTests.test_read_status_permitted_with_trading_disabled_but_close_is_not(self)` — L322–330
+
+### `tests/test_host_accounts.py`
+
+SHA256: `a641dcb6fc588a3cbb5989cfa5336e98dde04bde085528162aeea77f0eb0811c`
+
+Run observer tests in isolation from the trading package.
+
+- `AccountIntegration` — L9–14
+- `AccountIntegration.test_adapter_suite(self)` — L10–14
+
+### `tests/test_latency.py`
+
+SHA256: `755ed22f60441cbac157493c74e81455a91421cee334e934cb86ac6382588ae3`
+
+Hot-path invariants. No absolute timing thresholds on shared CI runners.
+
+- `StorageTests` — L20–62
+- `StorageTests.test_existing_database_backfill_and_rollback(self)` — L21–50
+- `StorageTests.test_failure_does_not_leak_context(self)` — L52–59
+- `StorageTests.fail_timeout(self)` — L61–62
+- `SimulatorTimingTests` — L65–87
+- `SimulatorTimingTests.test_timings_persist_outside_replay_key(self)` — L70–87
+- `BridgeTimingTests` — L90–142
+- `BridgeTimingTests.test_parallel_market_read_and_worker_durations(self)` — L95–128
+- `BridgeTimingTests.test_display_and_paper_have_no_execution_timings(self)` — L130–135
+- `BridgeTimingTests.test_dry_run_measures_checks_without_creating_pair(self)` — L137–142
+- `BenchmarkTests` — L145–167
+- `BenchmarkTests.test_summary_and_offline_aggregation(self)` — L146–167
+
+### `tests/test_legacy_signals.py`
+
+SHA256: `4675bb4680959e74c75d508ec92c518f40ba666695740df77f01950c585787bb`
+
+- `load(name)` — L33–36
+- `rows(algorithm='immediate', bull=True, now=NOW)` — L39–48
+- `specification(algorithm='immediate', bull=True, now=NOW)` — L51–54
+- `ParityTests` — L57–161
+- `ParityTests.setUpClass(cls)` — L59–60
+- `ParityTests.test_exact_fixtures_match_pinned_git_blobs(self)` — L62–66
+- `ParityTests.test_detector_and_signal_match_for_bull_and_bear(self)` — L68–76
+- `ParityTests.test_seeded_random_ohlc_batches_match_reference(self)` — L78–91
+- `ParityTests.test_pending_and_malformed_batches_match_legacy_codes(self)` — L93–101
+- `ParityTests.test_signal_freshness_is_half_open_one_minute(self)` — L103–107
+- `ParityTests.test_session_matches_reference_across_dst_and_weekends(self)` — L109–117
+- `ParityTests.legacy_order_sides(self, algorithm, bull)` — L119–153
+- `ParityTests.test_prop_direction_matches_actual_legacy_broker_methods(self)` — L155–161
+- `GeneratorTests` — L164–224
+- `GeneratorTests.test_actionable_source_has_fixed_expiry_and_stable_id(self)` — L165–172
+- `GeneratorTests.test_pair_plan_is_opposite_and_keeps_source(self)` — L174–178
+- `GeneratorTests.test_unclosed_current_candle_does_not_change_fingerprint(self)` — L180–184
+- `GeneratorTests.test_no_pattern_stale_snapshot_and_pre_arm_signal_do_not_enter(self)` — L186–191
+- `GeneratorTests.test_closed_session_and_weekend_do_not_enter(self)` — L193–196
+- `GeneratorTests.test_source_time_side_hash_and_identity_cannot_be_changed(self)` — L198–206
+- `GeneratorTests.test_future_research_clock_cannot_authorize_current_dispatch(self)` — L208–212
+- `GeneratorTests.test_unknown_symbol_and_order_fields_are_rejected(self)` — L214–218
+- `GeneratorTests.test_generate_cli_is_independent_of_store_and_bridge(self)` — L220–224
+- `GeneratedBrokerTests` — L227–292
+- `GeneratedBrokerTests.setUp(self)` — L228–230
+- `GeneratedBrokerTests.tearDown(self)` — L231–231
+- `GeneratedBrokerTests.test_generated_entry_uses_broker_risk_and_replays_once(self)` — L233–243
+- `GeneratedBrokerTests.test_generated_entry_cannot_bypass_daily_rules(self)` — L245–249
+- `GeneratedBrokerTests.test_revised_closed_candle_conflicts_without_new_order(self)` — L251–259
+- `GeneratedBrokerTests.test_future_generated_signal_is_rejected_before_receipt(self)` — L261–266
+- `GeneratedBrokerTests.test_native_pair_is_not_silently_dispatched(self)` — L268–273
+- `GeneratedBrokerTests.test_run_generated_cli_has_no_historical_clock_override(self)` — L275–283
+- `GeneratedBrokerTests.test_waiting_run_generated_does_not_contact_broker(self)` — L285–292
+- `SimulatorBoundaryTests` — L295–305
+- `SimulatorBoundaryTests.setUp(self)` — L296–296
+- `SimulatorBoundaryTests.tearDown(self)` — L297–297
+- `SimulatorBoundaryTests.test_gold_signal_does_not_silently_change_simulator_symbol_model(self)` — L299–305
+
+### `tests/test_live_bars.py`
+
+SHA256: `31471716a03aa3aca663f189075424d6d8b78b282595d31302e01bccffbe942b`
+
+- `LiveBarsTests` — L7–39
+- `LiveBarsTests.test_closed_m1_read_only_and_validation(self)` — L8–26
+- `LiveBarsTests.test_paper_quote_read_only_bid_ask(self)` — L28–39
+
+### `tests/test_manual.py`
+
+SHA256: `b87378c8c68e6ebcd75cd523026c643d16095774fdc2ca1934c8c16faefbe52a`
+
+Read-only manual trade workflows with a fake terminal and real SQLite.
+
+- `ManualTests` — L18–225
+- `ManualTests.setUp(self)` — L22–55
+- `ManualTests.observer(self, role='personal')` — L57–58
+- `ManualTests.plan(self)` — L60–64
+- `ManualTests.linked(self)` — L66–68
+- `ManualTests.test_partial_ticket_change_restart_and_once(self)` — L70–102
+- `ManualTests.test_discovery_filters_and_ambiguity(self)` — L104–117
+- `ManualTests.test_duplicate_and_identity(self)` — L119–125
+- `ManualTests.test_no_adoption_of_ea_or_mixed_position(self)` — L127–136
+- `ManualTests.test_missing_or_inconsistent_history_never_closes(self)` — L138–145
+- `ManualTests.test_protected_prop_separate(self)` — L147–155
+- `ManualTests.test_unprotected_refused_and_expired_plan(self)` — L157–163
+- `ManualTests.test_cli_separate_process_style(self)` — L165–183
+- `ManualTests.test_worker_history_read_only(self)` — L185–194
+- `ManualTests.test_position_cannot_be_bound_to_second_pair(self)` — L196–204
+- `ManualTests.test_concurrent_observer_cannot_overwrite_closure(self)` — L206–214
+- `ManualTests.test_read_only_quote_does_not_need_algo_permission(self)` — L216–225
+
+### `tests/test_module_boundaries.py`
+
+SHA256: `6eb4348046e9a012b2e1b4b953c1bc18bdf1fc70dbc951075310990acd91a94b`
+
+Exercise the reporting and policy components independently of the trading runtime.
+
+- `ModuleTests` — L13–74
+- `ModuleTests.test_allowed_project_dependencies(self)` — L14–41
+- `ModuleTests.test_ops_dependencies(self)` — L43–53
+- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L55–65
+- `ModuleTests.test_limits_without_broker(self)` — L67–74
+- `PreflightBoundary` — L77–84
+- `PreflightBoundary.test_preflight_has_only_observation_calls(self)` — L78–84
+
+### `tests/test_ops.py`
+
+SHA256: `cea89b54a95fadfabe8be912ecb9c3f51382257d2ac32144edea5dcfefd6fc21`
+
+- `DeploymentTests` — L14–109
+- `DeploymentTests.setUp(self)` — L15–18
+- `DeploymentTests.deploy(self, action='install', success=True)` — L20–23
+- `DeploymentTests.test_install_upgrade_rollback_uninstall_keeps_state(self)` — L25–38
+- `DeploymentTests.test_foreign_binary_protected(self)` — L40–45
+- `DeploymentTests.test_snapshot_consistent_wal_restore_and_tamper(self)` — L47–69
+- `DeploymentTests.test_clean_slots_no_login_copy_and_repeat(self)` — L71–84
+- `DeploymentTests.test_units_do_not_enable_or_start(self)` — L86–92
+- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L94–109
+
+### `tests/test_pair_supervisor.py`
+
+SHA256: `0bee316b398edb27fd49b2ac53e05966777ee759833c8b15adf0fed52e30f23d`
+
+Cross-leg policy, actual worker request construction and independent settlement.
+
+- `PolicyTests` — L13–52
+- `PolicyTests.test_symmetric_sl_tp_no_peer_order(self)` — L14–23
+- `PolicyTests.test_uncertainty_never_authorizes_unknown_ticket(self)` — L25–31
+- `PolicyTests.test_personal_native_request_and_position_protection(self)` — L33–52
+- `IndependentChainTests` — L55–163
+- `IndependentChainTests.configure(self)` — L59–71
+- `IndependentChainTests.test_prop_stops_first_personal_stays_until_own_target(self)` — L73–94
+- `IndependentChainTests.test_personal_stops_first_no_prop_close(self)` — L96–105
+- `IndependentChainTests.test_invalid_or_over_budget_schedule(self)` — L107–115
+- `IndependentChainTests.test_definitive_personal_rejection_immediate_prop_compensation(self)` — L117–133
+- `IndependentChainTests.test_late_fill_after_compensation_is_closed_once(self)` — L135–163
+
+### `tests/test_phase_policy.py`
+
+SHA256: `422d9bccad967187105c9a116f811d46bf2e90b9b1bf87528d51dd79e6c4e039`
+
+- `config(phase=1, profile='five-pairs', run_id='run-001')` — L23–27
+- `snapshot(balance='6000', equity=None, personal='200', pnl=None, day_pnl='0', count=0, losses=0)` — L30–32
+- `original_method(path, class_name, name, namespace)` — L35–40
+- `CalculatorTests` — L43–153
+- `CalculatorTests.test_default_first_loss_and_phase_targets(self)` — L44–51
+- `CalculatorTests.test_after_loss_target_is_remaining_balance_gap(self)` — L53–57
+- `CalculatorTests.test_custom_profit_target_preserves_legacy_positive_range(self)` — L59–63
+- `CalculatorTests.test_resize_matches_original_account_phase_method(self)` — L65–83
+- `CalculatorTests.test_tp_and_personal_guard_match_original_broker_intent(self)` — L85–98
+- `CalculatorTests.test_profile_difference_is_explicit(self)` — L100–107
+- `CalculatorTests.test_limits_and_personal_exhaustion_are_inclusive(self)` — L109–115
+- `CalculatorTests.test_projected_daily_and_total_loss_blocks_before_actual_breach(self)` — L117–121
+- `CalculatorTests.test_passed_payout_is_separated_from_cash(self)` — L123–128
+- `CalculatorTests.test_invalid_funds_grids_counters_and_precision_are_rejected(self)` — L130–138
+- `CalculatorTests.test_low_equity_never_increases_volume_or_uses_minimum_over_budget(self)` — L140–147
+- `CalculatorTests.test_pure_cli_does_not_create_store_or_bridge(self)` — L149–153
+- `LedgerTests` — L156–265
+- `LedgerTests.setUp(self)` — L157–159
+- `LedgerTests.tearDown(self)` — L160–160
+- `LedgerTests.start(self, phase=1, **kwargs)` — L161–162
+- `LedgerTests.record(self, event='pair-1', prop='-120', personal='15', phase=1, day='2026-12-23')` — L163–164
+- `LedgerTests.test_configure_replay_and_preview_respect_lifecycle(self)` — L166–173
+- `LedgerTests.test_record_replay_survives_restart_without_double_count(self)` — L175–181
+- `LedgerTests.test_loss_then_dynamic_target_win_passes_each_phase(self)` — L183–192
+- `LedgerTests.test_two_losses_wait_for_explicit_later_day(self)` — L194–201
+- `LedgerTests.test_five_pairs_stop_and_single_pair_profile_differs(self)` — L203–208
+- `LedgerTests.test_daily_drawdown_and_personal_exhaustion_end_run(self)` — L210–214
+- `LedgerTests.test_positive_result_below_target_does_not_claim_pass(self)` — L216–218
+- `LedgerTests.test_archive_preserves_history_and_forbids_reusing_run_id(self)` — L220–224
+- `LedgerTests.test_configured_run_must_be_archived_before_another_is_active(self)` — L226–230
+- `LedgerTests.test_no_trades_or_broker_state_are_written(self)` — L232–236
+- `LedgerTests.test_composite_event_names_do_not_collide_across_runs(self)` — L238–242
+- `LedgerTests.test_concurrent_record_replay_changes_balances_once(self)` — L244–255
+- `LedgerTests.test_cli_independent_configure_record_preview_archive(self)` — L257–265
+- `NativeMetadataTests` — L268–282
+- `NativeMetadataTests.setUp(self)` — L269–269
+- `NativeMetadataTests.tearDown(self)` — L270–270
+- `NativeMetadataTests.test_native_phase_book_never_calls_worker_or_changes_simulator_book(self)` — L272–282
+
+### `tests/test_platform.py`
+
+SHA256: `cdcd388200513dd61d5710bda0a45290a6dc48dc4297287c2892411398ece65c`
+
+- `PlatformTest` — L23–280
+- `PlatformTest.setUp(self)` — L24–35
+- `PlatformTest.tearDown(self)` — L37–39
+- `PlatformTest.code(self, expected, fn)` — L41–44
+- `PlatformTest.test_fill_routes_to_correct_account(self)` — L46–50
+- `PlatformTest.test_replay_survives_restart(self)` — L52–59
+- `PlatformTest.test_payload_change_is_conflict(self)` — L61–63
+- `PlatformTest.test_expired_replay_returns_original_receipt(self)` — L65–68
+- `PlatformTest.test_expired_new_request_blocked(self)` — L70–71
+- `PlatformTest.test_dry_run_leaves_no_receipt_position_or_event(self)` — L73–78
+- `PlatformTest.test_all_bracket_units(self)` — L80–89
+- `PlatformTest.test_sell_bracket_correct_side(self)` — L91–94
+- `PlatformTest.test_wrong_side_and_tick_grid(self)` — L96–98
+- `PlatformTest.test_risk_cannot_be_bypassed_by_executor(self)` — L100–102
+- `PlatformTest.test_bad_numeric_values(self)` — L104–106
+- `PlatformTest.test_volume_grid(self)` — L108–109
+- `PlatformTest.test_offline_and_algo(self)` — L111–115
+- `PlatformTest.test_identity_and_assignment_exclusive(self)` — L117–120
+- `PlatformTest.test_open_position_blocks_remapping_and_terminal_stop(self)` — L122–126
+- `PlatformTest.test_reject_is_durable(self)` — L128–131
+- `PlatformTest.test_unknown_does_not_resend(self)` — L133–142
+- `PlatformTest.test_partial_fill_remains_visible_without_top_up(self)` — L144–149
+- `PlatformTest.test_close_checks_account_and_works_with_algo_disabled(self)` — L151–158
+- `PlatformTest.test_pair_opposite_order_and_close(self)` — L160–167
+- `PlatformTest.test_pair_preflights_both_accounts(self)` — L169–172
+- `PlatformTest.test_pair_second_leg_rejected_keeps_prop_and_locks_assignment(self)` — L174–181
+- `PlatformTest.test_pair_unknown_does_not_become_completed_without_evidence(self)` — L183–187
+- `PlatformTest.test_interrupted_pair_never_replays(self)` — L189–195
+- `PlatformTest.test_interrupted_pair_close_retains_review_without_leg_evidence(self)` — L197–203
+- `PlatformTest.test_pair_dry_run_and_conflicting_replay(self)` — L205–211
+- `PlatformTest.test_cli_legacy_assignment_and_algo(self)` — L213–220
+- `PlatformTest.test_phase_persistence_and_transitions(self)` — L222–229
+- `PlatformTest.test_guard_and_dashboard_are_explicit_simulations(self)` — L231–234
+- `PlatformTest.test_two_connections_deduplicate_concurrent_execution(self)` — L236–246
+- `PlatformTest.test_cli_legacy_and_json_errors(self)` — L248–258
+- `PlatformTest.test_cli_eight_units_run_in_separate_processes(self)` — L260–264
+- `PlatformTest.test_cli_retry_without_explicit_expiry(self)` — L266–272
+- `PlatformTest.test_cli_validation_errors_are_json(self)` — L274–280
+
+### `tests/test_rc9.py`
+
+SHA256: `95d10857a73ca3e4b68a1fe4dd941ecd0ea3e45623fa07cfbdbe9629df02277c`
+
+- `DemoTests` — L8–61
+- `DemoTests.setUp(self)` — L9–27
+- `DemoTests.inspect(self)` — L29–31
+- `DemoTests.test_only_reads_and_redaction(self)` — L33–40
+- `DemoTests.test_real_or_unknown_stops_at_probe(self)` — L42–47
+- `DemoTests.test_bad_evidence(self)` — L49–56
+- `DemoTests.test_duplicate(self)` — L58–61
+
+### `tests/test_recovery.py`
+
+SHA256: `f7d3cf904e8c9cebc118ca4796d0f68b28f2bfe457b4cebb3e7e894bd61ed7a8`
+
+Offline faults, real SQLite commits, disjoint personal and prop lanes.
+
+- `RecoveryTests` — L18–125
+- `RecoveryTests.test_isolated_personal_port(self)` — L23–36
+- `RecoveryTests.test_display_has_no_terminal_capability(self)` — L38–46
+- `RecoveryTests.test_six_windows_restart_and_no_resend(self)` — L48–65
+- `RecoveryTests.test_blocked_read_records_missed_checks(self)` — L67–74
+- `RecoveryTests.test_stop_persists_and_drain_only_targets_v2(self)` — L76–99
+- `RecoveryTests.test_crash_after_dispatch_before_pair_receipts(self)` — L101–107
+- `RecoveryTests.test_crash_at_reservation_rolls_back(self)` — L109–113
+- `RecoveryTests.test_partial_and_lost_response_both_directions(self)` — L115–125
+- `ChainStopTests` — L128–156
+- `ChainStopTests.test_personal_display_never_touched_on_drain(self)` — L133–143
+- `ChainStopTests.test_settlement_interrupted_then_committed_once(self)` — L145–156
+- `TransportTests` — L159–272
+- `TransportTests.simulate(self, fault)` — L163–187
+- `TransportTests.test_definitive_rejection(self)` — L189–193
+- `TransportTests.test_worker_disconnect_no_retry(self)` — L195–211
+- `TransportTests.test_partial_exact_deal_closes_only_filled_volume(self)` — L213–221
+- `TransportTests.test_delay_requires_positive_evidence(self)` — L223–230
+- `TransportTests.test_unrelated_protection_keeps_reservation(self)` — L232–238
+- `TransportTests.test_mismatched_lower_receipt_ignored(self)` — L240–246
+- `TransportTests.test_stop_between_preflight_and_transport(self)` — L248–257
+- `TransportTests.test_lost_exit_resolved_by_position_history(self)` — L259–272
+
+### `tests/test_standard.py`
+
+SHA256: `955e660939ecf94764a60790880af50436d2c7ca271bc581c78b9787e2407280`
+
+Check project documentation and shell entry points in Git checkouts.
+
+- `Standard` — L11–17
+- `Standard.test_inventory(self)` — L12–14
+- `Standard.test_shell_syntax(self)` — L16–17
+
+### `tests/test_strategy_engine.py`
+
+SHA256: `f48a84ea7d93dbe84da60d2b7b1f3cfe6d1ede73da38c8affb551f271f0d8206`
+
+- `request(account='PROP', symbol='EURUSD', strategy='manual-entry', signal='signal-001')` — L22–28
+- `PlanTests` — L31–99
+- `PlanTests.test_manual_plan_is_typed_and_does_not_execute(self)` — L32–37
+- `PlanTests.test_pair_plan_matches_opposite_existing_pair_contract(self)` — L39–44
+- `PlanTests.test_hold_has_no_orders(self)` — L46–48
+- `PlanTests.test_expired_signal_is_not_a_new_plan_but_can_be_parsed_for_receipt(self)` — L50–54
+- `PlanTests.test_strict_schema_rejects_credential_and_unknown_fields(self)` — L56–61
+- `PlanTests.test_invalid_signal_versions_and_order_values_are_rejected(self)` — L63–69
+- `PlanTests.test_pair_rejects_same_account_and_price_brackets(self)` — L71–75
+- `PlanTests.test_registry_supports_trusted_python_provider_and_rejects_replacement(self)` — L77–84
+- `PlanTests.test_duplicate_keys_nonfinite_and_oversized_input_are_rejected(self)` — L86–90
+- `PlanTests.test_cli_evaluate_and_list_work_without_store_or_broker(self)` — L92–99
+- `SimulatorRunnerTests` — L102–222
+- `SimulatorRunnerTests.setUp(self)` — L103–105
+- `SimulatorRunnerTests.tearDown(self)` — L106–106
+- `SimulatorRunnerTests.test_single_signal_routes_through_simulator_risk(self)` — L108–112
+- `SimulatorRunnerTests.test_replay_survives_restart_and_elapsed_expiry(self)` — L114–122
+- `SimulatorRunnerTests.test_signal_conflict_prevents_different_intent(self)` — L124–128
+- `SimulatorRunnerTests.test_dry_run_writes_no_signal_receipt_request_or_event(self)` — L130–135
+- `SimulatorRunnerTests.test_hold_never_invokes_execution(self)` — L137–141
+- `SimulatorRunnerTests.test_unknown_signal_is_not_resent_and_reconcile_does_not_infer_fill(self)` — L143–149
+- `SimulatorRunnerTests.test_simulator_pair_uses_existing_coordinator(self)` — L151–157
+- `SimulatorRunnerTests.test_interruption_after_lower_fill_needs_explicit_reconcile(self)` — L159–167
+- `SimulatorRunnerTests.test_interruption_before_lower_reservation_is_not_resent(self)` — L169–175
+- `SimulatorRunnerTests.test_reconcile_cannot_adopt_another_simulator_intent_with_same_id(self)` — L177–182
+- `SimulatorRunnerTests.test_new_expired_input_never_reserves(self)` — L184–187
+- `SimulatorRunnerTests.test_cli_file_and_status_paths(self)` — L189–194
+- `SimulatorRunnerTests.test_strategy_builder_is_called_once_per_new_dispatch(self)` — L196–204
+- `SimulatorRunnerTests.test_concurrent_cli_processes_submit_one_order(self)` — L206–216
+- `SimulatorRunnerTests.test_cli_malformed_input_is_a_json_error(self)` — L218–222
+- `BrokerRunnerTests` — L225–302
+- `BrokerRunnerTests.setUp(self)` — L226–229
+- `BrokerRunnerTests.tearDown(self)` — L230–230
+- `BrokerRunnerTests.test_native_entry_uses_existing_broker_executor_and_receipts(self)` — L232–236
+- `BrokerRunnerTests.test_broker_risk_rejection_prevents_strategy_send(self)` — L238–241
+- `BrokerRunnerTests.test_daily_rule_is_not_bypassed_by_strategy(self)` — L243–248
+- `BrokerRunnerTests.test_native_pair_rejected_before_broker_or_signal_reservation(self)` — L250–255
+- `BrokerRunnerTests.test_broker_timeout_and_restart_do_not_resend(self)` — L257–262
+- `BrokerRunnerTests.test_identity_change_cannot_replay_or_reconcile_other_account(self)` — L264–269
+- `BrokerRunnerTests.test_explicit_reconcile_recovers_after_strategy_process_crash(self)` — L271–279
+- `BrokerRunnerTests.test_reconcile_cannot_adopt_another_broker_intent_with_same_id(self)` — L281–288
+- `BrokerRunnerTests.test_native_dry_run_has_no_strategy_or_broker_receipts(self)` — L290–293
+- `BrokerRunnerTests.test_cli_native_strategy_routes_to_bridge(self)` — L295–302
+
+### `tests/test_terminal_lifecycle.py`
+
+SHA256: `b069de03d3a6713e8cafaa4383ca61d74944529dec0d2850b8983e4cbb6d57f3`
+
+- `FakeProcesses` — L18–41
+- `FakeProcesses.__init__(self)` — L19–23
+- `FakeProcesses.find(self, path)` — L25–26
+- `FakeProcesses.start(self, path)` — L28–32
+- `FakeProcesses.stop(self, expected, force, timeout)` — L34–41
+- `LifecycleTests` — L44–226
+- `LifecycleTests.setUp(self)` — L45–72
+- `LifecycleTests.tearDown(self)` — L74–76
+- `LifecycleTests.assert_code(self, code, function)` — L78–81
+- `LifecycleTests.test_start_is_idempotent_and_status_tracks_owned_windows_identity(self)` — L83–90
+- `LifecycleTests.test_ownership_survives_cli_process_restart(self)` — L92–98
+- `LifecycleTests.test_existing_process_requires_explicit_adoption(self)` — L100–107
+- `LifecycleTests.test_reused_pid_or_changed_executable_is_never_stopped(self)` — L109–117
+- `LifecycleTests.test_pending_stop_prevents_restart_and_force_is_explicit(self)` — L119–127
+- `LifecycleTests.test_positions_or_orders_block_default_stop(self)` — L129–134
+- `LifecycleTests.test_explicit_exposure_override_does_not_close_positions(self)` — L136–143
+- `LifecycleTests.test_unknown_trade_operation_still_blocks_exposure_override(self)` — L145–150
+- `LifecycleTests.test_unknown_start_is_not_replayed_and_can_be_explicitly_adopted(self)` — L152–159
+- `LifecycleTests.test_unknown_empty_start_requires_explicit_reset(self)` — L161–169
+- `LifecycleTests.test_unassigned_terminal_uses_existing_session_exposure_query(self)` — L171–175
+- `LifecycleTests.test_runtime_changes_require_explicit_re_adoption(self)` — L177–182
+- `LifecycleTests.test_execution_lock_prevents_concurrent_lifecycle_operation(self)` — L184–191
+- `LifecycleTests.test_duplicate_matching_processes_are_not_implicitly_selected(self)` — L193–198
+- `LifecycleTests.test_cli_routes_start_status_restart_stop(self)` — L200–210
+- `LifecycleTests.test_worker_process_operations_do_not_import_or_initialize_mt5(self)` — L212–219
+- `LifecycleTests.test_running_managed_terminal_cannot_be_unregistered(self)` — L221–226
+
+### `checks/windows_process_check.py`
+
+SHA256: `1325c3c917fd94d2918dd92ef8bba286487dd0e1294df6424f6239808e21e1ce`
+
+Exercise actual Win32 handles against an executable compiled solely for CI.
+
+- `NativeWindowsTests` — L16–69
+- `NativeWindowsTests.setUpClass(cls)` — L18–35
+- `NativeWindowsTests.tearDownClass(cls)` — L38–39
+- `NativeWindowsTests.setUp(self)` — L41–42
+- `NativeWindowsTests.tearDown(self)` — L44–46
+- `NativeWindowsTests.test_native_image_creation_time_inventory_and_graceful_stop(self)` — L48–60
+- `NativeWindowsTests.test_native_creation_time_mismatch_prevents_force_stop(self)` — L62–69
+
+### `benchmarks/ledger_latency.py`
+
+SHA256: `568c2e6cb2817325cc79101be3f2c4807eb609a7fa70fd98c3e67ca92cef2785`
+
+Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
+
+- `report(home, run_id=None)` — L12–28
+
+### `benchmarks/pair_latency.py`
+
+SHA256: `ec46df04d10bca0fe154ea552134eae21a724952e83f9f15fde6d144198c44ca`
+
+Reproducible simulator measurements. Never instantiate a broker client.
+
+- `summary(samples)` — L26–30
+- `run(mode, count, warmup, raw=False)` — L33–121
+- `main()` — L124–133
+
+### `scripts/deploy.py`
+
+SHA256: `83188e2afa8eebde3673149919f8ca2ee0c8d0537a9f290df0dddfaeaa12d4f1`
+
+Versioned, offline, user-scoped CLI deployment. No access to trading state.
+
+- `switch(link, target)` — L19–22
+- `owned(link)` — L25–31
+- `main()` — L34–85
+
+### `scripts/file_index.py`
+
+SHA256: `5886fca91777350ea4ae9e79e1e61298205996f71e292688ccd015965aff03e7`
+
+Generate the tracked file map and check standard documentation.
+
+- `describe(name)` — L12–30
+- `main()` — L33–50
+
+### `scripts/rc9_preflight.py`
+
+SHA256: `e2cb62ace4a84ca0f7f061391e4337ad5fed1204a6c6fda51719159445855a3c`
+
+One-shot observation for two authorized demo terminals. No order operations.
+
+- `number(value)` — L14–15
+- `observe(bridge, alias, entry, volume)` — L18–59
+- `inspect_pair(bridge, aliases, volumes)` — L62–83
+- `main()` — L86–102
+
+### `scripts/update_handbook.py`
+
+SHA256: `477e6459a404a20f006b707143bdeafc42303fa1dcada3ead3e44e5de034c07a`
+
+Refresh and verify the source API inventory in the agent handbook.
+
+- `describe(node, prefix='')` — L11–22
+- `index()` — L24–46
+- `main()` — L48–58
+
+### `deploy/accounts/audit_adapter.py`
+
+SHA256: `55a211b09717b2ea9119ef967eb971c434b2cc064ac4d59438433fb67d92d062`
+
+Read-only deployment adapter using Bridge's existing worker_factory contract.
+
+- `ReadOnlyAuditWorker` — L63–71
+- `ReadOnlyAuditWorker.__init__(self, command)` — L64–66
+- `ReadOnlyAuditWorker.call(self, request, timeout=25)` — L68–71
+
+### `deploy/accounts/bridge_admin.py`
+
+SHA256: `514f938c5add128142d22949e0f63af9c07227a06396e542cf45eaa70732c053`
+
+Unprivileged local Bridge metadata adapter; never loads passwords or connects.
+
+- `main()` — L10–42
+
+### `deploy/accounts/check_systemd_credentials.py`
+
+SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
+
+
+### `deploy/accounts/credential_run.py`
+
+SHA256: `dd62f449b15e19fb53678684d6ed4843ab18aafc471f499096a6e49748a10a00`
+
+Credential-to-environment adapter. All broker work remains unprivileged/read-only.
+
+- `bridge()` — L12–12
+- `environment()` — L14–20
+- `load(p)` — L22–30
+- `verify(b, p)` — L32–39
+- `main()` — L41–94
+
+### `deploy/accounts/install.py`
+
+SHA256: `9f34835b84799db5262ec3e9aa90f77fd4194e4dcbd0d377bc2aa3d3979e8bac`
+
+Install the optional root-managed observers from a trusted checkout.
+
+- `render(user, group, uid, home, display)` — L18–41
+- `main()` — L44–94
+
+### `deploy/accounts/live_validate.py`
+
+SHA256: `1a363dfe3ebaff290bcfabc1b94c57335016ca3ac6392b8dc79b59cda3a52dba`
+
+Read-only bounded latency, persistence and credential re-authentication checks.
+
+- `summary(values)` — L6–11
+- `benchmark(b, p)` — L13–41
+
+### `deploy/accounts/manager.py`
+
+SHA256: `c594a717e39cf8d2113df24cd5c2a12e29b03008bf555cf086da55173d4adc07`
+
+Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
+
+- `atomic(path, data, mode=416, gid=None)` — L13–25
+- `save(p)` — L27–27
+- `unit(role)` — L29–29
+- `active(role)` — L30–30
+- `systemctl(action, role)` — L32–37
+- `config_lock()` — L40–47
+- `decoded(result)` — L49–55
+- `local(action, *values)` — L57–58
+- `credential_operation(role, action, *values, pair=False)` — L60–72
+- `encrypt(p, password)` — L74–79
+- `passwords(roles)` — L81–100
+- `summary(role)` — L102–105
+- `main()` — L107–193
+
+### `deploy/accounts/persistent_service.py`
+
+SHA256: `5bd58bb3f40b35f85f359f39fa232128490d8a790b7bfd933fc8c17f882bc760`
+
+Independent read-only socket service; retains one warm worker per account.
+
+- `AccountService` — L7–42
+- `AccountService.__init__(self, role)` — L8–9
+- `AccountService.query(self, action)` — L10–39
+- `AccountService.close(self)` — L40–42
+- `serve(role)` — L44–81
+
+### `deploy/accounts/profiles.py`
+
+SHA256: `1c10ea73363ecf1d7dce66f5637471d3f6f1bffaba0ac57a3a156ec060f424c3`
+
+Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
+
+- `AdminError` — L9–9
+- `safe_error(error)` — L11–23 — Export only fixed diagnostic codes; never exception messages or locals.
+- `require(ok, code)` — L25–26
+- `read_json(path)` — L28–30
+- `validate(p, role)` — L32–42
+- `profile(role)` — L44–46
+- `identity(p)` — L48–48
+- `permitted(p)` — L50–55
+- `match_bridge(p, data)` — L57–63
+- `bridge_entry(p)` — L65–66
+
+### `deploy/accounts/rpc_client.py`
+
+SHA256: `4f84c9ae7877939e9b166f2f70b20325c63bd647fe3ed4c6e01daab411dc8c46`
+
+Local read-only per-account RPC. No credentials in protocol.
+
+- `call(role, action)` — L7–20
+
+### `deploy/accounts/test_accounts.py`
+
+SHA256: `c6597e2fcc6a03b5b6bacf1fca1a3747a9c5958f46c1699df909a702ceb6472b`
+
+- `fixture(role='prop', login='1')` — L8–9
+- `Contracts` — L11–79
+- `Contracts.test_validated_profile_and_projection(self)` — L12–14
+- `Contracts.test_disabled_profile_removes_terminal_assignment(self)` — L15–16
+- `Contracts.test_profile_rejects_unprotected_or_investor(self)` — L17–20
+- `Contracts.test_bridge_drift_fails_closed(self)` — L21–23
+- `Contracts.test_explicit_demo_authorization_required(self)` — L24–28
+- `Contracts.test_identity_change_invalidates_credential_binding(self)` — L29–32
+- `Contracts.test_hidden_input_requires_tty_before_prompt(self)` — L33–36
+- `Contracts.test_encryption_uses_stdin_never_argv(self)` — L37–42
+- `Contracts.test_encryption_error_is_redacted(self)` — L43–47
+- `Contracts.test_atomic_update_preserves_other_account_and_permissions(self)` — L48–54
+- `Contracts.test_atomic_rejects_symlink(self)` — L55–59
+- `Contracts.test_role_credential_ids_are_distinct(self)` — L60–61
+- `Contracts.test_runtime_forbids_root(self)` — L62–64
+- `Contracts.test_unloaded_unit_does_not_block_initial_start(self)` — L67–71
+- `Contracts.test_native_error_code_is_reported_without_message(self)` — L72–77
+- `Contracts.test_os_error_message_is_not_exported(self)` — L78–79
+- `ReadOnlyAuditTests` — L85–136
+- `ReadOnlyAuditTests.harness(self, master=True)` — L86–93
+- `ReadOnlyAuditTests.test_probe_forces_explicit_login_and_adds_margin_fields(self)` — L94–97
+- `ReadOnlyAuditTests.test_persistent_worker_reuses_authenticated_identity(self)` — L98–101
+- `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L102–104
+- `ReadOnlyAuditTests.test_investor_permission_is_rejected(self)` — L105–107
+- `ReadOnlyAuditTests.test_login_failure_is_not_cached(self)` — L108–111
+- `ReadOnlyAuditTests.test_configuration_adds_tick_and_spread_without_claiming_offset(self)` — L112–114
+- `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L115–126
+- `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L127–131
+- `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L132–136
+
+### `deploy/accounts/test_install.py`
+
+SHA256: `350edc35213c461b844130c8046da53f48cf279c51abdd27828c371979ec111d`
+
+- `Installer` — L5–16
+- `Installer.test_render(self)` — L6–12
+- `Installer.test_root_rejected(self)` — L14–16
+
+### `deploy/accounts/test_persistent_service.py`
+
+SHA256: `a82a79da724dff721e459107e695c3032fdce4ba13f1b471f2f2bdd344c55871`
+
+- `fixture()` — L9–10
+- `ServiceTests` — L12–41
+- `ServiceTests.setup_service(self)` — L13–16
+- `ServiceTests.test_order_request_rejected_before_bridge(self)` — L17–22
+- `ServiceTests.test_binding_drift_rejected_before_query(self)` — L23–27
+- `ServiceTests.test_stale_snapshot_fails_explicitly(self)` — L28–31
+- `ServiceTests.test_live_query_reuses_worker_and_releases_config(self)` — L32–39
+- `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L40–41

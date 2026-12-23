@@ -1,0 +1,167 @@
+# فهرست فایل‌ها
+
+پس از git add، فرمان python3 scripts/file_index.py را اجرا کنید.
+
+- [.github/workflows/tests.yml](../.github/workflows/tests.yml) — آزمون خودکار GitHub
+- [.gitignore](../.gitignore) — موارد خارج از Git
+- [AGENTS.md](../AGENTS.md) — Linux MT5 — استاندارد توسعه
+- [CHANGELOG.md](../CHANGELOG.md) — Unreleased — RC9.2
+- [README.md](../README.md) — Linux MT5 — 1.0.0rc9
+- [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
+- [benchmarks/pair_latency.py](../benchmarks/pair_latency.py) — Reproducible simulator measurements. Never instantiate a broker client.
+- [checks/windows_process_check.py](../checks/windows_process_check.py) — Exercise actual Win32 handles against an executable compiled solely for CI.
+- [deploy/accounts/audit_adapter.py](../deploy/accounts/audit_adapter.py) — Read-only deployment adapter using Bridge's existing worker_factory contract.
+- [deploy/accounts/bridge_admin.py](../deploy/accounts/bridge_admin.py) — Unprivileged local Bridge metadata adapter; never loads passwords or connects.
+- [deploy/accounts/check_systemd_credentials.py](../deploy/accounts/check_systemd_credentials.py) — تعریف accounts
+- [deploy/accounts/credential_run.py](../deploy/accounts/credential_run.py) — Credential-to-environment adapter. All broker work remains unprivileged/read-only.
+- [deploy/accounts/install.py](../deploy/accounts/install.py) — Install the optional root-managed observers from a trusted checkout.
+- [deploy/accounts/linux-mt5-account-personal.service](../deploy/accounts/linux-mt5-account-personal.service) — Linux MT5 PERSONAL read-only account monitor
+- [deploy/accounts/linux-mt5-account-prop.service](../deploy/accounts/linux-mt5-account-prop.service) — Linux MT5 PROP read-only account monitor
+- [deploy/accounts/live_validate.py](../deploy/accounts/live_validate.py) — Read-only bounded latency, persistence and credential re-authentication checks.
+- [deploy/accounts/manager.py](../deploy/accounts/manager.py) — Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
+- [deploy/accounts/mt5-account](../deploy/accounts/mt5-account) — مدیریت ناظر دمو
+- [deploy/accounts/persistent_service.py](../deploy/accounts/persistent_service.py) — Independent read-only socket service; retains one warm worker per account.
+- [deploy/accounts/profiles.py](../deploy/accounts/profiles.py) — Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
+- [deploy/accounts/rpc_client.py](../deploy/accounts/rpc_client.py) — Local read-only per-account RPC. No credentials in protocol.
+- [deploy/accounts/test_accounts.py](../deploy/accounts/test_accounts.py) — آزمون fixture, Contracts, ReadOnlyAuditTests
+- [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
+- [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
+- [docs/AGENT-HANDBOOK.md](AGENT-HANDBOOK.md) — مرجع AGENT-HANDBOOK
+- [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
+- [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
+- [docs/CHANGELOG.md](CHANGELOG.md) — تاریخچه تغییرات
+- [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
+- [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
+- [docs/MODULES.md](MODULES.md) — نقشهٔ مسئولیت ماژول‌ها
+- [docs/NEXT-AGENT.md](NEXT-AGENT.md) — دستور شروع ایجنت بعدی Linux MT5
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — وضعیت توسعه
+- [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
+- [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
+- [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر
+- [docs/RC9-ACCOUNTS.md](RC9-ACCOUNTS.md) — RC9.2 — ناظر اختیاری حساب‌های دمو
+- [docs/RC9-DEMO.md](RC9-DEMO.md) — RC9 — پیش‌بررسی دو دموی مجاز
+- [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
+- [docs/TASKS.md](TASKS.md) — کارهای پروژه
+- [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
+- [docs/account-dry-run.md](account-dry-run.md) — تمرین روی یک حساب و مقایسه با معامله دستی
+- [docs/account-monitor.md](account-monitor.md) — پایش دوره‌ای حساب‌ها
+- [docs/broker-accounts.md](broker-accounts.md) — مدیریت حساب و تخصیص Terminal
+- [docs/chain-tracking.md](chain-tracking.md) — پیگیری و اجرای زنجیره در 1.0.0rc2
+- [docs/contracts.md](contracts.md) — قرارداد v1.0
+- [docs/daily-risk.md](daily-risk.md) — قوانین روزانه — نسخهٔ 0.8
+- [docs/legacy-baseline.md](legacy-baseline.md) — مرجع انتقال زیرساخت Two Sides Trades
+- [docs/legacy-signals.md](legacy-signals.md) — سیگنال‌های Legacy — نسخهٔ 0.10
+- [docs/mt5-bridge.md](mt5-bridge.md) — اتصال MT5 در نسخهٔ 0.4
+- [docs/phase-policy.md](phase-policy.md) — هستهٔ Phase و دفتر مشاهدات — نسخهٔ 0.11
+- [docs/release-candidate.md](release-candidate.md) — نسخه آزمایشی 1.0.0rc1
+- [docs/risk-guard.md](risk-guard.md) — Guard حساب — نسخهٔ 0.7
+- [docs/roadmap.md](roadmap.md) — وضعیت برنامهٔ ۱۸ مرحله‌ای
+- [docs/strategy-engine.md](strategy-engine.md) — موتور پایهٔ Strategy — نسخهٔ 0.9
+- [docs/terminal-lifecycle.md](terminal-lifecycle.md) — مدیریت فرایندهای Terminal
+- [docs/ubuntu-operations.md](ubuntu-operations.md) — راهنمای عملیاتی RC5 روی Ubuntu 24.04 amd64
+- [docs/verification.md](verification.md) — گزارش اعتبارسنجی محلی v0.1.0
+- [install.sh](../install.sh) — نصب و بازگشت
+- [mt5-admin](../mt5-admin) — مدیریت استقرار
+- [pyproject.toml](../pyproject.toml) — مشخصات بسته
+- [scripts/deploy.py](../scripts/deploy.py) — Versioned, offline, user-scoped CLI deployment. No access to trading state.
+- [scripts/file_index.py](../scripts/file_index.py) — Generate the tracked file map and check standard documentation.
+- [scripts/rc9_preflight.py](../scripts/rc9_preflight.py) — One-shot observation for two authorized demo terminals. No order operations.
+- [scripts/update_handbook.py](../scripts/update_handbook.py) — Refresh and verify the source API inventory in the agent handbook.
+- [src/linux_mt5/__init__.py](../src/linux_mt5/__init__.py) — Linux MT5 modular CLI with simulator and configured MT5 worker transport.
+- [src/linux_mt5/__main__.py](../src/linux_mt5/__main__.py) — تعریف linux_mt5
+- [src/linux_mt5/bridge/__init__.py](../src/linux_mt5/bridge/__init__.py) — MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
+- [src/linux_mt5/bridge/accounts.py](../src/linux_mt5/bridge/accounts.py) — Broker account metadata and exclusive assignment managed through CLI.
+- [src/linux_mt5/bridge/client.py](../src/linux_mt5/bridge/client.py) — Configured MT5 worker client with exclusive terminal ownership and durable reservations.
+- [src/linux_mt5/bridge/daily.py](../src/linux_mt5/bridge/daily.py) — Account daily policy, trading-day boundaries and durable observed-breach latch.
+- [src/linux_mt5/bridge/daily_math.py](../src/linux_mt5/bridge/daily_math.py) — Standalone daily-risk calculation, also injected into Windows Python.
+- [src/linux_mt5/bridge/errors.py](../src/linux_mt5/bridge/errors.py) — تعریف WorkerError
+- [src/linux_mt5/bridge/evidence.py](../src/linux_mt5/bridge/evidence.py) — Read-only validation of transport and delayed MT5 acknowledgements.
+- [src/linux_mt5/bridge/executor.py](../src/linux_mt5/bridge/executor.py) — Public broker execution over the migrated bridge, with policy and durable decisions.
+- [src/linux_mt5/bridge/guard.py](../src/linux_mt5/bridge/guard.py) — Explicitly started account-scoped exit guard using fresh managed-position evidence.
+- [src/linux_mt5/bridge/lifecycle.py](../src/linux_mt5/bridge/lifecycle.py) — Read operator process intent without initializing a Terminal.
+- [src/linux_mt5/bridge/manual.py](../src/linux_mt5/bridge/manual.py) — Explicit, read-only broker observation for a protected chain leg.
+- [src/linux_mt5/bridge/monitor.py](../src/linux_mt5/bridge/monitor.py) — Read-only account polling with durable samples, identity-aware caching and backoff.
+- [src/linux_mt5/bridge/preview.py](../src/linux_mt5/bridge/preview.py) — Non-executable snapshots, isolated from trading receipts and phase accounting.
+- [src/linux_mt5/bridge/settings.py](../src/linux_mt5/bridge/settings.py) — Locked, atomic metadata configuration. Password values never belong here.
+- [src/linux_mt5/bridge/signal_feed.py](../src/linux_mt5/bridge/signal_feed.py) — Read closed M1 bars through one explicitly read-only terminal operation.
+- [src/linux_mt5/bridge/terminals.py](../src/linux_mt5/bridge/terminals.py) — Terminal lifecycle coordinated with execution locks and persisted Windows identity.
+- [src/linux_mt5/bridge/transport.py](../src/linux_mt5/bridge/transport.py) — One bounded request stream per terminal. Never replay a failed request.
+- [src/linux_mt5/bridge/windows_process.py](../src/linux_mt5/bridge/windows_process.py) — Windows process lifecycle payload, injected with the MT5 worker under Wine/Windows.
+- [src/linux_mt5/bridge/worker.py](../src/linux_mt5/bridge/worker.py) — One isolated MT5 request. All data, including credentials, travels on stdin.
+- [src/linux_mt5/cli.py](../src/linux_mt5/cli.py) — One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
+- [src/linux_mt5/contracts.py](../src/linux_mt5/contracts.py) — Versioned domain contracts. No broker or shell dependencies.
+- [src/linux_mt5/ops/__init__.py](../src/linux_mt5/ops/__init__.py) — Deployment tools independent of broker execution.
+- [src/linux_mt5/ops/admin.py](../src/linux_mt5/ops/admin.py) — Administrative command router. Does not instantiate a trading client.
+- [src/linux_mt5/ops/runtime.py](../src/linux_mt5/ops/runtime.py) — Provision a dedicated Wine prefix with separate portable MT5 slots.
+- [src/linux_mt5/ops/services.py](../src/linux_mt5/ops/services.py) — User services, never auto-enable order submission.
+- [src/linux_mt5/ops/snapshot.py](../src/linux_mt5/ops/snapshot.py) — Offline recovery bundles. Always restore to a fresh staging directory.
+- [src/linux_mt5/units/__init__.py](../src/linux_mt5/units/__init__.py) — Independently callable domain units sharing typed contracts.
+- [src/linux_mt5/units/accounts.py](../src/linux_mt5/units/accounts.py) — Identity registry, assignment ownership and simulator account monitoring.
+- [src/linux_mt5/units/advisory.py](../src/linux_mt5/units/advisory.py) — Signal-only domain. No account, ledger, trade request or executor.
+- [src/linux_mt5/units/chain.py](../src/linux_mt5/units/chain.py) — Broker-only chain. Commit the pending pair with its reservation and settle once.
+- [src/linux_mt5/units/chain_ledger.py](../src/linux_mt5/units/chain_ledger.py) — Durable chain accounting. No terminal connection or order submission.
+- [src/linux_mt5/units/chain_policy.py](../src/linux_mt5/units/chain_policy.py) — Pure chain decisions. No transport, persistence or clock access.
+- [src/linux_mt5/units/coordinator.py](../src/linux_mt5/units/coordinator.py) — Pair V2 lifecycle, parallel dispatch and compensation.
+- [src/linux_mt5/units/data.py](../src/linux_mt5/units/data.py) — SQLite state and durable receipts for the simulator, with atomic transactions.
+- [src/linux_mt5/units/display_leg.py](../src/linux_mt5/units/display_leg.py) — Pure account routing and non-executable follower presentation.
+- [src/linux_mt5/units/emergency.py](../src/linux_mt5/units/emergency.py) — Backend-local persistent entry gate and explicit V2 liquidation intent.
+- [src/linux_mt5/units/interface.py](../src/linux_mt5/units/interface.py) — JSON dashboard snapshot. Web rendering is deliberately a separate later adapter.
+- [src/linux_mt5/units/lane.py](../src/linux_mt5/units/lane.py) — Thread-local simulator or MT5 execution adapter.
+- [src/linux_mt5/units/latency.py](../src/linux_mt5/units/latency.py) — Per-call timing only. No account data, wall-clock subtraction or execution policy.
+- [src/linux_mt5/units/leg.py](../src/linux_mt5/units/leg.py) — One-account execution port. No peer observations or authority to select an exit.
+- [src/linux_mt5/units/legacy_m1.py](../src/linux_mt5/units/legacy_m1.py) — Closed-M1 signal detector ported from the pinned Two Sides legacy ref.
+- [src/linux_mt5/units/legacy_signals.py](../src/linux_mt5/units/legacy_signals.py) — Pure legacy M1 signal-to-request adapter; no data fetching or order I/O.
+- [src/linux_mt5/units/manual_ledger.py](../src/linux_mt5/units/manual_ledger.py) — Manual observations only. Never write pair, chain or execution records.
+- [src/linux_mt5/units/manual_policy.py](../src/linux_mt5/units/manual_policy.py) — Pure manual-trade matching and accounting. No access to trading or phase state.
+- [src/linux_mt5/units/mt5.py](../src/linux_mt5/units/mt5.py) — Terminal and position operations against the persistent simulator only.
+- [src/linux_mt5/units/pair.py](../src/linux_mt5/units/pair.py) — Recoverable non-atomic two-account coordinator for the simulator.
+- [src/linux_mt5/units/pair_supervisor.py](../src/linux_mt5/units/pair_supervisor.py) — Pure cross-leg decisions. No transport, database, clock or account controller.
+- [src/linux_mt5/units/paper.py](../src/linux_mt5/units/paper.py) — Read-only Prop model using sampled executable quotes, never a broker receipt.
+- [src/linux_mt5/units/personal.py](../src/linux_mt5/units/personal.py) — Personal leg only. No Prop connection, phase storage or broker client.
+- [src/linux_mt5/units/phase.py](../src/linux_mt5/units/phase.py) — Persisted phase lifecycle with opt-in operator-observed closed-ledger policies.
+- [src/linux_mt5/units/phase_policy.py](../src/linux_mt5/units/phase_policy.py) — Pure closed-ledger phase policy and broker-grid sizing; no order transport.
+- [src/linux_mt5/units/prop.py](../src/linux_mt5/units/prop.py) — Prop order and quote-only Prop simulation. No peer or pair state.
+- [src/linux_mt5/units/recovery.py](../src/linux_mt5/units/recovery.py) — Persisted monotonic reconciliation schedule. Never infer a fill from elapsed time.
+- [src/linux_mt5/units/reservations.py](../src/linux_mt5/units/reservations.py) — Account ownership checks shared by broker entry and pair coordination.
+- [src/linux_mt5/units/risk.py](../src/linux_mt5/units/risk.py) — Execution gate and personal guard; this is a deliberately bounded simulator policy.
+- [src/linux_mt5/units/strategy.py](../src/linux_mt5/units/strategy.py) — Manual signal source for contract and pipeline testing, not an investment algorithm.
+- [src/linux_mt5/units/strategy_engine.py](../src/linux_mt5/units/strategy_engine.py) — Versioned strategy plans and durable dispatch through existing execution units.
+- [src/linux_mt5/units/tracking.py](../src/linux_mt5/units/tracking.py) — Read-only chain reports, derived from the durable pair journal.
+- [systemd/linux-mt5-monitor.service](../systemd/linux-mt5-monitor.service) — Linux MT5 monitor
+- [systemd/linux-mt5-pair-watch.service](../systemd/linux-mt5-pair-watch.service) — Linux MT5 pair-watch
+- [systemd/linux-mt5-paper.service](../systemd/linux-mt5-paper.service) — Linux MT5 paper
+- [systemd/linux-mt5-terminal@.service](../systemd/linux-mt5-terminal@.service) — Linux MT5 terminal@
+- [systemd/linux-mt5-xvfb.service](../systemd/linux-mt5-xvfb.service) — Linux MT5 xvfb
+- [tests/fixtures/legacy/account_phase.py](../tests/fixtures/legacy/account_phase.py) — Paired execution using identities selected from the account dashboard.
+- [tests/fixtures/legacy/broker.py](../tests/fixtures/legacy/broker.py) — تعریف call, ProbeFailure, run_snapshot, probe_error
+- [tests/fixtures/legacy/feeds.py](../tests/fixtures/legacy/feeds.py) — Read-only input ports. No order transport.
+- [tests/fixtures/legacy/immediate.py](../tests/fixtures/legacy/immediate.py) — Small XAUUSD feed matching hprtest's SpikeConfig defaults. No order I/O.
+- [tests/fixtures/legacy/manifest.json](../tests/fixtures/legacy/manifest.json) — manifest
+- [tests/fixtures/legacy/phase_policy.py](../tests/fixtures/legacy/phase_policy.py) — Defaults taken from TwoSides.html. Money comes from broker observations.
+- [tests/test_account_monitor.py](../tests/test_account_monitor.py) — آزمون Clock, MonitorTests
+- [tests/test_account_preview.py](../tests/test_account_preview.py) — آزمون PreviewTests
+- [tests/test_advisory.py](../tests/test_advisory.py) — آزمون AdvisoryTests
+- [tests/test_bridge.py](../tests/test_bridge.py) — آزمون FakeWorker, BridgeTests
+- [tests/test_broker_accounts.py](../tests/test_broker_accounts.py) — آزمون AccountTests
+- [tests/test_broker_executor.py](../tests/test_broker_executor.py) — آزمون ExecutionTests
+- [tests/test_chain.py](../tests/test_chain.py) — آزمون ChainTests
+- [tests/test_coordinator.py](../tests/test_coordinator.py) — آزمون CoordinatorTests, BrokerCoordinatorTests
+- [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
+- [tests/test_guard.py](../tests/test_guard.py) — آزمون GuardTests, WorkerGuardTests
+- [tests/test_host_accounts.py](../tests/test_host_accounts.py) — Run observer tests in isolation from the trading package.
+- [tests/test_latency.py](../tests/test_latency.py) — Hot-path invariants. No absolute timing thresholds on shared CI runners.
+- [tests/test_legacy_signals.py](../tests/test_legacy_signals.py) — آزمون load, rows, specification, ParityTests
+- [tests/test_live_bars.py](../tests/test_live_bars.py) — آزمون LiveBarsTests
+- [tests/test_manual.py](../tests/test_manual.py) — Read-only manual trade workflows with a fake terminal and real SQLite.
+- [tests/test_module_boundaries.py](../tests/test_module_boundaries.py) — Exercise the reporting and policy components independently of the trading runtime.
+- [tests/test_ops.py](../tests/test_ops.py) — آزمون DeploymentTests
+- [tests/test_pair_supervisor.py](../tests/test_pair_supervisor.py) — Cross-leg policy, actual worker request construction and independent settlement.
+- [tests/test_phase_policy.py](../tests/test_phase_policy.py) — آزمون config, snapshot, original_method, CalculatorTests
+- [tests/test_platform.py](../tests/test_platform.py) — آزمون PlatformTest
+- [tests/test_rc9.py](../tests/test_rc9.py) — آزمون DemoTests
+- [tests/test_recovery.py](../tests/test_recovery.py) — Offline faults, real SQLite commits, disjoint personal and prop lanes.
+- [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
+- [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests
+- [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests
+- [trade](../trade) — CLI
+- [update.sh](../update.sh) — به‌روزرسانی کنترل‌شده

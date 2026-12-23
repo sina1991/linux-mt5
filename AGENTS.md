@@ -1,7 +1,42 @@
-# Linux MT5
+# Linux MT5 — استاندارد توسعه
+
+## ۱. مرجع
+GitHub و تاریخچهٔ sina1991/linux-mt5 مرجع هستند. ChatGPT مسئول تحلیل، طراحی، کد، آزمون، مستندات و ثبت است. نصب و تأیید VPS با کاربر است. ZIP فقط برای پشتیبان یا توزیع مستقل استفاده شود.
+
+## ۲. شروع
+ابتدا git remote -v، git branch --show-current، git status --short و git log -3 --oneline را بررسی کن. پس از این فایل، docs/PROJECT_STATE.md، فهرست docs/AGENT_HANDBOOK.md و فصل مرتبط، docs/TASKS.md و git diff را بخوان. وابستگی‌ها را از docs/MODULES.md پیدا کن. فقط مسیرهای مرتبط را باز کن. در تغییر حساس کد و آزمون را شخصاً بررسی و راهنمای قدیمی را اصلاح کن.
+
+## ۳. اسناد
+README.md نقطه ورود کاربر و docs/AGENT_HANDBOOK.md راهنمای فنی است. فهرست استاندارد در docs/FILE_INDEX.md و پیوندهای README قرار دارد. از ایجاد نسخه‌های موازی یک سند خودداری کن.
+
+## ۴. دفترچه
+فصل‌های هدف، معماری، کلاس‌ها و توابع، ورودی و خروجی، قرارداد، داده، CLI، تنظیمات، وابستگی، خطا، سیاست، نصب، تست، نسخه و کارهای باز را همگام نگه دار. زمان و SHA شواهد عملی را از HEAD جاری جدا کن.
+
+## ۵. مصرف زمینه
+از diff و جستجوی هدفمند استفاده کن. فایل بدون تغییر را دوباره نگیر. بخش مورد نیاز را ویرایش کن. از بارگذاری باینری، وابستگی، لاگ کامل و گزارش تکراری بپرهیز. دانش ماندگار را به سند منتقل کن. دامنهٔ آزمون و ایمنی را برای صرفه‌جویی کاهش نده.
+
+## ۶. چرخه
+۱ هدف و محدودیت، ۲ اسناد، ۳ دامنه و وابستگی، ۴ طراحی سازگار، ۵ پیاده‌سازی، ۶ تست مستقل و رگرسیون، ۷ اسناد و نمایه‌ها، ۸ کامیت روشن، ۹ دستور نصب و سلامت، ۱۰ تأیید پس از خروجی واقعی کاربر. آزمون اجرا‌نشده همراه دلیل و فرمان اجرای آن گزارش شود.
+
+## ۷. Git
+شاخهٔ مستقل برای تغییر عمده، PR در صورت نیاز و Tag فقط برای نسخهٔ پایدار تأییدشده. تغییر نامرتبط، حذف بی‌دلیل قابلیت، انتشار اسرار و بازنویسی بدون مجوز ممنوع. SHA واقعی را پس از ثبت بررسی کن. راه بازگشت را حفظ کن.
+
+## ۸. VPS
+docs/DEPLOYMENT.md را با نسخه منطبق کن. پیش از تغییر شاخه، وضعیت کار محلی و سرویس را ببین. وابستگی، پشتیبان، migration، restart محدود، سلامت و rollback را در صورت نیاز مستند کن. سرویس نامرتبط تغییر نکند.
+
+## ۹. سازگاری
+تأثیر تغییر قرارداد، پایگاه، مرز ماژول و حذف فایل را روی مصرف‌کنندگان بررسی کن. تغییرها کوچک، مستقل، قابل آزمون و برگشت‌پذیر باشند. CLI مستقل را حفظ کن.
+
+## ۱۰. گزارش اجباری
+وضعیت تکمیل/ناقص/مسدود، مخزن، شاخه، نسخه، SHA واقعی، تغییرات، مسیر فایل‌ها و دلیل، تست اجراشده و نشده، اسناد، محدودیت‌ها، فرمان دقیق نصب و سلامت، بازگشت و گام بعد را ارائه کن.
+
+## ۱۱. شواهد
+Codex و RTK اختیاری‌اند. اجرای واقعی VPS از CI و آزمایش محلی جداست. هیچ مرحله‌ای را بدون شاهد تأیید نکن.
+
+## قواعد اختصاصی پروژه
 
 - Communicate in Persian. Technical symbols and source code remain English.
-- Read README.md, docs/architecture.md and docs/contracts.md before changes.
+- Read README.md, docs/ARCHITECTURE.md and docs/contracts.md before changes.
 - Support simulator and MT5 bridge backends. Account type is user-selected and must not be an execution gate.
 - Preserve identity, Terminal assignment and broker permissions for every account type.
 - Developing broker I/O does not authorize executing trades in a user account or changing VPS services.
@@ -17,7 +52,7 @@
 - Update README, docs and CHANGELOG for changed behavior; report local tests separately from live MT5 tests.
 - Source migration reference and remaining work are in docs/legacy-baseline.md and docs/roadmap.md.
 
-- Update docs/AGENT-HANDBOOK.md on every release and behavior change; maintain the narrative and regenerate the API index with python3 scripts/update_handbook.py. CI checks the index with --check.
+- Update docs/AGENT_HANDBOOK.md on every release and behavior change; maintain the narrative and regenerate the API index with python3 scripts/update_handbook.py. CI checks the index with --check.
 - Pair V2 is a release candidate. Keep v1 compatibility, and never describe fake broker tests as live MT5 verification.
 
 ## Mandatory modularity for every task

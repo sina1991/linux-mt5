@@ -1,5 +1,7 @@
 # Unreleased — RC9.2
 
+- Adopt the eleven-part project standard, canonical handbook and architecture paths, tracked file index, deployment checks and managed CLI rollback.
+
 - Integrate the optional demo observer, credential delivery, RPC, service templates and host tests. No execution enablement.
 
 # 1.0.0rc9

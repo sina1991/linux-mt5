@@ -1,6 +1,6 @@
 # RC7 | مشاهده و پیگیری معاملهٔ دستی
 
-[فهرست توسعه](AGENT-HANDBOOK.md) · [حالت‌های حساب](account-dry-run.md) · [دستور ایجنت](NEXT-AGENT.md)
+[فهرست توسعه](AGENT_HANDBOOK.md) · [حالت‌های حساب](account-dry-run.md) · [دستور ایجنت](NEXT-AGENT.md)
 
 ## ۱. محدوده و پیش‌نیاز
 

@@ -1,6 +1,6 @@
 # RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 
-[دفترچهٔ توسعه](AGENT-HANDBOOK.md) · [تحویل ایجنت](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md) · [نصب](ubuntu-operations.md)
+[دفترچهٔ توسعه](AGENT_HANDBOOK.md) · [تحویل ایجنت](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md) · [نصب](ubuntu-operations.md)
 
 ## ۱. مسیر تصمیم
 

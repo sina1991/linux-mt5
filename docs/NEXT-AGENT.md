@@ -1,5 +1,7 @@
 # دستور شروع ایجنت بعدی Linux MT5
 
+[وضعیت](PROJECT_STATE.md) · [دفترچه](AGENT_HANDBOOK.md) · [معماری](ARCHITECTURE.md) · [ماژول‌ها](MODULES.md) · [فایل‌ها](FILE_INDEX.md) · [مراحل](TASKS.md) · [تاریخچه](CHANGELOG.md) · [استقرار](DEPLOYMENT.md) · [تست](TESTING.md)
+
 [ادغام ابزار حساب‌ها](RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.
 
 شاهد استقرار RC9: دو فرایند Portable با WineHQ stable 11.0 شناسایی شدند؛ Wine 9 برای MT5 جدید کافی نبود. محدودیت oneshot سرویس ترمینال، NTP و آزمون‌های متصل در راهنمای ubuntu-operations ثبت شده‌اند. شاهد اتصال و بازیابی Worker در [گزارش میزبان](RC9-ACCOUNTS.md) آمده است. بازیابی سفارش مبهم و reboot بازند.
@@ -11,11 +13,11 @@
 [پیش‌بررسی RC9](RC9-DEMO.md) آمادهٔ آزمون است. [اتصال دمو در RC9.1](RC9-ACCOUNTS.md) گزارش شده است. آزمون سفارش باز است.
 
 
-این متن را می‌توان مستقیم به ایجنت بعدی داد. شاخهٔ کار [feat/rc9-2-project-standard](https://github.com/sina1991/linux-mt5/tree/feat/rc9-2-project-standard) است. نسخهٔ تحویل 1.0.0rc9 و مبنای ورود به این مرحله fa8501695d1efca13dfec3a30ecf39b84cf510cd است. آخرین HEAD را مبنا قرار بده و به کامیت قبلی reset نکن.
+این متن را می‌توان مستقیم به ایجنت بعدی داد. شاخهٔ کار [feat/rc9-2-project-standard](https://github.com/sina1991/linux-mt5/tree/feat/rc9-2-project-standard) است. نسخهٔ تحویل 1.0.0rc9 و مبنای ورود به این مرحله 49606bf5fe49f5e2a1fc92d9f97001432ddfe2b2 است. آخرین HEAD را مبنا قرار بده و به کامیت قبلی reset نکن.
 
 ## ۱. مأموریت و اولویت
 
-در مخزن sina1991/linux-mt5 ابتدا [AGENTS.md](../AGENTS.md)، [README](../README.md)، [معماری](architecture.md)، [قراردادها](contracts.md)، [دفترچه](AGENT-HANDBOOK.md)، [RC6](RC6-OPERATIONS.md) و [چک‌لیست](REMAINING-STAGES.md) را بخوان. از محل تغییر، آزمون و شواهد همان بخش شروع کن. به زبان فارسی گزارش بده.
+در مخزن sina1991/linux-mt5 ابتدا [AGENTS.md](../AGENTS.md)، [README](../README.md)، [معماری](ARCHITECTURE.md)، [قراردادها](contracts.md)، [دفترچه](AGENT_HANDBOOK.md)، [RC6](RC6-OPERATIONS.md) و [چک‌لیست](REMAINING-STAGES.md) را بخوان. از محل تغییر، آزمون و شواهد همان بخش شروع کن. به زبان فارسی گزارش بده.
 
 اولین کار آفلاین، تکمیل موارد باز RC6 است. قطع فرایند را بین ثبت رزرو و ایجاد broker_jobs و بین ثبت broker_requests و بازگشت پاسخ در یک فرایند فرزند با Worker ساختگی تزریق کن. اجرای مجدد با Store تازه باید بدون ارسال تکراری و بدون آزادسازی اشتباه رزرو باشد. سناریوی چند deal برای یک order، نبود deal و بررسی امن جفت جبران‌شدهٔ pending را پوشش بده. برای وضعیت بدون مدرک کافی، review را نگه دار و راه‌حل مستند مبتنی بر شواهد ارائه کن. از ساخت رسید فرضی و پاک‌کردن قفل بپرهیز.
 

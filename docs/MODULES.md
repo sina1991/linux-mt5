@@ -1,0 +1,19 @@
+# نقشهٔ مسئولیت ماژول‌ها
+
+مسیر پایه src/linux_mt5 است. برای اجرای مستقل از ./trade UNIT health و ./trade UNIT --help استفاده کنید. شناسه‌های دقیق واحدها را با ./trade --help ببینید.
+
+| تغییر | نقطهٔ شروع | ورودی و خروجی | آزمون یا مرجع |
+|---|---|---|---|
+| مسیر درخواست | cli.py و contracts.py | آرگومان به JSON نسخه‌دار | [قراردادها](contracts.md) |
+| تنظیم حساب | bridge/accounts.py و settings.py | هویت به تخصیص ترمینال | [حساب](broker-accounts.md) |
+| ارتباط | bridge/client.py، transport.py و worker.py | درخواست به پاسخ Worker | [پل](mt5-bridge.md) |
+| سیگنال | units/legacy_signals.py و strategy_engine.py | M1 به قصد ورود | [سیگنال](legacy-signals.md) |
+| ریسک | units/risk.py و chain_policy.py | قصد و محدودیت به اجازه یا رد | [ریسک](risk-guard.md) |
+| زنجیره | units/chain.py و phase_policy.py | فاز و دفتر به گام بعدی | test_chain.py |
+| دو مسیر | units/prop.py، personal.py، lane.py و pair_supervisor.py | سفارش مستقل به رسید و تصمیم جفت | test_pair_supervisor.py |
+| ذخیره و بازیابی | units/data.py، reservations.py و recovery.py | رسید به وضعیت پایدار | test_recovery.py |
+| مشاهده | units/tracking.py و bridge/manual.py | دفتر یا شواهد به گزارش | test_manual.py |
+| استقرار | ops، scripts/deploy.py و systemd | build به CLI و واحدها | test_ops.py |
+| ناظر مستقل | deploy/accounts | policy و credential به مشاهده RPC | [راهنما](RC9-ACCOUNTS.md) |
+
+[حدود وابستگی](ARCHITECTURE.md) · [نمایه توابع](AGENT_HANDBOOK.md) · [فهرست فایل‌ها](FILE_INDEX.md)
