@@ -14,7 +14,9 @@ class ModuleTests(unittest.TestCase):
     def test_allowed_project_dependencies(self):
         units = Path(__file__).resolve().parents[1]/'src/linux_mt5/units'
         for name, allowed in {
-            'tracking': {'data','contracts'},
+            'tracking': {'data','contracts','manual_ledger'},
+            'manual_policy': {'contracts'},
+            'manual_ledger': {'contracts','data'},
             'advisory': {'contracts','legacy_m1','legacy_signals'},
             'display_leg': {'contracts'},
             'paper': {'contracts'},

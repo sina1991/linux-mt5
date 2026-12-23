@@ -1,6 +1,7 @@
 """Read-only chain reports, derived from the durable pair journal."""
 import json
 from .data import report_snapshot
+from .manual_ledger import key as manual_key
 from decimal import Decimal
 from ..contracts import require
 
@@ -38,10 +39,20 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
                            ticket=obs.get('ticket') or receipt.get('ticket'),position=receipt.get('position'),
                            order_id=receipt.get('order_id'),deal=receipt.get('deal'),
                            net=obs.get('net'),closed_at_ms=obs.get('closed_at_ms'),reason=obs.get('reason'))
+                row = db.execute('SELECT value FROM states WHERE key=?',
+                                 (manual_key(pair['request_id'],leg['role']),)).fetchone()
+                if row:
+                    manual = json.loads(row[0])
+                    manual.pop('binding',None)
+                    if not timeline:
+                        manual.pop('timeline',None)
+                    leg['manual'] = manual
                 legs.append(leg)
             if (account or ticket is not None) and not any(
                     (not account or leg['account_id']==account) and
-                    (ticket is None or leg['ticket'] is not None and str(leg['ticket'])==str(ticket)) for leg in legs):
+                    (ticket is None or str(ticket) in {
+                        str(t) for t in (leg['ticket'], *leg.get('manual',{}).get('tickets',[]))
+                        if t is not None}) for leg in legs):
                 continue
             item = dict(link, decision=pair.get('decision'), close_reason=pair.get('close_reason'), exit_policy=pair['payload'].get('exit_policy','synchronized'), pair_id=pair['request_id'], status=pair['status'], legs=legs,
                         started_at=pair['started_at'], observed_at=pair.get('observed_at'),
@@ -76,6 +87,11 @@ def render(report):
             lines.append(f"  {leg['role']:<9} [{leg['mode']}] {leg['account_id']} {leg['symbol']} {leg['side']} {leg['volume']} | SL {leg['sl']} TP {leg['tp']} {leg['unit']} | {leg['status']} | {leg.get('manual_action') or '-'} | ticket {leg['ticket'] or '-'} | net {leg['net'] if leg['net'] is not None else '-'}")
             if leg.get('paper_net') is not None:
                 lines.append(f"    simulated net {leg['paper_net']}")
+            if 'manual' in leg:
+                manual = leg['manual']
+                lines.append(f"    MANUAL {manual['status']} | ticket {manual.get('ticket')} | position {manual.get('original',{}).get('position_id')} | net {manual.get('net')} {manual['currency']}")
+                for change in manual.get('timeline',[]):
+                    lines.append(f"      {change['at']:.3f} {change['event']['status']} | ticket {change['event']['ticket']}")
         for check in item.get('recovery',[]):
             lines.append(f"  T+{check['due']}s {check['outcome']} {check['started']}..{check['ended']}s " + ' / '.join(check['statuses']))
         for change in item.get('timeline',[]):

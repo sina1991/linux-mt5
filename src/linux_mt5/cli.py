@@ -140,6 +140,18 @@ def parser():
     q = m.add_parser('preview')
     order_args(q)
     q.add_argument('--save',action='store_true')
+    for action in ('manual-plan','manual-find','manual-link','manual-refresh'):
+        q = m.add_parser(action)
+        q.add_argument('--pair-id',required=True)
+        q.add_argument('--role',required=True,choices=('prop','personal'))
+        if action in ('manual-find','manual-link'):
+            q.add_argument('--volume')
+        if action=='manual-link':
+            q.add_argument('--ticket',type=int,required=True)
+            q.add_argument('--position-id',type=int,required=True)
+        if action=='manual-refresh':
+            q.add_argument('--count',type=int,default=1)
+            q.add_argument('--interval',type=float,default=2)
     q = m.add_parser('compare')
     q.add_argument('--account',required=True)
     q.add_argument('--request-id',required=True)
@@ -286,6 +298,7 @@ def phase_dispatch(args, store):
 
 def dispatch(args, store):
     unit, action = args.unit, args.action
+    require(not action.startswith('manual-'),'BACKEND_OPERATION_UNAVAILABLE','Manual observation requires MT5.')
     require(action not in ('dry-run','preview','compare') or unit=='phase',
             'BACKEND_OPERATION_UNAVAILABLE','This command requires MT5.')
     accounts, mt5 = Accounts(store), MT5(store)
@@ -383,6 +396,25 @@ def pair_v2_dispatch(args, store, bridge=None):
 def broker_dispatch(args, bridge):
     from .bridge.accounts import BrokerAccounts
     from .bridge.executor import BrokerExecutor
+    if args.unit=='mt5' and args.action.startswith('manual-'):
+        from .bridge.manual import Manual
+        def observer():
+            return Manual(bridge,args.pair_id,args.role)
+        if args.action=='manual-plan':
+            return observer().plan()
+        if args.action=='manual-find':
+            return observer().find(args.volume)
+        if args.action=='manual-link':
+            return observer().link(args.ticket,args.position_id,args.volume)
+        require(args.count>=0 and 0.25<=args.interval<=60,'MANUAL_INPUT','Invalid interval or count.')
+        cycles=0
+        while True:
+            result=observer().refresh()
+            cycles+=1
+            if result['status']=='closed' or cycles==args.count:
+                return result
+            print(json.dumps(dict(schema_version='1.0',backend='mt5',ok=True,data=result)),flush=True)
+            time.sleep(args.interval)
     if args.unit == 'pair':
         return pair_v2_dispatch(args, bridge.store, bridge)
     if args.unit == 'strategy':
@@ -597,7 +629,7 @@ def main(argv=None):
                 result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
                 print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
                 return 0
-            require((args.unit == "pair" and args.action.endswith("-v2")) or (args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal", "preview", "compare")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit == 'phase' or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'generate-live', 'status', 'reconcile')),
+            require((args.unit == "pair" and args.action.endswith("-v2")) or (args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal", "preview", "compare", "manual-plan", "manual-find", "manual-link", "manual-refresh")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit == 'phase' or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'generate-live', 'status', 'reconcile')),
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:

@@ -1,4 +1,4 @@
-> RC6 · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+> RC6 · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
 > در RC4 [انتخاب مستقل حالت حساب‌ها](account-dry-run.md) به phase chain اضافه شد. رفتار قدیمی در غیاب --account-modes و --paper-only حفظ می‌شود.
 
@@ -111,3 +111,7 @@ Record شامل event_id/day/prop_net/personal_net است. کلید رسید ا�
 - در ورودی pair run-v2 و phase chain فیلد اختیاری exit_policy یکی از independent یا synchronized است. در phase chain آرایهٔ اختیاری personal_brackets به تعداد max_pairs با دو رشتهٔ sl_cash و tp_cash برای هر ردیف پذیرفته می‌شود. جزئیات سازگاری و پیش‌فرض‌ها در [راهنما](RC6-OPERATIONS.md) است.
 - decision آخرین تصمیم و close_reason دلیل آغاز جبران است. recovery.checks شامل due، started، ended به ثانیه و outcome و statuses است. observed به معنی تکمیل فراخوانی است. تأیید نهایی هر طرف به رسید نیاز دارد.
 - safety-v2 وضعیت را می‌خواند. halt-v2 به reason و drain-v2 و resume-v2 علاوه بر آن به generation فعلی نیاز دارند. تغییر هم‌زمان خطای STOP_CHANGED می‌دهد. ENTRY_HALTED ورود را مسدود می‌کند و STOP_UNRESOLVED از رفع توقف با ماندهٔ باز جلوگیری می‌کند.
+
+## RC7
+
+چهار فرمان mt5 manual-plan، manual-find، manual-link و manual-refresh فقط روی backend متاتریدر، با pair-id و role صریح کار می‌کنند. پرچم‌های submitted و managed همیشه false هستند. مالک یکتا در manual-owner بر اساس سرور، login و شناسهٔ position ساخته می‌شود. داده‌های manual:pair_id:role در states مستقل از pair و chain هستند. net رشتهٔ اعشاری یا null است. تاریخچهٔ دستی در legs[].manual.timeline در حالت --timeline نمایش داده می‌شود. [جزئیات](RC7-MANUAL.md)

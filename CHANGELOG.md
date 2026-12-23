@@ -1,3 +1,7 @@
+# 1.0.0rc7
+
+- Add read-only per-role manual plans, discovery, explicit ticket binding, history checks, independent net and timeline reporting. Offline tests only. See [manual workflow](docs/RC7-MANUAL.md).
+
 # 1.0.0rc6
 
 - Separate Prop and Personal controllers with native brackets and an external pair supervisor. New broker pairs default to independent verified SL/TP exits. Legacy persisted pairs retain synchronized exits.

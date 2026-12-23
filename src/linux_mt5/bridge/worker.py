@@ -580,7 +580,41 @@ def configuration(mt, a, p, *, require_trade=False):
     return result
 
 
+def manual_read(mt, c, op, p):
+    """No trading permissions required. Return no credentials, comments or unrelated deals."""
+    a = account(mt, c, probe=True)
+    offset = p.get('offset', 0)
+    validate(type(offset) is int and -840 <= offset <= 840, 'TICK_OFFSET_INVALID')
+    result = dict(state=op, login=str(a.login), server=a.server, currency=a.currency)
+    if op == 'manual_quote':
+        symbol = p['symbol']
+        tick = quote(mt, symbol, {}, False, offset)
+        buy = p['side'] == 'BUY'
+        entry = tick.ask if buy else tick.bid
+        kind = mt.ORDER_TYPE_BUY if buy else mt.ORDER_TYPE_SELL
+        sl, tp, _, _ = resolve_bracket(mt,p,entry,kind,mt.symbol_info(symbol))
+        result.update(price=entry,sl=sl,tp=tp)
+    else:
+        positions = mt.positions_get()
+        check(positions is not None)
+        result['positions'] = [dict(ticket=x.ticket, position_id=x.identifier, symbol=x.symbol,
+            type=x.type, magic=x.magic, reason=x.reason, volume=x.volume, price=x.price_open,
+            sl=x.sl,tp=x.tp, time_ms=x.time_msc-offset*60000) for x in positions
+            if x.symbol==p['symbol'] or x.identifier==p.get('position_id')]
+        if op == 'manual_history':
+            deals = mt.history_deals_get(position=p['position_id'])
+            check(deals is not None)
+            result['deals'] = [dict(ticket=d.ticket, position_id=d.position_id, order=d.order,
+                entry=d.entry,type=d.type,magic=d.magic,reason=d.reason,symbol=d.symbol,
+                volume=d.volume,time_ms=d.time_msc-offset*60000,profit=d.profit,
+                commission=d.commission,fee=d.fee,swap=d.swap) for d in deals]
+    account(mt, c, probe=True)
+    return result
+
+
 def execute(mt, c, op, p):
+    if op in ('manual_quote','manual_positions','manual_history'):
+        return manual_read(mt,c,op,p)
     if c.get("chain_demo") and op == "recover":
         return recover_acknowledged(mt, c, p)
     if c.get("diagnostics") and op == "recover_acknowledged":

@@ -1,4 +1,6 @@
-# Linux MT5 — 1.0.0rc6
+# Linux MT5 — 1.0.0rc7
+
+[RC7 · راهنمای معاملهٔ دستی](docs/RC7-MANUAL.md) · مشاهدهٔ اختیاری هر طرف محافظت‌شده، بدون ارسال سفارش و با گزارش سود جداگانه.
 
 [راهنمای RC6](docs/RC6-OPERATIONS.md) · [دستور ایجنت بعدی](docs/NEXT-AGENT.md) · [مراحل باز](docs/REMAINING-STAGES.md)
 

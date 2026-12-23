@@ -1,4 +1,4 @@
-> RC6 · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+> RC6 · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
 > در RC4 [انتخاب مستقل حالت حساب‌ها](account-dry-run.md) به phase chain اضافه شد. رفتار قدیمی در غیاب --account-modes و --paper-only حفظ می‌شود.
 
@@ -120,3 +120,7 @@ Coordinator در units/coordinator.py وضعیت جفت مستقل را در sta
 ## مرزهای RC6
 
 PropController و PersonalController فقط از LegController و ابزارهای همان نقش استفاده می‌کنند. تصمیم بین حساب‌ها در pair_supervisor.decide خارج از کنترلرهاست. خروجی Decision در Coordinator به درخواست کنترلر تبدیل می‌شود. کنترلرها به ناظر یا به یکدیگر وابسته نیستند. ناظر اتصال MT5 و دسترسی به دادهٔ پایدار ندارد. [نمودار و مثال‌ها](RC6-OPERATIONS.md)
+
+## RC7
+
+CLI از bridge.manual به manual_policy و manual_ledger متصل است. مجوز خواندن فقط شامل manual_quote، manual_positions و manual_history است. مسیر گزارش مستقل از Bridge با کلید دفتر دستی و snapshot محلی کار می‌کند. هیچ تصمیم جفت یا تسویه‌ای به این دفتر وابسته نیست.

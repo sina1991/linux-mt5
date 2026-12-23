@@ -1,8 +1,8 @@
 # دفترچه توسعه و تحویل Linux MT5
 
-[راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+[RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
-نسخه 1.0.0rc6 — شاخه release/v1.0.0
+نسخه 1.0.0rc7 — شاخه release/v1.0.0
 
 [۷. مراحل پیشنهادی باقی‌مانده برای ایجنت بعدی](REMAINING-STAGES.md)
 
@@ -146,6 +146,21 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 راهنمای [سوئیچ‌های حساب](account-dry-run.md) قرارداد رفتاری را مشخص می‌کند. units/display_leg.py مسئول انتخاب مسیر و پیام ورود یا خروج دستی است. units/paper.py فقط با خواندن paper_mark سود فرضی را محاسبه می‌کند. bridge/worker.py قیمت خرید و فروش و محاسبهٔ سود را پیاده می‌کند. Coordinator فقط برای اندیس‌های broker درخواست اجرایی می‌فرستد. routing در payload ذخیره می‌شود تا پس از شروع مجدد، watch-v2 نیز همان مسیر را حفظ کند. ChainLedger در حالت paper از paper_net برای زنجیرهٔ فرضی استفاده می‌کند و هیچ رسید بروکر نمی‌سازد. در حالت display سود یا ماندهٔ حساب شخصی در تسویه وارد نمی‌شود. tests/test_chain.py هر چهار حالت و بازیابی، tests/test_live_bars.py محاسبهٔ Bid و Ask و tests/test_module_boundaries.py استقلال ماژول‌ها را می‌سنجد.
 
+### RC7 — مسیر ویرایش مشاهدهٔ دستی
+
+[فرمان‌ها، سناریو و رفع خطا](RC7-MANUAL.md) را قبل از تغییر بخوانید. هر نقش دفتر مستقل دارد. شناسهٔ جفت، run_id، phase و number از رزرو موجود خوانده می‌شوند. هیچ مسیر بازگشتی از پیوند دستی به ناظر جفت، حسابداری فاز یا ارسال سفارش وجود ندارد.
+
+| فایل در src/linux_mt5 | مسئولیت |
+|---|---|
+| cli.py | ثبت چهار فرمان manual و تکرار اختیاری refresh |
+| bridge/client.py و bridge/worker.py | فهرست READS و manual_read برای دریافت quote، positions و history با بررسی هویت پیش و پس از خواندن |
+| bridge/manual.py | Manual اعتبارسنجی نقش و dry_run، ثبت طرح، فیلتر، پیوند و بازبینی مستقل هر نقش را هماهنگ می‌کند |
+| units/manual_policy.py | candidates، compare و outcome توابع بدون I/O هستند. هویت Deal، جهت، یک سفارش اولیه، حجم خروج و هزینه‌ها را بررسی می‌کنند |
+| units/manual_ledger.py | save در یک تراکنش نسخهٔ قبلی و مالک یکتای پوزیشن را کنترل می‌کند. timeline فقط برای تغییر وضعیت، تیکت، ماندهٔ حجم، علت یا سود رشد می‌کند |
+| units/tracking.py | track خواندن محلی و فیلتر تمام تیکت‌های ثبت‌شده، render نمایش سطر مستقل MANUAL |
+
+آزمون هدف tests/test_manual.py شامل بازیابی با Bridge تازه، وضعیت جزئی، تعویض تیکت، بستن کامل، تاریخچهٔ ناقص، تعارض هویت، اتصال تکراری، نوشتن هم‌زمان و عدم تغییر دفتر فاز است. برای افزودن عملیات جدید آن را در هر دو فهرست مجاز بررسی کنید. تغییر عملیات هرگز نباید اجرای معامله را به ماژول دستی اضافه کند.
+
 <!-- GENERATED INDEX -->
 
 ## فصل ۱۲ — فهرست خودکار توابع و کلاس‌ها
@@ -154,7 +169,7 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `aae65922d62781bab4232ea606de30aaaf4ffcc13a68d1f585ff546b61831c9c`
+SHA256: `f4f7ef8b28a4ec6a55c29a12ba0745097399212a7b8b33a6a2467b6dc58af4b0`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -198,7 +213,7 @@ Broker account metadata and exclusive assignment managed through CLI.
 
 ### `src/linux_mt5/bridge/client.py`
 
-SHA256: `48316899145e43360296806c1c7347886e43e0ad19bdaece9e9be881e9d3c819`
+SHA256: `b1629009a278e16627c524770892991059ad736479bd1f633ae633f04480892d`
 
 Configured MT5 worker client with exclusive terminal ownership and durable reservations.
 
@@ -289,6 +304,22 @@ SHA256: `e371eb0ce4c63ed8c181b353db251131ec9e494d6f11872b50bf32446df40b50`
 Read operator process intent without initializing a Terminal.
 
 - `terminal_control(store, settings, entry)` — L6–12
+
+### `src/linux_mt5/bridge/manual.py`
+
+SHA256: `e0e71a37f7ff6c0d3c7e0aa2712d318d6e84cb834319f0ee464390af46f50925`
+
+Explicit, read-only broker observation for a protected chain leg.
+
+- `Manual` — L8–108
+- `Manual.__init__(self, bridge, pair_id, role)` — L9–29
+- `Manual.read(self, op, **extra)` — L31–43
+- `Manual.save(self, data)` — L45–47
+- `Manual.plan(self)` — L49–67
+- `Manual.find(self, volume=None)` — L69–74
+- `Manual.link(self, ticket, position_id, volume=None)` — L76–86
+- `Manual.observe(self, original)` — L88–93
+- `Manual.refresh(self)` — L95–108
 
 ### `src/linux_mt5/bridge/monitor.py`
 
@@ -405,7 +436,7 @@ Windows process lifecycle payload, injected with the MT5 worker under Wine/Windo
 
 ### `src/linux_mt5/bridge/worker.py`
 
-SHA256: `11a25ef2c8c945d63299cf930e583eceb06cfa505b89141509df80cfd001f174`
+SHA256: `a5959969daa9434740161880dec14c4620f569f784ee3a4f303d33dcd0d06f79`
 
 One isolated MT5 request. All data, including credentials, travels on stdin.
 
@@ -427,14 +458,15 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 - `confirm_execution(mt, c, p, req, record, closing)` — L432–511
 - `configuration_tick(mt, symbol)` — L514–522
 - `configuration(mt, a, p, *, require_trade=False)` — L525–580
-- `execute(mt, c, op, p)` — L583–846
-- `run(mt, terminal, c, op, p)` — L849–884
-- `process_control(operation, terminal, payload)` — L887–891
-- `serve()` — L894–945
+- `manual_read(mt, c, op, p)` — L583–612 — No trading permissions required. Return no credentials, comments or unrelated deals.
+- `execute(mt, c, op, p)` — L615–880
+- `run(mt, terminal, c, op, p)` — L883–918
+- `process_control(operation, terminal, payload)` — L921–925
+- `serve()` — L928–979
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `9fb88088f6041d7aa4da8cacd772d30b1c40c0582d633e9108b3469f4187a187`
+SHA256: `7f6df0df29290d0522356b8b1dac02975044d732d8b078705c00d1295e004c31`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -442,15 +474,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–243
-- `intent_from(args, store)` — L246–257
-- `strategy_dispatch(args, store, bridge=None)` — L260–271
-- `phase_dispatch(args, store)` — L274–284
-- `dispatch(args, store)` — L287–334
-- `pair_v2_dispatch(args, store, bridge=None)` — L337–380
-- `broker_dispatch(args, bridge)` — L383–496
-- `signal_only(args, options)` — L499–521
-- `main(argv=None)` — L524–626
+- `parser()` — L91–255
+- `intent_from(args, store)` — L258–269
+- `strategy_dispatch(args, store, bridge=None)` — L272–283
+- `phase_dispatch(args, store)` — L286–296
+- `dispatch(args, store)` — L299–347
+- `pair_v2_dispatch(args, store, bridge=None)` — L350–393
+- `broker_dispatch(args, bridge)` — L396–528
+- `signal_only(args, options)` — L531–553
+- `main(argv=None)` — L556–658
 
 ### `src/linux_mt5/contracts.py`
 
@@ -707,6 +739,27 @@ Pure legacy M1 signal-to-request adapter; no data fetching or order I/O.
 - `validate_source(request, *, now=None)` — L24–51
 - `generate(spec, *, now=None)` — L54–100
 
+### `src/linux_mt5/units/manual_ledger.py`
+
+SHA256: `3f8cfe9249bec35b0ffd1174758f24d143d6ffde5eec22cc0b4cb23c2f37358c`
+
+Manual observations only. Never write pair, chain or execution records.
+
+- `key(pair_id, role)` — L8–9
+- `save(store, previous, record)` — L12–37
+
+### `src/linux_mt5/units/manual_policy.py`
+
+SHA256: `c0af5fdefec529af2751287fe24314ddb027c8439693b4a0a729e511e13be079`
+
+Pure manual-trade matching and accounting. No access to trading or phase state.
+
+- `number(value)` — L6–10
+- `manual(row)` — L13–15
+- `candidates(plan, positions, volume=None)` — L18–23
+- `compare(plan, actual)` — L26–29
+- `outcome(plan, original, positions, deals)` — L32–65 — Rebuild from the complete history every time. Never sum previous polls.
+
 ### `src/linux_mt5/units/mt5.py`
 
 SHA256: `c318904b91e7068977358b356d90acc9d26b7c69636aa5d0c519217e488ef376`
@@ -882,12 +935,12 @@ Versioned strategy plans and durable dispatch through existing execution units.
 
 ### `src/linux_mt5/units/tracking.py`
 
-SHA256: `3687111fa0c79c820f716fbc60010abf75e88129babf6d65ca01f3763cb0fd06`
+SHA256: `d406cd92c51ae7fa1634b9b6c5eae26e692f73b14772933a7de7aff34316c56d`
 
 Read-only chain reports, derived from the durable pair journal.
 
-- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L8–62
-- `render(report)` — L65–83 — Compact terminal view. Retain the full machine-readable contract by default.
+- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L9–73
+- `render(report)` — L76–99 — Compact terminal view. Retain the full machine-readable contract by default.
 
 ### `tests/test_account_monitor.py`
 
@@ -1195,17 +1248,41 @@ SHA256: `31471716a03aa3aca663f189075424d6d8b78b282595d31302e01bccffbe942b`
 - `LiveBarsTests.test_closed_m1_read_only_and_validation(self)` — L8–26
 - `LiveBarsTests.test_paper_quote_read_only_bid_ask(self)` — L28–39
 
+### `tests/test_manual.py`
+
+SHA256: `b87378c8c68e6ebcd75cd523026c643d16095774fdc2ca1934c8c16faefbe52a`
+
+Read-only manual trade workflows with a fake terminal and real SQLite.
+
+- `ManualTests` — L18–225
+- `ManualTests.setUp(self)` — L22–55
+- `ManualTests.observer(self, role='personal')` — L57–58
+- `ManualTests.plan(self)` — L60–64
+- `ManualTests.linked(self)` — L66–68
+- `ManualTests.test_partial_ticket_change_restart_and_once(self)` — L70–102
+- `ManualTests.test_discovery_filters_and_ambiguity(self)` — L104–117
+- `ManualTests.test_duplicate_and_identity(self)` — L119–125
+- `ManualTests.test_no_adoption_of_ea_or_mixed_position(self)` — L127–136
+- `ManualTests.test_missing_or_inconsistent_history_never_closes(self)` — L138–145
+- `ManualTests.test_protected_prop_separate(self)` — L147–155
+- `ManualTests.test_unprotected_refused_and_expired_plan(self)` — L157–163
+- `ManualTests.test_cli_separate_process_style(self)` — L165–183
+- `ManualTests.test_worker_history_read_only(self)` — L185–194
+- `ManualTests.test_position_cannot_be_bound_to_second_pair(self)` — L196–204
+- `ManualTests.test_concurrent_observer_cannot_overwrite_closure(self)` — L206–214
+- `ManualTests.test_read_only_quote_does_not_need_algo_permission(self)` — L216–225
+
 ### `tests/test_module_boundaries.py`
 
-SHA256: `b31ed2104dadb81ade288523bfc87e5b219c053e1f4c690d78d27314fea5224d`
+SHA256: `89e441582f265a34512aaf90ac15f180adac0a29119ec634e2ea4862c3f14d41`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
-- `ModuleTests` — L13–71
-- `ModuleTests.test_allowed_project_dependencies(self)` — L14–38
-- `ModuleTests.test_ops_dependencies(self)` — L40–50
-- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L52–62
-- `ModuleTests.test_limits_without_broker(self)` — L64–71
+- `ModuleTests` — L13–73
+- `ModuleTests.test_allowed_project_dependencies(self)` — L14–40
+- `ModuleTests.test_ops_dependencies(self)` — L42–52
+- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L54–64
+- `ModuleTests.test_limits_without_broker(self)` — L66–73
 
 ### `tests/test_ops.py`
 
