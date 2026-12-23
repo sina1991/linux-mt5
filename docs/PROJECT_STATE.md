@@ -1,3 +1,5 @@
+**A2-0010 — Final Deployment Compatibility:** مجاز کردن template instance links برای PROP و PERSONAL و watchdog timers با کنترل سخت‌گیرانهٔ مقصد و حفظ enablement؛ اتصال evidence مهرشده به boot واقعی و یک پنجرهٔ maintenance محدود، و revalidation زیر lock قبل از quiesce. تست‌های رگرسیون و راهنمای A3 به‌روزرسانی شد. وضعیت CI بر مبنای workflow SHA نهایی گزارش می‌شود؛ بدون VPS deployment یا معامله. [راهنما](COORDINATED-DEPLOYMENT.md).
+
 **A2-0009 — Final Deployment Fixes (development branch only):** اصلاح snapshot برای systemd enablement symlink، کنترل فایل‌های نصب‌شده در مقابل SHA سورس، بررسی user systemd bus، و حفظ شاهد exposure جمع‌آوری‌شده قبل از quiesce. Time Manager موجود بدون ایجاد معماری جدید یا تغییر خودکار offset نگه داشته شد. وضعیت اجرای CI و SHA نهایی باید از GitHub Actions واقعی خوانده شود. هیچ merge، VPS deployment، release یا trade انجام نشده است. [راهنمای مهاجرت](COORDINATED-DEPLOYMENT.md).
 
 # وضعیت توسعه
