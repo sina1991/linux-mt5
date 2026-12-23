@@ -1,4 +1,4 @@
-> RC6 · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+> RC6 · [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
 > در RC4 [انتخاب مستقل حالت حساب‌ها](account-dry-run.md) به phase chain اضافه شد. رفتار قدیمی در غیاب --account-modes و --paper-only حفظ می‌شود.
 
@@ -115,3 +115,7 @@ Record شامل event_id/day/prop_net/personal_net است. کلید رسید ا�
 ## RC7
 
 چهار فرمان mt5 manual-plan، manual-find، manual-link و manual-refresh فقط روی backend متاتریدر، با pair-id و role صریح کار می‌کنند. پرچم‌های submitted و managed همیشه false هستند. مالک یکتا در manual-owner بر اساس سرور، login و شناسهٔ position ساخته می‌شود. داده‌های manual:pair_id:role در states مستقل از pair و chain هستند. net رشتهٔ اعشاری یا null است. تاریخچهٔ دستی در legs[].manual.timeline در حالت --timeline نمایش داده می‌شود. [جزئیات](RC7-MANUAL.md)
+
+## RC8
+
+latency_ms یک نگاشت اختیاری از نام مرحله به عدد میلی‌ثانیه است. دامنهٔ هر شاخص در [راهنما](RC8-LATENCY.md) مشخص شده است. dispatch_ms برای سازگاری حفظ شده است. هیچ‌یک جزو payload سفارش، مجوز ورود یا مبنای تشخیص اجرا نیست. مرحلهٔ انجام‌نشده یا دادهٔ مفقود ممکن است کلید نداشته باشد. نبود مقدار به معنی تأخیر صفر نیست.

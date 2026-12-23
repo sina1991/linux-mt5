@@ -1,5 +1,5 @@
 """SQLite state and durable receipts for the simulator, with atomic transactions."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import json
 from pathlib import Path
 import sqlite3
@@ -9,6 +9,11 @@ from ..contracts import require
 
 def encode(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+# Match the legacy ASCII case-insensitive prefix. Missing status must stay visible.
+ACTIVE = ("lower(substr(key,1,5))='pair:' AND "
+          "coalesce(json_extract(value,'$.status'),'') NOT IN ('completed','rejected')")
 
 
 class Store:
@@ -37,12 +42,35 @@ class Store:
         CREATE TABLE IF NOT EXISTS events(
           seq INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS states(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-        PRAGMA user_version=1;
+        CREATE INDEX IF NOT EXISTS open_positions_by_account ON positions(account) WHERE status='open';
         ''')
+        self.writer_gate = nullcontext()
+        if not version:
+            self.db.execute('PRAGMA user_version=1')
+        try:
+            self.db.execute("SELECT json_extract('{}','$.status')")
+        except sqlite3.OperationalError:
+            self.active_sql = "SELECT value FROM states WHERE key LIKE 'pair:%'"
+        else:
+            self.db.execute('CREATE INDEX IF NOT EXISTS unresolved_pairs ON states(key) WHERE '+ACTIVE)
+            self.active_sql = 'SELECT value FROM states INDEXED BY unresolved_pairs WHERE '+ACTIVE
         (self.home / "simulator.sqlite").chmod(0o600)
+
+    def active_pairs(self):
+        for row in self.db.execute(self.active_sql):
+            pair = json.loads(row[0])
+            if pair.get('status') not in ('completed','rejected'):
+                yield pair
 
     @contextmanager
     def transaction(self):
+        # Paired lanes share only this in-process gate. SQLite remains the durable lock.
+        with self.writer_gate:
+            with self._transaction():
+                yield
+
+    @contextmanager
+    def _transaction(self):
         self.db.execute("BEGIN IMMEDIATE")
         try:
             yield

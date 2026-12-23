@@ -27,6 +27,7 @@ class ModuleTests(unittest.TestCase):
             'pair_supervisor': {'display_leg'},
             'emergency': {'contracts'},
             'recovery': set(),
+            'latency': set(),
             'chain_ledger': {'contracts','phase_policy','data'},
             'reservations': {'contracts'},
             'phase_policy': {'contracts'},

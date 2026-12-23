@@ -55,7 +55,7 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
                         if t is not None}) for leg in legs):
                 continue
             item = dict(link, decision=pair.get('decision'), close_reason=pair.get('close_reason'), exit_policy=pair['payload'].get('exit_policy','synchronized'), pair_id=pair['request_id'], status=pair['status'], legs=legs,
-                        started_at=pair['started_at'], observed_at=pair.get('observed_at'),
+                        started_at=pair['started_at'], latency_ms=pair.get('latency_ms',{}), observed_at=pair.get('observed_at'),
                         closing=bool(pair.get('closing')), dispatch_ms=pair.get('dispatch_ms'),
                         settlement=pair.get('settlement'), signal=pair.get('source'))
             if timeline:

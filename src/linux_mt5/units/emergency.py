@@ -1,5 +1,4 @@
 """Backend-local persistent entry gate and explicit V2 liquidation intent."""
-import json
 import time
 from ..contracts import identifier, require
 
@@ -24,8 +23,7 @@ def change(store, action, reason, generation=None):
             require(old['halted'] and old['generation'] == generation,
                     'STOP_CHANGED', 'Check the active stop generation.')
         if action == 'resume':
-            busy = any(json.loads(row[0])['status'] not in ('completed', 'rejected')
-                       for row in store.db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'"))
+            busy = next(store.active_pairs(),None) is not None
             busy |= bool(store.db.execute("SELECT 1 FROM positions WHERE status='open'").fetchone())
             if store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='broker_jobs'").fetchone():
                 busy |= bool(store.db.execute(

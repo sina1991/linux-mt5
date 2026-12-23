@@ -4,6 +4,7 @@ from decimal import Decimal
 import json
 from ..contracts import TradeError, require
 from .data import Store
+from . import latency
 from .mt5 import MT5
 
 
@@ -16,6 +17,8 @@ class Lane:
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.bridge = None
         self.store = None
+        self.writer_gate = None
+        self.timing = {}
 
     def initialize(self):
         if self.store is None:
@@ -28,11 +31,17 @@ class Lane:
             else:
                 self.store = Store(self.home)
                 self.executor = MT5(self.store)
+            if self.writer_gate is not None:
+                self.store.writer_gate = self.writer_gate
 
     def call(self, operation, *args):
         return self.pool.submit(self.invoke, operation, *args)
 
     def invoke(self, operation, *args):
+        if operation in ('entry','exit'):
+            self.timing = {}
+            self.initialize()
+            return latency.measure(self.timing,getattr(self,operation),*args)
         self.initialize()
         return getattr(self, operation)(*args)
 

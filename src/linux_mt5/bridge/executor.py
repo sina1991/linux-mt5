@@ -5,6 +5,7 @@ import json
 from .evidence import transport_receipt, recover_entry, rejected
 from ..contracts import TradeError, identifier, positive, require
 from ..units.data import encode
+from ..units import latency
 from ..units.risk import BrokerRisk, guard_limits
 
 
@@ -14,6 +15,8 @@ class BrokerExecutor:
         self.store.db.execute('''CREATE TABLE IF NOT EXISTS broker_jobs(
             id TEXT PRIMARY KEY, account TEXT NOT NULL, payload TEXT NOT NULL,
             result TEXT NOT NULL, state TEXT NOT NULL, execution TEXT NOT NULL)''')
+
+        self.store.db.execute('CREATE INDEX IF NOT EXISTS broker_account_state ON broker_jobs(account,state)')
 
     def identity(self, account):
         config = self.bridge.config['accounts'].get(account)
@@ -82,6 +85,7 @@ class BrokerExecutor:
             if not dry_run:
                 self.reserve(intent.request_id, intent.account_id, canonical, pair_id=pair_id, entry=True)
             try:
+                risk_start = latency.monotonic_ns()
                 account = self.bridge.request(intent.account_id, 'probe')
                 if pair_id and not dry_run:
                     pair = self.store.state('pair:' + pair_id)
@@ -116,6 +120,7 @@ class BrokerExecutor:
                         require(daily_number(approval['estimated_loss']) <= remaining, 'DAILY_RISK_BUDGET', 'Estimated SL exceeds the remaining daily loss budget.')
                     execution['daily_gate'] = {key: daily[key] for key in ('policy', 'window', 'reference_balance')}
                     approval['daily'] = daily
+                latency.risk(risk_start)
                 if dry_run:
                     return {'status': 'validated', 'submitted': False, 'risk': approval, 'broker_check': check,
                             'dry_run': True, 'account_dry_run':protected, 'intent':intent.payload()}
@@ -184,7 +189,11 @@ class BrokerExecutor:
             self.store.db.execute("UPDATE broker_jobs SET state='closed' WHERE id=? AND state='filled'", (request_id,))
 
     def managed(self, account, *, retire_closed=True):
-        rows = self.store.db.execute('SELECT * FROM broker_jobs WHERE account=?', (account,)).fetchall()
+        if not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state='filled'",
+                                     (account,)).fetchone():
+            return []
+        rows = self.store.db.execute("SELECT * FROM broker_jobs WHERE account=? AND state IN ('filled','closed')",
+                                     (account,)).fetchall()
         # Older versions kept entry indexes filled after a confirmed close. Match the
         # close's persisted broker identity, position and opening order, never ticket alone.
         closed = set()

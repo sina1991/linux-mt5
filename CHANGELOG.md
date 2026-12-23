@@ -1,3 +1,8 @@
+# 1.0.0rc8
+
+- Index unresolved pairs, open positions and broker jobs. Coordinate local SQLite writers without serializing broker requests. Reuse Worker source and overlap Personal probe with closed-bar reads.
+- Add per-leg timing outside receipt keys, monotonic loop pacing, simulator A/B harness and offline ledger summaries. See [RC8](docs/RC8-LATENCY.md). No connected MT5 latency claim.
+
 # 1.0.0rc7
 
 - Add read-only per-role manual plans, discovery, explicit ticket binding, history checks, independent net and timeline reporting. Offline tests only. See [manual workflow](docs/RC7-MANUAL.md).

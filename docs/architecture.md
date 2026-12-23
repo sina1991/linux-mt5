@@ -1,4 +1,4 @@
-> RC6 · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
+> RC6 · [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
 > در RC4 [انتخاب مستقل حالت حساب‌ها](account-dry-run.md) به phase chain اضافه شد. رفتار قدیمی در غیاب --account-modes و --paper-only حفظ می‌شود.
 
@@ -124,3 +124,7 @@ PropController و PersonalController فقط از LegController و ابزارها
 ## RC7
 
 CLI از bridge.manual به manual_policy و manual_ledger متصل است. مجوز خواندن فقط شامل manual_quote، manual_positions و manual_history است. مسیر گزارش مستقل از Bridge با کلید دفتر دستی و snapshot محلی کار می‌کند. هیچ تصمیم جفت یا تسویه‌ای به این دفتر وابسته نیست.
+
+## RC8
+
+زمان‌سنجی در units/latency.py به کتابخانهٔ استاندارد محدود است. لایهٔ پایین فقط مدت را ثبت می‌کند. کنترلرها به آمار یا اجرای طرف دیگر دسترسی ندارند. قفل محلی نویسندگان فقط تراکنش دو Lane همان هماهنگ‌کننده را مرتب می‌کند. قفل فایل، BEGIN IMMEDIATE، WAL و کنترل هویت همچنان برقرارند. مسیر آماری از report_snapshot بدون Worker می‌خواند.

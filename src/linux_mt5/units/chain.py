@@ -5,7 +5,7 @@ from math import isfinite
 
 from ..contracts import identifier, require
 from .chain_policy import equity_breach, pair_orders, news_blocked
-from . import phase_policy as policy
+from . import phase_policy as policy, latency
 from .coordinator import Coordinator, FINAL
 from .chain_ledger import ChainLedger
 from .legacy_m1 import trading_session
@@ -47,6 +47,9 @@ class Chain:
 
     def probes(self, lanes):
         values = self.unit.parallel(lanes, 'read', [(a,'probe') for a in (self.accounts[:1] if self.personal_display else self.accounts)])
+        return self.verify_probes(values)
+
+    def verify_probes(self, values):
         for item, identity in zip(values, self.binding):
             require(item.get('connected') is True and str(item.get('login')) == str(identity['login'])
                     and item.get('server') == identity['server'] and item.get('currency') == self.config['currency'],
@@ -96,9 +99,27 @@ class Chain:
             state.update(day=session['day'], losses=0, day_pnl='0.00', daily_count=0, status='active')
         if state['daily_count'] >= self.spec['daily_pairs'] or state['status']=='day_limit':
             return {'status':'day_limit'}
-        bars = lanes[0].call('read', self.accounts[0], 'bars_m1', {'symbol':'XAUUSD','count':31}).result()
+        reading = time.monotonic_ns()
+        candles = lanes[0].call('read',self.accounts[0],'bars_m1',{'symbol':'XAUUSD','count':31})
+        # Same-account operations remain serialized. The other lane need not wait for M1.
+        personal = None if self.personal_display else lanes[1].call('read',self.accounts[1],'probe')
+        try:
+            bars = candles.result()
+        except BaseException:
+            if personal is not None:
+                personal.cancel()
+            raise
+        metrics = {'bars_roundtrip':latency.ms(reading)}
         require(bars.get('state') == 'bars_m1', 'BARS_UNAVAILABLE', 'Verified M1 bars required.')
-        probes = self.probes(lanes)
+        for field in ('rates_ms','candle_validation_ms'):
+            duration = bars.get(field)
+            if type(duration) in (float,int) and 0<=duration<1e12:
+                metrics[field[:-3]] = duration
+        jobs = [lanes[0].call('read',self.accounts[0],'probe')]
+        if personal is not None:
+            jobs.append(personal)
+        probes = self.verify_probes(self.unit.collect(jobs))
+        metrics['market_and_probes'] = latency.ms(reading)
         if self.paper:
             probes[0] = dict(probes[0], balance=state['prop_balance'], equity=state['prop_balance'])
         for role, probe in zip(('prop','personal'),probes):
@@ -111,11 +132,14 @@ class Chain:
         prop, personal = quote['prop'], quote['personal']
         template = dict(account_id=self.accounts[0], symbol='XAUUSD', volume=prop['volume'],
                         sl=prop['sl_cash'], tp=prop['tp_cash'], unit='cash')
+        detecting = time.monotonic_ns()
         signal = generate(dict(schema_version='1.0',strategy=self.spec['strategy'],scope=self.config['run_id'],
                                symbol='XAUUSD',armed_at=state['armed_at'],bars=bars['bars'],order=template))
+        metrics['signal'] = latency.ms(detecting)
         if signal['status'] != 'signal':
-            return signal
+            return dict(signal,latency_ms=metrics)
         request = signal['request']
+        metrics['confirmation_age'] = (time.time()-request['source']['confirmed_at'])*1000
         key = request['signal_id']
         bracket = self.brackets[state['count']] if self.brackets else None
         orders = pair_orders(request, personal, self.accounts[1], bracket)
@@ -126,6 +150,10 @@ class Chain:
             stamp = time.time()
             validate_source(request, now=stamp)
             require(not self.news(stamp,3600), 'CHAIN_NEWS', 'Calendar blocks entry.')
+            pair['latency_ms'] = metrics
             self.ledger.reserve(pair, state, request)
-        return self.unit.run(key, orders, dry_run=not execute, lanes=lanes, on_reserve=reserve,
-                             routing=self.routing, exit_policy=exit_policy)
+        result = self.unit.run(key, orders, dry_run=not execute, lanes=lanes, on_reserve=reserve,
+                               routing=self.routing, exit_policy=exit_policy)
+        if result.get('dry_run'):
+            result['latency_ms'] = {**metrics, **result.get('latency_ms',{})}
+        return result

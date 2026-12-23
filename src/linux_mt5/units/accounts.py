@@ -28,9 +28,7 @@ class Accounts:
     def idle(self, account):
         require(not self.store.db.execute("SELECT 1 FROM positions WHERE account=? AND status='open'", (account,)).fetchone(),
                 "ACCOUNT_BUSY", "Account has open positions.")
-        for row in self.store.db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'"):
-            import json
-            pair = json.loads(row[0])
+        for pair in self.store.active_pairs():
             require(account not in (pair.get("prop"), pair.get("personal")) or pair["status"] in ("completed", "rejected"),
                     "ACCOUNT_RESERVED", "Account belongs to an unresolved pair.")
 

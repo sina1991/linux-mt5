@@ -1,6 +1,7 @@
 """Pair V2 lifecycle, parallel dispatch and compensation."""
 from contextlib import contextmanager, nullcontext
 import fcntl
+import threading
 import time
 
 from ..contracts import OrderIntent, TradeError, identifier, require
@@ -9,7 +10,7 @@ from .lane import Lane
 from .display_leg import verify
 from .personal import PersonalController
 from .prop import PropController
-from . import pair_supervisor, emergency, recovery
+from . import pair_supervisor, emergency, recovery, latency
 from .reservations import FINAL, check_reservation
 
 
@@ -58,6 +59,9 @@ class Coordinator:
     @contextmanager
     def lanes(self):
         lanes = [Lane(self.store, self.bridge), Lane(self.store, self.bridge)]
+        gate = threading.RLock()
+        for lane in lanes:
+            lane.writer_gate = gate
         try:
             yield lanes
         finally:
@@ -133,14 +137,18 @@ class Coordinator:
                     return results
                 if route[0]=='paper':
                     payload['paper_entry'] = controllers[0].paper_entry()
+                checking = time.monotonic_ns()
                 checks = dispatch(True)
+                preflight = latency.ms(checking)
                 require(all(checks[i].get('status')=='validated' for i in live),
                         'PAIR_PREFLIGHT','Every executing account must pass risk checks.')
                 if dry_run:
                     return {'status': 'validated', 'submitted': False, 'dry_run':True,
-                            'protected_accounts':protected, 'checks':checks, 'exit_policy':payload['exit_policy']}
+                            'protected_accounts':protected, 'checks':checks, 'exit_policy':payload['exit_policy'],
+                            'latency_ms':dict(preflight=preflight,**latency.summarize(lanes,live,checking))}
                 state = dict(protocol=2, request_id=key, prop=prop.account_id, personal=personal.account_id,
                              payload=payload, status='opening', started_at=time.time())
+                reserving = time.monotonic_ns()
                 with self.store.transaction():
                     emergency.allow_entry(self.store)
                     recovery.start(state)
@@ -159,6 +167,9 @@ class Coordinator:
                 started = time.monotonic_ns()
                 state['results'] = dispatch(False)
                 state['dispatch_ms'] = (time.monotonic_ns()-started)/1e6
+                timings = state.setdefault('latency_ms',{})
+                timings.update(preflight=preflight,reservation=(started-reserving)/1e6)
+                timings.update(latency.summarize(lanes,live,started))
                 state['status'] = 'review'
                 self.save(state)
                 return self.inspect(state, orders, lanes)
@@ -185,9 +196,12 @@ class Coordinator:
             state['observed_at'] = time.time()
             return legs
 
+        inspect_start = time.monotonic_ns()
         began = recovery.elapsed(state)
         observed = read_legs()
         age = recovery.record(state, began, [o['status'] for o in observed])
+        timings = state.setdefault('latency_ms',{})
+        timings.setdefault('initial_observation',latency.ms(inspect_start))
         stop = emergency.status(self.store)
         if stop['drain']:
             state['emergency'] = stop
@@ -197,9 +211,14 @@ class Coordinator:
             state.update(closing=True, status='review', decision=decision.reason)
             state.setdefault('close_reason',decision.reason)
             self.save(state)
+            exiting = time.monotonic_ns()
             exits = [controllers[i].exit(observed[i]) for i in decision.exits]
             if exits:
                 state['exits'] = self.collect(exits)
+                timings.setdefault('inspect_to_exit',(exiting-inspect_start)/1e6)
+                timings.setdefault('exit_dispatch',latency.ms(exiting))
+                for name,value in latency.summarize(lanes,decision.exits,exiting,'exit_').items():
+                    timings.setdefault(name,value)
             if exits or route[0]=='paper' or display:
                 observed = read_legs()
                 decision = pair_supervisor.decide(observed,route,policy,age,closing=True)
@@ -225,12 +244,9 @@ class Coordinator:
 
     def drain(self, stop):
         """One pass over V2 only. The persistent drain also covers busy pairs on later checks."""
-        import json
         results = {}
-        rows = self.store.db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'").fetchall()
         with self.lanes() as lanes:
-            for row in rows:
-                state = json.loads(row[0])
+            for state in list(self.store.active_pairs()):
                 if state.get('protocol') != 2 or state['status'] in FINAL:
                     continue
                 key = state['request_id']

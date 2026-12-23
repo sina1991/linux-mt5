@@ -1,5 +1,6 @@
 """One bounded request stream per terminal. Never replay a failed request."""
 
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -10,13 +11,22 @@ import time
 from .errors import WorkerError as ProbeFailure
 
 
+@lru_cache(maxsize=1)
+def source_text():
+    return "\n".join(Path(__file__).with_name(name).read_text() for name in
+                     ("windows_process.py","daily_math.py","worker.py"))
+
+
+@lru_cache(maxsize=1)
+def source_line(source):
+    return (json.dumps(source)+"\n").encode()
+
+
 class TerminalWorker:
     def __init__(self, command):
         self.command = command
         self.process = None
-        self.source = (Path(__file__).with_name("windows_process.py").read_text() + "\n"
-                       + Path(__file__).with_name("daily_math.py").read_text() + "\n"
-                       + Path(__file__).with_name("worker.py").read_text())
+        self.source = source_text()
         self.pending = bytearray()
 
     def close(self):
@@ -48,7 +58,7 @@ class TerminalWorker:
                     [*self.command, "-c", loader], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL, bufsize=0, cwd=Path.home(),
                 )
-                payload = (json.dumps(self.source) + "\n").encode() + payload
+                payload = source_line(self.source) + payload
                 for stream in (self.process.stdin, self.process.stdout):
                     os.set_blocking(stream.fileno(), False)
             deadline = time.monotonic() + timeout

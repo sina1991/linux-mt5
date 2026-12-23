@@ -1,5 +1,6 @@
 """Terminal and position operations against the persistent simulator only."""
 import json
+from . import latency
 from decimal import Decimal
 from ..contracts import TradeError, identifier, require
 from .accounts import Accounts
@@ -63,11 +64,12 @@ class MT5:
             intent.validate()
             account = self.connected(intent.account_id)
             require(account["algo"], "ALGO_DISABLED", "Enable simulator algo trading first.")
-            for row in self.store.db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'"):
-                pair = json.loads(row[0])
+            for pair in self.store.active_pairs():
                 if intent.account_id in (pair.get("prop"), pair.get("personal")) and pair["status"] not in ("completed", "rejected"):
                     require(pair.get("request_id") == pair_id, "ACCOUNT_RESERVED", "Account reserved by an unresolved pair.")
+            risk_start = latency.monotonic_ns()
             check = self.risk.evaluate(intent, account)
+            latency.risk(risk_start)
             if dry_run:
                 return {"status": "validated", "submitted": False, "request_id": intent.request_id, "risk": check}
             from .emergency import allow_entry

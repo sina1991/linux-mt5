@@ -9,6 +9,7 @@ import subprocess
 import threading
 from ..contracts import TradeError, identifier, require
 from ..units.data import Store, encode
+from ..units import latency
 from .transport import TerminalWorker
 from .evidence import rejected
 from .settings import Settings, terminal_key
@@ -127,7 +128,9 @@ class Bridge:
             try:
                 if terminal not in self.workers:
                     self.workers[terminal] = self.worker_factory(self.config["command"])
-                result = self.workers[terminal].call([terminal, identity, operation, data], timeout=timeout)
+                call = self.workers[terminal].call
+                request = [terminal, identity, operation, data]
+                result = latency.worker_call(call,request,timeout) if mutable else call(request,timeout=timeout)
                 require(isinstance(result, dict), "BRIDGE_PROTOCOL", "Invalid worker result.")
             except Exception:
                 worker = self.workers.pop(terminal, None)

@@ -163,7 +163,9 @@ def prepare(mt, p, closing=None, *, report=None, demo=False):
     for field in ("volume_min", "volume_step", "trade_tick_size", "filling_mode",
                   "trade_stops_level", "point", "trade_mode", "trade_exemode"):
         report[field] = getattr(meta, field, None)
+    reading = time.monotonic_ns()
     tick = quote(mt, symbol, report, demo, p.get("tick_offset_minutes"))
+    report['tick_read_ms'] = (time.monotonic_ns()-reading)/1e6
     report["stage"] = "VOLUME"
     volume = p["volume"]
     check(meta.volume_min <= volume <= meta.volume_max and meta.volume_step > 0)
@@ -685,7 +687,9 @@ def execute(mt, c, op, p):
         validate(type(count) is int and 1 <= count <= 31 and isinstance(symbol, str)
                  and 0 < len(symbol) <= 128, "BARS_INPUT")
         validate(mt.symbol_select(symbol, True), "SYMBOL_SELECT_FAILED")
+        reading = time.monotonic_ns()
         rows = mt.copy_rates_from_pos(symbol, mt.TIMEFRAME_M1, 1, count)
+        validating = time.monotonic_ns()
         validate(rows is not None and len(rows) == count, "BARS_UNAVAILABLE")
         bars = []
         for row in rows:
@@ -698,7 +702,9 @@ def execute(mt, c, op, p):
             bars.append(dict(openTime=datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
                              isOpen=False, **prices))
         validate(len({b["openTime"] for b in bars}) == count, "BARS_INVALID")
-        return {"state":"bars_m1","symbol":symbol,"bars":sorted(bars,key=lambda b:b["openTime"])}
+        bars.sort(key=lambda b:b['openTime'])
+        return dict(state='bars_m1',symbol=symbol,bars=bars,rates_ms=(validating-reading)/1e6,
+                    candle_validation_ms=(time.monotonic_ns()-validating)/1e6)
     if op == "positions":
         rows = mt.positions_get()
         validate(rows is not None, "POSITIONS_UNAVAILABLE")
@@ -839,6 +845,8 @@ def execute(mt, c, op, p):
         deal=int(response.deal),
         volume=float(response.volume),
     )
+    if 'tick_read_ms' in report:
+        record['tick_read_ms'] = report['tick_read_ms']
     if c.get("diagnostics") and not close:
         record.update(stop_price=request.get("sl", 0), target_price=request.get("tp", 0))
         if record["code"] == 10006 and record["order_id"] == record["deal"] == record["volume"] == 0:

@@ -374,9 +374,7 @@ def pair_v2_dispatch(args, store, bridge=None):
         with unit.lanes() as lanes:
             while not args.count or count < args.count:
                 wake = time.monotonic() + args.interval
-                rows = store.db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'").fetchall()
-                for row in rows:
-                    state = json.loads(row[0])
+                for state in list(store.active_pairs()):
                     if state.get('protocol') == 2 and state['status'] not in FINAL:
                         try:
                             result = unit.reconcile(state['request_id'], lanes=lanes)
@@ -442,13 +440,17 @@ def broker_dispatch(args, bridge):
             with chain.unit.lanes() as lanes:
                 cycles = 0
                 while True:
+                    wake = time.monotonic()+args.interval
                     data = chain.step(lanes, execute=args.execute or args.paper_only)
                     cycles += 1
                     if cycles == args.count or data['status'] in ('passed','ended','failed','exhausted'):
                         return data
                     print(json.dumps({'event':'phase.chain','data':data}), flush=True)
                     from .units.recovery import delay
-                    time.sleep(delay(data,args.interval) if data.get('protocol')==2 and (args.execute or args.paper_only) else args.interval)
+                    remaining = max(0,wake-time.monotonic())
+                    if data.get('protocol')==2 and (args.execute or args.paper_only):
+                        remaining = delay(data,remaining)
+                    time.sleep(remaining)
         return phase_dispatch(args,bridge.store)
     accounts = BrokerAccounts(bridge)
     if args.unit == 'risk' and args.action == 'daily':
@@ -544,13 +546,18 @@ def signal_only(args, options):
     with context as bridge:
         cycles = 0
         while True:
+            wake = time.monotonic()+args.interval
+            reading = time.monotonic_ns()
             bars = read_gold(bridge,args.account) if args.account else read_request(args.bars)
+            detecting = time.monotonic_ns()
             data = advise(bars,args.strategy,args.manual,time.time())
+            data['latency_ms'] = dict(input_read=(detecting-reading)/1e6,
+                                      signal=(time.monotonic_ns()-detecting)/1e6)
             print(json.dumps(dict(schema_version='1.0',ok=True,backend=options['backend'],data=data)),flush=True)
             cycles += 1
             if args.count == cycles:
                 return 0
-            time.sleep(args.interval)
+            time.sleep(max(0,wake-time.monotonic()))
 
 
 def main(argv=None):
