@@ -7,8 +7,10 @@
 - [AGENTS.md](../AGENTS.md) — Linux MT5 — استاندارد توسعه
 - [CHANGELOG.md](../CHANGELOG.md) — Unreleased — RC9.2
 - [README.md](../README.md) — Linux MT5 — 1.0.0rc9
+- [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
 - [benchmarks/pair_latency.py](../benchmarks/pair_latency.py) — Reproducible simulator measurements. Never instantiate a broker client.
+- [benchmarks/worker_roundtrip.py](../benchmarks/worker_roundtrip.py) — Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
 - [checks/windows_process_check.py](../checks/windows_process_check.py) — Exercise actual Win32 handles against an executable compiled solely for CI.
 - [deploy/accounts/audit_adapter.py](../deploy/accounts/audit_adapter.py) — Read-only deployment adapter using Bridge's existing worker_factory contract.
 - [deploy/accounts/bridge_admin.py](../deploy/accounts/bridge_admin.py) — Unprivileged local Bridge metadata adapter; never loads passwords or connects.

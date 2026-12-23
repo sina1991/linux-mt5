@@ -11,6 +11,10 @@ import time
 from .errors import WorkerError as ProbeFailure
 
 
+# Two pipes per request. poll avoids an epoll fd and repeated kernel registration.
+PipeSelector = getattr(selectors, 'PollSelector', selectors.DefaultSelector)
+
+
 @lru_cache(maxsize=1)
 def source_text():
     return "\n".join(Path(__file__).with_name(name).read_text() for name in
@@ -62,7 +66,7 @@ class TerminalWorker:
                 for stream in (self.process.stdin, self.process.stdout):
                     os.set_blocking(stream.fileno(), False)
             deadline = time.monotonic() + timeout
-            with selectors.DefaultSelector() as selector:
+            with PipeSelector() as selector:
                 selector.register(self.process.stdin, selectors.EVENT_WRITE)
                 selector.register(self.process.stdout, selectors.EVENT_READ)
                 while True:

@@ -30,7 +30,11 @@ def summary(samples):
         for name,pct in [('p50',50),('p95',95),('p99',99),('max',100)]})
 
 
-def run(mode, count, warmup, raw=False):
+def run(mode, count, warmup, raw=False, diagnose=False):
+    probe = None
+    if diagnose:
+        from exit_probe import ExitProbe
+        probe = ExitProbe()
     values = defaultdict(list)
     starts = {}
     finished = {}
@@ -44,7 +48,7 @@ def run(mode, count, warmup, raw=False):
         finished[order.account_id] = time.monotonic_ns()
         return result
 
-    with tempfile.TemporaryDirectory() as path, patch.object(Lane,'entry',measured):
+    with (probe.instrument() if probe else nullcontext()), tempfile.TemporaryDirectory() as path, patch.object(Lane,'entry',measured):
         store = Store(path)
         accounts, mt5 = Accounts(store), MT5(store)
         try:
@@ -77,9 +81,13 @@ def run(mode, count, warmup, raw=False):
                     if result['status']!='paired' or len(finished)!=2:
                         raise RuntimeError('Entry not confirmed')
                     mt5.close_position('PROP','SIM:'+key+':prop',key+':external')
+                    if probe:
+                        probe.begin()
                     t2 = time.monotonic_ns()
                     closed = unit.reconcile(key,lanes=lanes)
                     t3 = time.monotonic_ns()
+                    if probe:
+                        probe.end(i)
                     if closed['status']!='completed' or mt5.positions():
                         raise RuntimeError('Expected confirmed follower exit')
                     if i<0:
@@ -116,6 +124,8 @@ def run(mode, count, warmup, raw=False):
                   python=platform.python_version(),sqlite=sqlite3.sqlite_version,platform=platform.platform(),
                   started_utc=start_utc,resources=resources,
                   milliseconds={k:summary(v) for k,v in values.items()})
+    if probe:
+        report['slowest_exit'] = probe.worst
     if raw:
         report['samples_ms'] = values
     return report
@@ -126,6 +136,7 @@ def main():
     parser.add_argument('--mode',choices=('cold','warm'),default='warm')
     parser.add_argument('--count',type=int,default=100)
     parser.add_argument('--warmup',type=int,default=5)
+    parser.add_argument('--diagnose',action='store_true')
     parser.add_argument('--raw',action='store_true')
     args = parser.parse_args()
     if args.count<1 or args.warmup<0:

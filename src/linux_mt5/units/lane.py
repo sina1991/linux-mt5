@@ -65,16 +65,8 @@ class Lane:
 
     def observe(self, order):
         if self.bridge:
-            row = self.store.db.execute('SELECT payload FROM broker_jobs WHERE id=?',(order.request_id,)).fetchone()
-            if row:
-                stored = json.loads(row['payload'])
-                intent = order.payload()
-                intent.pop('expires_at')
-                require(stored.get('action')=='entry' and stored.get('intent')==intent
-                        and stored.get('pair_id')==order.request_id.rsplit(':',1)[0],
-                        'PAIR_CONFLICT', 'Unrelated broker job cannot be used as evidence.')
             try:
-                result = self.executor.reconcile(order.request_id)
+                result = self.executor.reconcile(order.request_id, paired_order=order)
             except TradeError as exc:
                 if exc.code == 'REQUEST_NOT_FOUND':
                     return {'status': 'unknown'}
@@ -105,22 +97,21 @@ class Lane:
                         closed=receipt["status"]=="filled" and evidence.get("state")=="closed",
                         net=evidence.get('net'), receipt=receipt, closed_at_ms=evidence.get('closed_at'),
                         reason=evidence.get('reason'))
-        try:
-            result = self.executor.reconcile(order.request_id)
-        except TradeError as exc:
-            if exc.code == 'REQUEST_NOT_FOUND':
-                return {'status': 'unknown'}
-            raise
-        row = self.store.db.execute('SELECT payload FROM requests WHERE id=?',(order.request_id,)).fetchone()
+        # Read both records from one SQLite snapshot, including missing positions.
+        row = self.store.db.execute(
+            'SELECT r.payload,r.result,p.ticket,p.volume,p.status FROM requests AS r '
+            'LEFT JOIN positions AS p ON p.request_id=r.id WHERE r.id=?',
+            (order.request_id,)).fetchone()
+        if row is None:
+            return {'status': 'unknown'}
         stored = json.loads(row['payload'])
         require(stored.get('intent')==order.payload() and stored.get('pair_id')==order.request_id.rsplit(':',1)[0],
                 'PAIR_CONFLICT','Unrelated simulator job cannot be used as evidence.')
-        receipt, position = result['request'], result['position']
+        receipt = json.loads(row['result'])
         status = receipt['status']
-        if position and status == 'unknown':
-            status = 'filled' if Decimal(position['volume']) == Decimal(order.volume) else 'partial'
-        return dict(status=status, ticket=position['ticket'] if position else None,
-                    closed=bool(position and position['status'] == 'closed'), receipt=receipt)
+        if row['ticket'] is not None and status == 'unknown':
+            status = 'filled' if Decimal(row['volume']) == Decimal(order.volume) else 'partial'
+        return dict(status=status, ticket=row['ticket'], closed=row['status']=='closed', receipt=receipt)
 
     def exit(self, order, ticket, request_id):
         require(request_id == order.request_id+':exit', 'PAIR_CONFLICT', 'Unexpected exit ID.')

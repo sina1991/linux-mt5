@@ -216,16 +216,27 @@ class BrokerExecutor:
                 managed.append(row)
         return managed
 
-    def reconcile(self, request_id):
-        row = self.store.db.execute('SELECT account FROM broker_jobs WHERE id=?',(request_id,)).fetchone()
-        require(row is not None, 'REQUEST_NOT_FOUND', 'Unknown broker request.')
-        with self.bridge.terminal_lock('executor:' + self.identity(row['account'])['terminal']):
-            return self._reconcile(request_id)
+    def reconcile(self, request_id, *, paired_order=None):
+        if paired_order is None:
+            row = self.store.db.execute('SELECT account FROM broker_jobs WHERE id=?',(request_id,)).fetchone()
+            require(row is not None, 'REQUEST_NOT_FOUND', 'Unknown broker request.')
+            account = row['account']
+        else:
+            account = paired_order.account_id
+        with self.bridge.terminal_lock('executor:' + self.identity(account)['terminal']):
+            return self._reconcile(request_id, paired_order)
 
-    def _reconcile(self, request_id):
+    def _reconcile(self, request_id, paired_order=None):
         row = self.store.db.execute('SELECT * FROM broker_jobs WHERE id=?', (request_id,)).fetchone()
         require(row is not None, 'REQUEST_NOT_FOUND', 'Unknown broker request.')
         original = json.loads(row['payload'])
+        if paired_order is not None:
+            intent = paired_order.payload()
+            intent.pop('expires_at')
+            require(row['account'] == paired_order.account_id and request_id == paired_order.request_id
+                    and original.get('action') == 'entry' and original.get('intent') == intent
+                    and original.get('pair_id') == request_id.rsplit(':',1)[0],
+                    'PAIR_CONFLICT','Unrelated broker job cannot be used as evidence.')
         require(original['identity'] == self.identity(row['account']), 'IDENTITY_CHANGED', 'Account assignment changed since request.')
         result = json.loads(row['result'])
         execution = json.loads(row['execution'])
@@ -257,6 +268,6 @@ class BrokerExecutor:
         if execution and result.get('status') == 'filled':
             execution.update({k: result[k] for k in ('position', 'order_id', 'stop_price', 'target_price')})
             evidence = self.bridge.request(row['account'], 'status', execution)
-            if evidence.get('state') == 'closed':
+            if evidence.get('state') == 'closed' and row['state'] != 'closed':
                 self.retire(request_id)
         return {'receipt': result, 'evidence': evidence, 'resend': False, 'status': result.get('status')}

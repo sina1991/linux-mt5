@@ -1,5 +1,8 @@
 # Unreleased — RC9.2
 
+- Reduce paired observation queries, avoid redundant retirement writes and use poll for local Worker pipes. Add opt-in exit tracing and an isolated echo benchmark.
+
+
 - Add phase resolve preview and generation-bound archival of verified rejected pairs. Keep the entry stop latched and phase totals unchanged.
 
 

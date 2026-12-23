@@ -1,4 +1,5 @@
 """Hot-path invariants. No absolute timing thresholds on shared CI runners."""
+from dataclasses import replace
 import json
 from pathlib import Path
 import sqlite3
@@ -88,6 +89,26 @@ class SimulatorTimingTests(unittest.TestCase):
     tearDown=test_coordinator.CoordinatorTests.tearDown
     orders=test_coordinator.CoordinatorTests.orders
 
+    def test_single_snapshot_observation(self):
+        from linux_mt5.units.lane import Lane
+        unit = Coordinator(self.store)
+        orders = self.orders()
+        unit.run('new-pair',orders)
+        lane = Lane(self.store,None)
+        self.addCleanup(lane.close)
+        lane.store = self.store
+        queries = []
+        self.store.db.set_trace_callback(queries.append)
+        try:
+            self.assertEqual('filled',lane.observe(orders[0])['status'])
+            self.assertEqual(1,len(queries))
+            self.assertEqual('unknown',lane.observe(self.orders('missing')[0])['status'])
+            with self.assertRaises(TradeError):
+                lane.observe(replace(orders[0],symbol='OTHER'))
+        finally:
+            self.store.db.set_trace_callback(None)
+            lane.store = None
+
     def test_timings_persist_outside_replay_key(self):
         unit=Coordinator(self.store)
         with unit.lanes() as lanes:
@@ -112,6 +133,26 @@ class BridgeTimingTests(unittest.TestCase):
     setUp=test_chain.ChainTests.setUp
     step=test_chain.ChainTests.step
     switch=test_chain.ChainTests.switch
+
+    def test_locked_job_validation_before_broker_read(self):
+        from linux_mt5.contracts import OrderIntent
+        from linux_mt5.bridge.executor import BrokerExecutor
+        pair = self.step()
+        order = OrderIntent(**pair['payload']['orders'][0])
+        unit = BrokerExecutor(self.bridge)
+        queries = []
+        self.bridge.store.db.set_trace_callback(queries.append)
+        try:
+            self.assertEqual('filled',unit.reconcile(order.request_id,paired_order=order)['status'])
+            self.assertEqual(1,sum('FROM broker_jobs' in x for x in queries))
+            self.operations.clear()
+            for mismatch in (replace(order,account_id='S'),replace(order,side='sell' if order.side=='buy' else 'buy')):
+                with self.assertRaises(TradeError) as err:
+                    unit.reconcile(order.request_id,paired_order=mismatch)
+                self.assertEqual('PAIR_CONFLICT',err.exception.code)
+            self.assertFalse(self.operations)
+        finally:
+            self.bridge.store.db.set_trace_callback(None)
 
     def test_parallel_market_read_and_worker_durations(self):
         barrier=threading.Barrier(2,timeout=2)
@@ -164,6 +205,20 @@ class BridgeTimingTests(unittest.TestCase):
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_opt_in_profile_and_echo(self):
+        import gc
+        import sys
+        directory = Path(__file__).resolve().parents[1]/'benchmarks'
+        callbacks = list(gc.callbacks)
+        with patch.object(sys,'path',[str(directory),*sys.path]):
+            import pair_latency, worker_roundtrip
+            self.assertNotIn('slowest_exit',pair_latency.run('warm',1,0))
+            sample = pair_latency.run('warm',2,1,diagnose=True)['slowest_exit']
+            self.assertIn(sample['iteration'],(0,1))
+            self.assertTrue({'write','commit','observe','exit'} <= {s['name'] for s in sample['spans']})
+            self.assertEqual(callbacks,gc.callbacks)
+            self.assertEqual(3,worker_roundtrip.run(3)['milliseconds']['n'])
+
     def test_summary_and_offline_aggregation(self):
         import sys
         directory = Path(__file__).resolve().parents[1]/'benchmarks'

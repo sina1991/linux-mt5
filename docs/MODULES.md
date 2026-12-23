@@ -1,5 +1,10 @@
 # نقشهٔ مسئولیت ماژول‌ها
 
+[مرحلهٔ ۳، آزمون زمان ورود و خروج](RC8-LATENCY.md) در شبیه‌ساز اجرا شد. اعتبارسنجی روی MT5 و بررسی تأخیرهای نادر روی VPS باز است.
+
+Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را در یک خواندن می‌گیرد. در MT5، BrokerExecutor.reconcile با paired_order ابتدا قفل ترمینال مورد انتظار را می‌گیرد، سپس در _reconcile هویت، حساب، قصد و شناسهٔ جفت را از همان ردیف کنترل می‌کند. مسیر مستقل بدون paired_order حفظ شده است. رسید بسته‌شده همچنان از بروکر استعلام می‌شود. در transport.py برای دو pipe از PollSelector در صورت وجود استفاده می‌شود. exit_probe.py فقط با --diagnose فعال است. worker_roundtrip.py به MT5 وصل نمی‌شود.
+
+
 [بررسی تسویه و پایان زنجیرهٔ ناموفق، بخش ۷](RC6-OPERATIONS.md) با phase resolve اضافه شد. فقط رد قطعی دوطرفه یا جبران تأییدشده با رد قطعی طرف مقابل قابل بایگانی است. آزمون روی بروکر باز است.
 
 CLI → units/resolution.py → Chain و Lane. تابع receipt رسید دو لایه را تطبیق می‌دهد. review قفل جفت را نگه می‌دارد و فقط status، probe و exposure می‌خواند. در ثبت صریح، state و نسل توقف داخل تراکنش دوباره بررسی می‌شوند. tracking گزارش resolution را مستقل از settlement نمایش می‌دهد. تست‌ها در tests/test_resolution.py هستند.

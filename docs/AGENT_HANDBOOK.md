@@ -181,6 +181,11 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 آزمون هدف tests/test_manual.py شامل بازیابی با Bridge تازه، وضعیت جزئی، تعویض تیکت، بستن کامل، تاریخچهٔ ناقص، تعارض هویت، اتصال تکراری، نوشتن هم‌زمان و عدم تغییر دفتر فاز است. برای افزودن عملیات جدید آن را در هر دو فهرست مجاز بررسی کنید. تغییر عملیات هرگز نباید اجرای معامله را به ماژول دستی اضافه کند.
 
+
+[مرحلهٔ ۳، آزمون زمان ورود و خروج](RC8-LATENCY.md) در شبیه‌ساز اجرا شد. اعتبارسنجی روی MT5 و بررسی تأخیرهای نادر روی VPS باز است.
+
+Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را در یک خواندن می‌گیرد. در MT5، BrokerExecutor.reconcile با paired_order ابتدا قفل ترمینال مورد انتظار را می‌گیرد، سپس در _reconcile هویت، حساب، قصد و شناسهٔ جفت را از همان ردیف کنترل می‌کند. مسیر مستقل بدون paired_order حفظ شده است. رسید بسته‌شده همچنان از بروکر استعلام می‌شود. در transport.py برای دو pipe از PollSelector در صورت وجود استفاده می‌شود. exit_probe.py فقط با --diagnose فعال است. worker_roundtrip.py به MT5 وصل نمی‌شود.
+
 ### RC8 — مسیر اندازه‌گیری و بهینه‌سازی
 
 [تعریف شاخص‌ها و روش اجرای آزمون](RC8-LATENCY.md) را قبل از تغییر ابزار اندازه‌گیری بخوانید. زمان‌ها فقط برای گزارش هستند. Worker از ساعت خودش فقط مدت تحویل می‌دهد. زمان شروع دو فراخوانی با همان ساعت یکنواخت پردازهٔ هماهنگ‌کننده مقایسه می‌شود.
@@ -312,11 +317,11 @@ Read-only validation of transport and delayed MT5 acknowledgements.
 
 ### `src/linux_mt5/bridge/executor.py`
 
-SHA256: `32114b1b6b2bac3f26eb1b1e8e7a9cdec738c679ca4b86ff628ef54346834ad1`
+SHA256: `62adb0da06bdde58701030cf9f2705b9a23ec45f6f1722a64834ff046f134a28`
 
 Public broker execution over the migrated bridge, with policy and durable decisions.
 
-- `BrokerExecutor` — L12–262
+- `BrokerExecutor` — L12–273
 - `BrokerExecutor.__init__(self, bridge)` — L13–19
 - `BrokerExecutor.identity(self, account)` — L21–25
 - `BrokerExecutor.previous(self, request_id, canonical)` — L27–31
@@ -326,8 +331,8 @@ Public broker execution over the migrated bridge, with policy and durable decisi
 - `BrokerExecutor.close(self, account, ticket, request_id, *, guard=None)` — L150–184
 - `BrokerExecutor.retire(self, request_id)` — L186–189
 - `BrokerExecutor.managed(self, account, *, retire_closed=True)` — L191–217
-- `BrokerExecutor.reconcile(self, request_id)` — L219–223
-- `BrokerExecutor._reconcile(self, request_id)` — L225–262
+- `BrokerExecutor.reconcile(self, request_id, *, paired_order=None)` — L219–227
+- `BrokerExecutor._reconcile(self, request_id, paired_order=None)` — L229–273
 
 ### `src/linux_mt5/bridge/guard.py`
 
@@ -454,16 +459,16 @@ Terminal lifecycle coordinated with execution locks and persisted Windows identi
 
 ### `src/linux_mt5/bridge/transport.py`
 
-SHA256: `71a7f2028d2c37ca77366d2ad90c484a5e52f86b990d18c22673b11c8bdac863`
+SHA256: `9579ec9698a8407e8d5c4e5a804b39c306d0aea21fbc9bf613d637b0ea4a8669`
 
 One bounded request stream per terminal. Never replay a failed request.
 
-- `source_text()` — L15–17
-- `source_line(source)` — L21–22
-- `TerminalWorker` — L25–96
-- `TerminalWorker.__init__(self, command)` — L26–30
-- `TerminalWorker.close(self)` — L32–43
-- `TerminalWorker.call(self, request, timeout=25)` — L45–96
+- `source_text()` — L19–21
+- `source_line(source)` — L25–26
+- `TerminalWorker` — L29–100
+- `TerminalWorker.__init__(self, command)` — L30–34
+- `TerminalWorker.close(self)` — L36–47
+- `TerminalWorker.call(self, request, timeout=25)` — L49–100
 
 ### `src/linux_mt5/bridge/windows_process.py`
 
@@ -737,21 +742,21 @@ JSON dashboard snapshot. Web rendering is deliberately a separate later adapter.
 
 ### `src/linux_mt5/units/lane.py`
 
-SHA256: `d0d092e18600093ee9fbd82bed95a07425435addc0ca7100373202d22547be30`
+SHA256: `80adc248c663067a951deb80b221f3ef85a687216b9e8c5a251884cae21c3594`
 
 Thread-local simulator or MT5 execution adapter.
 
-- `Lane` — L11–147 — Single-thread-owned database and persistent terminal worker.
+- `Lane` — L11–138 — Single-thread-owned database and persistent terminal worker.
 - `Lane.__init__(self, store, bridge)` — L13–21
 - `Lane.initialize(self)` — L23–35
 - `Lane.call(self, operation, *args)` — L37–38
 - `Lane.invoke(self, operation, *args)` — L40–46
 - `Lane.read(self, account, operation, payload=None)` — L48–57
 - `Lane.entry(self, order, pair_id, dry_run, fault)` — L59–64
-- `Lane.observe(self, order)` — L66–123
-- `Lane.exit(self, order, ticket, request_id)` — L125–135
-- `Lane.dispose(self)` — L137–141
-- `Lane.close(self)` — L143–147
+- `Lane.observe(self, order)` — L66–114
+- `Lane.exit(self, order, ticket, request_id)` — L116–126
+- `Lane.dispose(self)` — L128–132
+- `Lane.close(self)` — L134–138
 
 ### `src/linux_mt5/units/latency.py`
 
@@ -1299,23 +1304,26 @@ Run observer tests in isolation from the trading package.
 
 ### `tests/test_latency.py`
 
-SHA256: `d80ef0c1963785f7e4fc05f471189b3119ecab2d541c449e15149bf0cc4ab641`
+SHA256: `3ed505375b18cfa7d0bbe840156e53d712dd555647e0e3445370798994d1ffe8`
 
 Hot-path invariants. No absolute timing thresholds on shared CI runners.
 
-- `StorageTests` — L20–83
-- `StorageTests.test_existing_database_backfill_and_rollback(self)` — L21–50
-- `StorageTests.test_pending_index_migration_and_release(self)` — L52–71
-- `StorageTests.test_failure_does_not_leak_context(self)` — L73–80
-- `StorageTests.fail_timeout(self)` — L82–83
-- `SimulatorTimingTests` — L86–108
-- `SimulatorTimingTests.test_timings_persist_outside_replay_key(self)` — L91–108
-- `BridgeTimingTests` — L111–163
-- `BridgeTimingTests.test_parallel_market_read_and_worker_durations(self)` — L116–149
-- `BridgeTimingTests.test_display_and_paper_have_no_execution_timings(self)` — L151–156
-- `BridgeTimingTests.test_dry_run_measures_checks_without_creating_pair(self)` — L158–163
-- `BenchmarkTests` — L166–188
-- `BenchmarkTests.test_summary_and_offline_aggregation(self)` — L167–188
+- `StorageTests` — L21–84
+- `StorageTests.test_existing_database_backfill_and_rollback(self)` — L22–51
+- `StorageTests.test_pending_index_migration_and_release(self)` — L53–72
+- `StorageTests.test_failure_does_not_leak_context(self)` — L74–81
+- `StorageTests.fail_timeout(self)` — L83–84
+- `SimulatorTimingTests` — L87–129
+- `SimulatorTimingTests.test_single_snapshot_observation(self)` — L92–110
+- `SimulatorTimingTests.test_timings_persist_outside_replay_key(self)` — L112–129
+- `BridgeTimingTests` — L132–204
+- `BridgeTimingTests.test_locked_job_validation_before_broker_read(self)` — L137–155
+- `BridgeTimingTests.test_parallel_market_read_and_worker_durations(self)` — L157–190
+- `BridgeTimingTests.test_display_and_paper_have_no_execution_timings(self)` — L192–197
+- `BridgeTimingTests.test_dry_run_measures_checks_without_creating_pair(self)` — L199–204
+- `BenchmarkTests` — L207–243
+- `BenchmarkTests.test_opt_in_profile_and_echo(self)` — L208–220
+- `BenchmarkTests.test_summary_and_offline_aggregation(self)` — L222–243
 
 ### `tests/test_legacy_signals.py`
 
@@ -1698,6 +1706,19 @@ Exercise actual Win32 handles against an executable compiled solely for CI.
 - `NativeWindowsTests.test_native_image_creation_time_inventory_and_graceful_stop(self)` — L48–60
 - `NativeWindowsTests.test_native_creation_time_mismatch_prevents_force_stop(self)` — L62–69
 
+### `benchmarks/exit_probe.py`
+
+SHA256: `8e5df8b2a203dd27cec1b9bed5215c1e8e9aa0e188b919930583193ac5bb5d53`
+
+Opt-in attribution for the slowest simulator reconciliation. No broker imports.
+
+- `ExitProbe` — L11–64
+- `ExitProbe.__init__(self)` — L12–14
+- `ExitProbe.begin(self)` — L16–19
+- `ExitProbe.end(self, iteration)` — L21–26
+- `ExitProbe.span(self, name, start)` — L28–30
+- `ExitProbe.instrument(self)` — L33–64
+
 ### `benchmarks/ledger_latency.py`
 
 SHA256: `568c2e6cb2817325cc79101be3f2c4807eb609a7fa70fd98c3e67ca92cef2785`
@@ -1708,13 +1729,21 @@ Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection
 
 ### `benchmarks/pair_latency.py`
 
-SHA256: `ec46df04d10bca0fe154ea552134eae21a724952e83f9f15fde6d144198c44ca`
+SHA256: `06c75cbd8742412c1aac560882e91487d0e7f19cd31fd6ea288b7be0d9512451`
 
 Reproducible simulator measurements. Never instantiate a broker client.
 
 - `summary(samples)` — L26–30
-- `run(mode, count, warmup, raw=False)` — L33–121
-- `main()` — L124–133
+- `run(mode, count, warmup, raw=False, diagnose=False)` — L33–131
+- `main()` — L134–144
+
+### `benchmarks/worker_roundtrip.py`
+
+SHA256: `b384bce398d1bf4ae8bb2bafac40cded83186b74bf562cb023a9a60a26c8efc5`
+
+Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
+
+- `run(count)` — L12–30
 
 ### `scripts/deploy.py`
 
