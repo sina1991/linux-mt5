@@ -1,4 +1,4 @@
-"""Isolated A2-0010 deployment compatibility regression; no broker orders."""
+"""Isolated A2-0011 RC9 migration and deployment regression; no broker orders."""
 import json
 from pathlib import Path
 import tempfile
@@ -409,6 +409,161 @@ class CoordinatedDeploymentTests(unittest.TestCase):
                 self.deploy.journal.complete(step)
         with self.assertRaisesRegex(ValueError, "ROLLBACK_SAFETY_GATES_INCOMPATIBLE"):
             self.deploy.rollback(authorized=True)
+
+    def test_watchdog_not_found_requires_successful_systemd_query(self):
+        from unittest.mock import Mock
+        absent = Mock(returncode=0, stdout="LoadState=not-found\\nActiveState=inactive\\n")
+        absent.stdout = "LoadState=not-found\nActiveState=inactive\n"
+        with patch("linux_mt5.ops.coordinated.subprocess.run", return_value=absent):
+            self.assertEqual(self.deploy.unit_status("systemctl", "show", optional_timer=True), "absent")
+            with self.assertRaisesRegex(ValueError, "SERVICE_STATE_UNVERIFIED"):
+                self.deploy.unit_status("systemctl", "show")
+        for code, output in ((1, "LoadState=not-found\nActiveState=inactive\n"),
+                             (0, "LoadState=not-found\nActiveState=active\n"),
+                             (0, "LoadState=error\nActiveState=inactive\n"),
+                             (0, "ActiveState=inactive\n"),
+                             (0, "LoadState=loaded\nActiveState=unknown\n")):
+            with self.subTest(code=code, output=output):
+                with patch("linux_mt5.ops.coordinated.subprocess.run",
+                           return_value=Mock(returncode=code, stdout=output)):
+                    with self.assertRaisesRegex(ValueError, "SERVICE_STATE_UNVERIFIED"):
+                        self.deploy.unit_status("systemctl", "show", optional_timer=True)
+
+    def test_quiesce_skips_verified_absent_watchdog_but_stops_loaded_active(self):
+        from unittest.mock import Mock
+        from linux_mt5.ops.deployment_journal import write
+        with self.deploy.journal.lock():
+            self.deploy.journal.begin("staged")
+            self.deploy.journal.complete("staged")
+        self.deploy.live = True
+        with patch.object(self.deploy, "safety"), patch.object(self.deploy, "seal_maintenance_evidence",
+                return_value={"schema": 2}) as seal, patch.object(
+                self.deploy, "watchdog_state", side_effect=["absent", "active"]) as watch, patch.object(
+                self.deploy, "command", return_value={"completed": True}) as command:
+            result = self.deploy.advance(authorized=True)
+        self.assertEqual(result["step"], "quiesced")
+        self.assertEqual(result["result"]["watchdogs"], {"PROP": "absent", "PERSONAL": "active"})
+        self.assertEqual(seal.call_count, 1)
+        self.assertEqual(watch.call_count, 2)
+        calls = [tuple(call.args) for call in command.call_args_list]
+        self.assertFalse(any("linux-mt5-watchdog@PROP.timer" in str(c) for c in calls))
+        self.assertTrue(any("linux-mt5-watchdog@PERSONAL.timer" in str(c) for c in calls))
+        self.assertEqual(self.deploy.journal.read()["steps"], ["staged", "quiesced"])
+
+    def test_bad_preflight_blocks_quiesce_before_journal_and_service_stop(self):
+        for step in ("staged",):
+            with self.deploy.journal.lock():
+                self.deploy.journal.begin(step)
+                self.deploy.journal.complete(step)
+        # A stale/pre-existing backup must never result in an observer stop.
+        self.deploy.backup.mkdir()
+        self.deploy.live = True
+        with patch.object(self.deploy, "safety"), patch.object(self.deploy, "command") as command, patch.object(
+                self.deploy, "seal_maintenance_evidence") as seal:
+            with self.assertRaisesRegex(ValueError, "BACKUP_EXISTS"):
+                self.deploy.advance(authorized=True)
+            command.assert_not_called()
+            seal.assert_not_called()
+        self.assertIsNone(self.deploy.journal.read()["inflight"])
+
+    def test_absolute_systemd_template_and_unit_targets_trusted_only_inside_unit_root(self):
+        units = self.root/"home/linux-mt5/.config/systemd/user"
+        units.mkdir(parents=True, exist_ok=True)
+        for template in ("linux-mt5-terminal@.service", "linux-mt5-watchdog@.timer",
+                         "linux-mt5-monitor.service"):
+            (units/template).write_text("trusted")
+        terminal = units/"default.target.wants"
+        timers = units/"timers.target.wants"
+        terminal.mkdir()
+        timers.mkdir()
+        links = [(terminal/"linux-mt5-terminal@PROP.service", units/"linux-mt5-terminal@.service"),
+                 (terminal/"linux-mt5-terminal@PERSONAL.service", units/"linux-mt5-terminal@.service"),
+                 (timers/"linux-mt5-watchdog@PROP.timer", units/"linux-mt5-watchdog@.timer"),
+                 (timers/"linux-mt5-watchdog@PERSONAL.timer", units/"linux-mt5-watchdog@.timer"),
+                 (terminal/"linux-mt5-monitor.service", units/"linux-mt5-monitor.service")]
+        for link, destination in links:
+            link.symlink_to(destination)
+        (terminal/"other.service").symlink_to("/etc/untrusted.service")
+        self.deploy.snapshot()
+        manifest = json.loads((self.deploy.backup/"manifest.json").read_text())
+        for link, destination in links:
+            self.assertEqual(manifest["enablement_links"][str(link.relative_to(self.root))],
+                             str(destination))
+            self.assertTrue(link.is_symlink())
+
+    def test_absolute_systemd_target_outside_root_or_chained_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base/"linux-mt5-terminal@.service").write_text("trusted")
+            target = base/"default.target.wants"
+            target.mkdir()
+            link = target/"linux-mt5-terminal@PROP.service"
+            for destination in (Path("/etc/systemd/system/linux-mt5-terminal@.service"),
+                                base/"../other/linux-mt5-terminal@.service"):
+                with self.subTest(destination=destination):
+                    link.symlink_to(destination)
+                    with self.assertRaisesRegex(ValueError, "BACKUP_SYMLINK_REJECTED"):
+                        self.deploy.systemd_enablement_target(link, base)
+                    link.unlink()
+            (base/"linux-mt5-terminal@.service").unlink()
+            (base/"linux-mt5-terminal@.service").symlink_to("/etc/passwd")
+            link.symlink_to(base/"linux-mt5-terminal@.service")
+            with self.assertRaisesRegex(ValueError, "BACKUP_SYMLINK_REJECTED"):
+                self.deploy.systemd_enablement_target(link, base)
+
+    def test_legacy_rc9_receipt_inventory_and_migration_never_adopt(self):
+        import sqlite3
+        from linux_mt5.ops.deployment_policy import legacy_receipt_inventory
+        ledger = self.root/"home/linux-mt5/.local/state/linux-mt5/broker/simulator.sqlite"
+        legacy = {"phase": "running", "pid": 99, "runtime": "wine-rc9",
+                  "identity": {"pid": 99, "created": "1000"}}
+        with sqlite3.connect(ledger) as db:
+            db.execute("CREATE TABLE terminal_processes(path TEXT PRIMARY KEY,record TEXT NOT NULL)")
+            db.execute("INSERT INTO terminal_processes VALUES(?, ?)",
+                       ("C:\\\\Legacy\\\\terminal64.exe", json.dumps(legacy)))
+        self.assertEqual(legacy_receipt_inventory(ledger)["legacy"], 1)
+        self.assertTrue(self.deploy.plan()["legacy_terminal_receipts"][
+                        "home/linux-mt5/.local/state/linux-mt5/broker/simulator.sqlite"][
+                        "requires_explicit_review"])
+        self.assertEqual(safe_migration(ledger), 1)
+        self.assertEqual(safe_migration(ledger), 0)
+        with sqlite3.connect(ledger) as db:
+            self.assertEqual(json.loads(db.execute(
+                "SELECT record FROM terminal_processes").fetchone()[0]), legacy)
+            desired = json.loads(db.execute(
+                "SELECT value FROM states WHERE key LIKE 'terminal-desired:%'").fetchone()[0])
+            self.assertFalse(desired["desired_running"])
+            self.assertFalse(desired["autostart"])
+        self.assertNotIn("boot_id", legacy)
+        self.assertNotIn("runtime_uid", legacy)
+
+    def test_interrupted_migration_confirms_only_with_original_receipts(self):
+        import sqlite3
+        ledger = self.root/"home/linux-mt5/.local/state/linux-mt5/broker/simulator.sqlite"
+        record = {"phase": "running", "pid": 77}
+        with sqlite3.connect(ledger) as db:
+            db.execute("CREATE TABLE terminal_processes(path TEXT PRIMARY KEY,record TEXT NOT NULL)")
+            db.execute("INSERT INTO terminal_processes VALUES(?, ?)",
+                       ("C:\\\\Legacy\\\\terminal64.exe", json.dumps(record)))
+        self.deploy.snapshot()
+        safe_migration(ledger)
+        with self.deploy.journal.lock():
+            for step in ("staged", "quiesced", "backed_up", "cli_installed",
+                         "adapter_installed", "units_installed"):
+                self.deploy.journal.begin(step)
+                self.deploy.journal.complete(step)
+            self.deploy.journal.begin("migrated")
+        with sqlite3.connect(ledger) as db:
+            db.execute("UPDATE terminal_processes SET record=?",
+                       (json.dumps({"phase": "running", "pid": 88}),))
+        with self.assertRaisesRegex(ValueError, "MIGRATION_RECEIPTS_CHANGED"):
+            self.deploy.recovery(confirm_verified=True, authorized=True)
+        self.assertEqual(self.deploy.recovery()["inflight"], "migrated")
+        with sqlite3.connect(ledger) as db:
+            db.execute("UPDATE terminal_processes SET record=?", (json.dumps(record),))
+        result = self.deploy.recovery(confirm_verified=True, authorized=True)
+        self.assertEqual(result["verified_stage"], "migrated")
+        self.assertFalse(result["continued_automatically"])
 
     def test_rollback_requires_complete_verified_backup(self):
         with self.assertRaisesRegex(ValueError,"EXPLICIT"):
