@@ -1,0 +1,141 @@
+"""Time evidence cache, per-account configuration and read-only timestamp diagnostics."""
+import hashlib
+from ..contracts import require, TradeError
+from ..units.data import encode
+from .clock_observation import ClockObservation
+from .time_policy import tm_number, tm_epoch, tm_offset, tm_thresholds, tm_profile, tm_clock, tm_tick, tm_samples
+from .startup import managed_attachment
+
+CLOCK_KEY = 'time:clock:v1'
+
+
+class TimeManager:
+    def __init__(self, bridge, clock=None):
+        self.bridge, self.store = bridge, bridge.store
+        self.clock = clock or ClockObservation()
+        self.thresholds = tm_thresholds(bridge.config.get('clock_policy'))
+
+    def status(self, observation=None):
+        observation = self.clock.observe() if observation is None else observation
+        return tm_clock(self.store.state(CLOCK_KEY), observation, self.thresholds)
+
+    def attest(self, reference_utc, uncertainty, source):
+        """Operator-provided independent UTC measurement, including measurement delay."""
+        require(tm_number(uncertainty) and uncertainty >= 0 and isinstance(source,str) and 0 < len(source) <= 128,
+                'CLOCK_EVIDENCE_INVALID', 'Supply reference uncertainty and provenance.')
+        tm_epoch(reference_utc,'s','utc_epoch')
+        obs = self.clock.observe()
+        require(bool(obs['boot']), 'BOOT_ID_UNAVAILABLE', 'Cannot bind evidence to this boot.')
+        evidence = dict(obs, reference_utc=reference_utc, uncertainty=uncertainty,
+                        error=obs['wall']-reference_utc, source=source)
+        with self.store.transaction():
+            self.store.set_state(CLOCK_KEY,evidence)
+            self.store.event('time.clock_attested', evidence)
+        return self.status(obs)
+
+    def account(self, alias):
+        entry = self.bridge.config['accounts'].get(alias)
+        require(entry is not None,'ACCOUNT_NOT_FOUND','Unknown configured account.')
+        return entry, tm_profile(entry)
+
+    def key(self, alias, symbol, entry, profile):
+        identity = [alias,entry.get('login'),entry.get('server'),entry.get('terminal'),profile,symbol]
+        return 'time:offset:v1:'+hashlib.sha256(encode(identity).encode()).hexdigest()
+
+    def offset(self, alias, minutes, *, automatic_detection=None, validation=None):
+        tm_offset(minutes)
+        entry, profile = self.account(alias)
+        # Existing metadata update is atomic; no broker calls or terminal changes.
+        from ..units.reservations import check_reservation
+        check_reservation(self.store,alias,None)
+        if self.store.db.execute("SELECT 1 FROM sqlite_master WHERE name='broker_jobs'").fetchone():
+            require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review','filled')",(alias,)).fetchone(),
+                    'ACCOUNT_BUSY','Reconcile managed orders before changing time configuration.')
+        with self.bridge.settings.edit() as data:
+            target = data['accounts'][alias]
+            target['tick_offset_minutes'] = minutes
+            options = dict(target.get('time_manager',{}), offset_mode='manual',
+                           tick_source='broker_shifted' if minutes else 'utc_epoch')
+            if automatic_detection is not None:
+                options['automatic_detection'] = automatic_detection
+            if validation is not None:
+                options['offset_validation'] = validation
+            target['time_manager'] = options
+        self.bridge.config = self.bridge.settings.data
+        # A reverted offset must not reuse evidence from an earlier configuration.
+        with self.store.transaction():
+            self.store.db.execute("DELETE FROM states WHERE key LIKE 'time:offset:v1:%'")
+            self.store.event('time.offset_configured',dict(account_id=alias,offset_minutes=minutes))
+        return self.show(alias)
+
+    def samples(self, alias, symbol, observation):
+        entry, profile = self.account(alias)
+        samples = self.store.state(self.key(alias,symbol,entry,profile),[])
+        return [s for s in samples if s['boot']==observation['boot']
+                and 0 <= observation['mono']-s['mono'] < self.thresholds['offset_ttl']
+                and abs(observation['wall']-s['wall']-(observation['mono']-s['mono'])) <= self.thresholds['max_step']]
+
+    def show(self, alias, symbol='XAUUSD'):
+        obs = self.clock.observe()
+        _, profile = self.account(alias)
+        samples = self.samples(alias,symbol,obs)
+        result = tm_samples(samples,self.thresholds)
+        clock = self.status(obs)
+        reason = clock['blocking_reason'] or ('OFFSET_VALIDATION_DISABLED' if not profile['offset_validation'] else
+                  None if result['validation_status']=='validated' else 'OFFSET_UNVERIFIED')
+        latest = samples[-1] if samples else {}
+        return dict(profile, account_id=alias,symbol=symbol, **clock, offset_evidence_age=obs['mono']-latest['mono'] if latest else None,
+                    timestamp_source=profile['tick_source'], broker_timestamp=latest.get('raw_timestamp'),
+                    normalized_utc_timestamp=latest.get('normalized_utc'),
+                    raw_tick_age=latest.get('raw_tick_age'), adjusted_tick_age=latest.get('adjusted_tick_age'),
+                    validation_status=result['validation_status'], suggested_offset=result['suggested_offset'] if profile['automatic_detection'] else None,
+                    seasonal_change_possible=result['seasonal_change_possible'], samples=len(samples),
+                    entry_blocking_reason=reason)
+
+    def validate(self, alias, symbol='XAUUSD'):
+        entry, profile = self.account(alias)
+        # Only a managed terminal is eligible for the read-only sample.
+        with managed_attachment(self.bridge,entry) as expected:
+            before = self.clock.observe()
+            raw = self.bridge.request(alias,'time_tick',{'symbol':symbol},expected_process=expected)
+            after = self.clock.observe()
+            require(raw.get('state')=='time_tick','TIME_SAMPLE_UNAVAILABLE','No verified timestamp response.')
+            elapsed = after['mono']-before['mono']
+            require(before['boot']==after['boot'] and 0 <= elapsed <= self.thresholds['max_roundtrip']
+                    and abs(after['wall']-before['wall']-elapsed) <= self.thresholds['max_step'],
+                    'CLOCK_DISCONTINUITY','Clock or observation interval changed.')
+            report = tm_tick(raw.get('time'),raw.get('time_msc'),after['wall'],profile,self.thresholds)
+            key = self.key(alias,symbol,entry,profile)
+            if self.status(after)['clock_health']=='healthy' and profile['offset_validation']:
+                samples = self.samples(alias,symbol,after)
+                if report.get('raw_tick_age') is None or (samples and raw['time_msc'] < samples[-1]['raw_timestamp_ms']):
+                    samples = []
+                elif not samples or raw['time_msc'] > samples[-1]['raw_timestamp_ms']:
+                    samples = (samples+[dict(report,**after)])[-20:]
+                with self.store.transaction():
+                    self.store.set_state(key,samples)
+            return dict(self.show(alias,symbol), observation=report, roundtrip_seconds=elapsed)
+
+    def suggest(self, alias, symbol='XAUUSD'):
+        result = self.show(alias,symbol)
+        # Explicit request permits a suggestion even when background detection is off.
+        result.update(tm_samples(self.samples(alias,symbol,self.clock.observe()),self.thresholds))
+        result['automatic_change']=False
+        return result
+
+    def entry_guard(self, alias, symbol):
+        require(isinstance(symbol,str) and bool(symbol),'INVALID_SYMBOL','A timestamp-validated symbol is required.')
+        obs = self.clock.observe()
+        entry, profile = self.account(alias)
+        health = self.status(obs)
+        require(health['clock_health']=='healthy', health['blocking_reason'] or 'CLOCK_UNVERIFIED','New entries require current UTC evidence.')
+        require(profile['offset_validation'],'OFFSET_VALIDATION_DISABLED','New entries require offset validation.')
+        samples = self.samples(alias,symbol,obs)
+        require(tm_samples(samples,self.thresholds)['validation_status']=='validated',
+                'OFFSET_UNVERIFIED','Validate fresh advancing ticks for this account and symbol.')
+        evidence = self.store.state(CLOCK_KEY)
+        remaining = min(self.thresholds['evidence_ttl']-(obs['mono']-evidence['mono']),
+                        self.thresholds['offset_ttl']-(obs['mono']-samples[0]['mono']))
+        require(remaining>0,'CLOCK_EVIDENCE_STALE','Time evidence expired.')
+        return dict(profile=profile,thresholds=self.thresholds,issued_utc=obs['wall'],
+                    expires_utc=obs['wall']+remaining)
