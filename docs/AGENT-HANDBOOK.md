@@ -1,6 +1,6 @@
 # دفترچه توسعه و تحویل Linux MT5
 
-نسخه 1.0.0rc3 — شاخه release/v1.0.0
+نسخه 1.0.0rc4 — شاخه release/v1.0.0
 
 این دفترچه راهنمای معماری، قرارداد، مسیر ویرایش و نقاط آزمون است. فهرست انتهایی از سورس تولید می‌شود و شماره خطوط و امضای توابع را ثبت می‌کند. برای تغییر رفتار، متن همین فصل‌ها و آزمون مرتبط باید با کد همگام بماند. برای اطمینان از صحت تغییرات، ایجنت باید همان تابع هدف را پیش از اصلاح باز کند؛ هیچ دفترچه‌ای جای بررسی کد تغییرکرده را به‌طور کامل نمی‌گیرد.
 
@@ -114,7 +114,11 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 ## تنظیم تمرین هر حساب در RC3
 
-[راهنمای کاربری](account-dry-run.md) شامل فرمان‌ها، محدودیت‌ها و معنای فیلدهای مقایسه است. BrokerAccounts.dry_run تنظیم را زیر قفل فایل مدیریت می‌کند. settings.validate مقدار غیر Boolean را رد می‌کند. client.Bridge.request جلوی open و close را قبل از ثبت درخواست می‌گیرد. executor.entry و StrategyRunner پیش از رزرو به بررسی تغییر حالت می‌دهند. Coordinator.run با یک حساب محافظت‌شده هر دو طرف را بررسی می‌کند. Preview.check تنها با --save زیر کلید preview:ID طرح را ثبت می‌کند. Preview.compare هویت تخصیص و تیکت باز را کنترل می‌کند. دفتر زنجیره از این داده تغذیه نمی‌شود. تست مستقل tests/test_account_preview.py را هنگام تغییر این مسیر اجرا کنید.
+[راهنمای کاربری](account-dry-run.md) شامل فرمان‌ها، محدودیت‌ها و معنای فیلدهای مقایسه است. BrokerAccounts.dry_run تنظیم را زیر قفل فایل مدیریت می‌کند. settings.validate مقدار غیر Boolean را رد می‌کند. client.Bridge.request جلوی open و close را قبل از ثبت درخواست می‌گیرد. executor.entry و StrategyRunner پیش از رزرو به بررسی تغییر حالت می‌دهند. Coordinator.run بدون سوئیچ مستقل هر دو را فقط بررسی می‌کند. Preview.check تنها با --save زیر کلید preview:ID طرح را ثبت می‌کند. Preview.compare هویت تخصیص و تیکت باز را کنترل می‌کند. دفتر زنجیره از این داده تغذیه نمی‌شود. تست مستقل tests/test_account_preview.py را هنگام تغییر این مسیر اجرا کنید.
+
+### انتخاب مستقل طرفین در RC4
+
+راهنمای [سوئیچ‌های حساب](account-dry-run.md) قرارداد رفتاری را مشخص می‌کند. units/display_leg.py مسئول انتخاب مسیر و پیام ورود یا خروج دستی است. units/paper.py فقط با خواندن paper_mark سود فرضی را محاسبه می‌کند. bridge/worker.py قیمت خرید و فروش و محاسبهٔ سود را پیاده می‌کند. Coordinator فقط برای اندیس‌های broker درخواست اجرایی می‌فرستد. routing در payload ذخیره می‌شود تا پس از شروع مجدد، watch-v2 نیز همان مسیر را حفظ کند. ChainLedger در حالت paper از paper_net برای زنجیرهٔ فرضی استفاده می‌کند و هیچ رسید بروکر نمی‌سازد. در حالت display سود یا ماندهٔ حساب شخصی در تسویه وارد نمی‌شود. tests/test_chain.py هر چهار حالت و بازیابی، tests/test_live_bars.py محاسبهٔ Bid و Ask و tests/test_module_boundaries.py استقلال ماژول‌ها را می‌سنجد.
 
 <!-- GENERATED INDEX -->
 
@@ -124,7 +128,7 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `1e707ad1ebdd91837b96576631ff89aac686c9f102dece30730725ed8f91503b`
+SHA256: `523d6bdeaf63db870531ed39fb99f2c8cd5d90a73f41bd4869c5608c691ab628`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -168,7 +172,7 @@ Broker account metadata and exclusive assignment managed through CLI.
 
 ### `src/linux_mt5/bridge/client.py`
 
-SHA256: `82299d304f117bc87e06ba74fb58b5e8941f98d6b49f7e9316741cefd1b48780`
+SHA256: `dc819db590820e43f1aaaa21d26765cf3d64f1f7ac3208fd40e9f50758fe3d2a`
 
 Configured MT5 worker client with exclusive terminal ownership and durable reservations.
 
@@ -364,7 +368,7 @@ Windows process lifecycle payload, injected with the MT5 worker under Wine/Windo
 
 ### `src/linux_mt5/bridge/worker.py`
 
-SHA256: `bd12b05e6f7e55997d59a2ade77fc4312f352464dd2fa3c7e11b2d0e8b3eea09`
+SHA256: `31e36d8147adfee10f30b1e0bc882da4dd9d4461933369b95dc4b74f5048d7c9`
 
 One isolated MT5 request. All data, including credentials, travels on stdin.
 
@@ -386,14 +390,14 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 - `confirm_execution(mt, c, p, req, record, closing)` — L432–511
 - `configuration_tick(mt, symbol)` — L514–522
 - `configuration(mt, a, p, *, require_trade=False)` — L525–580
-- `execute(mt, c, op, p)` — L583–832
-- `run(mt, terminal, c, op, p)` — L835–870
-- `process_control(operation, terminal, payload)` — L873–877
-- `serve()` — L880–931
+- `execute(mt, c, op, p)` — L583–844
+- `run(mt, terminal, c, op, p)` — L847–882
+- `process_control(operation, terminal, payload)` — L885–889
+- `serve()` — L892–943
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `8607312752922b913d5572c660ad39d50c20c25c415505ba5c75e9784480f9b2`
+SHA256: `99f1c69b80bf6f30475b423598b4aa3ebd8f2ff9dd3c29c2e27fd65c32642113`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -401,15 +405,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–234
-- `intent_from(args, store)` — L237–248
-- `strategy_dispatch(args, store, bridge=None)` — L251–262
-- `phase_dispatch(args, store)` — L265–275
-- `dispatch(args, store)` — L278–325
-- `pair_v2_dispatch(args, store, bridge=None)` — L328–359
-- `broker_dispatch(args, bridge)` — L362–472
-- `signal_only(args, options)` — L475–497
-- `main(argv=None)` — L500–602
+- `parser()` — L91–237
+- `intent_from(args, store)` — L240–251
+- `strategy_dispatch(args, store, bridge=None)` — L254–265
+- `phase_dispatch(args, store)` — L268–278
+- `dispatch(args, store)` — L281–328
+- `pair_v2_dispatch(args, store, bridge=None)` — L331–362
+- `broker_dispatch(args, bridge)` — L365–477
+- `signal_only(args, options)` — L480–502
+- `main(argv=None)` — L505–607
 
 ### `src/linux_mt5/contracts.py`
 
@@ -461,29 +465,29 @@ Signal-only domain. No account, ledger, trade request or executor.
 
 ### `src/linux_mt5/units/chain.py`
 
-SHA256: `9f528d70c2bfa1537aa5f1c96a5df18afeb485cdc6f7720ccf702c7d2d6518bc`
+SHA256: `47a454e905bc7b2e18f6802c140fcbce16404d6ecc3b0fa319256bf2fd35cd76`
 
 Broker-only chain. Commit the pending pair with its reservation and settle once.
 
-- `Chain` — L15–104
-- `Chain.__init__(self, bridge, spec)` — L16–31
-- `Chain.state(self)` — L33–34
-- `Chain.probes(self, lanes)` — L36–42
-- `Chain.news(self, now, lead)` — L44–45
-- `Chain.step(self, lanes, execute=False)` — L47–104
+- `Chain` — L15–118
+- `Chain.__init__(self, bridge, spec, *, account_modes=False)` — L16–37
+- `Chain.state(self)` — L39–40
+- `Chain.probes(self, lanes)` — L42–48
+- `Chain.news(self, now, lead)` — L50–51
+- `Chain.step(self, lanes, execute=False)` — L53–118
 
 ### `src/linux_mt5/units/chain_ledger.py`
 
-SHA256: `6770e8e8e6042c56750a3ddab887e2899103309e53b713cb5b677039823aafff`
+SHA256: `ca68dba0a365ac0bff351d63fd97c167755025ca3dd11e7a1f6a662e9bbf79af`
 
 Durable chain accounting. No terminal connection or order submission.
 
-- `ChainLedger` — L10–85
-- `ChainLedger.__init__(self, store, spec, config, accounts, binding)` — L11–16
-- `ChainLedger.state(self)` — L18–28
-- `ChainLedger.settle(self, pair, probes)` — L30–64
-- `ChainLedger.snapshot(self, state, probes)` — L66–69
-- `ChainLedger.reserve(self, pair, state, request)` — L71–85 — Called inside the pair reservation transaction.
+- `ChainLedger` — L10–94
+- `ChainLedger.__init__(self, store, spec, config, accounts, binding)` — L11–19
+- `ChainLedger.state(self)` — L21–31
+- `ChainLedger.settle(self, pair, probes)` — L33–73
+- `ChainLedger.snapshot(self, state, probes)` — L75–78
+- `ChainLedger.reserve(self, pair, state, request)` — L80–94 — Called inside the pair reservation transaction.
 
 ### `src/linux_mt5/units/chain_policy.py`
 
@@ -497,22 +501,22 @@ Pure chain decisions. No transport, persistence or clock access.
 
 ### `src/linux_mt5/units/coordinator.py`
 
-SHA256: `f90081afe76338bc639cbe37be4ab763841875026547b43c8c096f3257b07d71`
+SHA256: `ce8adc21cc7b5239da71b5c653404fe8ffaf432a0ff338185b38774ed07ad3fe`
 
 Pair V2 lifecycle, parallel dispatch and compensation.
 
-- `Coordinator` — L12–173 — Explicit independent legs; one coordinator per durable pair ID.
-- `Coordinator.__init__(self, store, bridge=None)` — L14–15
-- `Coordinator.lock(self, key)` — L18–25
-- `Coordinator.status(self, key)` — L27–30
-- `Coordinator.journal(state)` — L33–40
-- `Coordinator.save(self, state)` — L42–45
-- `Coordinator.identity(self, account)` — L47–52
-- `Coordinator.lanes(self)` — L55–61
-- `Coordinator.parallel(lanes, operation, arguments)` — L64–72
-- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None)` — L74–124
-- `Coordinator.inspect(self, state, orders, lanes)` — L126–157
-- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L159–173
+- `Coordinator` — L14–216 — Explicit independent legs; one coordinator per durable pair ID.
+- `Coordinator.__init__(self, store, bridge=None)` — L16–17
+- `Coordinator.lock(self, key)` — L20–27
+- `Coordinator.status(self, key)` — L29–32
+- `Coordinator.journal(state)` — L35–42
+- `Coordinator.save(self, state)` — L44–47
+- `Coordinator.identity(self, account)` — L49–54
+- `Coordinator.lanes(self)` — L57–63
+- `Coordinator.parallel(lanes, operation, arguments)` — L66–74
+- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None, routing=None)` — L76–149
+- `Coordinator.inspect(self, state, orders, lanes)` — L151–200
+- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L202–216
 
 ### `src/linux_mt5/units/data.py`
 
@@ -531,6 +535,16 @@ SQLite state and durable receipts for the simulator, with atomic transactions.
 - `Store.events(self, limit=100)` — L68–70
 - `report_snapshot(home)` — L74–83 — Read the same WAL snapshot for runs and pairs without taking a writer lock.
 
+### `src/linux_mt5/units/display_leg.py`
+
+SHA256: `8e13f859b1ae62fdfdd2a45d8bff95196c3ba797b7a05f5bdd27f087a2f6e56e`
+
+Pure account routing and non-executable follower presentation.
+
+- `modes(config, accounts)` — L5–7
+- `verify(config, accounts, routing)` — L10–11
+- `suggestion(order, prop)` — L14–23
+
 ### `src/linux_mt5/units/interface.py`
 
 SHA256: `92ea41e61c6dd00bbee03ab58dd436b88d979f7186d50e5da0c68d39dc20523d`
@@ -541,21 +555,21 @@ JSON dashboard snapshot. Web rendering is deliberately a separate later adapter.
 
 ### `src/linux_mt5/units/lane.py`
 
-SHA256: `954d51cb7f82029fc44b38766def82cb700bfc86b634af598364121223c1a01d`
+SHA256: `3147f922b122c07cbb453d3cc4a51fe686effb59bbd609f702b039f0e35505a7`
 
 Thread-local simulator or MT5 execution adapter.
 
-- `Lane` — L10–110 — Single-thread-owned database and persistent terminal worker.
+- `Lane` — L10–112 — Single-thread-owned database and persistent terminal worker.
 - `Lane.__init__(self, store, bridge)` — L12–18
 - `Lane.initialize(self)` — L20–30
 - `Lane.call(self, operation, *args)` — L32–33
 - `Lane.invoke(self, operation, *args)` — L35–37
-- `Lane.read(self, account, operation, payload=None)` — L39–46
-- `Lane.entry(self, order, pair_id, dry_run, fault)` — L48–53
-- `Lane.observe(self, order)` — L55–93
-- `Lane.exit(self, order, ticket, request_id)` — L95–98
-- `Lane.dispose(self)` — L100–104
-- `Lane.close(self)` — L106–110
+- `Lane.read(self, account, operation, payload=None)` — L39–48
+- `Lane.entry(self, order, pair_id, dry_run, fault)` — L50–55
+- `Lane.observe(self, order)` — L57–95
+- `Lane.exit(self, order, ticket, request_id)` — L97–100
+- `Lane.dispose(self)` — L102–106
+- `Lane.close(self)` — L108–112
 
 ### `src/linux_mt5/units/legacy_m1.py`
 
@@ -610,6 +624,15 @@ Recoverable non-atomic two-account coordinator for the simulator.
 - `Pair.run(self, intent, personal, *, fault='none', dry_run=False)` — L17–65
 - `Pair.reconcile(self, request_id)` — L67–70
 - `Pair.close(self, request_id)` — L72–87
+
+### `src/linux_mt5/units/paper.py`
+
+SHA256: `75ea03465b700d10f0fd665f9507d2c1836db4b4af684b3317e53f007b500784`
+
+Read-only Prop model using sampled executable quotes, never a broker receipt.
+
+- `mark(lane, order, entry=None)` — L6–12
+- `observe(lane, order, state, force=False)` — L15–27
 
 ### `src/linux_mt5/units/phase.py`
 
@@ -705,12 +728,12 @@ Versioned strategy plans and durable dispatch through existing execution units.
 
 ### `src/linux_mt5/units/tracking.py`
 
-SHA256: `323a8dd2193e47cf17c8ac6fe41ae02b6a8da67c76b8acd18169f876b14fe320`
+SHA256: `6dec38d4ef8a4643bf7f603257b6e8c7575824cc7e2d1a2403b1ea8ea133e352`
 
 Read-only chain reports, derived from the durable pair journal.
 
-- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L8–57
-- `render(report)` — L60–72 — Compact terminal view. Retain the full machine-readable contract by default.
+- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L8–60
+- `render(report)` — L63–79 — Compact terminal view. Retain the full machine-readable contract by default.
 
 ### `tests/test_account_monitor.py`
 
@@ -845,20 +868,27 @@ SHA256: `9e7fcc96bccf52de1262b5826c68e1554fb29a559606bab9f8d917cc2b803ab3`
 
 ### `tests/test_chain.py`
 
-SHA256: `93a7597964646af28509c9fcfe26785fd9ee9b6df5c2b9bca5e222747daa7183`
+SHA256: `e9003dc36f1b010d1fb799ada28cc837b1bf35ad088bf5e43aef242c534b2073`
 
-- `ChainTests` — L16–170
-- `ChainTests.setUp(self)` — L17–72
-- `ChainTests.step(self)` — L74–75
-- `ChainTests.test_slippage_recovery_and_next_target(self)` — L77–95
-- `ChainTests.test_unverified_status_never_paired(self)` — L97–101
-- `ChainTests.test_freeze(self)` — L103–110
-- `ChainTests.test_mismatch_blocks_settlement(self)` — L112–118
-- `ChainTests.test_news_and_expired_calendar(self)` — L120–126
-- `ChainTests.test_phase_two_and_three_targets(self)` — L128–136
-- `ChainTests.test_calendar_close_both_legs(self)` — L138–142
-- `ChainTests.test_changed_account_mapping_blocks_replay(self)` — L144–149
-- `ChainTests.test_track_pair_number_legs_and_settlement(self)` — L151–170
+- `ChainTests` — L16–252
+- `ChainTests.setUp(self)` — L17–77
+- `ChainTests.step(self)` — L79–80
+- `ChainTests.test_slippage_recovery_and_next_target(self)` — L82–100
+- `ChainTests.test_unverified_status_never_paired(self)` — L102–106
+- `ChainTests.test_freeze(self)` — L108–115
+- `ChainTests.test_mismatch_blocks_settlement(self)` — L117–123
+- `ChainTests.test_news_and_expired_calendar(self)` — L125–131
+- `ChainTests.test_phase_two_and_three_targets(self)` — L133–141
+- `ChainTests.test_calendar_close_both_legs(self)` — L143–147
+- `ChainTests.test_changed_account_mapping_blocks_replay(self)` — L149–154
+- `ChainTests.test_track_pair_number_legs_and_settlement(self)` — L156–175
+- `ChainTests.switch(self, prop, personal)` — L177–182
+- `ChainTests.test_broker_prop_display_personal(self)` — L184–202
+- `ChainTests.test_paper_prop_broker_personal(self)` — L204–215
+- `ChainTests.test_both_protected_no_mutation(self)` — L217–227
+- `ChainTests.test_both_enabled(self)` — L229–232
+- `ChainTests.test_mode_cannot_change_mid_chain(self)` — L234–239
+- `ChainTests.test_paper_tracking_keeps_real_net_empty(self)` — L241–252
 
 ### `tests/test_coordinator.py`
 
@@ -1005,21 +1035,22 @@ SHA256: `4675bb4680959e74c75d508ec92c518f40ba666695740df77f01950c585787bb`
 
 ### `tests/test_live_bars.py`
 
-SHA256: `6bda675cb1525fe51c0f8237e37c602b691450b61bf43c2562fe681862329dfd`
+SHA256: `31471716a03aa3aca663f189075424d6d8b78b282595d31302e01bccffbe942b`
 
-- `LiveBarsTests` — L7–26
+- `LiveBarsTests` — L7–39
 - `LiveBarsTests.test_closed_m1_read_only_and_validation(self)` — L8–26
+- `LiveBarsTests.test_paper_quote_read_only_bid_ask(self)` — L28–39
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `54b10ccdc922bdc5e80d0ddfd51e96704b41e3f0f2f46f83ee574fe911f4b710`
+SHA256: `7f40d4e04a3d13eefdd25a6616ae82a462aae6ecb4f896581dec0e8f67b8439f`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
-- `ModuleTests` — L13–51
-- `ModuleTests.test_allowed_project_dependencies(self)` — L14–30
-- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L32–42
-- `ModuleTests.test_limits_without_broker(self)` — L44–51
+- `ModuleTests` — L13–53
+- `ModuleTests.test_allowed_project_dependencies(self)` — L14–32
+- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L34–44
+- `ModuleTests.test_limits_without_broker(self)` — L46–53
 
 ### `tests/test_phase_policy.py`
 

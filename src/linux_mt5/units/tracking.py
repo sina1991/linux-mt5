@@ -32,7 +32,8 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
                 obs = pair.get('observed',[{},{}])[i]
                 result = pair.get('results',[{},{}])[i]
                 receipt = obs.get('receipt',result)
-                leg = dict(order, role=('prop','personal')[i], status='closed' if obs.get('closed')
+                leg = dict(order, mode=link.get('routing',['broker','broker'] if link else ['unspecified']*2)[i],
+                           paper_net=obs.get('paper_net'), manual_action=obs.get('action'), role=('prop','personal')[i], status='closed' if obs.get('closed')
                            else obs.get('status',result.get('status','unknown')),
                            ticket=obs.get('ticket') or receipt.get('ticket'),position=receipt.get('position'),
                            order_id=receipt.get('order_id'),deal=receipt.get('deal'),
@@ -52,6 +53,8 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
     pairs.sort(key=lambda p:(p['started_at'],p['pair_id']), reverse=True)
     for run in runs:
         run.pop('fingerprint',None)
+        if run.get('personal_display'):
+            run['personal_balance'] = None
         run['remaining_target'] = str(max(Decimal('0.00'),Decimal(run['target_balance'])-Decimal(run['prop_balance'])))
     return dict(source='local-ledger', submitted=False, runs=runs, total=len(pairs),
                 offset=offset, pairs=pairs[offset:offset+limit])
@@ -61,12 +64,16 @@ def render(report):
     """Compact terminal view. Retain the full machine-readable contract by default."""
     lines = ['LOCAL LEDGER | latest observations | matching pairs: '+str(report['total'])]
     for run in report['runs']:
+        if run.get('prop_simulated'):
+            lines.append('[SIMULATED PROP] Phase result and balance are hypothetical.')
         lines.append(f"Phase {run['phase']} / {run['run_id']} | {run['status']} | settled {run['count']}/{run['max_pairs']} | remaining {run['remaining_target']} {run['currency']} | pending {run['pending'] or '-'}")
     for item in report['pairs']:
         sequence = f"Phase {item['phase']} / {item['run_id']} / #{item['number']} of {item['max_pairs']} / {item['day']} #{item['day_number']}" if 'phase' in item else 'Standalone V2'
         lines.append(f"{sequence} | {item['pair_id']} | {item['status']} | observed UTC epoch {item['observed_at'] or '-'}")
         for leg in item['legs']:
-            lines.append(f"  {leg['role']:<9} {leg['account_id']} {leg['symbol']} {leg['side']} {leg['volume']} | {leg['status']} | ticket {leg['ticket'] or '-'} | net {leg['net'] if leg['net'] is not None else '-'}")
+            lines.append(f"  {leg['role']:<9} [{leg['mode']}] {leg['account_id']} {leg['symbol']} {leg['side']} {leg['volume']} | SL {leg['sl']} TP {leg['tp']} {leg['unit']} | {leg['status']} | {leg.get('manual_action') or '-'} | ticket {leg['ticket'] or '-'} | net {leg['net'] if leg['net'] is not None else '-'}")
+            if leg.get('paper_net') is not None:
+                lines.append(f"    simulated net {leg['paper_net']}")
         for change in item.get('timeline',[]):
             lines.append(f"  {change['at']:.3f} {change['event']['status']} " + ' / '.join(v['status'] for v in change['event']['legs']))
     return '\n'.join(lines)

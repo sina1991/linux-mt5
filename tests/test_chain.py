@@ -26,6 +26,8 @@ class ChainTests(unittest.TestCase):
         self.balances = [6000,10000]
         self.closed = {}
         self.sent = []
+        self.operations = []
+        self.paper_pnl = -1
         self.bad_status = False
         outer = self
 
@@ -35,6 +37,9 @@ class ChainTests(unittest.TestCase):
             def call(self, request, timeout=25):
                 terminal, identity, op, data = request
                 i = int(identity['login'])-1
+                outer.operations.append((i,op))
+                if op == 'paper_mark':
+                    return dict(state=op,entry=2000,price=1999,pnl=outer.paper_pnl)
                 if op == 'bars_m1':
                     stamp = int(outer.now//60)*60-60
                     return dict(state=op,bars=[dict(isOpen=False,open=2000,high=2005,low=1999,close=2004,
@@ -168,3 +173,80 @@ class ChainTests(unittest.TestCase):
         self.assertEqual(report['pairs'][0]['legs'][0]['net'],-125)
         self.assertEqual(report['runs'][0]['count'],1)
         self.assertEqual(len(self.sent),2)
+
+    def switch(self, prop, personal):
+        with self.bridge.settings.edit() as data:
+            data['accounts']['P']['dry_run']=prop
+            data['accounts']['S']['dry_run']=personal
+        self.bridge.config=self.bridge.settings.data
+        self.chain=Chain(self.bridge,self.spec,account_modes=True)
+
+    def test_broker_prop_display_personal(self):
+        self.switch(False,True)
+        self.assertEqual(self.chain.step(self.lanes)['status'],'validated')
+        self.assertFalse(self.sent)
+        result = self.step()
+        self.assertEqual(result['status'],'prop_open')
+        self.assertEqual(result['observed'][1]['plan']['side'],'sell')
+        self.assertEqual(result['observed'][1]['status'],'display_only')
+        self.assertEqual([i for i,_ in self.sent],[0])
+        self.closed[0] = -125
+        self.balances[0] -= 125
+        self.balances[1] += 19
+        result = self.step()
+        self.assertEqual(result['personal_notice']['action'],'manual_exit_if_open')
+        self.assertEqual(result['phase_pnl'],'-125.00')
+        self.now += 60
+        self.assertEqual(self.step()['status'],'prop_open')
+        self.assertEqual(self.sent[-1][1]['bracket']['take'],605)
+        self.assertFalse(any(i==1 for i,op in self.operations))
+
+    def test_paper_prop_broker_personal(self):
+        self.switch(True,False)
+        self.assertEqual(self.step()['status'],'personal_open')
+        self.assertEqual([i for i,_ in self.sent],[1])
+        self.chain=Chain(self.bridge,self.spec,account_modes=True)
+        self.paper_pnl = -125
+        result=self.step()
+        self.assertTrue(result['prop_simulated'])
+        self.assertEqual(result['phase_pnl'],'-125.00')
+        self.assertEqual(result['personal_balance'],'10015.00')
+        self.assertEqual(self.closed,{1:15})
+        self.assertFalse(any(i==0 and op in ('open','close','check') for i,op in self.operations))
+
+    def test_both_protected_no_mutation(self):
+        self.switch(True,True)
+        self.assertEqual(self.step()['status'],'paper_open')
+        self.paper_pnl = 481
+        state=self.step()
+        self.assertEqual(state['status'],'passed')
+        self.assertTrue(state['prop_simulated'])
+        self.assertFalse(self.sent)
+        self.assertFalse(self.closed)
+        self.assertFalse(any(op in ('open','close','check') for i,op in self.operations))
+        self.assertEqual(self.bridge.store.db.execute('SELECT count(*) FROM broker_jobs').fetchone()[0],0)
+
+    def test_both_enabled(self):
+        self.switch(False,False)
+        self.assertEqual(self.step()['status'],'paired')
+        self.assertEqual(sorted(i for i,_ in self.sent),[0,1])
+
+    def test_mode_cannot_change_mid_chain(self):
+        self.switch(True,True)
+        self.step()
+        with self.assertRaises(TradeError):
+            Chain(self.bridge,self.spec).step(self.lanes,execute=True)
+        self.assertFalse(self.sent)
+
+    def test_paper_tracking_keeps_real_net_empty(self):
+        from linux_mt5.units.tracking import track, render
+        self.switch(True,True)
+        self.step()
+        self.paper_pnl=-125
+        self.step()
+        report=track(self.bridge.store.home)
+        prop, personal=report['pairs'][0]['legs']
+        self.assertEqual(prop['paper_net'],-125)
+        self.assertIsNone(prop['net'])
+        self.assertEqual(personal['mode'],'display')
+        self.assertIn('SIMULATED PROP',render(report))

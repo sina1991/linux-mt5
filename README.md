@@ -1,4 +1,4 @@
-# Linux MT5 — 1.0.0rc3
+# Linux MT5 — 1.0.0rc4
 
 [تمرین مستقل هر حساب و مقایسه با تیکت دستی](docs/account-dry-run.md)
 

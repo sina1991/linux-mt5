@@ -16,6 +16,8 @@ class ModuleTests(unittest.TestCase):
         for name, allowed in {
             'tracking': {'data','contracts'},
             'advisory': {'contracts','legacy_m1','legacy_signals'},
+            'display_leg': {'contracts'},
+            'paper': {'contracts'},
             'chain_policy': {'contracts','phase_policy'},
             'chain_ledger': {'contracts','phase_policy','data'},
             'reservations': {'contracts'},

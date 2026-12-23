@@ -1,3 +1,7 @@
+# 1.0.0rc4
+
+- Explicit account routing, sampled paper Prop, display-only Personal, persistent mixed-mode settlement and paper-only CLI guard. Offline verification only.
+
 # 1.0.0rc3
 
 - Per-account MT5 dry-run, paired preview interlock, saved plans and read-only open-ticket comparison.

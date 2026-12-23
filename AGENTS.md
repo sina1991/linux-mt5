@@ -25,4 +25,4 @@
 - Exchange explicit contracts. Keep CLI routing thin. Never import an orchestration layer from a lower layer. Keep tracking read-only and usable with no trading runtime or credentials.
 - Test each changed component independently and exercise affected integrations. Update the dependency map and tests/test_module_boundaries.py whenever the architecture changes.
 - Keep strategy signal-only independent of all trade execution, reservation and phase mutations. Manual side selection is display-only.
-- Respect per-account dry_run at the transport boundary. A protected leg forces paired entry to preview both legs. Keep saved previews and manual comparisons outside execution and settlement ledgers.
+- Respect per-account dry_run at the transport boundary. Default V2 previews both legs if either is protected. Only explicit chain account routing can dispatch to the unprotected leg. Preserve paper-only fail-closed checks and never promote simulated P&L to broker evidence. Keep saved previews and manual comparisons outside execution and settlement ledgers.

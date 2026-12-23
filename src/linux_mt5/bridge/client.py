@@ -13,7 +13,7 @@ from .transport import TerminalWorker
 from .settings import Settings, terminal_key
 
 MUTATIONS = frozenset(("open", "close"))
-READS = frozenset(("probe", "snapshot", "exposure", "positions", "status", "configuration", "ready", "check", "recover_acknowledged", "risk_day", "bars_m1"))
+READS = frozenset(("probe", "snapshot", "exposure", "positions", "status", "configuration", "ready", "check", "recover_acknowledged", "risk_day", "paper_mark", "bars_m1"))
 
 
 class Bridge:

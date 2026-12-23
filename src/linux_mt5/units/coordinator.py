@@ -6,6 +6,8 @@ import time
 from ..contracts import OrderIntent, TradeError, identifier, require
 from .accounts import Accounts
 from .lane import Lane
+from .display_leg import suggestion, verify
+from . import paper
 from .reservations import FINAL, check_reservation
 
 
@@ -72,7 +74,7 @@ class Coordinator:
         return results
 
     def run(self, key, orders, *, dry_run=False, faults=('none', 'none'),
-            lanes=None, on_reserve=None):
+            lanes=None, on_reserve=None, routing=None):
         identifier(key)
         require(len(key) <= 80 and len(orders) == 2, 'PAIR_INPUT', 'Two orders and a bounded pair ID required.')
         prop, personal = orders
@@ -85,19 +87,42 @@ class Coordinator:
         binding = [self.identity(o.account_id) for o in orders]
         protected = [o.account_id for o in orders if self.bridge and
                      self.bridge.config['accounts'][o.account_id].get('dry_run',False)]
-        dry_run = dry_run or bool(protected)
+        if routing:
+            require(self.bridge and on_reserve,'DISPLAY_MODE','Account routing requires a configured chain.')
+            verify(self.bridge.config,(prop.account_id,personal.account_id),routing)
+        dry_run = dry_run or (bool(protected) and not routing)
+        route = list(routing or ('broker','broker'))
         payload = {'orders': [o.payload() for o in orders], 'binding': binding, 'faults': list(faults)}
+        if routing:
+            payload['routing'] = route
         with self.lock(key):
             old = self.store.state('pair:' + key)
             if old:
-                require(old.get('protocol') == 2 and old['payload'] == payload,
+                require(old.get('protocol') == 2 and {k:v for k,v in old['payload'].items() if k!='paper_entry'} == payload,
                         'REQUEST_CONFLICT', 'Pair ID reused with another payload.')
                 return dict(old, replayed=True)
             for order in orders:
                 order.validate()
             with (self.lanes() if lanes is None else nullcontext(lanes)) as lanes:
-                checks = self.parallel(lanes, 'entry', [(o, key, True, f) for o, f in zip(orders, faults)])
-                require(all(x.get('status') == 'validated' for x in checks), 'PAIR_PREFLIGHT', 'Both risk checks must succeed.')
+                live = [i for i in range(2) if route[i]=='broker']
+                def dispatch(preview):
+                    values = self.parallel([lanes[i] for i in live], 'entry',
+                        [(orders[i], key, preview, faults[i]) for i in live])
+                    results = [None,None]
+                    for i,value in zip(live,values):
+                        results[i] = value
+                    if route[0]=='paper':
+                        results[0] = dict(status='paper',submitted=False,entry=payload['paper_entry'])
+                    if route[1]=='display':
+                        results[1] = suggestion(personal,results[0])
+                    return results
+                if route[0]=='paper':
+                    initial = paper.mark(lanes[0],prop)
+                    require(-float(prop.sl) < initial['pnl'] < float(prop.tp),'PAPER_QUOTE','Spread exceeds bracket.')
+                    payload['paper_entry'] = initial['entry']
+                checks = dispatch(True)
+                require(all(checks[i].get('status')=='validated' for i in live),
+                        'PAIR_PREFLIGHT','Every executing account must pass risk checks.')
                 if dry_run:
                     return {'status': 'validated', 'submitted': False, 'dry_run':True,
                             'protected_accounts':protected, 'checks':checks}
@@ -117,15 +142,34 @@ class Coordinator:
                     self.journal(state)
                     self.store.set_state('pair:' + key, state)
                 started = time.monotonic_ns()
-                state['results'] = self.parallel(lanes, 'entry', [(o, key, False, f) for o, f in zip(orders, faults)])
+                state['results'] = dispatch(False)
                 state['dispatch_ms'] = (time.monotonic_ns()-started)/1e6
                 state['status'] = 'review'
                 self.save(state)
                 return self.inspect(state, orders, lanes)
 
     def inspect(self, state, orders, lanes):
-        observed = self.parallel(lanes, 'observe', [(o,) for o in orders])
-        state['observed'] = observed
+        route = state['payload'].get('routing',['broker','broker'])
+        display = route[1]=='display'
+        def read_legs():
+            live = [i for i in range(2) if route[i]=='broker']
+            jobs = {i:lanes[i].call('observe',orders[i]) for i in live}
+            legs = [None,None]
+            if route[0]=='paper':
+                legs[0] = paper.observe(lanes[0],orders[0],state,state.get('closing',False))
+            for i,job in jobs.items():
+                try:
+                    legs[i] = job.result()
+                except Exception:
+                    legs[i] = {'status':'unknown'}
+            if display:
+                legs[1] = suggestion(orders[1],legs[0])
+                if legs[1]['action']=='manual_entry_if_not_open' and (
+                        state.get('closing') or orders[1].expires_at<=time.time()):
+                    legs[1]['action']='monitor_only'
+            state['observed'] = legs
+            return legs[:1] if display else legs
+        observed = read_legs()
         state['observed_at'] = time.time()
         statuses = [o['status'] for o in observed]
         # Close only a positively identified live leg if its peer is definitively
@@ -142,15 +186,14 @@ class Coordinator:
             if exits:
                 state['exits'] = self.parallel([lane for lane, _, _ in exits], 'exit',
                     [(order, item['ticket'], order.request_id+':exit') for _, order, item in exits])
-            observed = self.parallel(lanes, 'observe', [(o,) for o in orders])
-            state['observed'] = observed
+            observed = read_legs()
             state['observed_at'] = time.time()
         if all(o['status'] == 'rejected' for o in observed):
             state['status'] = 'rejected'
         elif all(o['status'] == 'rejected' or o.get('closed') for o in observed):
             state['status'] = 'completed'
-        elif not state.get('closing') and all(o['status'] == 'filled' and not o.get('closed') for o in observed):
-            state['status'] = 'paired'
+        elif not state.get('closing') and all(o['status'] in ('filled','paper') and not o.get('closed') for o in observed):
+            state['status'] = ('paper_open' if display else 'personal_open') if route[0]=='paper' else ('prop_open' if display else 'paired')
         else:
             state['status'] = 'review'
         self.save(state)

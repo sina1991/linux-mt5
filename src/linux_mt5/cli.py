@@ -201,7 +201,10 @@ def parser():
     q.add_argument("--table",action="store_true")
     q = subs["phase"].add_parser("chain")
     q.add_argument("--input", required=True)
-    q.add_argument("--execute", action="store_true")
+    activation = q.add_mutually_exclusive_group()
+    activation.add_argument("--execute", action="store_true")
+    activation.add_argument("--paper-only", action="store_true", help="Advance only if both accounts have dry-run on.")
+    q.add_argument("--account-modes", action="store_true", help="Route each leg using its dry-run switch.")
     q.add_argument("--count", type=int, default=1)
     q.add_argument("--interval", type=float, default=1)
     for name in ("start", "stop", "resume", "status"):
@@ -383,11 +386,13 @@ def broker_dispatch(args, bridge):
             from .units.chain import Chain
             from .units.strategy_engine import read_request
             require(args.count >= 0 and 0.1 <= args.interval <= 60, 'CHAIN_INPUT', 'Invalid count or interval.')
-            chain = Chain(bridge, read_request(args.input))
+            chain = Chain(bridge, read_request(args.input), account_modes=args.account_modes or args.paper_only)
+            require(not args.paper_only or chain.routing==('paper','display'),
+                    'PAPER_ONLY','Enable dry-run on both accounts before paper-only.')
             with chain.unit.lanes() as lanes:
                 cycles = 0
                 while True:
-                    data = chain.step(lanes, execute=args.execute)
+                    data = chain.step(lanes, execute=args.execute or args.paper_only)
                     cycles += 1
                     if cycles == args.count or data['status'] in ('passed','ended','failed','exhausted'):
                         return data

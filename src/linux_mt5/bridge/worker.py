@@ -597,7 +597,7 @@ def execute(mt, c, op, p):
             if not a.trade_allowed or not a.trade_expert:
                 return dict(state="ACCOUNT_TRADING_DISABLED")
     else:
-        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status", "risk_day", "bars_m1") or (op == "spec" and c.get("chain_demo")))
+        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status", "risk_day", "paper_mark", "bars_m1") or (op == "spec" and c.get("chain_demo")))
     if op == 'risk_day':
         observe, _, _ = daily_functions()
         result = observe(mt, p['window'])
@@ -633,6 +633,18 @@ def execute(mt, c, op, p):
                       python_api=bool(info and not info.tradeapi_disabled),
                       account_trading=bool(a.trade_allowed and a.trade_expert))
         return report
+    if op == 'paper_mark':
+        validate(p['symbol']=='XAUUSD' and p['side'] in ('buy','sell') and
+                 math.isfinite(p['volume']) and p['volume']>0, 'PAPER_INPUT')
+        validate(mt.symbol_select(p['symbol'],True),'SYMBOL_SELECT_FAILED')
+        tick = quote(mt,p['symbol'],{},False,p.get('tick_offset_minutes'))
+        buy = p['side']=='buy'
+        entry = p['entry'] if p['entry'] is not None else (tick.ask if buy else tick.bid)
+        price = tick.bid if buy else tick.ask
+        pnl = mt.order_calc_profit(mt.ORDER_TYPE_BUY if buy else mt.ORDER_TYPE_SELL,
+                                   p['symbol'],p['volume'],entry,price)
+        validate(pnl is not None and math.isfinite(pnl),'PAPER_QUOTE')
+        return dict(state='paper_mark',entry=entry,price=price,pnl=pnl)
     if op == "bars_m1":
         count = p.get("count")
         symbol = p.get("symbol")

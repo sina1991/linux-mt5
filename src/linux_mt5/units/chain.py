@@ -13,7 +13,7 @@ from .legacy_signals import generate, validate_source
 
 
 class Chain:
-    def __init__(self, bridge, spec):
+    def __init__(self, bridge, spec, *, account_modes=False):
         fields = {'phase', 'config', 'prop', 'personal', 'strategy', 'armed_at',
                   'daily_pairs', 'news_utc', 'news_valid_until'}
         require(isinstance(spec, dict) and set(spec) == fields, 'CHAIN_INPUT', 'Invalid chain specification.')
@@ -25,6 +25,12 @@ class Chain:
                 and all(type(t) in (float,int) and isfinite(t) and t > 0
                         for t in [spec['armed_at'], spec['news_valid_until'], *spec['news_utc']]),
                 'CHAIN_INPUT', 'Invalid accounts, market, daily cap or UTC calendar.')
+        from .display_leg import modes
+        self.routing = modes(bridge.config,self.accounts) if account_modes else None
+        self.personal_display = bool(self.routing and self.routing[1]=='display')
+        self.paper = bool(self.routing and self.routing[0]=='paper')
+        if self.routing:
+            spec = dict(spec, routing=list(self.routing))
         self.spec = spec
         self.unit = Coordinator(bridge.store, bridge)
         self.binding = [self.unit.identity(a) for a in self.accounts]
@@ -34,7 +40,7 @@ class Chain:
         return self.ledger.state()
 
     def probes(self, lanes):
-        values = self.unit.parallel(lanes, 'read', [(a,'probe') for a in self.accounts])
+        values = self.unit.parallel(lanes, 'read', [(a,'probe') for a in (self.accounts[:1] if self.personal_display else self.accounts)])
         for item, identity in zip(values, self.binding):
             require(item.get('connected') is True and str(item.get('login')) == str(identity['login'])
                     and item.get('server') == identity['server'] and item.get('currency') == self.config['currency'],
@@ -54,14 +60,19 @@ class Chain:
                 return self.unit.status(key)
             pair = self.unit.reconcile(key, lanes=lanes, close=self.news(now,600))
             if pair['status'] not in FINAL:
-                if pair['status'] == 'paired':
+                if pair['status'] in ('paired','prop_open','paper_open','personal_open'):
                     probes = self.probes(lanes)
-                    if equity_breach(self.config, state, probes[0]['equity']):
+                    equity = (Decimal(state['prop_balance']) + Decimal(str(pair['observed'][0]['floating']))
+                              if self.paper else probes[0]['equity'])
+                    if equity_breach(self.config, state, equity):
                         return self.unit.reconcile(key, close=True, lanes=lanes)
                 return pair
             if pair['status'] == 'rejected':
                 return {'status':'review','reason':'BOTH_REJECTED','pending':key}
-            return self.ledger.settle(pair, self.probes(lanes))
+            result = self.ledger.settle(pair, self.probes(lanes))
+            if self.personal_display:
+                result = dict(result,personal_notice=pair['observed'][1])
+            return result
         if state['status'] not in ('active','day_limit'):
             return state
         if state['day'] == session['day'] and state['status']=='day_limit':
@@ -78,6 +89,8 @@ class Chain:
         bars = lanes[0].call('read', self.accounts[0], 'bars_m1', {'symbol':'XAUUSD','count':31}).result()
         require(bars.get('state') == 'bars_m1', 'BARS_UNAVAILABLE', 'Verified M1 bars required.')
         probes = self.probes(lanes)
+        if self.paper:
+            probes[0] = dict(probes[0], balance=state['prop_balance'], equity=state['prop_balance'])
         for role, probe in zip(('prop','personal'),probes):
             require(Decimal(state[role+'_balance']) == Decimal(str(probe['balance'])),
                     'CHAIN_BALANCE','Unexpected change in balance.')
@@ -101,4 +114,5 @@ class Chain:
             validate_source(request, now=stamp)
             require(not self.news(stamp,3600), 'CHAIN_NEWS', 'Calendar blocks entry.')
             self.ledger.reserve(pair, state, request)
-        return self.unit.run(key, orders, dry_run=not execute, lanes=lanes, on_reserve=reserve)
+        return self.unit.run(key, orders, dry_run=not execute, lanes=lanes, on_reserve=reserve,
+                             routing=self.routing)

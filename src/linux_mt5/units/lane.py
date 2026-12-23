@@ -39,6 +39,8 @@ class Lane:
     def read(self, account, operation, payload=None):
         from ..bridge.lifecycle import terminal_control
         entry = self.bridge.config['accounts'][account]
+        if operation=='paper_mark':
+            payload = dict(payload,tick_offset_minutes=entry.get('tick_offset_minutes'))
         with self.bridge.terminal_lock('executor:' + entry['terminal']):
             require(terminal_control(self.store, self.bridge.settings, entry).get('phase')
                     not in ('stopped', 'starting', 'stopping', 'stop_pending', 'unknown'),
