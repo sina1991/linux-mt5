@@ -156,7 +156,10 @@ def same_process(actual, expected):
 def terminal_lifecycle(operation, path, payload, api=None):
     api = WindowsProcesses() if api is None else api
     if operation == 'terminal_status':
-        return {'state': 'observed', 'processes': api.find(path)}
+        result = {'state': 'observed', 'processes': api.find(path)}
+        if isinstance(api, WindowsProcesses):
+            result['binary_exists'] = os.path.isfile(path)
+        return result
     if operation == 'terminal_start':
         existing = api.find(path)
         if existing:

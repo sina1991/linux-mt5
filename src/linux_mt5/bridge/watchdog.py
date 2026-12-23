@@ -1,5 +1,6 @@
 """One bounded process check. No account login, orders, adoption or forced stops."""
 import time
+from .startup import coordinated_lock, startup_wait
 from .settings import terminal_key
 
 
@@ -8,7 +9,7 @@ def check_terminal(terminals, terminal_id, *, recover=False):
     bridge = terminals.bridge
     store = terminals.store
     key = 'watchdog:' + terminal_key(path)
-    with bridge.terminal_lock('executor:' + path), bridge.terminal_lock(path):
+    with coordinated_lock(bridge, path, startup_wait()):
         status = terminals.inspect(terminal_id, path)
         record = terminals.record(path)
         history = store.state(key, {})
@@ -25,6 +26,8 @@ def check_terminal(terminals, terminal_id, *, recover=False):
             return report('unmanaged')
         if record.get('phase') != 'running':
             return report('manual_stop' if record.get('phase') == 'stopped' else 'review')
+        if not terminals.boot or record.get('boot_id') != terminals.boot or record.get('runtime_uid') != terminals.uid:
+            return report('review')
         if status['status'] == 'running':
             return report('healthy' if status['managed'] else 'review')
         identity = record.get('identity') or {}

@@ -128,9 +128,11 @@ def parser():
     watch.add_argument("--recover", action="store_true")
     register = q.add_parser("register"); register.add_argument("terminal"); register.add_argument("--path", required=True)
     assign = q.add_parser("assign"); assign.add_argument("terminal"); assign.add_argument("--account", required=True)
-    for name in ("create", "start", "stop", "restart", "remove", "status", "adopt", "reset"):
+    for name in ("create", "start", "stop", "restart", "remove", "status", "diagnose", "adopt", "reset"):
         command = q.add_parser(name)
         command.add_argument("terminal")
+        if name == 'start':
+            command.add_argument('--require-managed', action='store_true')
         if name in ("stop", "restart"):
             command.add_argument("--force", action="store_true")
             command.add_argument("--skip-exposure-check", action="store_true")
@@ -330,7 +332,7 @@ def dispatch(args, store):
         return getattr(accounts, action if action != "show" else "get")(args.account)
     if unit == "mt5":
         if action == "terminal":
-            require(args.terminal_action != 'watchdog','BACKEND_OPERATION_UNAVAILABLE','Watchdog requires MT5.')
+            require(args.terminal_action not in ('watchdog','diagnose'),'BACKEND_OPERATION_UNAVAILABLE','Process diagnostics require MT5.')
             return mt5.terminals() if args.terminal_action == "list" else mt5.terminal(args.terminal_action, args.terminal)
         if action == "entry": return mt5.execute(intent_from(args, store), dry_run=args.dry_run, fault=args.fault)
         if action in ("show", "history"): return mt5.positions(args.account, history=action == "history")
@@ -521,10 +523,15 @@ def broker_dispatch(args, bridge):
         if args.terminal_action == "assign": return accounts.assign(args.account, args.terminal)
         from .bridge.terminals import Terminals
         terminals = Terminals(bridge)
+        if args.terminal_action == 'diagnose':
+            from .bridge.startup import diagnose_terminal
+            return diagnose_terminal(terminals, args.terminal)
+        if args.terminal_action == 'start':
+            return terminals.start(args.terminal, require_managed=args.require_managed)
         if args.terminal_action == 'watchdog':
             from .bridge.watchdog import check_terminal
             return check_terminal(terminals,args.terminal,recover=args.recover)
-        if args.terminal_action in ("status", "start", "adopt", "reset"):
+        if args.terminal_action in ("status", "adopt", "reset"):
             return getattr(terminals, args.terminal_action)(args.terminal)
         if args.terminal_action in ("stop", "restart"):
             return getattr(terminals, args.terminal_action)(args.terminal, force=args.force, skip_exposure=args.skip_exposure_check)

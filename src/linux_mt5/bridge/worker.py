@@ -2,6 +2,8 @@
 
 import json
 import math
+import ntpath
+import os
 import sys
 import time
 from decimal import Decimal
@@ -899,19 +901,62 @@ def execute(mt, c, op, p):
         return dict(record, state="unconfirmed")
 
 
+def process_identity(terminal, expected=None):
+    try:
+        observed = process_control('terminal_status', terminal, {})
+        processes = observed['processes']
+        validate(observed.get('state') == 'observed' and isinstance(processes, list),
+                 'TERMINAL_INVENTORY_UNVERIFIED')
+        validate(len(processes) == 1, 'TERMINAL_NOT_READY' if not processes else 'TERMINAL_AMBIGUOUS')
+        current = processes[0]
+        validate(type(current.get('pid')) is int and current['pid'] > 0
+                 and isinstance(current.get('created'), str) and current['created'].isdigit()
+                 and ntpath.normcase(ntpath.normpath(current['path'])) == ntpath.normcase(ntpath.normpath(terminal)),
+                 'TERMINAL_IDENTITY_UNVERIFIED')
+        validate(expected is None or current == expected, 'TERMINAL_ATTACHMENT_CHANGED')
+        return current
+    except ValidationError:
+        raise
+    except Exception:
+        raise ValidationError('TERMINAL_INVENTORY_UNVERIFIED') from None
+
+
+def verify_attachment(mt, terminal, expected):
+    process_identity(terminal, expected)
+    info = mt.terminal_info()
+    validate(info is not None, 'TERMINAL_OFFLINE')
+    path = getattr(info, 'path', None)
+    validate(isinstance(path, str) and ntpath.normcase(ntpath.normpath(path))
+             == ntpath.normcase(ntpath.dirname(ntpath.normpath(terminal))), 'TERMINAL_ATTACHMENT_CHANGED')
+
+
 def run(mt, terminal, c, op, p):
     try:
+        expected = process_identity(terminal, c.get('expected_process')) if os.name == 'nt' or 'expected_process' in c else None
         if c.get("manual_demo"):
-            check(mt.initialize(terminal, timeout=8000, portable=True))
+            try:
+                initialized = mt.initialize(terminal, timeout=8000, portable=True)
+            finally:
+                if expected is not None:
+                    process_identity(terminal, expected)
+            check(initialized)
+            if expected is not None:
+                verify_attachment(mt, terminal, expected)
             return execute(mt, c, op, p)
-        initialized = mt.initialize(
-                terminal,
-                login=int(c["login"]),
-                server=c["server"],
-                password=c["password"],
-                timeout=40000 if op == "probe" else 15000,
-                portable=True,
-            )
+        try:
+            initialized = mt.initialize(
+                    terminal,
+                    login=int(c["login"]),
+                    server=c["server"],
+                    password=c["password"],
+                    timeout=40000 if op == "probe" else 15000,
+                    portable=True,
+                )
+        finally:
+            if expected is not None:
+                process_identity(terminal, expected)
+        if initialized and expected is not None:
+            verify_attachment(mt, terminal, expected)
         if op == "probe":
             if not initialized:
                 code = mt.last_error()[0]
@@ -947,6 +992,7 @@ def process_control(operation, terminal, payload):
 def serve():
     mt = None
     connected_identity = None
+    connected_process = None
     for line in iter(lambda: sys.stdin.buffer.readline(32769), b""):
         if len(line) > 32768:
             raise ValueError("WORKER_INPUT")
@@ -957,14 +1003,24 @@ def serve():
                 if operation == "terminal_stop" and mt is not None:
                     mt.shutdown()
                     connected_identity = None
+                    connected_process = None
                 result = process_control(operation, terminal, payload)
             else:
+                expected = process_identity(terminal, identity.get('expected_process')) if os.name == 'nt' or 'expected_process' in identity else None
                 if mt is None:
                     import MetaTrader5 as mt
                 if operation == "terminal_exposure":
                     connected_identity = None
+                    connected_process = None
                     try:
-                        validate(mt.initialize(terminal, timeout=8000, portable=True), "MT5_CONNECT")
+                        try:
+                            initialized = mt.initialize(terminal, timeout=8000, portable=True)
+                        finally:
+                            if expected is not None:
+                                process_identity(terminal, expected)
+                        validate(initialized, "MT5_CONNECT")
+                        if expected is not None:
+                            verify_attachment(mt, terminal, expected)
                         positions, orders = mt.positions_get(), mt.orders_get()
                         validate(positions is not None and orders is not None, "EXPOSURE_UNVERIFIED")
                         result = {"state": "exposure", "positions": len(positions), "orders": len(orders)}
@@ -972,22 +1028,33 @@ def serve():
                         mt.shutdown()
                 else:
                     requested = (terminal, identity["login"], identity["server"], identity["password"])
-                    info = mt.terminal_info() if connected_identity == requested else None
+                    info = mt.terminal_info() if connected_identity == requested and connected_process == expected else None
                     if not info or not info.connected:
                         if connected_identity is not None:
                             mt.shutdown()
                         connected_identity = None
-                        if not mt.initialize(terminal, login=int(identity["login"]), server=identity["server"],
-                                             password=identity["password"], timeout=8000, portable=True):
-                            raise ValidationError("MT5_CONNECT")
+                        connected_process = None
+                        try:
+                            initialized = mt.initialize(terminal, login=int(identity["login"]), server=identity["server"],
+                                                        password=identity["password"], timeout=8000, portable=True)
+                        finally:
+                            if expected is not None:
+                                process_identity(terminal, expected)
+                        validate(initialized, 'MT5_CONNECT')
                         connected_identity = requested
+                        connected_process = expected
+                    if expected is not None:
+                        verify_attachment(mt, terminal, expected)
                     account(mt, identity, probe=True)
                     result = execute(mt, identity, operation, payload)
         except ValidationError as exc:
             result = {"failure": str(exc)}
-            if str(exc) in ("TERMINAL_OFFLINE", "IDENTITY_MISMATCH", "NO_ACCOUNT") and mt is not None:
+            if (str(exc) in ('TERMINAL_OFFLINE', 'IDENTITY_MISMATCH', 'NO_ACCOUNT', 'MT5_CONNECT',
+                             'TERMINAL_NOT_READY', 'TERMINAL_AMBIGUOUS', 'TERMINAL_IDENTITY_UNVERIFIED',
+                             'TERMINAL_ATTACHMENT_CHANGED', 'TERMINAL_INVENTORY_UNVERIFIED') and mt is not None):
                 mt.shutdown()
                 connected_identity = None
+                connected_process = None
         except ValueError as exc:
             result = {"failure": str(exc) if operation.startswith("terminal_") else "MT5_CALL_UNCONFIRMED"}
         except Exception:

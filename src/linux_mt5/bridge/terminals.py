@@ -1,9 +1,11 @@
 """Terminal lifecycle coordinated with execution locks and persisted Windows identity."""
+import os
 import json
 from ..contracts import TradeError, require
 from ..units.data import encode
 from .accounts import BrokerAccounts
 from .settings import terminal_key, runtime_identity
+from .startup import boot_identity, coordinated_lock, lifecycle_status, startup_wait
 from .windows_process import same_process
 
 
@@ -12,6 +14,8 @@ class Terminals:
         self.bridge, self.store = bridge, bridge.store
         self.accounts = BrokerAccounts(bridge)
         self.store.db.execute('CREATE TABLE IF NOT EXISTS terminal_processes(path TEXT PRIMARY KEY, record TEXT NOT NULL)')
+        self.boot = boot_identity()
+        self.uid = os.geteuid()
         self.runtime = runtime_identity(bridge.config, bridge.settings.path)
 
     def path(self, terminal_id):
@@ -24,7 +28,8 @@ class Terminals:
         return json.loads(row[0]) if row else {}
 
     def save(self, path, phase, identity=None, action=None):
-        record = {'runtime': self.runtime, 'phase': phase, 'identity': identity or {}, 'action': action}
+        record = {'runtime': self.runtime, 'boot_id': self.boot, 'runtime_uid': self.uid,
+                  'phase': phase, 'identity': identity or {}, 'action': action}
         with self.store.transaction():
             self.store.db.execute('INSERT INTO terminal_processes VALUES(?,?) ON CONFLICT(path) DO UPDATE SET record=excluded.record',
                                   (terminal_key(path), encode(record)))
@@ -44,13 +49,18 @@ class Terminals:
                     and isinstance(process.get('created'), str) and process['created'].isdigit()
                     and terminal_key(process.get('path')) == terminal_key(path), 'PROCESS_IDENTITY_UNVERIFIED', 'Invalid process identity.')
         record = self.record(path)
-        owned = (record.get('runtime') == self.runtime and len(processes) == 1
-                 and same_process(processes[0], record.get('identity', {})))
+        owned = (record.get('runtime') == self.runtime and self.boot is not None
+                 and record.get('boot_id') == self.boot and record.get('runtime_uid') == self.uid
+                 and len(processes) == 1 and same_process(processes[0], record.get('identity', {})))
         status = 'ambiguous' if len(processes) > 1 else 'running' if processes else 'stopped'
         if not processes and record.get('phase') in ('starting', 'unknown') and record.get('action') == 'start':
             status = 'unknown'
         return {'terminal_id': terminal_id, 'path': path, 'status': status, 'managed': bool(owned),
-                'processes': processes, 'last_operation': record.get('phase'), 'broker_connection_checked': False}
+                'processes': processes, 'last_operation': record.get('phase'), 'broker_connection_checked': False,
+                'lifecycle_status': lifecycle_status(record, processes, self.runtime, self.boot, self.uid, owned),
+                'boot_id': self.boot, 'record_boot_id': record.get('boot_id'),
+                'runtime_matches': record.get('runtime') == self.runtime and record.get('runtime_uid') == self.uid,
+                'binary_exists': result.get('binary_exists')}
 
     def status(self, terminal_id):
         path = self.path(terminal_id)
@@ -61,14 +71,21 @@ class Terminals:
         with self.store.transaction():
             self.store.event('terminal.' + operation, {'terminal_id': terminal_id})
 
-    def start_locked(self, terminal_id, path):
+    def start_locked(self, terminal_id, path, *, require_managed=False):
         state = self.inspect(terminal_id, path)
         require(state['status'] != 'ambiguous', 'DUPLICATE_TERMINAL', 'Multiple Terminal processes match this path.')
+        record = self.record(path)
         if state['status'] == 'running':
-            self.save(path, 'running' if state['managed'] else 'observed_running',
-                      state['processes'][0] if state['managed'] else None, 'start')
+            require(not require_managed or state['managed'], 'TERMINAL_UNMANAGED', 'Explicitly adopt the verified process first.')
+            # Never erase a stale or uncertain creation receipt or silently adopt.
+            if state['managed'] or record.get('phase') in (None, 'stopped', 'observed_running'):
+                self.save(path, 'running' if state['managed'] else 'observed_running',
+                          state['processes'][0] if state['managed'] else None, 'start')
             return self.inspect(terminal_id, path) | {'already_running': True}
-        require(state['status'] != 'unknown', 'TERMINAL_START_UNCONFIRMED', 'Inspect status, then explicitly reset ownership if no process is present.')
+        require(state['status'] != 'unknown' and record.get('phase') not in ('starting', 'unknown', 'stopping', 'stop_pending'),
+                'TERMINAL_START_UNCONFIRMED', 'Inspect status, then explicitly reset ownership if no process is present.')
+        require(state.get('binary_exists') is not False, 'TERMINAL_BINARY_NOT_FOUND', 'Registered executable is missing.')
+        require(self.boot is not None, 'BOOT_ID_UNAVAILABLE', 'Cannot record a verified boot identity.')
         self.save(path, 'starting', action='start')
         try:
             response = self.call(path, 'terminal_start')
@@ -84,12 +101,14 @@ class Terminals:
             raise
         self.save(path, 'running', identity, 'start')
         self.event('started', terminal_id)
-        return self.inspect(terminal_id, path)
+        observed = self.inspect(terminal_id, path)
+        require(not require_managed or observed['managed'], 'TERMINAL_START_UNCONFIRMED', 'Creation receipt no longer matches process inventory.')
+        return observed
 
-    def start(self, terminal_id):
+    def start(self, terminal_id, *, require_managed=False):
         path = self.path(terminal_id)
-        with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
-            return self.start_locked(terminal_id, path)
+        with coordinated_lock(self.bridge, path, startup_wait()):
+            return self.start_locked(terminal_id, path, require_managed=require_managed)
 
     def adopt(self, terminal_id):
         path = self.path(terminal_id)

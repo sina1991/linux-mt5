@@ -88,7 +88,7 @@ class Bridge:
                     worker.close()
                 raise TradeError("TERMINAL_CONTROL_UNCONFIRMED", "Process operation has no confirmed response. Inspect status before retrying.") from None
 
-    def request(self, account_id, operation, payload=None, *, request_id=None, timeout=25):
+    def request(self, account_id, operation, payload=None, *, request_id=None, timeout=25, expected_process=None):
         require(operation in MUTATIONS | READS, "BRIDGE_OPERATION", "Unsupported bridge operation.")
         require(type(timeout) in (int, float) and 0 < timeout <= 120, "INVALID_TIMEOUT", "Timeout must be 0..120 seconds.")
         entry = self.config["accounts"].get(account_id)
@@ -114,6 +114,8 @@ class Bridge:
             password = os.environ.get(entry["password_env"])
             require(bool(password), "CREDENTIAL_MISSING", "Configured password environment variable is missing.")
             identity = {"login": str(entry["login"]), "server": entry["server"], "password": password, "diagnostics": True}
+            if expected_process is not None:
+                identity['expected_process'] = expected_process
             if mutable:
                 with self.store.transaction():
                     row = self.store.db.execute("SELECT payload,result FROM broker_requests WHERE id=?", (request_id,)).fetchone()
