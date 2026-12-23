@@ -1,5 +1,7 @@
 # آزمون و معیار پذیرش
 
+[مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.
+
 [مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
 
 آزمون محدود: `PYTHONPATH=src python3 -m unittest discover -s tests -p test_simulation.py -v`؛ جایگزین رگرسیون کامل نیست.

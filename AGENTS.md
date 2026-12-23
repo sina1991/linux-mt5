@@ -65,3 +65,5 @@ Codex و RTK اختیاری‌اند. اجرای واقعی VPS از CI و آز�
 - Read docs/NEXT-AGENT.md and docs/RC6-OPERATIONS.md. Refresh the handoff on each update. Keep peer decisions in units/pair_supervisor.py outside both account controllers. Preserve native brackets, independent normal exits, durable emergency gates and explicit synchronized compatibility.
 - Keep RC7 manual observation opt-in, read-only at the MT5 boundary and isolated from pair decisions and phase settlement. Update docs/RC7-MANUAL.md and tests/test_manual.py for changes.
 - Keep timing outside receipt keys, preserve database durability and test old-ledger migration and recovery. Report simulator and connected measurements separately in docs/RC8-LATENCY.md.
+
+- Terminal startup and account monitoring share per-terminal lifecycle coordination; observers must verify managed current-boot identity before initialize. Never adopt/reset stale or unknown records automatically. See docs/STARTUP-COORDINATION.md.
