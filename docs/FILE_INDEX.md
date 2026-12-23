@@ -175,7 +175,7 @@
 - [tests/test_broker_accounts.py](../tests/test_broker_accounts.py) — آزمون AccountTests
 - [tests/test_broker_executor.py](../tests/test_broker_executor.py) — آزمون ExecutionTests
 - [tests/test_chain.py](../tests/test_chain.py) — آزمون ChainTests
-- [tests/test_coordinated_deployment.py](../tests/test_coordinated_deployment.py) — Isolated A2-0008 deployment tests. No real credentials, services or broker orders.
+- [tests/test_coordinated_deployment.py](../tests/test_coordinated_deployment.py) — Isolated A2-0009 deployment regression tests; never execute broker orders.
 - [tests/test_coordinator.py](../tests/test_coordinator.py) — آزمون CoordinatorTests, BrokerCoordinatorTests
 - [tests/test_crash_windows.py](../tests/test_crash_windows.py) — Hard process exits against temporary SQLite and an in-memory fake broker.
 - [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
