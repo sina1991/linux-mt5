@@ -48,12 +48,12 @@ class BridgeTests(unittest.TestCase):
         # Dedicated time-manager tests exercise the actual gates without this mock.
         self.time_fixture = patch('linux_mt5.bridge.time_manager.TimeManager.entry_guard', return_value={'fixture':'synthetic broker clock'})
         self.time_fixture.start()
+        self.addCleanup(self.time_fixture.stop)
         FakeWorker.calls = []
         FakeWorker.fail = False
         FakeWorker.result = {"state": "filled"}
 
     def tearDown(self):
-        self.time_fixture.stop()
         self.env.stop()
         self.tmp.cleanup()
 
