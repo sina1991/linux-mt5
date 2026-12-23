@@ -26,6 +26,7 @@ def index():
              'هش SHA256 فایل‌ها برای تشخیص تغییر و شماره خطوط برای مراجعه سریع به سورس است.', '']
     paths = sorted((ROOT/'src').rglob('*.py')) + sorted((ROOT/'tests').glob('test_*.py')) + sorted((ROOT/'checks').glob('*.py')) + sorted((ROOT/'benchmarks').glob('*.py'))
     paths += sorted((ROOT/'scripts').glob('*.py'))
+    paths += sorted((ROOT/'deploy/accounts').glob('*.py'))
     for path in paths:
         raw = path.read_bytes()
         tree = ast.parse(raw)

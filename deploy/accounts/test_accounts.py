@@ -1,0 +1,138 @@
+import json,os,secrets,stat,subprocess,sys,tempfile,unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).parent))
+import profiles,manager,credential_run
+
+def fixture(role='prop',login='1'):
+ return {'schema_version':1,'role':role,'alias':role.upper(),'login':login,'server':'MetaQuotes-Demo','enabled':True,'dry_run':True,'authentication':'MASTER','terminal_id':role.upper(),'terminal':'C:\\LinuxMT5\\'+role.upper()+'\\terminal64.exe','password_env':'MT5_'+role.upper()+'_PASSWORD','credential_id':'mt5-'+role+'-password','credential_binding':{'login':login,'server':'MetaQuotes-Demo'}}
+
+class Contracts(unittest.TestCase):
+ def test_validated_profile_and_projection(self):
+  p=fixture();profiles.validate(p,'prop');a=profiles.bridge_entry(p)
+  self.assertTrue(a['dry_run']);self.assertEqual(a['terminal'],p['terminal']);self.assertEqual(profiles.match_bridge(p,{'accounts':{'PROP':a}}),a)
+ def test_disabled_profile_removes_terminal_assignment(self):
+  p=fixture();p['enabled']=False;self.assertIsNone(profiles.bridge_entry(p)['terminal'])
+ def test_profile_rejects_unprotected_or_investor(self):
+  for field,value in [('dry_run',False),('authentication','INVESTOR'),('terminal',r'C:\wrong\terminal64.exe')]:
+   p=fixture();p[field]=value
+   with self.assertRaises(profiles.AdminError):profiles.validate(p,'prop')
+ def test_bridge_drift_fails_closed(self):
+  p=fixture();a=profiles.bridge_entry(p);a['dry_run']=False
+  with self.assertRaises(profiles.AdminError):profiles.match_bridge(p,{'accounts':{'PROP':a}})
+ def test_explicit_demo_authorization_required(self):
+  p=fixture()
+  with patch.object(profiles,'read_json',return_value={'order_execution_authorized':False,'authorized_demo_identities':{'prop':profiles.identity(p)}}):profiles.permitted(p)
+  with patch.object(profiles,'read_json',return_value={'order_execution_authorized':False,'authorized_demo_identities':{}}):
+   with self.assertRaises(profiles.AdminError):profiles.permitted(p)
+ def test_identity_change_invalidates_credential_binding(self):
+  p=fixture();p['login']='2'
+  with patch.object(credential_run,'permitted'):
+   with self.assertRaisesRegex(profiles.AdminError,'PASSWORD_ENTRY_REQUIRED'):credential_run.load(p)
+ def test_hidden_input_requires_tty_before_prompt(self):
+  with patch.object(sys.stdin,'isatty',return_value=False),patch.object(manager.getpass,'getpass') as prompt:
+   with self.assertRaisesRegex(profiles.AdminError,'INTERACTIVE_SSH_TTY_REQUIRED'):manager.passwords(('prop',))
+   prompt.assert_not_called()
+ def test_encryption_uses_stdin_never_argv(self):
+  p=fixture();secret=secrets.token_urlsafe(48)
+  with patch.object(manager.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout=b'cipher')) as run:
+   self.assertEqual(manager.encrypt(p,secret),b'cipher');args=run.call_args
+   self.assertNotIn(secret,' '.join(args.args[0]));self.assertEqual(args.kwargs['input'],secret.encode())
+   self.assertIn('--with-key=host',args.args[0]);self.assertIn('--name=mt5-prop-password',args.args[0])
+ def test_encryption_error_is_redacted(self):
+  secret=secrets.token_urlsafe(48)
+  with patch.object(manager.subprocess,'run',return_value=SimpleNamespace(returncode=1,stdout=b'',stderr=secret.encode())):
+   with self.assertRaisesRegex(profiles.AdminError,'CREDENTIAL_ENCRYPTION_FAILED') as error:manager.encrypt(fixture(),secret)
+   self.assertNotIn(secret,str(error.exception))
+ def test_atomic_update_preserves_other_account_and_permissions(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root=Path(temp);peer=root/'personal.json';peer.write_bytes(b'peer-state');target=root/'prop.json'
+   with patch.object(manager.os,"fchown") as owner:manager.atomic(target,b'new-state',0o600,0)
+   owner.assert_called_once_with(unittest.mock.ANY,0,0)
+   self.assertEqual(target.read_bytes(),b'new-state');self.assertEqual(peer.read_bytes(),b'peer-state')
+   self.assertEqual(stat.S_IMODE(target.stat().st_mode),0o600);self.assertEqual(len(list(root.iterdir())),2)
+ def test_atomic_rejects_symlink(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root=Path(temp);real=root/'real';real.write_bytes(b'original');link=root/'link';link.symlink_to(real)
+   with self.assertRaisesRegex(profiles.AdminError,'SYMLINK_REJECTED'):manager.atomic(link,b'changed',0o600,0)
+   self.assertEqual(real.read_bytes(),b'original')
+ def test_role_credential_ids_are_distinct(self):
+  self.assertNotEqual(fixture('prop')['credential_id'],fixture('personal','2')['credential_id'])
+ def test_runtime_forbids_root(self):
+  with patch.object(credential_run.os,'geteuid',return_value=0):
+   with self.assertRaisesRegex(profiles.AdminError,'NON_ROOT_RUNTIME_REQUIRED'):credential_run.environment()
+
+
+ def test_unloaded_unit_does_not_block_initial_start(self):
+  with patch.object(manager.subprocess,'run',return_value=SimpleNamespace(returncode=1)) as run:
+   manager.systemctl('reset-failed','personal')
+   self.assertEqual(run.call_count,1)
+   self.assertIn('is-failed',run.call_args.args[0])
+ def test_native_error_code_is_reported_without_message(self):
+  from linux_mt5.contracts import TradeError
+  secret=secrets.token_urlsafe(32)
+  self.assertEqual(profiles.safe_error(TradeError('CONNECTION_UNVERIFIED',secret)),'CONNECTION_UNVERIFIED')
+  self.assertEqual(profiles.safe_error(TradeError(secret,secret)),'ACCOUNT_OPERATION_FAILED')
+  self.assertEqual(profiles.safe_error(RuntimeError(secret)),'ACCOUNT_OPERATION_FAILED')
+ def test_os_error_message_is_not_exported(self):
+  self.assertEqual(profiles.safe_error(PermissionError('sensitive-path')),'RUNTIME_PERMISSION_DENIED')
+
+
+from audit_adapter import AUDIT_SOURCE,ReadOnlyAuditWorker
+from linux_mt5.bridge.transport import TerminalWorker
+
+class ReadOnlyAuditTests(unittest.TestCase):
+ def harness(self,master=True):
+  class ValidationError(Exception):pass
+  namespace={'execute':lambda mt,c,op,p:{'state':op},'ValidationError':ValidationError}
+  exec(compile(AUDIT_SOURCE,'rc91-audit','exec'),namespace)
+  account=SimpleNamespace(margin=0,margin_free=1000,margin_level=0,leverage=100,margin_mode=2,trade_allowed=master)
+  mt=SimpleNamespace(ACCOUNT_MARGIN_MODE_RETAIL_HEDGING=2,account_info=lambda:account,login=unittest.mock.Mock(return_value=True),symbol_info=lambda _:SimpleNamespace(trade_tick_size=.01,trade_tick_value=1,trade_tick_value_profit=1,trade_tick_value_loss=1,spread=20,spread_float=True,point=.01,digits=2),symbol_info_tick=lambda _:SimpleNamespace(time=100,time_msc=100000,bid=2000,ask=2000.2))
+  credentials={'login':'1','server':'MetaQuotes-Demo','password':secrets.token_urlsafe(32)}
+  return namespace,mt,credentials,ValidationError
+ def test_probe_forces_explicit_login_and_adds_margin_fields(self):
+  namespace,mt,c,_=self.harness();r=namespace['execute'](mt,c,'probe',{})
+  mt.login.assert_called_once_with(1,password=c['password'],server='MetaQuotes-Demo',timeout=8000)
+  self.assertTrue(r['hedging_mode']);self.assertEqual(r['leverage'],100);self.assertEqual(r['free_margin'],1000)
+ def test_persistent_worker_reuses_authenticated_identity(self):
+  namespace,mt,c,_=self.harness()
+  for _ in range(3):namespace['execute'](mt,c,'probe',{})
+  self.assertEqual(mt.login.call_count,1)
+ def test_new_password_forces_new_explicit_login(self):
+  namespace,mt,c,_=self.harness();namespace['execute'](mt,c,'probe',{});c['password']=secrets.token_urlsafe(32);namespace['execute'](mt,c,'probe',{})
+  self.assertEqual(mt.login.call_count,2)
+ def test_investor_permission_is_rejected(self):
+  namespace,mt,c,error=self.harness(master=False)
+  with self.assertRaisesRegex(error,'MASTER_ACCESS_REQUIRED'):namespace['execute'](mt,c,'probe',{})
+ def test_login_failure_is_not_cached(self):
+  namespace,mt,c,error=self.harness();mt.login.return_value=False
+  with self.assertRaisesRegex(error,'RC91_AUTHENTICATION_FAILED'):namespace['execute'](mt,c,'probe',{})
+  self.assertIsNone(namespace['_rc91_authenticated_identity'])
+ def test_configuration_adds_tick_and_spread_without_claiming_offset(self):
+  namespace,mt,c,_=self.harness();r=namespace['execute'](mt,c,'configuration',{'symbol':'XAUUSD','tick_offset_minutes':0})
+  self.assertEqual(r['tick_size'],.01);self.assertEqual(r['tick_value'],1);self.assertEqual(r['spread_points'],20);self.assertFalse(r['offset_independently_verified']);mt.login.assert_not_called()
+ def test_fast_snapshot_avoids_symbol_inventory(self):
+  namespace,mt,c,_=self.harness()
+  import time
+  namespace['time']=time;namespace['account']=lambda *args,**kwargs:None
+  a=mt.account_info();a.currency='USD';a.trade_expert=True
+  meta=mt.symbol_info('XAUUSD');meta.trade_contract_size=100;meta.currency_base='XAU';meta.currency_profit='USD';meta.volume_min=.01;meta.volume_max=100;meta.volume_step=.01
+  mt.symbol_info=lambda _:meta;mt.symbol_select=lambda *args:True
+  mt.terminal_info=lambda:SimpleNamespace(trade_allowed=True,tradeapi_disabled=False)
+  namespace['_rc91_base_execute']=unittest.mock.Mock(side_effect=AssertionError('inventory path used'))
+  result=namespace['execute'](mt,c,'configuration',{'symbol':'XAUUSD','rc91_fast_snapshot':True,'tick_offset_minutes':120})
+  self.assertEqual(result['contract_size'],100);self.assertEqual(result['bid'],2000);self.assertTrue(result['python_api'])
+  namespace['_rc91_base_execute'].assert_not_called()
+ def test_windows_adapter_rejects_order_operations(self):
+  namespace,mt,c,error=self.harness()
+  for action in ('open','close','ready','check'):
+   with self.assertRaisesRegex(error,'RC91_READ_ONLY'):namespace['execute'](mt,c,action,{})
+  mt.login.assert_not_called()
+ def test_transport_rejects_orders_before_spawning_worker(self):
+  worker=ReadOnlyAuditWorker(['unused'])
+  with patch.object(TerminalWorker,'call') as call:
+   with self.assertRaisesRegex(ValueError,'RC91_READ_ONLY'):worker.call(['terminal',{},'open',{}])
+   call.assert_not_called()
+
+if __name__=='__main__':unittest.main(verbosity=2)

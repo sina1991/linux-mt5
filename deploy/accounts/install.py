@@ -1,0 +1,98 @@
+"""Install the optional root-managed observers from a trusted checkout."""
+import argparse
+import grp
+import os
+from pathlib import Path
+import pwd
+import re
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+LIB = Path('/usr/local/libexec/linux-mt5-accounts')
+BASE = Path('/etc/linux-mt5')
+UNITS = Path('/etc/systemd/system')
+ROLES = ('personal', 'prop')
+
+
+def render(user, group, uid, home, display):
+    if (uid <= 0 or not all(re.fullmatch('[a-z_][a-z0-9_-]*', s) for s in (user, group))
+            or not re.fullmatch('/[a-zA-Z0-9_/-]+', home) or home == '/'
+            or not re.fullmatch(':[0-9]+', display)):
+        raise ValueError('Unsafe runtime parameters')
+    paths = [HERE / (name + '.py') for name in (
+        'audit_adapter', 'bridge_admin', 'credential_run', 'live_validate',
+        'manager', 'persistent_service', 'profiles', 'rpc_client', 'check_systemd_credentials')]
+    paths.append(HERE.parents[1] / 'scripts/rc9_preflight.py')
+    for path in paths + [HERE / 'mt5-account'] + list(HERE.glob('linux-mt5-account-*.service')):
+        dest = LIB / path.name
+        if path.suffix == '.service':
+            dest = UNITS / path.name
+        elif path.name == 'mt5-account':
+            dest = Path('/usr/local/sbin/mt5-account')
+        data = path.read_text().replace('/home/linux-mt5', home).replace('@UID@', str(uid))
+        data = data.replace(':97', display).replace('User=linux-mt5', 'User='+user)
+        data = data.replace('Group=linux-mt5', 'Group='+group)
+        data = data.replace("'-u','linux-mt5'", "'-u','"+user+"'")
+        data = data.replace("getpwnam('linux-mt5')", f"getpwnam('{user}')")
+        data = data.replace('getgrnam("linux-mt5")', f'getgrnam("{group}")')
+        if path.suffix == '.py':
+            compile(data, path.name, 'exec')
+        yield dest, data
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['install', 'uninstall', 'check'])
+    parser.add_argument('--user', default='linux-mt5')
+    parser.add_argument('--display', default=':97')
+    args = parser.parse_args()
+    user = pwd.getpwnam(args.user)
+    group = grp.getgrgid(user.pw_gid)
+    if not user.pw_gid:
+        raise SystemExit('Dedicated group required')
+    files = dict(render(args.user, group.gr_name, user.pw_uid, user.pw_dir, args.display))
+    if args.action == 'check':
+        print('Rendered', len(files), 'files. No service changes.')
+        return
+    if os.geteuid():
+        raise SystemExit('Root required')
+    os.umask(0o077)
+    for role in ROLES:
+        unit = f'linux-mt5-account-{role}.service'
+        state = subprocess.check_output(['systemctl','show','-p','ActiveState','--value',unit],text=True).strip()
+        if state != 'inactive':
+            raise SystemExit('Stop observer first: '+unit)
+    for path in (*files, LIB, BASE, BASE/'accounts', BASE/'credentials', BASE/'policy.json'):
+        if path.is_symlink() or (path.exists() and (path.stat().st_uid or path.stat().st_mode & 0o022)):
+            raise SystemExit('Untrusted destination: '+str(path))
+    if args.action == 'uninstall':
+        for path, data in files.items():
+            if path.exists() and path.read_text() != data:
+                raise SystemExit('Changed file: '+str(path))
+        for path in files:
+            if path.exists() and path.parent == UNITS:
+                subprocess.run(['systemctl','disable',path.name],check=True)
+            path.unlink(missing_ok=True)
+    else:
+        subprocess.run(['systemd-creds','setup'],check=True)
+        for directory in (BASE, BASE/'accounts', BASE/'credentials'):
+            directory.mkdir(exist_ok=True)
+            os.chown(directory,0,user.pw_gid)
+            directory.chmod(0o700 if directory.name=='credentials' else 0o750)
+        policy = BASE/'policy.json'
+        if not policy.exists():
+            policy.write_text('{"order_execution_authorized":false,"authorized_demo_identities":{}}\n')
+            os.chown(policy,0,user.pw_gid)
+            policy.chmod(0o640)
+        LIB.chmod(0o755)
+        for path, data in files.items():
+            with tempfile.NamedTemporaryFile(dir=path.parent,delete=False,mode='w') as stream:
+                stream.write(data)
+                os.fchmod(stream.fileno(),0o755 if path.name=='mt5-account' else 0o644)
+            os.replace(stream.name,path)
+    subprocess.run(['systemctl','daemon-reload'],check=True)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/python3 -I /usr/local/libexec/linux-mt5-accounts/manager.py "$@"

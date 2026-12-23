@@ -1,3 +1,7 @@
+# Unreleased — RC9.2
+
+- Integrate the optional demo observer, credential delivery, RPC, service templates and host tests. No execution enablement.
+
 # 1.0.0rc9
 
 Provision Windows Python with NumPy <2 for Ubuntu Wine 9 compatibility; NumPy 2.4.6 failed on missing ucrtbase.crealf. Verified import with NumPy 1.26.4 and MetaTrader5 5.0.6231; no account connection.

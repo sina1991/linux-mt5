@@ -1,0 +1,41 @@
+# RC9.2 — ناظر اختیاری حساب‌های دمو
+
+## ۱. مرز دسترسی و شواهد
+
+میزبان در ۲۰۲۶/۱۲/۲۳ با هستهٔ 52c02d2ab6d36076816bcf5736c52be42e89f439 و آداپتور محلی RC9.1 دو دموی USD Hedging را تأیید کرد. گزارش میزبان شامل MASTER، مجوز Algo و Python، preflight، بازیابی Worker و استقلال طرف مقابل است. درخواست معامله صفر بود. کد ادغام‌شده هنوز روی VPS آزموده نشده است. HTTPS جایگزین موقت ساعت است. offset را با شاهد مستقل برای هر سرور تعیین کنید.
+
+## ۲. اجزا در deploy/accounts
+
+- profiles.py هویت، policy و تطبیق Bridge را اعتبارسنجی می‌کند. manager.py مدیریت root و قفل تغییرات، bridge_admin.py تغییر متادیتا با کاربر عادی و credential_run.py خواندن credential و تأیید دمو را انجام می‌دهند.
+- audit_adapter.py فقط probe، configuration، exposure و positions را می‌پذیرد. مجوز کامل حساب به این مسیر اجازهٔ معامله نمی‌دهد. dry-run off رد می‌شود.
+- persistent_service.py به ازای هر نقش یک Worker دارد. rpc_client.py از سوکت محلی /run/linux-mt5-account-ROLE/control.sock با کنترل UID استفاده می‌کند. JSON خطی action یکی از status، audit، snapshot و health است. health وضعیت Worker را نشان می‌دهد. status تازه است. audit مشخصات و exposure را هم می‌خواند. پاسخ cold_live با persistent_worker_live جدا سنجیده شود. cached_snapshot دارای age_seconds و stale است. سن منفی یا بیش از پنج ثانیه و نبود داده معتبر نیست. پس از خطای خواندن تازه، cache قبلی استفاده نمی‌شود. live_validate.py آزمون اتصال مجدد Worker موقت است.
+- سیستم از systemd-creds با کلید میزبان و LoadCredentialEncrypted استفاده می‌کند. root، تصویر دیسک همراه کلید و UID مشترک مرزهای اعتمادند. دو نقش Wine prefix و کاربر مشترک دارند. اطلاعات حساب، خروجی status و دفتر را منتشر نکنید.
+
+## ۳. نصب اختیاری با دسترسی مدیر
+
+فقط از checkout بازبینی‌شده و تحت مالکیت مدیر، روی Ubuntu با CLI نصب‌شده برای کاربر اختصاصی، Bridge و ترمینال‌های Portable از قبل آماده استفاده کنید. اجرای root از checkout قابل‌ویرایش توسط کاربر سرویس خطرناک است. پیش از مهاجرت از مسیرهای /usr/local/libexec/linux-mt5-accounts، /usr/local/sbin/mt5-account و دو unit در /etc/systemd/system در محل محافظت‌شده نسخه بردارید. ترتیب عملیات در پنجره نگهداری پس از توقف هر دو ناظر و بررسی نبود عملیات معلق است. نصب به سرویس فعال دست نمی‌زند.
+
+```bash
+clear
+sudo /usr/bin/python3 -I deploy/accounts/install.py check --user linux-mt5 --display :97
+sudo /usr/bin/python3 -I deploy/accounts/install.py install --user linux-mt5 --display :97
+```
+
+install.py شناسه‌ها و خانه را از سیستم می‌گیرد و rc9_preflight.py را کنار ابزار نصب می‌کند. نصب policy موجود، پروفایل و credential را حفظ می‌کند. نصب تازه به هیچ هویتی دسترسی نمی‌دهد. در /etc/linux-mt5/policy.json مقدار order_execution_authorized باید false و authorized_demo_identities نگاشت personal و prop به فهرست مجاز آبجکت‌های login و server باشد. فایل‌های accounts/personal.json و accounts/prop.json با مالک root و گروه اختصاصی و مجوز 0640 ساخته شوند. نمونه برای prop با شناسه ساختگی است.
+
+```json
+{"schema_version":1,"role":"prop","alias":"PROP","login":"1","server":"MetaQuotes-Demo","enabled":true,"dry_run":true,"authentication":"MASTER","terminal_id":"PROP","terminal":"C:\\LinuxMT5\\PROP\\terminal64.exe","password_env":"MT5_PROP_PASSWORD","credential_id":"mt5-prop-password","tick_offset_minutes":0}
+```
+
+برای personal تمام نام‌های نقش را با همان بزرگی حروف عوض کنید. تطابق دقیق مسیر و offset با Bridge لازم است. credential_binding را ابزار پس از ورود رمز ایجاد می‌کند. فقط در نصب تازه و با حساب مجاز اجرا کنید.
+
+```bash
+clear
+sudo mt5-account create personal
+sudo mt5-account create prop
+sudo mt5-account passwords all
+```
+
+## ۴. بررسی و بازگشت
+
+پس از مجوز اتصال، هر نقش را جداگانه با sudo mt5-account start personal و سپس sudo mt5-account status personal بررسی و برای prop تکرار کنید. start سرویس را در بوت هم فعال می‌کند. در صورت مغایرت هویت یا رمز، سرویس را متوقف و binding را اصلاح کنید. توقف Worker ترمینال را متوقف نمی‌کند. برای حذف پس از توقف هر دو از sudo /usr/bin/python3 -I deploy/accounts/install.py uninstall با همان آرگومان‌های نصب استفاده کنید. فایل تغییرکرده حذف نمی‌شود. سیاست، کلید و credential باقی می‌مانند. برای بازگشت، کد و واحدهای پشتیبان را بازگردانید، sudo systemctl daemon-reload و وضعیت پیشین هر نقش را بررسی کنید. ابزارهای legacy خارج از این بسته خودکار جایگزین نمی‌شوند.

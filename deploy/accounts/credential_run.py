@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Credential-to-environment adapter. All broker work remains unprivileged/read-only."""
+import json,os,resource,sys,subprocess,importlib.util
+from contextlib import closing
+from pathlib import Path
+from profiles import HOME,BRIDGE,STATE,ROLES,AdminError,profile,identity,permitted,match_bridge,require,safe_error
+sys.path.insert(0,str(HOME/'.local/opt/linux-mt5/current/src'))
+from linux_mt5.bridge.client import Bridge
+from linux_mt5.bridge.accounts import BrokerAccounts
+from audit_adapter import ReadOnlyAuditWorker
+
+def bridge():return Bridge(STATE,BRIDGE,worker_factory=ReadOnlyAuditWorker)
+
+def environment():
+    require(os.geteuid()!=0,'NON_ROOT_RUNTIME_REQUIRED')
+    resource.setrlimit(resource.RLIMIT_CORE,(0,0));os.umask(0o077)
+    os.environ.update(HOME=str(HOME),WINEPREFIX=str(HOME/'.local/share/linux-mt5/wine'),DISPLAY=':97',XAUTHORITY=str(HOME/'.config/linux-mt5/Xauthority'),LINUX_MT5_HOME=str(STATE),LINUX_MT5_BRIDGE_CONFIG=str(BRIDGE))
+    display=subprocess.run(['xdpyinfo'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5)
+    require(display.returncode==0,'DISPLAY_UNAVAILABLE')
+    for key in ('MT5_PROP_PASSWORD','MT5_PERSONAL_PASSWORD'):os.environ.pop(key,None)
+
+def load(p):
+    permitted(p)
+    require(p['enabled'],'ACCOUNT_DISABLED')
+    require(p.get('credential_binding')==identity(p),'PASSWORD_ENTRY_REQUIRED')
+    directory=os.environ.get('CREDENTIALS_DIRECTORY');require(bool(directory),'SYSTEMD_CREDENTIAL_REQUIRED')
+    path=Path(directory)/p['credential_id'];require(path.is_file() and not path.is_symlink(),'SYSTEMD_CREDENTIAL_REQUIRED')
+    password=path.read_bytes().decode('utf-8')
+    require(0<len(password)<=1024 and not any(c in password for c in '\r\n\x00'),'CREDENTIAL_INVALID')
+    os.environ[p['password_env']]=password
+
+def verify(b,p):
+    match_bridge(p,b.config)
+    report=BrokerAccounts(b).status(p['alias'],record_event=False)
+    require(type(report.get('trade_mode')) is int and report['trade_mode']==0,'DEMO_ACCOUNT_REQUIRED')
+    require(report.get('account_trading') is True,'MASTER_ACCESS_UNVERIFIED')
+    require(report.get('currency')=='USD','USD_ACCOUNT_REQUIRED')
+    require(report.get('hedging_mode') is True,'HEDGING_ACCOUNT_REQUIRED')
+    return report
+
+def main():
+    environment();role,action=sys.argv[1:3];require(role in ROLES,'UNKNOWN_ROLE');p=profile(role)
+    if action=='preflight':
+        for r in ROLES:load(profile(r))
+        # Existing RC9 script has only observation calls and never authorizes orders.
+        script=Path(__file__).with_name('rc9_preflight.py')
+        spec=importlib.util.spec_from_file_location('rc91_preflight',script)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        b=bridge()
+        try:
+            for r in ROLES:verify(b,profile(r))
+            result=module.inspect_pair(b,('PROP','PERSONAL'),(float(sys.argv[3]),float(sys.argv[4])))
+        finally:b.close()
+        result.update(schema_version=1,status='blocked' if result['issue'] else 'observed',trading_authorized=False)
+        print(json.dumps(result,allow_nan=False));return 2 if result['issue'] else 0
+    load(p)
+    b=bridge()
+    try:
+        if action=='diagnose':
+            match_bridge(p,b.config)
+            observed=b.request(p['alias'],'probe')
+            failures={'MT5_CONNECT','MT5_CALL_UNCONFIRMED','TERMINAL_OFFLINE','NO_ACCOUNT',
+                      'IDENTITY_MISMATCH','MASTER_ACCESS_REQUIRED','RC91_AUTHENTICATION_FAILED'}
+            failure=observed.get('failure')
+            result={'ok':failure is None,'failure':failure if failure in failures else ('PROBE_FAILED' if failure else None),
+                    'numeric_code':observed.get('code') if type(observed.get('code')) is int else None,
+                    'identity_matches':str(observed.get('login'))==p['login'] and observed.get('server')==p['server'],
+                    'connected':observed.get('connected') is True,'trading_authorized':False}
+            print(json.dumps(result));return 0 if result['ok'] else 2
+        if action=='benchmark':
+            from live_validate import benchmark
+            print(json.dumps(benchmark(b,p),allow_nan=False));return 0
+        report=verify(b,p);accounts=BrokerAccounts(b)
+        if action=='status':result={'ok':True,'profile':{k:p[k] for k in ('alias','login','server','enabled','dry_run','authentication')},'observed':report,'master_permission_observed':True,'trading_authorized':False}
+        elif action=='audit':
+            import math
+            require(math.isfinite(float(sys.argv[3])) and float(sys.argv[3])>0,'INVALID_VOLUME')
+            spec=b.request(p['alias'],'configuration',{'symbol':'XAUUSD','volume':float(sys.argv[3]),'tick_offset_minutes':b.config['accounts'][p['alias']].get('tick_offset_minutes',0)})
+            exposure=b.request(p['alias'],'exposure')
+            age=spec.get('adjusted_age')
+            require(spec.get('state')=='configuration' and exposure.get('state')=='exposure','AUDIT_UNAVAILABLE')
+            require(type(age) in (float,int) and -2<=age<=15,'QUOTE_STALE')
+            result={'ok':True,'identity':report,'symbol':spec,'exposure':exposure,'dry_run':True,'trading_authorized':False}
+        elif action=='disable':result=accounts.unassign(p['alias'])
+        elif action=='set-login':result=accounts.edit(p['alias'],login=sys.argv[3])
+        elif action=='set-server':result=accounts.edit(p['alias'],server=sys.argv[3])
+        elif action=='monitor':result=None
+        else:require(False,'UNSUPPORTED_CREDENTIAL_ACTION')
+    finally:b.close()
+    if action=='monitor':
+        from persistent_service import serve
+        return serve(role)
+    if action in ('status','audit'):result.update(source='cold_live',stale=False,observed_unix=__import__('time').time())
+    print(json.dumps(result,allow_nan=False));return 0
+if __name__=='__main__':
+    try:sys.exit(main())
+    except Exception as e:
+        code=safe_error(e)
+        print(json.dumps({'ok':False,'error':code,'trading_authorized':False}));sys.exit(2)

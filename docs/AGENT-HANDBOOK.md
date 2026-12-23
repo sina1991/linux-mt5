@@ -1,12 +1,14 @@
 # دفترچه توسعه و تحویل Linux MT5
 
-شاهد استقرار RC9: دو فرایند Portable با WineHQ stable 11.0 شناسایی شدند؛ Wine 9 برای MT5 جدید کافی نبود. محدودیت oneshot سرویس ترمینال، NTP و آزمون‌های متصل در راهنمای ubuntu-operations ثبت شده‌اند. اتصال حساب، Worker متصل، crash recovery و reboot هنوز تأیید نشده‌اند.
+[ادغام ابزار حساب‌ها](RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.
+
+شاهد استقرار RC9: دو فرایند Portable با WineHQ stable 11.0 شناسایی شدند؛ Wine 9 برای MT5 جدید کافی نبود. محدودیت oneshot سرویس ترمینال، NTP و آزمون‌های متصل در راهنمای ubuntu-operations ثبت شده‌اند. شاهد اتصال و بازیابی Worker در [گزارش میزبان](RC9-ACCOUNTS.md) آمده است. بازیابی سفارش مبهم و reboot بازند.
 
 پیش‌نیاز Windows در ops/runtime.py به numpy<2 محدود است: NumPy 2.4.6 روی Wine 9 هنگام import در ucrtbase.crealf متوقف شد. import با Windows Python 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 موفق شد؛ این شاهد اتصال بروکر نیست. tests/test_ops.py محدودیت نصب binary را بررسی می‌کند.
 
 [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
-نسخه 1.0.0rc9 — شاخه release/v1.0.0
+نسخه 1.0.0rc9 — شاخه feat/rc9-2-project-standard
 
 [۷. مراحل پیشنهادی باقی‌مانده برای ایجنت بعدی](REMAINING-STAGES.md)
 
@@ -191,7 +193,7 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 در scripts/rc9_preflight.py تابع main ورودی و خروجی پالایش‌شده، inspect_pair تخصیص مستقل و قفل دو ترمینال و observe هویت، نوع دمو، مجوز، قرارداد، تیک و وضعیت باز را کنترل می‌کند. number مقادیر غیرمتناهی و بولی را رد می‌کند. تست مستقل tests/test_rc9.py است.
 
-[پیش‌بررسی RC9](RC9-DEMO.md) آمادهٔ آزمون است. اتصال دو دموی مجاز و شواهد بروکر هنوز ثبت نشده‌اند.
+[پیش‌بررسی RC9](RC9-DEMO.md) آمادهٔ آزمون است. [اتصال دمو در RC9.1](RC9-ACCOUNTS.md) گزارش شده است. آزمون سفارش باز است.
 
 <!-- GENERATED INDEX -->
 
@@ -1247,6 +1249,15 @@ SHA256: `a68c98915e97a8e546211924846d67a5dd7d185d33d07a69f1617ad78d519e72`
 - `WorkerGuardTests.test_worker_does_not_apply_entry_risk_to_close(self)` — L311–320
 - `WorkerGuardTests.test_read_status_permitted_with_trading_disabled_but_close_is_not(self)` — L322–330
 
+### `tests/test_host_accounts.py`
+
+SHA256: `a641dcb6fc588a3cbb5989cfa5336e98dde04bde085528162aeea77f0eb0811c`
+
+Run observer tests in isolation from the trading package.
+
+- `AccountIntegration` — L9–14
+- `AccountIntegration.test_adapter_suite(self)` — L10–14
+
 ### `tests/test_latency.py`
 
 SHA256: `755ed22f60441cbac157493c74e81455a91421cee334e934cb86ac6382588ae3`
@@ -1647,10 +1658,175 @@ One-shot observation for two authorized demo terminals. No order operations.
 
 ### `scripts/update_handbook.py`
 
-SHA256: `3923b637a53bea6fe1d9b27cd80d88ef846b7a8852a89ea6b3001ef636a3264e`
+SHA256: `fcd71526b47198c8ae7d3dcfc2449b0d6f61b08c424c0c8ff2da428fa2bdb737`
 
 Refresh and verify the source API inventory in the agent handbook.
 
 - `describe(node, prefix='')` — L11–22
-- `index()` — L24–45
-- `main()` — L47–57
+- `index()` — L24–46
+- `main()` — L48–58
+
+### `deploy/accounts/audit_adapter.py`
+
+SHA256: `55a211b09717b2ea9119ef967eb971c434b2cc064ac4d59438433fb67d92d062`
+
+Read-only deployment adapter using Bridge's existing worker_factory contract.
+
+- `ReadOnlyAuditWorker` — L63–71
+- `ReadOnlyAuditWorker.__init__(self, command)` — L64–66
+- `ReadOnlyAuditWorker.call(self, request, timeout=25)` — L68–71
+
+### `deploy/accounts/bridge_admin.py`
+
+SHA256: `514f938c5add128142d22949e0f63af9c07227a06396e542cf45eaa70732c053`
+
+Unprivileged local Bridge metadata adapter; never loads passwords or connects.
+
+- `main()` — L10–42
+
+### `deploy/accounts/check_systemd_credentials.py`
+
+SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
+
+
+### `deploy/accounts/credential_run.py`
+
+SHA256: `dd62f449b15e19fb53678684d6ed4843ab18aafc471f499096a6e49748a10a00`
+
+Credential-to-environment adapter. All broker work remains unprivileged/read-only.
+
+- `bridge()` — L12–12
+- `environment()` — L14–20
+- `load(p)` — L22–30
+- `verify(b, p)` — L32–39
+- `main()` — L41–94
+
+### `deploy/accounts/install.py`
+
+SHA256: `9f34835b84799db5262ec3e9aa90f77fd4194e4dcbd0d377bc2aa3d3979e8bac`
+
+Install the optional root-managed observers from a trusted checkout.
+
+- `render(user, group, uid, home, display)` — L18–41
+- `main()` — L44–94
+
+### `deploy/accounts/live_validate.py`
+
+SHA256: `1a363dfe3ebaff290bcfabc1b94c57335016ca3ac6392b8dc79b59cda3a52dba`
+
+Read-only bounded latency, persistence and credential re-authentication checks.
+
+- `summary(values)` — L6–11
+- `benchmark(b, p)` — L13–41
+
+### `deploy/accounts/manager.py`
+
+SHA256: `c594a717e39cf8d2113df24cd5c2a12e29b03008bf555cf086da55173d4adc07`
+
+Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
+
+- `atomic(path, data, mode=416, gid=None)` — L13–25
+- `save(p)` — L27–27
+- `unit(role)` — L29–29
+- `active(role)` — L30–30
+- `systemctl(action, role)` — L32–37
+- `config_lock()` — L40–47
+- `decoded(result)` — L49–55
+- `local(action, *values)` — L57–58
+- `credential_operation(role, action, *values, pair=False)` — L60–72
+- `encrypt(p, password)` — L74–79
+- `passwords(roles)` — L81–100
+- `summary(role)` — L102–105
+- `main()` — L107–193
+
+### `deploy/accounts/persistent_service.py`
+
+SHA256: `5bd58bb3f40b35f85f359f39fa232128490d8a790b7bfd933fc8c17f882bc760`
+
+Independent read-only socket service; retains one warm worker per account.
+
+- `AccountService` — L7–42
+- `AccountService.__init__(self, role)` — L8–9
+- `AccountService.query(self, action)` — L10–39
+- `AccountService.close(self)` — L40–42
+- `serve(role)` — L44–81
+
+### `deploy/accounts/profiles.py`
+
+SHA256: `1c10ea73363ecf1d7dce66f5637471d3f6f1bffaba0ac57a3a156ec060f424c3`
+
+Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
+
+- `AdminError` — L9–9
+- `safe_error(error)` — L11–23 — Export only fixed diagnostic codes; never exception messages or locals.
+- `require(ok, code)` — L25–26
+- `read_json(path)` — L28–30
+- `validate(p, role)` — L32–42
+- `profile(role)` — L44–46
+- `identity(p)` — L48–48
+- `permitted(p)` — L50–55
+- `match_bridge(p, data)` — L57–63
+- `bridge_entry(p)` — L65–66
+
+### `deploy/accounts/rpc_client.py`
+
+SHA256: `4f84c9ae7877939e9b166f2f70b20325c63bd647fe3ed4c6e01daab411dc8c46`
+
+Local read-only per-account RPC. No credentials in protocol.
+
+- `call(role, action)` — L7–20
+
+### `deploy/accounts/test_accounts.py`
+
+SHA256: `c6597e2fcc6a03b5b6bacf1fca1a3747a9c5958f46c1699df909a702ceb6472b`
+
+- `fixture(role='prop', login='1')` — L8–9
+- `Contracts` — L11–79
+- `Contracts.test_validated_profile_and_projection(self)` — L12–14
+- `Contracts.test_disabled_profile_removes_terminal_assignment(self)` — L15–16
+- `Contracts.test_profile_rejects_unprotected_or_investor(self)` — L17–20
+- `Contracts.test_bridge_drift_fails_closed(self)` — L21–23
+- `Contracts.test_explicit_demo_authorization_required(self)` — L24–28
+- `Contracts.test_identity_change_invalidates_credential_binding(self)` — L29–32
+- `Contracts.test_hidden_input_requires_tty_before_prompt(self)` — L33–36
+- `Contracts.test_encryption_uses_stdin_never_argv(self)` — L37–42
+- `Contracts.test_encryption_error_is_redacted(self)` — L43–47
+- `Contracts.test_atomic_update_preserves_other_account_and_permissions(self)` — L48–54
+- `Contracts.test_atomic_rejects_symlink(self)` — L55–59
+- `Contracts.test_role_credential_ids_are_distinct(self)` — L60–61
+- `Contracts.test_runtime_forbids_root(self)` — L62–64
+- `Contracts.test_unloaded_unit_does_not_block_initial_start(self)` — L67–71
+- `Contracts.test_native_error_code_is_reported_without_message(self)` — L72–77
+- `Contracts.test_os_error_message_is_not_exported(self)` — L78–79
+- `ReadOnlyAuditTests` — L85–136
+- `ReadOnlyAuditTests.harness(self, master=True)` — L86–93
+- `ReadOnlyAuditTests.test_probe_forces_explicit_login_and_adds_margin_fields(self)` — L94–97
+- `ReadOnlyAuditTests.test_persistent_worker_reuses_authenticated_identity(self)` — L98–101
+- `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L102–104
+- `ReadOnlyAuditTests.test_investor_permission_is_rejected(self)` — L105–107
+- `ReadOnlyAuditTests.test_login_failure_is_not_cached(self)` — L108–111
+- `ReadOnlyAuditTests.test_configuration_adds_tick_and_spread_without_claiming_offset(self)` — L112–114
+- `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L115–126
+- `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L127–131
+- `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L132–136
+
+### `deploy/accounts/test_install.py`
+
+SHA256: `350edc35213c461b844130c8046da53f48cf279c51abdd27828c371979ec111d`
+
+- `Installer` — L5–16
+- `Installer.test_render(self)` — L6–12
+- `Installer.test_root_rejected(self)` — L14–16
+
+### `deploy/accounts/test_persistent_service.py`
+
+SHA256: `a82a79da724dff721e459107e695c3032fdce4ba13f1b471f2f2bdd344c55871`
+
+- `fixture()` — L9–10
+- `ServiceTests` — L12–41
+- `ServiceTests.setup_service(self)` — L13–16
+- `ServiceTests.test_order_request_rejected_before_bridge(self)` — L17–22
+- `ServiceTests.test_binding_drift_rejected_before_query(self)` — L23–27
+- `ServiceTests.test_stale_snapshot_fails_explicitly(self)` — L28–31
+- `ServiceTests.test_live_query_reuses_worker_and_releases_config(self)` — L32–39
+- `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L40–41

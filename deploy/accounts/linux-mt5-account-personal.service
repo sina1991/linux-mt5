@@ -1,0 +1,31 @@
+# Managed RC9.1 read-only per-account monitor; no trading strategy.
+[Unit]
+Description=Linux MT5 PERSONAL read-only account monitor
+Wants=user@@UID@.service
+After=user@@UID@.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+ConditionPathExists=/etc/linux-mt5/credentials/personal.cred
+[Service]
+Type=notify
+NotifyAccess=main
+User=linux-mt5
+Group=linux-mt5
+WorkingDirectory=/home/linux-mt5
+RuntimeDirectory=linux-mt5-account-personal
+RuntimeDirectoryMode=0700
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=true
+Environment=HOME=/home/linux-mt5
+Environment=DISPLAY=:97
+Environment=XAUTHORITY=/home/linux-mt5/.config/linux-mt5/Xauthority
+Environment=WINEPREFIX=/home/linux-mt5/.local/share/linux-mt5/wine
+LoadCredentialEncrypted=mt5-personal-password:/etc/linux-mt5/credentials/personal.cred
+ExecStart=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/credential_run.py personal monitor
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+KillMode=process
+[Install]
+WantedBy=multi-user.target

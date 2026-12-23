@@ -1,5 +1,7 @@
 # Linux MT5 — 1.0.0rc9
 
+[ادغام ابزار حساب‌ها](docs/RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.
+
 در استقرار Ubuntu با Wine 9، محدودیت numpy<2 از خطای ucrtbase.crealf جلوگیری می‌کند. ترکیب Windows Python 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 بدون اتصال حساب import شد.
 
 نصب Ubuntu به Wine32 برای bootstrapper نصب Windows Python نیاز دارد؛ گزینهٔ --ubuntu معماری i386 و wine32:i386 را پیش از ساخت Prefix آماده می‌کند. [جزئیات نصب](docs/ubuntu-operations.md)
