@@ -1,4 +1,4 @@
-"""Isolated A2-0008 deployment tests. No real credentials, services or broker orders."""
+"""Isolated A2-0009 deployment regression tests; never execute broker orders."""
 import json
 from pathlib import Path
 import tempfile
@@ -189,6 +189,106 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertTrue(all(Path(p).read_bytes() == value for p,value in protected.items()))
         self.assertEqual(read_ledger(ledger)["schema"], 1)
         with self.assertRaisesRegex(ValueError, "INCOMPLETE"):
+            self.deploy.rollback(authorized=True)
+
+    def test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self):
+        self.deploy.stage()
+        units = self.root/"home/linux-mt5/.config/systemd/user"
+        source = units/"linux-mt5-terminal@.service"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("test unit")
+        wanted = units/"default.target.wants"
+        wanted.mkdir()
+        (wanted/source.name).symlink_to("../"+source.name)
+        (wanted/"unrelated.service").symlink_to("/nonexistent/other.service")
+        result = self.deploy.snapshot()
+        self.assertGreater(result["file_count"], 0)
+        manifest = json.loads((self.deploy.backup/"manifest.json").read_text())
+        key = str((wanted/source.name).relative_to(self.root))
+        self.assertEqual("../"+source.name, manifest["enablement_links"][key])
+        self.assertTrue((wanted/source.name).is_symlink())
+        self.assertNotIn(str((wanted/"unrelated.service").relative_to(self.root)), manifest["files"])
+
+    def test_snapshot_rejects_untrusted_app_enablement_link(self):
+        units = self.root/"etc/systemd/system/multi-user.target.wants"
+        units.mkdir(parents=True)
+        (units/"linux-mt5-account-prop.service").symlink_to("/tmp/untrusted.service")
+        with self.assertRaises((ValueError, FileNotFoundError)):
+            self.deploy.snapshot()
+        self.assertFalse(self.deploy.backup.exists())
+
+    def test_health_never_claims_local_success_without_installed_files(self):
+        state = self.deploy.health()
+        self.assertFalse(state["local_checks_passed"])
+        self.assertFalse(state["broker_verified"])
+        self.assertEqual({"cli": False, "adapter": False, "units": False}, state["local_checks"])
+
+    def test_health_checks_actual_source_and_detects_tampering(self):
+        import shutil
+        self.deploy.stage()
+        for item in self.deploy.staging.rglob("*"):
+            if item.is_file():
+                live = self.root/item.relative_to(self.deploy.staging)
+                live.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(item, live)
+        release = self.root/"home/linux-mt5/.local/opt/linux-mt5/releases/approved"
+        release.mkdir(parents=True)
+        (release/".managed").touch()
+        sources = list((SOURCE/"src/linux_mt5").rglob("*.py"))
+        sources += [SOURCE/x for x in ("trade", "mt5-admin")]
+        sources += [p for p in (SOURCE/"systemd").glob("linux-mt5-*") if p.suffix in (".service", ".timer")]
+        for item in sources:
+            dest = release/item.relative_to(SOURCE)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(item, dest)
+        (release.parent.parent/"current").symlink_to(release)
+        report = self.deploy.health()
+        self.assertTrue(report["local_checks_passed"])
+        (release/"trade").write_text("tampered")
+        self.assertFalse(self.deploy.health()["local_checks"]["cli"])
+        (release/"trade").write_bytes((SOURCE/"trade").read_bytes())
+        adapter = self.root/"usr/local/libexec/linux-mt5-accounts/manager.py"
+        adapter.write_text("tampered")
+        self.assertFalse(self.deploy.health()["local_checks"]["adapter"])
+        adapter.write_bytes((self.deploy.staging/"usr/local/libexec/linux-mt5-accounts/manager.py").read_bytes())
+        unit = self.root/"home/linux-mt5/.config/systemd/user/linux-mt5-monitor.service"
+        unit.write_text("tampered")
+        self.assertFalse(self.deploy.health()["local_checks"]["units"])
+
+    def test_units_fail_closed_when_user_systemd_bus_unavailable(self):
+        from unittest.mock import Mock
+        for _ in range(5):
+            self.deploy.advance(authorized=True)
+        self.assertEqual("units_installed", self.deploy.journal.next())
+        self.deploy.live = True
+        with patch.object(self.deploy, "safety"), patch.object(self.deploy, "command") as command, patch(
+                "linux_mt5.ops.coordinated.subprocess.run", return_value=Mock(returncode=1)):
+            with self.assertRaisesRegex(ValueError, "USER_SYSTEMD_BUS_UNAVAILABLE"):
+                self.deploy.advance(authorized=True)
+            command.assert_not_called()
+        self.assertEqual("units_installed", self.deploy.recovery()["inflight"])
+
+    def test_user_commands_bind_explicit_runtime_bus(self):
+        args = self.deploy.user_exec("mt5-admin", "units")
+        self.assertIn("XDG_RUNTIME_DIR=/run/user/1000", args)
+        self.assertIn("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus", args)
+        self.assertEqual(args[-2:], ("mt5-admin", "units"))
+        self.assertEqual(self.deploy.user_systemctl("show-environment")[-3:],
+                         ("systemctl", "--user", "show-environment"))
+
+    def test_incompatible_rc9_rollback_is_blocked(self):
+        self.deploy.stage()
+        self.deploy.snapshot()
+        previous = self.root/"home/linux-mt5/.local/opt/linux-mt5/releases/rc9"
+        previous.mkdir(parents=True)
+        (previous/".managed").touch()
+        (previous.parent.parent/"previous").symlink_to(previous)
+        for step in ("staged", "quiesced", "backed_up", "cli_installed",
+                     "adapter_installed", "units_installed", "migrated", "verified", "complete"):
+            with self.deploy.journal.lock():
+                self.deploy.journal.begin(step)
+                self.deploy.journal.complete(step)
+        with self.assertRaisesRegex(ValueError, "ROLLBACK_SAFETY_GATES_INCOMPATIBLE"):
             self.deploy.rollback(authorized=True)
 
     def test_rollback_requires_complete_verified_backup(self):
