@@ -40,6 +40,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.source_patch.start()
         self.addCleanup(self.source_patch.stop)
         self.deploy = Coordinator(SOURCE, SHA, self.root)
+        self.deploy.workspace.mkdir(parents=True, exist_ok=True)
 
     def test_read_only_plan_and_independent_roles(self):
         protected = [p for p in self.root.rglob("*") if p.is_file() and not p.name.endswith(("-wal", "-shm"))]
@@ -262,6 +263,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertEqual("units_installed", self.deploy.journal.next())
         self.deploy.live = True
         with patch.object(self.deploy, "safety"), patch.object(self.deploy, "command") as command, patch(
+                "linux_mt5.ops.coordinated.pwd.getpwnam", return_value=Mock(pw_uid=1000)), patch(
                 "linux_mt5.ops.coordinated.subprocess.run", return_value=Mock(returncode=1)):
             with self.assertRaisesRegex(ValueError, "USER_SYSTEMD_BUS_UNAVAILABLE"):
                 self.deploy.advance(authorized=True)
