@@ -119,6 +119,36 @@ class CoordinatedDeploymentTests(unittest.TestCase):
             validate_exposure(sample,SHA,110)
 
 
+    def test_interrupted_staging_requires_explicit_verified_recovery(self):
+        with self.deploy.journal.lock():
+            self.deploy.journal.begin("staged")
+        with self.assertRaisesRegex(ValueError, "STAGE_INCOMPLETE"):
+            self.deploy.recovery(confirm_verified=True, authorized=True)
+        self.deploy.stage()
+        result = self.deploy.recovery(confirm_verified=True, authorized=True)
+        self.assertEqual(result["verified_stage"], "staged")
+        self.assertEqual(result["remaining"], "quiesced")
+        self.assertFalse(result["continued_automatically"])
+
+    def test_fresh_install_read_only_plan(self):
+        db = self.root/"home/linux-mt5/.local/state/linux-mt5/broker/simulator.sqlite"
+        db.unlink()
+        view = self.deploy.plan()
+        self.assertTrue(view["fresh_install"])
+        self.assertEqual(view["ledgers"], {})
+        self.assertFalse(view["live_broker_verified"])
+
+    def test_unknown_legacy_receipt_prevents_migration(self):
+        import sqlite3
+        db = self.root/"home/linux-mt5/.local/state/linux-mt5/broker/simulator.sqlite"
+        with sqlite3.connect(db) as connection:
+            connection.execute("CREATE TABLE terminal_processes(path TEXT PRIMARY KEY,record TEXT)")
+            connection.execute("INSERT INTO terminal_processes VALUES(?,?)",
+                               ("C:\\\\LinuxMT5\\\\PERSONAL\\\\terminal64.exe",
+                                json.dumps({"phase":"unknown","pid":77})))
+        with self.assertRaisesRegex(ValueError, "TERMINAL_RECEIPT_UNRESOLVED"):
+            safe_migration(db)
+
     def test_completed_compatible_rollback_keeps_receipts_and_secrets(self):
         from linux_mt5.ops.coordinated import render_isolated, fingerprint
         import shutil
