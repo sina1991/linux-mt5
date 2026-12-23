@@ -267,41 +267,51 @@ MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
 
 ### `src/linux_mt5/bridge/accounts.py`
 
-SHA256: `ab3a524fd7ca63f3b875195f13ea9da34adb79532acfc2eb4a24284350da64bc`
+SHA256: `21b8f5034fd2e64407e1be12ccf3e2fbbaeff4c73c251ed41dab95b8bb16dd59`
 
 Broker account metadata and exclusive assignment managed through CLI.
 
-- `BrokerAccounts` — L10–179
-- `BrokerAccounts.__init__(self, bridge)` — L11–12
-- `BrokerAccounts.get(self, alias)` — L14–17
-- `BrokerAccounts.list(self)` — L19–20
-- `BrokerAccounts._exists(self, table)` — L22–23
-- `BrokerAccounts.idle(self, alias)` — L25–41
-- `BrokerAccounts._commit(self, kind, alias, change)` — L43–48
-- `BrokerAccounts.resolve_terminal(self, value, data=None)` — L50–55
-- `BrokerAccounts.add(self, alias, login, server, password_env, terminal=None)` — L57–68
-- `BrokerAccounts.dry_run(self, alias, mode)` — L70–83
-- `BrokerAccounts.remove(self, alias)` — L85–90
-- `BrokerAccounts.assign(self, alias, terminal)` — L92–105
-- `BrokerAccounts.unassign(self, alias)` — L107–112
-- `BrokerAccounts.edit(self, alias, login=None, server=None, password_env=None)` — L114–129
-- `BrokerAccounts.status(self, alias, *, record_event=True, expected_process=None)` — L131–144
-- `BrokerAccounts.terminals(self)` — L146–155
-- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L157–165
-- `BrokerAccounts.remove_terminal(self, terminal_id)` — L167–179
+- `BrokerAccounts` — L11–180
+- `BrokerAccounts.__init__(self, bridge)` — L12–13
+- `BrokerAccounts.get(self, alias)` — L15–18
+- `BrokerAccounts.list(self)` — L20–21
+- `BrokerAccounts._exists(self, table)` — L23–24
+- `BrokerAccounts.idle(self, alias)` — L26–42
+- `BrokerAccounts._commit(self, kind, alias, change)` — L44–49
+- `BrokerAccounts.resolve_terminal(self, value, data=None)` — L51–56
+- `BrokerAccounts.add(self, alias, login, server, password_env, terminal=None)` — L58–69
+- `BrokerAccounts.dry_run(self, alias, mode)` — L71–84
+- `BrokerAccounts.remove(self, alias)` — L86–91
+- `BrokerAccounts.assign(self, alias, terminal)` — L93–106
+- `BrokerAccounts.unassign(self, alias)` — L108–113
+- `BrokerAccounts.edit(self, alias, login=None, server=None, password_env=None)` — L115–130
+- `BrokerAccounts.status(self, alias, *, record_event=True, expected_process=None)` — L132–145
+- `BrokerAccounts.terminals(self)` — L147–156
+- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L158–166
+- `BrokerAccounts.remove_terminal(self, terminal_id)` — L168–180
 
 ### `src/linux_mt5/bridge/client.py`
 
-SHA256: `0d9ce38bc15388583c05c703ac60b129e4c89684ebd82f1265c52caa2e430312`
+SHA256: `ccd7e39f6b45abba4b2c779c5de6baad6a75d61e353f59ee89fbd491b8979926`
 
 Configured MT5 worker client with exclusive terminal ownership and durable reservations.
 
-- `Bridge` — L21–153
+- `Bridge` — L21–158
 - `Bridge.__init__(self, home, config, worker_factory=TerminalWorker)` — L22–39
 - `Bridge.close(self)` — L41–46
 - `Bridge.terminal_lock(self, terminal)` — L49–72
 - `Bridge.terminal_request(self, terminal, operation, payload=None)` — L74–89
-- `Bridge.request(self, account_id, operation, payload=None, *, request_id=None, timeout=25, expected_process=None)` — L91–153
+- `Bridge.request(self, account_id, operation, payload=None, *, request_id=None, timeout=25, expected_process=None)` — L91–158
+
+### `src/linux_mt5/bridge/clock_observation.py`
+
+SHA256: `517d46cfc886ba9e4717320fb1c5f1a24bb1232a83cf0cd2589c3a1f8c9c6379`
+
+Injectable wall and monotonic observation; no network or clock service dependency.
+
+- `ClockObservation` — L6–11
+- `ClockObservation.__init__(self, wall=None, monotonic=None, boot=None)` — L7–8
+- `ClockObservation.observe(self)` — L10–11
 
 ### `src/linux_mt5/bridge/daily.py`
 
@@ -335,32 +345,33 @@ SHA256: `d932dbbb21eb8a6649d2196ef106a4ec6ae8c733b5a32d408e30ccbe215756a8`
 
 ### `src/linux_mt5/bridge/evidence.py`
 
-SHA256: `a85e195d6acc5dbf9f4145eb74cb1a1da379afdb506f3c7919dd323257919e01`
+SHA256: `7e8b04145370338d98700d714ca6dbafc21bbced5e66f09aba397873c2341898`
 
 Read-only validation of transport and delayed MT5 acknowledgements.
 
 - `transport_receipt(store, row, original, execution)` — L7–17
-- `rejected(result)` — L20–22
-- `recover_entry(bridge, account, execution, lower)` — L25–52 — Only an acknowledged order with matching deal, volume and protection can be managed.
+- `time_rejected(result)` — L20–21
+- `rejected(result)` — L24–26
+- `recover_entry(bridge, account, execution, lower)` — L29–56 — Only an acknowledged order with matching deal, volume and protection can be managed.
 
 ### `src/linux_mt5/bridge/executor.py`
 
-SHA256: `62adb0da06bdde58701030cf9f2705b9a23ec45f6f1722a64834ff046f134a28`
+SHA256: `3a39f0899e9a703c8f0e85b4bc51c84b8c854fdb4424d014cbb66d2c4df2804c`
 
 Public broker execution over the migrated bridge, with policy and durable decisions.
 
-- `BrokerExecutor` — L12–273
+- `BrokerExecutor` — L12–280
 - `BrokerExecutor.__init__(self, bridge)` — L13–19
 - `BrokerExecutor.identity(self, account)` — L21–25
 - `BrokerExecutor.previous(self, request_id, canonical)` — L27–31
 - `BrokerExecutor.reserve(self, request_id, account, canonical, *, pair_id=None, entry=False)` — L33–43
-- `BrokerExecutor.save(self, request_id, result, execution)` — L45–58
-- `BrokerExecutor.entry(self, intent, *, dry_run=False, pair_id=None)` — L60–148
-- `BrokerExecutor.close(self, account, ticket, request_id, *, guard=None)` — L150–184
-- `BrokerExecutor.retire(self, request_id)` — L186–189
-- `BrokerExecutor.managed(self, account, *, retire_closed=True)` — L191–217
-- `BrokerExecutor.reconcile(self, request_id, *, paired_order=None)` — L219–227
-- `BrokerExecutor._reconcile(self, request_id, paired_order=None)` — L229–273
+- `BrokerExecutor.save(self, request_id, result, execution)` — L45–60
+- `BrokerExecutor.entry(self, intent, *, dry_run=False, pair_id=None)` — L62–154
+- `BrokerExecutor.close(self, account, ticket, request_id, *, guard=None)` — L156–190
+- `BrokerExecutor.retire(self, request_id)` — L192–195
+- `BrokerExecutor.managed(self, account, *, retire_closed=True)` — L197–223
+- `BrokerExecutor.reconcile(self, request_id, *, paired_order=None)` — L225–233
+- `BrokerExecutor._reconcile(self, request_id, paired_order=None)` — L235–280
 
 ### `src/linux_mt5/bridge/guard.py`
 
@@ -386,19 +397,19 @@ Read operator process intent without initializing a Terminal.
 
 ### `src/linux_mt5/bridge/manual.py`
 
-SHA256: `e0e71a37f7ff6c0d3c7e0aa2712d318d6e84cb834319f0ee464390af46f50925`
+SHA256: `f40ad8074be37cd581b415b9c46fdee29d07264422a6ba89c9fa9febae76a822`
 
 Explicit, read-only broker observation for a protected chain leg.
 
-- `Manual` — L8–108
-- `Manual.__init__(self, bridge, pair_id, role)` — L9–29
-- `Manual.read(self, op, **extra)` — L31–43
-- `Manual.save(self, data)` — L45–47
-- `Manual.plan(self)` — L49–67
-- `Manual.find(self, volume=None)` — L69–74
-- `Manual.link(self, ticket, position_id, volume=None)` — L76–86
-- `Manual.observe(self, original)` — L88–93
-- `Manual.refresh(self)` — L95–108
+- `Manual` — L9–113
+- `Manual.__init__(self, bridge, pair_id, role)` — L10–32
+- `Manual.read(self, op, **extra)` — L34–48
+- `Manual.save(self, data)` — L50–52
+- `Manual.plan(self)` — L54–72
+- `Manual.find(self, volume=None)` — L74–79
+- `Manual.link(self, ticket, position_id, volume=None)` — L81–91
+- `Manual.observe(self, original)` — L93–98
+- `Manual.refresh(self)` — L100–113
 
 ### `src/linux_mt5/bridge/monitor.py`
 
@@ -440,18 +451,18 @@ Non-executable snapshots, isolated from trading receipts and phase accounting.
 
 ### `src/linux_mt5/bridge/settings.py`
 
-SHA256: `a5e5d4bd6772cb7f381c99816574038e45cbd92cfd4e9db5ac670371fd0a3676`
+SHA256: `b047711e8f3a8d56cde3dbe1b5cd8cdc5cb3c3b50909f8afc72cf9d729054917`
 
 Locked, atomic metadata configuration. Password values never belong here.
 
 - `terminal_key(value)` — L16–19
 - `runtime_identity(config, config_path)` — L22–24
-- `validate(data)` — L27–57
-- `initialize(path, command, risk_percent=None)` — L60–84
-- `Settings` — L87–136
-- `Settings.__init__(self, path)` — L88–99
-- `Settings.close(self)` — L101–104
-- `Settings.edit(self)` — L107–136
+- `validate(data)` — L27–63
+- `initialize(path, command, risk_percent=None)` — L66–90
+- `Settings` — L93–142
+- `Settings.__init__(self, path)` — L94–105
+- `Settings.close(self)` — L107–110
+- `Settings.edit(self)` — L113–142
 
 ### `src/linux_mt5/bridge/signal_feed.py`
 
@@ -478,31 +489,66 @@ Per-terminal startup coordination, boot identity and read-only readiness.
 
 ### `src/linux_mt5/bridge/terminals.py`
 
-SHA256: `d15337be003d1164b40ea51756246e7ba365ae42e526aed3b0112c405769c1c2`
+SHA256: `0ec2aa554e9d4ba1a157d8b1f02cd9c386a4c5f77b71e5039acedaae3b4de6fc`
 
 Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 
-- `Terminals` — L12–192
-- `Terminals.__init__(self, bridge)` — L13–19
-- `Terminals.path(self, terminal_id)` — L21–24
-- `Terminals.record(self, path)` — L26–28
-- `Terminals.save(self, path, phase, identity=None, action=None)` — L30–36
-- `Terminals.call(self, path, operation, payload=None)` — L38–41
-- `Terminals.inspect(self, terminal_id, path)` — L43–63
-- `Terminals.status(self, terminal_id)` — L65–68
-- `Terminals.event(self, operation, terminal_id)` — L70–72
-- `Terminals.start_locked(self, terminal_id, path, *, require_managed=False)` — L74–110
-- `Terminals.start(self, terminal_id, *, require_managed=False)` — L112–115
-- `Terminals.adopt(self, terminal_id)` — L117–126
-- `Terminals.reset(self, terminal_id)` — L128–135
-- `Terminals.idle(self, path, skip_exposure)` — L137–156
-- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L158–180
-- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L182–185
-- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L187–192
+- `Terminals` — L13–194
+- `Terminals.__init__(self, bridge)` — L14–20
+- `Terminals.path(self, terminal_id)` — L22–25
+- `Terminals.record(self, path)` — L27–29
+- `Terminals.save(self, path, phase, identity=None, action=None)` — L31–37
+- `Terminals.call(self, path, operation, payload=None)` — L39–42
+- `Terminals.inspect(self, terminal_id, path)` — L44–64
+- `Terminals.status(self, terminal_id)` — L66–69
+- `Terminals.event(self, operation, terminal_id)` — L71–73
+- `Terminals.start_locked(self, terminal_id, path, *, require_managed=False)` — L75–111
+- `Terminals.start(self, terminal_id, *, require_managed=False)` — L113–116
+- `Terminals.adopt(self, terminal_id)` — L118–127
+- `Terminals.reset(self, terminal_id)` — L129–136
+- `Terminals.idle(self, path, skip_exposure)` — L138–158
+- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure)` — L160–182
+- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False)` — L184–187
+- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L189–194
+
+### `src/linux_mt5/bridge/time_manager.py`
+
+SHA256: `dbb5b220f1eeb90a206df0d528c38a7423b9ed097cf3164eb290d32a2733dd04`
+
+Time evidence cache, per-account configuration and read-only timestamp diagnostics.
+
+- `TimeManager` — L14–189
+- `TimeManager.__init__(self, bridge, clock=None)` — L15–18
+- `TimeManager.status(self, observation=None)` — L20–28
+- `TimeManager.attest(self, reference_utc, uncertainty, source)` — L30–42 — Operator-provided independent UTC measurement, including measurement delay.
+- `TimeManager.account(self, alias)` — L44–47
+- `TimeManager.key(self, alias, symbol, entry, profile)` — L49–51
+- `TimeManager.offset(self, alias, minutes, *, automatic_detection=None, validation=None, history_source=None, manual_history_offset=None)` — L53–87
+- `TimeManager.samples(self, alias, symbol, observation)` — L89–95
+- `TimeManager.show(self, alias, symbol='XAUUSD')` — L97–116
+- `TimeManager.validate(self, alias, symbol='XAUUSD')` — L118–153
+- `TimeManager.suggest(self, alias, symbol='XAUUSD')` — L155–163
+- `TimeManager.require_clock(self)` — L165–169
+- `TimeManager.entry_guard(self, alias, symbol)` — L171–189
+
+### `src/linux_mt5/bridge/time_policy.py`
+
+SHA256: `677d0de85d1e7b1548ebd6d68f8275ab67ff1e9c7278061e05de51c199e89572`
+
+Pure timestamp and clock policy; also embedded in the isolated Windows worker.
+
+- `tm_number(value)` — L10–11
+- `tm_offset(value)` — L14–17
+- `tm_thresholds(overrides=None)` — L20–33
+- `tm_profile(entry)` — L36–54
+- `tm_epoch(value, unit, source, offset=0)` — L57–69 — Normalize once from an explicitly tagged source; reject wrong unit/era.
+- `tm_tick(raw, millis, now, profile, thresholds)` — L72–97
+- `tm_clock(evidence, observation, thresholds)` — L100–120
+- `tm_samples(samples, thresholds)` — L123–142 — Suggest only after increasing distinct timestamps and sufficient elapsed span.
 
 ### `src/linux_mt5/bridge/transport.py`
 
-SHA256: `9579ec9698a8407e8d5c4e5a804b39c306d0aea21fbc9bf613d637b0ea4a8669`
+SHA256: `765b0c85b7344b711c039f7289861a21aa6cdf7f77e50be0db78af0299f3bdbf`
 
 One bounded request stream per terminal. Never replay a failed request.
 
@@ -515,11 +561,11 @@ One bounded request stream per terminal. Never replay a failed request.
 
 ### `src/linux_mt5/bridge/watchdog.py`
 
-SHA256: `3dbb521e91d8da7f0f9ea01e878d0ffb358d55c8f58a2ea30832575a673ce93e`
+SHA256: `0a89783a9b5edfdc98f6d11288089556eb5c58701b9c8cb07be0a807563aae5d`
 
 One bounded process check. No account login, orders, adoption or forced stops.
 
-- `check_terminal(terminals, terminal_id, *, recover=False)` — L7–53
+- `check_terminal(terminals, terminal_id, *, recover=False)` — L8–73
 
 ### `src/linux_mt5/bridge/windows_process.py`
 
@@ -540,7 +586,7 @@ Windows process lifecycle payload, injected with the MT5 worker under Wine/Windo
 
 ### `src/linux_mt5/bridge/worker.py`
 
-SHA256: `38b932da8e567d256af1bee3329a3847af679b04e89f0e34a950d4cd9c0f0892`
+SHA256: `88d3895961bc87ae21f2031d2bf0255b423f394f4513ec6613840c94ad25c3e9`
 
 One isolated MT5 request. All data, including credentials, travels on stdin.
 
@@ -554,26 +600,29 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 - `quote(mt, symbol, report, demo, offset_minutes=None)` — L81–115 — Use UTC by default, or validate an explicitly configured server clock.
 - `bracket_values(mt, p, entry, kind, meta)` — L118–135
 - `resolve_bracket(mt, p, entry, kind, meta)` — L138–153
-- `prepare(mt, p, closing=None, *, report=None, demo=False)` — L156–251
-- `position(mt, p)` — L254–274
-- `status(mt, p, *, history_window=None)` — L277–333
-- `inspect_demo(mt, c)` — L336–343
-- `recover_acknowledged(mt, c, p, *, observe_only=False)` — L346–444 — Resolve an acknowledged entry from its exact deal, without submitting orders.
-- `confirm_execution(mt, c, p, req, record, closing)` — L447–526
-- `configuration_tick(mt, symbol)` — L529–537
-- `configuration(mt, a, p, *, require_trade=False)` — L540–595
-- `manual_read(mt, c, op, p)` — L598–627 — No trading permissions required. Return no credentials, comments or unrelated deals.
-- `execute(mt, c, op, p)` — L630–901
-- `process_identity(terminal, expected=None)` — L904–921
-- `verify_live_process(expected)` — L924–937 — Check only the previously verified PID; never enumerate on a warm request.
-- `verify_attachment(mt, terminal, expected, *, warm=False)` — L940–949
-- `run(mt, terminal, c, op, p)` — L952–1001
-- `process_control(operation, terminal, payload)` — L1004–1008
-- `serve()` — L1011–1096
+- `prepare(mt, p, closing=None, *, report=None, demo=False)` — L156–254
+- `position(mt, p)` — L257–277
+- `status(mt, p, *, history_window=None)` — L280–336
+- `inspect_demo(mt, c)` — L339–346
+- `recover_acknowledged(mt, c, p, *, observe_only=False)` — L349–447 — Resolve an acknowledged entry from its exact deal, without submitting orders.
+- `confirm_execution(mt, c, p, req, record, closing)` — L450–529
+- `configuration_tick(mt, symbol)` — L532–540
+- `configuration(mt, a, p, *, require_trade=False)` — L543–598
+- `normalized_epoch(value, unit, source, offset=0)` — L601–609
+- `manual_epoch_ms(value, offset)` — L612–615
+- `manual_read(mt, c, op, p)` — L618–647 — No trading permissions required. Return no credentials, comments or unrelated deals.
+- `time_guard_check(mt, symbol, guard, origin)` — L650–664
+- `execute(mt, c, op, p)` — L667–972
+- `process_identity(terminal, expected=None)` — L975–992
+- `verify_live_process(expected)` — L995–1008 — Check only the previously verified PID; never enumerate on a warm request.
+- `verify_attachment(mt, terminal, expected, *, warm=False)` — L1011–1020
+- `run(mt, terminal, c, op, p)` — L1023–1072
+- `process_control(operation, terminal, payload)` — L1075–1079
+- `serve()` — L1082–1174
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `15cedf6487047b278d83bb12b599a62334f607bfe38c9e6a68be6f7fee982a13`
+SHA256: `feba57d81c0901a5755ad98ac8fd960b943cbad00163dde27b64d120d177d87e`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -581,15 +630,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–271
-- `intent_from(args, store)` — L274–285
-- `strategy_dispatch(args, store, bridge=None)` — L288–299
-- `phase_dispatch(args, store)` — L302–312
-- `dispatch(args, store)` — L315–364
-- `pair_v2_dispatch(args, store, bridge=None)` — L367–408
-- `broker_dispatch(args, bridge)` — L411–561
-- `signal_only(args, options)` — L564–591
-- `main(argv=None)` — L594–708
+- `parser()` — L91–289
+- `intent_from(args, store)` — L292–303
+- `strategy_dispatch(args, store, bridge=None)` — L306–317
+- `phase_dispatch(args, store)` — L320–330
+- `dispatch(args, store)` — L333–382
+- `pair_v2_dispatch(args, store, bridge=None)` — L385–426
+- `broker_dispatch(args, bridge)` — L429–592
+- `signal_only(args, options)` — L595–622
+- `main(argv=None)` — L625–746
 
 ### `src/linux_mt5/contracts.py`
 
@@ -690,17 +739,17 @@ Signal-only domain. No account, ledger, trade request or executor.
 
 ### `src/linux_mt5/units/chain.py`
 
-SHA256: `9aefd909c8aa3c9c15d7600cac761d5d7c843b376546fa94dd5bf29274aa6dae`
+SHA256: `96ab0592484e59304215f464b272834712f966b09ffd1f77d4dcbd3b3105f65f`
 
 Broker-only chain. Commit the pending pair with its reservation and settle once.
 
-- `Chain` — L15–159
+- `Chain` — L15–161
 - `Chain.__init__(self, bridge, spec, *, account_modes=False)` — L16–43
 - `Chain.state(self)` — L45–46
 - `Chain.probes(self, lanes)` — L48–50
 - `Chain.verify_probes(self, values)` — L52–57
 - `Chain.news(self, now, lead)` — L59–60
-- `Chain.step(self, lanes, execute=False)` — L62–159
+- `Chain.step(self, lanes, execute=False)` — L62–161
 
 ### `src/linux_mt5/units/chain_ledger.py`
 
@@ -727,11 +776,11 @@ Pure chain decisions. No transport, persistence or clock access.
 
 ### `src/linux_mt5/units/coordinator.py`
 
-SHA256: `6ac0b565797ac2b25f3b47b0d1bb80ef2dfd54152f1dc3905e1d919b6d20247c`
+SHA256: `cd9d755c6095a773be311aeb884c7e3b22acf6e721e2fd4fd61c28441579ec03`
 
 Pair V2 lifecycle, parallel dispatch and compensation.
 
-- `Coordinator` — L17–258 — Explicit independent legs; one coordinator per durable pair ID.
+- `Coordinator` — L17–265 — Explicit independent legs; one coordinator per durable pair ID.
 - `Coordinator.__init__(self, store, bridge=None)` — L19–20
 - `Coordinator.lock(self, key)` — L23–30
 - `Coordinator.status(self, key)` — L32–35
@@ -741,10 +790,10 @@ Pair V2 lifecycle, parallel dispatch and compensation.
 - `Coordinator.lanes(self)` — L60–69
 - `Coordinator.parallel(lanes, operation, arguments)` — L72–74
 - `Coordinator.collect(futures)` — L77–84
-- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None, routing=None, exit_policy=None)` — L86–175
-- `Coordinator.inspect(self, state, orders, lanes)` — L177–227
-- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L229–243
-- `Coordinator.drain(self, stop)` — L245–258 — One pass over V2 only. The persistent drain also covers busy pairs on later checks.
+- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None, routing=None, exit_policy=None)` — L86–182
+- `Coordinator.inspect(self, state, orders, lanes)` — L184–234
+- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L236–250
+- `Coordinator.drain(self, stop)` — L252–265 — One pass over V2 only. The persistent drain also covers busy pairs on later checks.
 
 ### `src/linux_mt5/units/data.py`
 
@@ -1178,24 +1227,24 @@ SHA256: `e1b98bac408b98e5a03bce6f7f7a2cd00afc6978d5fda485e83b8b08d71a1287`
 
 ### `tests/test_bridge.py`
 
-SHA256: `d06a09bae5c260d59959d0e48d018d82ad277ab661179e77a1b6827f19a03558`
+SHA256: `4d8fbd885ac0a105046c9ed38fe39fb30f30223ddeaa18db4aa293cb77f28cf8`
 
 - `FakeWorker` — L19–34
 - `FakeWorker.__init__(self, command)` — L24–25
 - `FakeWorker.call(self, request, timeout=25)` — L27–31
 - `FakeWorker.close(self)` — L33–34
-- `BridgeTests` — L37–172
-- `BridgeTests.setUp(self)` — L38–49
-- `BridgeTests.tearDown(self)` — L51–53
-- `BridgeTests.bridge(self)` — L55–56
-- `BridgeTests.test_persistent_request_replay_and_credentials_not_in_database(self)` — L58–72
-- `BridgeTests.test_timeout_remains_unknown_after_restart_without_resend(self)` — L74–86
-- `BridgeTests.test_reservation_survives_interrupted_operation(self)` — L88–102
-- `BridgeTests.test_terminal_lock_excludes_another_process_client(self)` — L104–113
-- `BridgeTests.test_cli_status_routes_through_configured_bridge(self)` — L115–125
-- `BridgeTests.test_all_account_types_pass_identity_checks_in_worker_serve(self)` — L127–140
-- `BridgeTests.test_identity_mismatch_and_permissions_remain_enforced(self)` — L142–152
-- `BridgeTests.test_real_transport_reuses_process_and_closes_after_timeout(self)` — L154–172
+- `BridgeTests` — L37–177
+- `BridgeTests.setUp(self)` — L38–54
+- `BridgeTests.tearDown(self)` — L56–58
+- `BridgeTests.bridge(self)` — L60–61
+- `BridgeTests.test_persistent_request_replay_and_credentials_not_in_database(self)` — L63–77
+- `BridgeTests.test_timeout_remains_unknown_after_restart_without_resend(self)` — L79–91
+- `BridgeTests.test_reservation_survives_interrupted_operation(self)` — L93–107
+- `BridgeTests.test_terminal_lock_excludes_another_process_client(self)` — L109–118
+- `BridgeTests.test_cli_status_routes_through_configured_bridge(self)` — L120–130
+- `BridgeTests.test_all_account_types_pass_identity_checks_in_worker_serve(self)` — L132–145
+- `BridgeTests.test_identity_mismatch_and_permissions_remain_enforced(self)` — L147–157
+- `BridgeTests.test_real_transport_reuses_process_and_closes_after_timeout(self)` — L159–177
 
 ### `tests/test_broker_accounts.py`
 
@@ -1249,31 +1298,31 @@ SHA256: `9e7fcc96bccf52de1262b5826c68e1554fb29a559606bab9f8d917cc2b803ab3`
 
 ### `tests/test_chain.py`
 
-SHA256: `e9003dc36f1b010d1fb799ada28cc837b1bf35ad088bf5e43aef242c534b2073`
+SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 
-- `ChainTests` — L16–252
-- `ChainTests.setUp(self)` — L17–77
-- `ChainTests.step(self)` — L79–80
-- `ChainTests.test_slippage_recovery_and_next_target(self)` — L82–100
-- `ChainTests.test_unverified_status_never_paired(self)` — L102–106
-- `ChainTests.test_freeze(self)` — L108–115
-- `ChainTests.test_mismatch_blocks_settlement(self)` — L117–123
-- `ChainTests.test_news_and_expired_calendar(self)` — L125–131
-- `ChainTests.test_phase_two_and_three_targets(self)` — L133–141
-- `ChainTests.test_calendar_close_both_legs(self)` — L143–147
-- `ChainTests.test_changed_account_mapping_blocks_replay(self)` — L149–154
-- `ChainTests.test_track_pair_number_legs_and_settlement(self)` — L156–175
-- `ChainTests.switch(self, prop, personal)` — L177–182
-- `ChainTests.test_broker_prop_display_personal(self)` — L184–202
-- `ChainTests.test_paper_prop_broker_personal(self)` — L204–215
-- `ChainTests.test_both_protected_no_mutation(self)` — L217–227
-- `ChainTests.test_both_enabled(self)` — L229–232
-- `ChainTests.test_mode_cannot_change_mid_chain(self)` — L234–239
-- `ChainTests.test_paper_tracking_keeps_real_net_empty(self)` — L241–252
+- `ChainTests` — L16–255
+- `ChainTests.setUp(self)` — L17–80
+- `ChainTests.step(self)` — L82–83
+- `ChainTests.test_slippage_recovery_and_next_target(self)` — L85–103
+- `ChainTests.test_unverified_status_never_paired(self)` — L105–109
+- `ChainTests.test_freeze(self)` — L111–118
+- `ChainTests.test_mismatch_blocks_settlement(self)` — L120–126
+- `ChainTests.test_news_and_expired_calendar(self)` — L128–134
+- `ChainTests.test_phase_two_and_three_targets(self)` — L136–144
+- `ChainTests.test_calendar_close_both_legs(self)` — L146–150
+- `ChainTests.test_changed_account_mapping_blocks_replay(self)` — L152–157
+- `ChainTests.test_track_pair_number_legs_and_settlement(self)` — L159–178
+- `ChainTests.switch(self, prop, personal)` — L180–185
+- `ChainTests.test_broker_prop_display_personal(self)` — L187–205
+- `ChainTests.test_paper_prop_broker_personal(self)` — L207–218
+- `ChainTests.test_both_protected_no_mutation(self)` — L220–230
+- `ChainTests.test_both_enabled(self)` — L232–235
+- `ChainTests.test_mode_cannot_change_mid_chain(self)` — L237–242
+- `ChainTests.test_paper_tracking_keeps_real_net_empty(self)` — L244–255
 
 ### `tests/test_coordinator.py`
 
-SHA256: `a0e66990f542af34d738c040dd034a34fd4578d88c89913ded13550d922d0156`
+SHA256: `8922a3b7ab033d3363b9dff769eb6c67d662cf8c5ed05e792e2913f4b50f1da1`
 
 - `CoordinatorTests` — L9–66
 - `CoordinatorTests.orders(self, key='new-pair')` — L13–16
@@ -1495,7 +1544,7 @@ Read-only manual trade workflows with a fake terminal and real SQLite.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `89829745e38347189dbd20b7201d6999688cd2989323295ec4770040ad002fbb`
+SHA256: `7b15721f59bd957b676ee4ad29ee785eb10c2580c38edb59d1310f4fe6af4299`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
@@ -1508,6 +1557,8 @@ Exercise the reporting and policy components independently of the trading runtim
 - `PreflightBoundary.test_preflight_has_only_observation_calls(self)` — L83–89
 - `WatchdogBoundary` — L92–97
 - `WatchdogBoundary.test_no_trading_or_forced_stop(self)` — L93–97
+- `TimePolicyBoundary` — L100–107
+- `TimePolicyBoundary.test_pure_time_policy_has_no_io_dependencies(self)` — L101–107
 
 ### `tests/test_ops.py`
 
@@ -1842,20 +1893,54 @@ SHA256: `b069de03d3a6713e8cafaa4383ca61d74944529dec0d2850b8983e4cbb6d57f3`
 - `LifecycleTests.test_worker_process_operations_do_not_import_or_initialize_mt5(self)` — L212–219
 - `LifecycleTests.test_running_managed_terminal_cannot_be_unregistered(self)` — L221–226
 
+### `tests/test_time_manager.py`
+
+SHA256: `5fce2ab147a8adbd65bd7ccb742b34900e317f23caa3a009652043d1ee13b629`
+
+Deterministic time policy and real Bridge gates with fake broker observations.
+
+- `TimePolicyTests` — L29–93
+- `TimePolicyTests.test_offsets_and_legacy_migration(self)` — L30–46
+- `TimePolicyTests.test_no_double_normalization_or_unit_confusion(self)` — L48–55
+- `TimePolicyTests.test_stale_future_missing_invalid_and_wrong_offset(self)` — L57–64
+- `TimePolicyTests.test_seasonal_suggestion_requires_advancing_evidence(self)` — L66–78
+- `TimePolicyTests.test_calendar_boundaries_and_manual_multi_deal_timestamps(self)` — L80–93
+- `TimeManagerTests` — L96–271
+- `TimeManagerTests.setUp(self)` — L97–139
+- `TimeManagerTests.advance(self, seconds)` — L141–143
+- `TimeManagerTests.attest(self)` — L145–146
+- `TimeManagerTests.validate_roles(self, *roles)` — L148–153
+- `TimeManagerTests.test_unknown_clock_and_raw_diagnostics_no_entry_but_close(self)` — L155–164
+- `TimeManagerTests.test_clock_health_steps_staleness_and_reboot(self)` — L166–182
+- `TimeManagerTests.test_independent_offsets_entry_guard_no_network_and_replay(self)` — L184–192
+- `TimeManagerTests.test_offset_changes_one_account_and_preserves_zero(self)` — L194–204
+- `TimeManagerTests.test_suggest_never_mutates_config_and_stale_sample_blocks(self)` — L206–218
+- `TimeManagerTests.test_daily_history_requires_separate_confirmed_convention(self)` — L220–234
+- `TimeManagerTests.test_executor_missing_evidence_does_not_reserve_or_probe(self)` — L236–244
+- `TimeManagerTests.test_unvalidated_symbol_and_expired_offset_block(self)` — L246–252
+- `TimeManagerTests.test_cli_status_and_offset_are_read_only_to_broker(self)` — L254–261
+- `TimeManagerTests.test_offline_gate_cost(self)` — L263–271
+- `WorkerTimeTests` — L274–313
+- `WorkerTimeTests.test_worker_rechecks_final_tick_and_clock_before_send(self)` — L275–285
+- `WorkerTimeTests.test_worker_wire_missing_guard_does_not_initialize(self)` — L287–296
+- `WorkerTimeTests.test_worker_missing_guard_never_sends(self)` — L298–303
+- `WorkerTimeTests.test_final_guard_known_no_send(self)` — L305–313
+
 ### `tests/test_watchdog.py`
 
-SHA256: `f963be2378f48c31bee386b86f77d8aa7cd5ba16e7670433104e523682bdcf1b`
+SHA256: `af0ee3315e84c5a74dfc89fc99a54a1af5784cf224479b325d0f2a6e0733e1e2`
 
 One-terminal recovery with fake Windows inventory and real persistent SQLite.
 
-- `WatchdogTests` — L11–74
+- `WatchdogTests` — L11–91
 - `WatchdogTests.inspect(self, recover=True)` — L15–16
 - `WatchdogTests.test_explicit_recovery_only(self)` — L18–28
 - `WatchdogTests.test_stop_after_crash_is_sticky(self)` — L30–35
 - `WatchdogTests.test_replacement_and_duplicates(self)` — L37–43
 - `WatchdogTests.test_lost_start_response(self)` — L45–53
-- `WatchdogTests.test_budget_survives_reopen(self)` — L55–65
-- `WatchdogTests.test_other_executor_owns_lock(self)` — L67–74
+- `WatchdogTests.test_budget_survives_reopen(self)` — L55–66
+- `WatchdogTests.test_legacy_recovery_budget_migrates_conservatively(self)` — L68–82
+- `WatchdogTests.test_other_executor_owns_lock(self)` — L84–91
 
 ### `checks/windows_process_check.py`
 
@@ -2041,7 +2126,7 @@ Independent read-only socket service; retains one warm worker per account.
 
 ### `deploy/accounts/profiles.py`
 
-SHA256: `2ae46f0c2221c5399cae7bfe39e1262beb72cff169e965f615c46e2679a3fa2b`
+SHA256: `f3d53b3eabd3c50ad7fdbb7d16ada83514709cea0eb72f35b9ffaaebdcb4ae23`
 
 Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 
@@ -2053,8 +2138,8 @@ Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 - `profile(role)` — L47–49
 - `identity(p)` — L51–51
 - `permitted(p)` — L53–58
-- `match_bridge(p, data)` — L60–66
-- `bridge_entry(p)` — L68–69
+- `match_bridge(p, data)` — L60–68
+- `bridge_entry(p)` — L70–71
 
 ### `deploy/accounts/rpc_client.py`
 
