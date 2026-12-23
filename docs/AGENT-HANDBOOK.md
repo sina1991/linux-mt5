@@ -1,6 +1,6 @@
 # دفترچه توسعه و تحویل Linux MT5
 
-نسخه 1.0.0rc2 — شاخه release/v1.0.0
+نسخه 1.0.0rc3 — شاخه release/v1.0.0
 
 این دفترچه راهنمای معماری، قرارداد، مسیر ویرایش و نقاط آزمون است. فهرست انتهایی از سورس تولید می‌شود و شماره خطوط و امضای توابع را ثبت می‌کند. برای تغییر رفتار، متن همین فصل‌ها و آزمون مرتبط باید با کد همگام بماند. برای اطمینان از صحت تغییرات، ایجنت باید همان تابع هدف را پیش از اصلاح باز کند؛ هیچ دفترچه‌ای جای بررسی کد تغییرکرده را به‌طور کامل نمی‌گیرد.
 
@@ -112,6 +112,10 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 دفتر دستی phase و دفتر chain مستقل‌اند. کلید chain:run_id به جفت pending متصل می‌شود. با رسید قطعی هر دو طرف و تطبیق مانده، settlement و به‌روزرسانی شمارنده در یک تراکنش ثبت می‌شوند. گزارش از همین رکوردها می‌خواند. در تغییرات بعدی هیچ مسیر گزارش‌گیری نباید reconcile را فراخوانی کند، چون آن مسیر می‌تواند خروج بفرستد.
 
+## تنظیم تمرین هر حساب در RC3
+
+[راهنمای کاربری](account-dry-run.md) شامل فرمان‌ها، محدودیت‌ها و معنای فیلدهای مقایسه است. BrokerAccounts.dry_run تنظیم را زیر قفل فایل مدیریت می‌کند. settings.validate مقدار غیر Boolean را رد می‌کند. client.Bridge.request جلوی open و close را قبل از ثبت درخواست می‌گیرد. executor.entry و StrategyRunner پیش از رزرو به بررسی تغییر حالت می‌دهند. Coordinator.run با یک حساب محافظت‌شده هر دو طرف را بررسی می‌کند. Preview.check تنها با --save زیر کلید preview:ID طرح را ثبت می‌کند. Preview.compare هویت تخصیص و تیکت باز را کنترل می‌کند. دفتر زنجیره از این داده تغذیه نمی‌شود. تست مستقل tests/test_account_preview.py را هنگام تغییر این مسیر اجرا کنید.
+
 <!-- GENERATED INDEX -->
 
 ## فصل ۱۲ — فهرست خودکار توابع و کلاس‌ها
@@ -120,7 +124,7 @@ Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر با
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `d027fc6ae95af8a8e190a0a95b44474cd7265a1407e1347b86432400e8dc8804`
+SHA256: `1e707ad1ebdd91837b96576631ff89aac686c9f102dece30730725ed8f91503b`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -139,11 +143,11 @@ MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
 
 ### `src/linux_mt5/bridge/accounts.py`
 
-SHA256: `23057435313b9cbb89cea84ce92e50ef97e40802a7e3af6ec707b231fa235fe1`
+SHA256: `6ac018f9a2ccd858ae1d86973d9bd61918c059fbdf0cf121ccdeca10adc58b46`
 
 Broker account metadata and exclusive assignment managed through CLI.
 
-- `BrokerAccounts` — L10–163
+- `BrokerAccounts` — L10–178
 - `BrokerAccounts.__init__(self, bridge)` — L11–12
 - `BrokerAccounts.get(self, alias)` — L14–17
 - `BrokerAccounts.list(self)` — L19–20
@@ -152,27 +156,28 @@ Broker account metadata and exclusive assignment managed through CLI.
 - `BrokerAccounts._commit(self, kind, alias, change)` — L43–48
 - `BrokerAccounts.resolve_terminal(self, value, data=None)` — L50–55
 - `BrokerAccounts.add(self, alias, login, server, password_env, terminal=None)` — L57–68
-- `BrokerAccounts.remove(self, alias)` — L70–75
-- `BrokerAccounts.assign(self, alias, terminal)` — L77–90
-- `BrokerAccounts.unassign(self, alias)` — L92–97
-- `BrokerAccounts.edit(self, alias, login=None, server=None, password_env=None)` — L99–114
-- `BrokerAccounts.status(self, alias, *, record_event=True)` — L116–128
-- `BrokerAccounts.terminals(self)` — L130–139
-- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L141–149
-- `BrokerAccounts.remove_terminal(self, terminal_id)` — L151–163
+- `BrokerAccounts.dry_run(self, alias, mode)` — L70–83
+- `BrokerAccounts.remove(self, alias)` — L85–90
+- `BrokerAccounts.assign(self, alias, terminal)` — L92–105
+- `BrokerAccounts.unassign(self, alias)` — L107–112
+- `BrokerAccounts.edit(self, alias, login=None, server=None, password_env=None)` — L114–129
+- `BrokerAccounts.status(self, alias, *, record_event=True)` — L131–143
+- `BrokerAccounts.terminals(self)` — L145–154
+- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L156–164
+- `BrokerAccounts.remove_terminal(self, terminal_id)` — L166–178
 
 ### `src/linux_mt5/bridge/client.py`
 
-SHA256: `de2eb03d0c0ec00a58dd5ba1af0f556ffee16457d1a7bd177a3b2b2ceb8525b6`
+SHA256: `82299d304f117bc87e06ba74fb58b5e8941f98d6b49f7e9316741cefd1b48780`
 
 Configured MT5 worker client with exclusive terminal ownership and durable reservations.
 
-- `Bridge` — L19–143
+- `Bridge` — L19–144
 - `Bridge.__init__(self, home, config, worker_factory=TerminalWorker)` — L20–37
 - `Bridge.close(self)` — L39–44
 - `Bridge.terminal_lock(self, terminal)` — L47–70
 - `Bridge.terminal_request(self, terminal, operation, payload=None)` — L72–87
-- `Bridge.request(self, account_id, operation, payload=None, *, request_id=None, timeout=25)` — L89–143
+- `Bridge.request(self, account_id, operation, payload=None, *, request_id=None, timeout=25)` — L89–144
 
 ### `src/linux_mt5/bridge/daily.py`
 
@@ -206,21 +211,21 @@ SHA256: `d932dbbb21eb8a6649d2196ef106a4ec6ae8c733b5a32d408e30ccbe215756a8`
 
 ### `src/linux_mt5/bridge/executor.py`
 
-SHA256: `485d0eb37cf049d55e2526dab9adae0a46e757dfebc0c81b98220bda758f5969`
+SHA256: `119c76949a529ceb2bc2759cf88b8aa5a15fbb03ae2917ded4b13b531ddf265f`
 
 Public broker execution over the migrated bridge, with policy and durable decisions.
 
-- `BrokerExecutor` — L10–212
+- `BrokerExecutor` — L10–221
 - `BrokerExecutor.__init__(self, bridge)` — L11–15
 - `BrokerExecutor.identity(self, account)` — L17–21
 - `BrokerExecutor.previous(self, request_id, canonical)` — L23–27
 - `BrokerExecutor.reserve(self, request_id, account, canonical, *, pair_id=None, entry=False)` — L29–37
 - `BrokerExecutor.save(self, request_id, result, execution)` — L39–50
-- `BrokerExecutor.entry(self, intent, *, dry_run=False, pair_id=None)` — L52–122
-- `BrokerExecutor.close(self, account, ticket, request_id, *, guard=None)` — L124–156
-- `BrokerExecutor.retire(self, request_id)` — L158–161
-- `BrokerExecutor.managed(self, account, *, retire_closed=True)` — L163–185
-- `BrokerExecutor.reconcile(self, request_id)` — L187–212
+- `BrokerExecutor.entry(self, intent, *, dry_run=False, pair_id=None)` — L52–129
+- `BrokerExecutor.close(self, account, ticket, request_id, *, guard=None)` — L131–165
+- `BrokerExecutor.retire(self, request_id)` — L167–170
+- `BrokerExecutor.managed(self, account, *, retire_closed=True)` — L172–194
+- `BrokerExecutor.reconcile(self, request_id)` — L196–221
 
 ### `src/linux_mt5/bridge/guard.py`
 
@@ -271,20 +276,31 @@ Read-only account polling with durable samples, identity-aware caching and backo
 - `Monitor.last(self, alias=None, *, all_accounts=False)` — L229–251
 - `Monitor.run(self, alias=None, *, all_accounts=False, count=0, emit=None)` — L253–299
 
+### `src/linux_mt5/bridge/preview.py`
+
+SHA256: `f8a97f4c93cfa649f132880a7856b976989683cacdb8e47e6ae6a8bd9f8d5481`
+
+Non-executable snapshots, isolated from trading receipts and phase accounting.
+
+- `Preview` — L8–52
+- `Preview.__init__(self, bridge, executor)` — L9–11
+- `Preview.check(self, intent, *, save=False)` — L13–22
+- `Preview.compare(self, alias, key, ticket)` — L24–52
+
 ### `src/linux_mt5/bridge/settings.py`
 
-SHA256: `d4f72cac822a56bedd682b398a6faf682f4fcd22b5350fae56571817b1777314`
+SHA256: `a5e5d4bd6772cb7f381c99816574038e45cbd92cfd4e9db5ac670371fd0a3676`
 
 Locked, atomic metadata configuration. Password values never belong here.
 
 - `terminal_key(value)` — L16–19
 - `runtime_identity(config, config_path)` — L22–24
-- `validate(data)` — L27–56
-- `initialize(path, command, risk_percent=None)` — L59–83
-- `Settings` — L86–135
-- `Settings.__init__(self, path)` — L87–98
-- `Settings.close(self)` — L100–103
-- `Settings.edit(self)` — L106–135
+- `validate(data)` — L27–57
+- `initialize(path, command, risk_percent=None)` — L60–84
+- `Settings` — L87–136
+- `Settings.__init__(self, path)` — L88–99
+- `Settings.close(self)` — L101–104
+- `Settings.edit(self)` — L107–136
 
 ### `src/linux_mt5/bridge/signal_feed.py`
 
@@ -348,7 +364,7 @@ Windows process lifecycle payload, injected with the MT5 worker under Wine/Windo
 
 ### `src/linux_mt5/bridge/worker.py`
 
-SHA256: `f6adf92358f026e34332e8be533819143bee42ca25c53ecc7e44265a55c59c75`
+SHA256: `bd12b05e6f7e55997d59a2ade77fc4312f352464dd2fa3c7e11b2d0e8b3eea09`
 
 One isolated MT5 request. All data, including credentials, travels on stdin.
 
@@ -362,22 +378,22 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 - `quote(mt, symbol, report, demo, offset_minutes=None)` — L79–113 — Use UTC by default, or validate an explicitly configured server clock.
 - `bracket_values(mt, p, entry, kind, meta)` — L116–133
 - `resolve_bracket(mt, p, entry, kind, meta)` — L136–151
-- `prepare(mt, p, closing=None, *, report=None, demo=False)` — L154–246
-- `position(mt, p)` — L249–269
-- `status(mt, p, *, history_window=None)` — L272–325
-- `inspect_demo(mt, c)` — L328–335
-- `recover_acknowledged(mt, c, p, *, observe_only=False)` — L338–428 — Resolve an acknowledged entry from its exact deal, without submitting orders.
-- `confirm_execution(mt, c, p, req, record, closing)` — L431–510
-- `configuration_tick(mt, symbol)` — L513–521
-- `configuration(mt, a, p, *, require_trade=False)` — L524–579
-- `execute(mt, c, op, p)` — L582–831
-- `run(mt, terminal, c, op, p)` — L834–869
-- `process_control(operation, terminal, payload)` — L872–876
-- `serve()` — L879–930
+- `prepare(mt, p, closing=None, *, report=None, demo=False)` — L154–247
+- `position(mt, p)` — L250–270
+- `status(mt, p, *, history_window=None)` — L273–326
+- `inspect_demo(mt, c)` — L329–336
+- `recover_acknowledged(mt, c, p, *, observe_only=False)` — L339–429 — Resolve an acknowledged entry from its exact deal, without submitting orders.
+- `confirm_execution(mt, c, p, req, record, closing)` — L432–511
+- `configuration_tick(mt, symbol)` — L514–522
+- `configuration(mt, a, p, *, require_trade=False)` — L525–580
+- `execute(mt, c, op, p)` — L583–832
+- `run(mt, terminal, c, op, p)` — L835–870
+- `process_control(operation, terminal, payload)` — L873–877
+- `serve()` — L880–931
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `6f39438090593f87491ac325c99ba3fee053996b0da6084e1e7f6adf3c71a596`
+SHA256: `8607312752922b913d5572c660ad39d50c20c25c415505ba5c75e9784480f9b2`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -385,15 +401,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–222
-- `intent_from(args, store)` — L225–236
-- `strategy_dispatch(args, store, bridge=None)` — L239–250
-- `phase_dispatch(args, store)` — L253–263
-- `dispatch(args, store)` — L266–311
-- `pair_v2_dispatch(args, store, bridge=None)` — L314–345
-- `broker_dispatch(args, bridge)` — L348–442
-- `signal_only(args, options)` — L445–467
-- `main(argv=None)` — L470–572
+- `parser()` — L91–234
+- `intent_from(args, store)` — L237–248
+- `strategy_dispatch(args, store, bridge=None)` — L251–262
+- `phase_dispatch(args, store)` — L265–275
+- `dispatch(args, store)` — L278–325
+- `pair_v2_dispatch(args, store, bridge=None)` — L328–359
+- `broker_dispatch(args, bridge)` — L362–472
+- `signal_only(args, options)` — L475–497
+- `main(argv=None)` — L500–602
 
 ### `src/linux_mt5/contracts.py`
 
@@ -481,11 +497,11 @@ Pure chain decisions. No transport, persistence or clock access.
 
 ### `src/linux_mt5/units/coordinator.py`
 
-SHA256: `192b05acdd61b550c935db2ee8896fbb1cbabd102db90eb5b7b947002902c937`
+SHA256: `f90081afe76338bc639cbe37be4ab763841875026547b43c8c096f3257b07d71`
 
 Pair V2 lifecycle, parallel dispatch and compensation.
 
-- `Coordinator` — L12–169 — Explicit independent legs; one coordinator per durable pair ID.
+- `Coordinator` — L12–173 — Explicit independent legs; one coordinator per durable pair ID.
 - `Coordinator.__init__(self, store, bridge=None)` — L14–15
 - `Coordinator.lock(self, key)` — L18–25
 - `Coordinator.status(self, key)` — L27–30
@@ -494,9 +510,9 @@ Pair V2 lifecycle, parallel dispatch and compensation.
 - `Coordinator.identity(self, account)` — L47–52
 - `Coordinator.lanes(self)` — L55–61
 - `Coordinator.parallel(lanes, operation, arguments)` — L64–72
-- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None)` — L74–120
-- `Coordinator.inspect(self, state, orders, lanes)` — L122–153
-- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L155–169
+- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None)` — L74–124
+- `Coordinator.inspect(self, state, orders, lanes)` — L126–157
+- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L159–173
 
 ### `src/linux_mt5/units/data.py`
 
@@ -662,7 +678,7 @@ Manual signal source for contract and pipeline testing, not an investment algori
 
 ### `src/linux_mt5/units/strategy_engine.py`
 
-SHA256: `34092623a507c5df82fb5d9485bb1fdfde66704e8f5187c58e8d30537691a159`
+SHA256: `cc7482f82873f3e3115ac87da9d2c9b626232fb9806d66f8ef1f33b25b75cf33`
 
 Versioned strategy plans and durable dispatch through existing execution units.
 
@@ -679,13 +695,13 @@ Versioned strategy plans and durable dispatch through existing execution units.
 - `StrategyEngine.register(self, name, version, mode, builder)` — L108–112
 - `StrategyEngine.list(self)` — L114–116
 - `StrategyEngine.evaluate(self, request, *, check_expiry=True, now=None)` — L118–151
-- `StrategyRunner` — L154–269
+- `StrategyRunner` — L154–271
 - `StrategyRunner.__init__(self, store, *, bridge=None, engine=None)` — L155–160
 - `StrategyRunner.row(self, name, version, signal_id)` — L162–165
 - `StrategyRunner.status(self, name, version, signal_id)` — L167–168
 - `StrategyRunner.identities(self, accounts)` — L170–177
-- `StrategyRunner.run(self, request, *, dry_run=False, fault='none')` — L179–225
-- `StrategyRunner.reconcile(self, name, version, signal_id)` — L227–269
+- `StrategyRunner.run(self, request, *, dry_run=False, fault='none')` — L179–227
+- `StrategyRunner.reconcile(self, name, version, signal_id)` — L229–271
 
 ### `src/linux_mt5/units/tracking.py`
 
@@ -736,6 +752,16 @@ SHA256: `a4a1da29f8455aecb92699112c88c561d09eb6884feb198467eadf6cbcc33f2f`
 - `MonitorTests.test_clock_rollback_never_marks_old_data_fresh(self)` — L399–405
 - `MonitorTests.test_explicit_start_of_existing_unmanaged_process_resumes_monitoring(self)` — L407–423
 - `MonitorTests.test_cached_last_reflects_explicit_stop_even_before_next_monitor_cycle(self)` — L425–442
+
+### `tests/test_account_preview.py`
+
+SHA256: `d78f7d84b4489115c13f5e12a1ca4f68cfcfba2825ba20da85ede1e7c1130bac`
+
+- `PreviewTests` — L18–97
+- `PreviewTests.test_account_policy_persists_blocks_both_mutations(self)` — L22–42
+- `PreviewTests.test_one_protected_account_previews_both_without_reserving(self)` — L44–56
+- `PreviewTests.test_saved_snapshot_and_ticket_comparison(self)` — L58–85
+- `PreviewTests.test_cli_reopen(self)` — L87–97
 
 ### `tests/test_advisory.py`
 

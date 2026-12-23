@@ -1,4 +1,6 @@
-# Linux MT5 — 1.0.0rc2
+# Linux MT5 — 1.0.0rc3
+
+[تمرین مستقل هر حساب و مقایسه با تیکت دستی](docs/account-dry-run.md)
 
 برای نمایش جهت دستی بدون ارسال سفارش از `trade strategy signal-only --help` استفاده کنید.
 

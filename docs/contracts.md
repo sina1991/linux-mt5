@@ -97,3 +97,7 @@ Record شامل event_id/day/prop_net/personal_net است. کلید رسید ا�
 ## Pair V2
 
 قرارداد ورودی شامل request_id، prop و personal است. هر سفارش مستقل از قالب Strategy Order بدون request_id (حجم، نماد، جهت، SL/TP، واحد و انقضا) استفاده می‌کند. وضعیت protocol=2، payload و binding در states با کلید pair:ID نگهداری می‌شوند. مدل قدیمی با فرمان‌های قدیمی سازگار است. جزئیات [RC](release-candidate.md).
+
+## تنظیم تمرین هر حساب در RC3
+
+[راهنمای کاربری](account-dry-run.md) شامل فرمان‌ها، محدودیت‌ها و معنای فیلدهای مقایسه است. BrokerAccounts.dry_run تنظیم را زیر قفل فایل مدیریت می‌کند. settings.validate مقدار غیر Boolean را رد می‌کند. client.Bridge.request جلوی open و close را قبل از ثبت درخواست می‌گیرد. executor.entry و StrategyRunner پیش از رزرو به بررسی تغییر حالت می‌دهند. Coordinator.run با یک حساب محافظت‌شده هر دو طرف را بررسی می‌کند. Preview.check تنها با --save زیر کلید preview:ID طرح را ثبت می‌کند. Preview.compare هویت تخصیص و تیکت باز را کنترل می‌کند. دفتر زنجیره از این داده تغذیه نمی‌شود. تست مستقل tests/test_account_preview.py را هنگام تغییر این مسیر اجرا کنید.

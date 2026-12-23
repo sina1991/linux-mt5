@@ -1,3 +1,7 @@
+# 1.0.0rc3
+
+- Per-account MT5 dry-run, paired preview interlock, saved plans and read-only open-ticket comparison.
+
 # 1.0.0rc2
 
 - Add independent strategy signal-only with manual side selection and no order dispatch.

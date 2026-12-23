@@ -185,6 +185,8 @@ class StrategyRunner:
         if self.bridge:
             from ..bridge.executor import BrokerExecutor
             executor = BrokerExecutor(self.bridge)
+            dry_run = dry_run or any(self.bridge.config['accounts'].get(o.account_id,{}).get('dry_run',False)
+                                     for o in plan.orders)
             require(fault == 'none', 'SIMULATOR_FAULT', 'Fault injection is simulator-only.')
         binding = self.identities(order.account_id for order in plan.orders)
         canonical = encode({'input': request, 'backend': self.backend, 'binding': binding, 'fault': fault, 'plan': plan.payload()})

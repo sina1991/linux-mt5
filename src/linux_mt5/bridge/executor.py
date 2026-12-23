@@ -51,12 +51,18 @@ class BrokerExecutor:
 
     def entry(self, intent, *, dry_run=False, pair_id=None):
         identity = self.identity(intent.account_id)
+        protected = self.bridge.config['accounts'][intent.account_id].get('dry_run',False)
+        require(not (protected and pair_id and not dry_run), 'ACCOUNT_DRY_RUN', 'Pair requires preview.')
+        dry_run = dry_run or protected
         payload = intent.payload()
         payload.pop('expires_at')  # Retries return original outcome even after expiry.
         canonical = encode({'action': 'entry', 'intent': payload, 'identity': identity} | ({'pair_id': pair_id} if pair_id else {}))
         with self.bridge.terminal_lock('executor:' + identity['terminal']):
             previous = self.previous(intent.request_id, canonical)
             if previous:
+                if protected:
+                    return {'status':'existing_receipt','submitted':False,'replayed':True,
+                            'dry_run':True,'previous':previous}
                 return previous
             intent.validate()
             from .lifecycle import terminal_control
@@ -105,7 +111,8 @@ class BrokerExecutor:
                     execution['daily_gate'] = {key: daily[key] for key in ('policy', 'window', 'reference_balance')}
                     approval['daily'] = daily
                 if dry_run:
-                    return {'status': 'validated', 'submitted': False, 'risk': approval, 'broker_check': check}
+                    return {'status': 'validated', 'submitted': False, 'risk': approval, 'broker_check': check,
+                            'dry_run': True, 'account_dry_run':protected, 'intent':intent.payload()}
             except Exception:
                 if not dry_run:
                     with self.store.transaction():
@@ -125,6 +132,8 @@ class BrokerExecutor:
         identifier(request_id)
         require(len(request_id) <= 100, 'INVALID_ID', 'Broker request IDs must be <=100 characters.')
         identity = self.identity(account)
+        require(not self.bridge.config['accounts'][account].get('dry_run',False),
+                'ACCOUNT_DRY_RUN','Account dry-run prevents automated exits.')
         payload = {'action': 'close', 'account': account, 'ticket': str(ticket), 'identity': identity}
         if guard is not None:
             payload['guard'] = guard_limits(guard.get('loss_limit'), guard.get('profit_limit'))

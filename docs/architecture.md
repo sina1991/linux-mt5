@@ -104,3 +104,7 @@ phase_policy محاسبات خالص حجم، TP، حد توقف و گزارش �
 ## Pair V2 و Release Candidate 1
 
 Coordinator در units/coordinator.py وضعیت جفت مستقل را در states ذخیره می‌کند. Lane مالک thread، Store و Bridge است. preflight و dispatch موازی روی دو Lane انجام می‌شوند. BrokerExecutor همچنان مرجع Risk و رسیدهای کارگزار است. watch-v2 برای خروج دنبال‌کننده و Recovery فراخوانی می‌شود. قرارداد و محدودیت‌ها در [راهنمای RC](release-candidate.md) ثبت شده‌اند.
+
+## تنظیم تمرین هر حساب در RC3
+
+[راهنمای کاربری](account-dry-run.md) شامل فرمان‌ها، محدودیت‌ها و معنای فیلدهای مقایسه است. BrokerAccounts.dry_run تنظیم را زیر قفل فایل مدیریت می‌کند. settings.validate مقدار غیر Boolean را رد می‌کند. client.Bridge.request جلوی open و close را قبل از ثبت درخواست می‌گیرد. executor.entry و StrategyRunner پیش از رزرو به بررسی تغییر حالت می‌دهند. Coordinator.run با یک حساب محافظت‌شده هر دو طرف را بررسی می‌کند. Preview.check تنها با --save زیر کلید preview:ID طرح را ثبت می‌کند. Preview.compare هویت تخصیص و تیکت باز را کنترل می‌کند. دفتر زنجیره از این داده تغذیه نمی‌شود. تست مستقل tests/test_account_preview.py را هنگام تغییر این مسیر اجرا کنید.

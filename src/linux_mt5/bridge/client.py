@@ -98,6 +98,7 @@ class Bridge:
         require(isinstance(data, dict), "BRIDGE_PAYLOAD", "Payload must be an object.")
         mutable = operation in MUTATIONS
         if mutable:
+            require(not entry.get('dry_run', False), 'ACCOUNT_DRY_RUN', 'Account is read-only for trading.')
             identifier(request_id)
         canonical = encode(dict(account_id=account_id, login=str(entry["login"]), server=entry["server"],
                                 terminal=terminal, operation=operation, payload=data))

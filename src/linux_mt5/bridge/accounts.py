@@ -67,6 +67,21 @@ class BrokerAccounts:
         self._commit('broker.account.added', alias, change)
         return self.get(alias)
 
+    def dry_run(self, alias, mode):
+        require(mode in ('show','on','off'), 'CLI_USAGE', 'Choose show, on or off.')
+        entry = self.get(alias)
+        if mode != 'show' and entry.get('dry_run', False) != (mode=='on'):
+            def change(data):
+                from ..units.reservations import check_reservation
+                check_reservation(self.bridge.store, alias, None)
+                if self._exists('broker_jobs'):
+                    require(not self.bridge.store.db.execute(
+                        "SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review','filled')",
+                        (alias,)).fetchone(), 'ACCOUNT_BUSY', 'Reconcile managed orders before switching mode.')
+                data['accounts'][alias]['dry_run'] = mode=='on'
+            self._commit('broker.account.dry_run.'+mode,alias,change)
+        return dict(account_id=alias, dry_run=self.get(alias).get('dry_run',False), submitted=False)
+
     def remove(self, alias):
         def change(data):
             self.idle(alias)

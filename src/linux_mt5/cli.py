@@ -112,6 +112,9 @@ def parser():
             command.add_argument("--interval", type=float, default=10)
             command.add_argument("--max-backoff", type=float)
             command.add_argument("--count", type=int, default=0)
+    q = a.add_parser('dry-run')
+    q.add_argument('account')
+    q.add_argument('mode', choices=('show','on','off'), nargs='?', default='show')
     a.add_parser("list")
     for name in ("show", "status", "verify", "balance", "equity", "remove", "unassign"):
         a.add_parser(name).add_argument("account")
@@ -134,6 +137,15 @@ def parser():
         m.add_parser(name).add_argument("--account", required=True)
     q = m.add_parser("close"); q.add_argument("ticket"); q.add_argument("--account", required=True); q.add_argument("--request-id", required=True)
     m.add_parser("reconcile").add_argument("request_id")
+    q = m.add_parser('preview')
+    order_args(q)
+    q.add_argument('--save',action='store_true')
+    q = m.add_parser('compare')
+    q.add_argument('--account',required=True)
+    q.add_argument('--request-id',required=True)
+    q.add_argument('--ticket',required=True,type=int)
+    q.add_argument('--count',type=int,default=1)
+    q.add_argument('--interval',type=float,default=2)
     q = subs["strategy"].add_parser("signal")
     q.add_argument("--side", choices=("buy", "sell"), required=True); q.add_argument("--symbol", default="EURUSD")
     subs['strategy'].add_parser('list')
@@ -265,6 +277,8 @@ def phase_dispatch(args, store):
 
 def dispatch(args, store):
     unit, action = args.unit, args.action
+    require(action not in ('dry-run','preview','compare') or unit=='phase',
+            'BACKEND_OPERATION_UNAVAILABLE','This command requires MT5.')
     accounts, mt5 = Accounts(store), MT5(store)
     if action == "health":
         return {"unit": unit, "status": "ok", "backend": "simulator", "real_mt5_available": False}
@@ -407,6 +421,7 @@ def broker_dispatch(args, bridge):
         policy = bridge.config['accounts'][args.account].get('daily_rules')
         return {'account_id': args.account, 'enabled': policy is not None, 'policy': policy}
     if args.unit == "account":
+        if args.action == 'dry-run': return accounts.dry_run(args.account,args.mode)
         if args.action == "health": return {"unit": "account", "status": "ok", "accounts": len(accounts.list())}
         if args.action == "add": return accounts.add(args.account, args.login, args.server, args.password_env, args.terminal)
         if args.action == "list": return accounts.list()
@@ -433,6 +448,21 @@ def broker_dispatch(args, bridge):
             return getattr(terminals, args.terminal_action)(args.terminal, force=args.force, skip_exposure=args.skip_exposure_check)
         raise TradeError("BACKEND_OPERATION_UNAVAILABLE", "Register an installed binary. Terminal installation is not implemented.")
     executor = BrokerExecutor(bridge)
+    if args.unit == 'mt5' and args.action in ('preview','compare'):
+        from .bridge.preview import Preview
+        preview = Preview(bridge,executor)
+        if args.action == 'compare':
+            require(args.count >= 0 and 0.25 <= args.interval <= 60,
+                    'PREVIEW_INPUT','Invalid count or interval.')
+            cycles = 0
+            while True:
+                result = preview.compare(args.account,args.request_id,args.ticket)
+                cycles += 1
+                if args.count == cycles:
+                    return result
+                print(json.dumps(dict(schema_version='1.0',backend='mt5',ok=True,data=result)),flush=True)
+                time.sleep(args.interval)
+        return preview.check(intent_from(args,bridge.store),save=args.save)
     if args.action == "entry" or args.unit == "risk":
         require(getattr(args, "fault", "none") == "none", "SIMULATOR_FAULT", "Fault injection is simulator-only.")
         return executor.entry(intent_from(args, bridge.store), dry_run=args.dry_run or args.unit == "risk")
@@ -543,7 +573,7 @@ def main(argv=None):
                 result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
                 print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
                 return 0
-            require((args.unit == "pair" and args.action.endswith("-v2")) or (args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit == 'phase' or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'generate-live', 'status', 'reconcile')),
+            require((args.unit == "pair" and args.action.endswith("-v2")) or (args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal", "preview", "compare")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit == 'phase' or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'generate-live', 'status', 'reconcile')),
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:

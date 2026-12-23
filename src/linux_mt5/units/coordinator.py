@@ -83,6 +83,9 @@ class Coordinator:
         for order in orders:
             order.validate(now=0)
         binding = [self.identity(o.account_id) for o in orders]
+        protected = [o.account_id for o in orders if self.bridge and
+                     self.bridge.config['accounts'][o.account_id].get('dry_run',False)]
+        dry_run = dry_run or bool(protected)
         payload = {'orders': [o.payload() for o in orders], 'binding': binding, 'faults': list(faults)}
         with self.lock(key):
             old = self.store.state('pair:' + key)
@@ -96,7 +99,8 @@ class Coordinator:
                 checks = self.parallel(lanes, 'entry', [(o, key, True, f) for o, f in zip(orders, faults)])
                 require(all(x.get('status') == 'validated' for x in checks), 'PAIR_PREFLIGHT', 'Both risk checks must succeed.')
                 if dry_run:
-                    return {'status': 'validated', 'submitted': False}
+                    return {'status': 'validated', 'submitted': False, 'dry_run':True,
+                            'protected_accounts':protected, 'checks':checks}
                 state = dict(protocol=2, request_id=key, prop=prop.account_id, personal=personal.account_id,
                              payload=payload, status='opening', started_at=time.time())
                 with self.store.transaction():

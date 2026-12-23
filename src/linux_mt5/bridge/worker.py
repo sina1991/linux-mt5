@@ -173,6 +173,7 @@ def prepare(mt, p, closing=None, *, report=None, demo=False):
     buy = (p["side"] == "BUY") != (closing is not None)
     kind = mt.ORDER_TYPE_BUY if buy else mt.ORDER_TYPE_SELL
     entry = tick.ask if buy else tick.bid
+    report["entry_price"] = entry
     report["stage"] = "FILLING_POLICY"
     if meta.filling_mode & 1:
         filling = mt.ORDER_FILLING_FOK
@@ -718,7 +719,7 @@ def execute(mt, c, op, p):
         raise
     if op == "check":
         return dict(state="ready", **{k:report[k] for k in
-                                      ("free", "required", "deficit", "retcode", "sl", "tp", "estimated_loss") if k in report})
+                                      ("free", "required", "deficit", "retcode", "sl", "tp", "estimated_loss", "entry_price") if k in report})
     account(mt, c)
     if close:
         check(position(mt, p).ticket == pos.ticket)

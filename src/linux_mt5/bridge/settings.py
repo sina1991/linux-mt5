@@ -44,6 +44,7 @@ def validate(data):
         identity = (int(value['login']), value['server'])
         require(identity not in identities, 'ACCOUNT_EXISTS', 'Account identity is already registered.')
         identities.add(identity)
+        require(type(value.get('dry_run', False)) is bool, 'BRIDGE_CONFIG', 'dry_run must be boolean.')
         if "daily_rules" in value:
             from .daily import daily_policy
             daily_policy(value["daily_rules"])
