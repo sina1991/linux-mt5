@@ -1,3 +1,5 @@
+**A2-0010:** اصلاح سازگاری enablement لینک‌های systemd instance و محدود کردن seal شواهد به همان boot و پنجرهٔ نگهداری؛ بدون تغییر Time Manager. [راهنمای مهاجرت](COORDINATED-DEPLOYMENT.md).
+
 **A2-0009:** اصلاح متمرکز deployment و ساده‌سازی گردش شواهد زمان بدون تغییر سیاست entry؛ CI و بازیابی RC9 غیرسازگار باید مستقل بررسی شوند. [مراحل مهاجرت](COORDINATED-DEPLOYMENT.md) · [Time Manager](TIME-MANAGER.md). بدون merge یا VPS execution.
 
 > RC6 · [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
