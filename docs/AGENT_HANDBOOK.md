@@ -708,7 +708,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `d95c3f570d3ea71fea92947fee4c6e6ae59fe0e776e58f0999f5b17c2f6f0a53`
+SHA256: `782c5d367036b485cdea3b08570b69c3f851e960278d486e2482f4a2bade682e`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -717,22 +717,23 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `backup_database(src, dst)` — L58–70
 - `safe_copy(src, dst)` — L73–79
 - `render_isolated(source, destination, uid, group, home, display)` — L82–104 — Use actual account adapter renderer and user-unit templates, but never live paths.
-- `Coordinator` — L107–518 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator` — L107–598 — One maintenance stage per invocation; interrupted stages never auto-replay.
 - `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L109–122
 - `Coordinator.ledgers(self)` — L124–125
 - `Coordinator.plan(self)` — L127–141 — Read-only; reports unknown independent broker status as unknown.
-- `Coordinator.user_systemctl(self, *args)` — L143–149 — Use the user's own systemd bus without relying on sudo session variables.
-- `Coordinator.service_state(*command)` — L152–156
-- `Coordinator.safety(self)` — L158–191
-- `Coordinator.stage(self)` — L193–205
-- `Coordinator.snapshot(self)` — L207–253 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
-- `Coordinator.command(self, *args)` — L255–259
-- `Coordinator.health(self)` — L261–275
-- `Coordinator.advance(self, authorized=False)` — L277–321
-- `Coordinator.rollback(self, authorized=False)` — L323–413 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
-- `Coordinator._verify_interrupted(self, step)` — L415–502 — Check evidence of a finished interrupted stage, never execute it again.
-- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L504–518
-- `main(argv=None)` — L521–543
+- `Coordinator.user_exec(self, *args)` — L143–148 — Run as the runtime user with an explicit, independently addressable systemd bus.
+- `Coordinator.user_systemctl(self, *args)` — L150–152 — Use the runtime user's own systemd bus, not root's sudo environment.
+- `Coordinator.service_state(*command)` — L155–159
+- `Coordinator.safety(self)` — L161–204
+- `Coordinator.stage(self)` — L206–218
+- `Coordinator.snapshot(self)` — L220–275 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
+- `Coordinator.command(self, *args)` — L277–281
+- `Coordinator.health(self)` — L283–328 — Compare installed executables, account adapter and unit files against source.
+- `Coordinator.advance(self, authorized=False)` — L330–388
+- `Coordinator.rollback(self, authorized=False)` — L390–486 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator._verify_interrupted(self, step)` — L488–582 — Check evidence of a finished interrupted stage, never execute it again.
+- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L584–598
+- `main(argv=None)` — L601–623
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
@@ -1413,11 +1414,11 @@ SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `4f204b9d307892173a1af0fd106a5de0ee700a8966621aff36cb59e307f983c3`
+SHA256: `b097cb417b5b789e898754acd7f0b32601291a07394a3ea3c2d10b99eabffc01`
 
-Isolated A2-0008 deployment tests. No real credentials, services or broker orders.
+Isolated A2-0009 deployment regression tests; never execute broker orders.
 
-- `CoordinatedDeploymentTests` — L18–198
+- `CoordinatedDeploymentTests` — L18–298
 - `CoordinatedDeploymentTests.setUp(self)` — L19–42
 - `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L44–52
 - `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L54–72
@@ -1429,7 +1430,14 @@ Isolated A2-0008 deployment tests. No real credentials, services or broker order
 - `CoordinatedDeploymentTests.test_fresh_install_read_only_plan(self)` — L133–139
 - `CoordinatedDeploymentTests.test_unknown_legacy_receipt_prevents_migration(self)` — L141–150
 - `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L152–192
-- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L194–198
+- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L194–210
+- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L212–218
+- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L220–224
+- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L226–256
+- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L258–269
+- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L271–277
+- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L279–292
+- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L294–298
 
 ### `tests/test_coordinator.py`
 
