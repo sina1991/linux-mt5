@@ -67,3 +67,5 @@ Codex و RTK اختیاری‌اند. اجرای واقعی VPS از CI و آز�
 - Keep timing outside receipt keys, preserve database durability and test old-ledger migration and recovery. Report simulator and connected measurements separately in docs/RC8-LATENCY.md.
 
 - Terminal startup and account monitoring share per-terminal lifecycle coordination; observers must verify managed current-boot identity before initialize. Never adopt/reset stale or unknown records automatically. See docs/STARTUP-COORDINATION.md.
+
+- Time Manager is an operational CLI outside the eight trading units. Preserve explicit tick offsets (including zero), distinguish source conventions, require independent current UTC evidence and validated per-symbol advancing ticks before new broker entries, and never time-gate protective exits or reconciliation. No network clock query on dispatch. See docs/TIME-MANAGER.md.
