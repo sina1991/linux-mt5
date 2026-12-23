@@ -1,5 +1,7 @@
 # Unreleased — RC9.2
 
+- Add partial offline closed-pair scenario replay under `phase simulate`; separate SQLite state, explicit phase approval, pause/resume and synthetic reports. Price-based execution, complete risk and fault simulation remain open.
+
 - Separate per-role observer runtime and boot controls. Report installed code and unit drift without reading credentials.
 
 

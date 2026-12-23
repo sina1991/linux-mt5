@@ -205,6 +205,12 @@ def parser():
             command.add_argument('--max-losses', type=int)
             command.add_argument('--timezone', default='UTC')
             command.add_argument('--reset-hour', type=int, default=0)
+    sim = subs["phase"].add_parser("simulate").add_subparsers(dest="simulation_action", required=True)
+    for name in ("create","run","step","pause","resume","status","history","report","export-json","export-csv"):
+        command = sim.add_parser(name)
+        command.add_argument("simulation_id")
+        if name == "create":
+            command.add_argument("--input", required=True)
     q = subs["phase"].add_parser("track")
     q.add_argument("--phase", type=int, choices=(1,2,3))
     for field in ("run-id","pair-id","account","ticket","status"):
@@ -586,6 +592,14 @@ def main(argv=None):
         args = p.parse_args(argv)
         if args.unit == 'strategy' and args.action == 'signal-only':
             return signal_only(args,options)
+        if args.unit == 'phase' and args.action == 'simulate':
+            from .units.simulation import dispatch as simulate
+            from .units.strategy_engine import read_request
+            require(options['backend']=='simulator','BACKEND_UNAVAILABLE','Simulation replay is offline only.')
+            scenario = read_request(args.input) if args.simulation_action=='create' else None
+            data = simulate(options['home'],args.simulation_id,args.simulation_action,scenario)
+            print(json.dumps(dict(schema_version='1.0',ok=True,backend='simulator',data=data),allow_nan=False))
+            return 0
         if args.unit == 'phase' and args.action == 'track':
             from .units.tracking import track, render
             backend = options['backend']

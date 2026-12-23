@@ -1,5 +1,9 @@
 > RC6 · [RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
 
+[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
+
+CLI → simulation → simulation_policy (phase_policy)، simulation_store (SQLite مستقل)، simulation_report (خواندنی). هیچ وابستگی Bridge یا Store عملیاتی ندارد؛ مشاهدهٔ بسته‌شدهٔ مصنوعی به Ledger معاملاتی منتقل نمی‌شود.
+
 [مرحلهٔ ۵، کلیدهای ناظر و مقایسهٔ نصب](RC9-ACCOUNTS.md) در آزمون آفلاین بررسی شد. پیش از نصب روی VPS از install.py check استفاده کنید.
 
 در deploy/accounts، manager.main به switches.control نقش و حالت را می‌دهد. inspect_service فقط LoadState، ActiveState و UnitFileState را می‌خواند. کنترل تحت config_lock انجام می‌شود. نصب‌کننده با compare_files فقط مقصدهای render را گزارش می‌کند. test_switches.py و test_install.py مستقل از بروکرند.

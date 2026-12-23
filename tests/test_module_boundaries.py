@@ -31,6 +31,10 @@ class ModuleTests(unittest.TestCase):
             'chain_ledger': {'contracts','phase_policy','data'},
             'resolution': {'contracts','emergency','data'},
             'reservations': {'contracts'},
+            'simulation': {'contracts','simulation_policy','simulation_store','simulation_report'},
+            'simulation_policy': {'contracts','phase_policy'},
+            'simulation_store': {'contracts'},
+            'simulation_report': {'phase_policy','simulation_policy'},
             'phase_policy': {'contracts'},
             'data': {'contracts'},
         }.items():

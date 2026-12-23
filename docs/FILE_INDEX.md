@@ -47,6 +47,7 @@
 - [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
 - [docs/TASKS.md](TASKS.md) — کارهای پروژه
 - [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
+- [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay آفلاین سه فاز (تحویل جزئی)
 - [docs/account-dry-run.md](account-dry-run.md) — تمرین روی یک حساب و مقایسه با معامله دستی
 - [docs/account-monitor.md](account-monitor.md) — پایش دوره‌ای حساب‌ها
 - [docs/broker-accounts.md](broker-accounts.md) — مدیریت حساب و تخصیص Terminal
@@ -130,6 +131,10 @@
 - [src/linux_mt5/units/reservations.py](../src/linux_mt5/units/reservations.py) — Account ownership checks shared by broker entry and pair coordination.
 - [src/linux_mt5/units/resolution.py](../src/linux_mt5/units/resolution.py) — Review a failed broker pair and explicitly end its run without fabricating a settlement.
 - [src/linux_mt5/units/risk.py](../src/linux_mt5/units/risk.py) — Execution gate and personal guard; this is a deliberately bounded simulator policy.
+- [src/linux_mt5/units/simulation.py](../src/linux_mt5/units/simulation.py) — Offline closed-pair scenario orchestration. Never opens a trading Store or Bridge.
+- [src/linux_mt5/units/simulation_policy.py](../src/linux_mt5/units/simulation_policy.py) — Deterministic replay of explicitly supplied closed-pair observations; no execution.
+- [src/linux_mt5/units/simulation_report.py](../src/linux_mt5/units/simulation_report.py) — Read-only financial views of synthetic closed-pair replay.
+- [src/linux_mt5/units/simulation_store.py](../src/linux_mt5/units/simulation_store.py) — Dedicated SQLite storage for synthetic replay, isolated from trading ledgers.
 - [src/linux_mt5/units/strategy.py](../src/linux_mt5/units/strategy.py) — Manual signal source for contract and pipeline testing, not an investment algorithm.
 - [src/linux_mt5/units/strategy_engine.py](../src/linux_mt5/units/strategy_engine.py) — Versioned strategy plans and durable dispatch through existing execution units.
 - [src/linux_mt5/units/tracking.py](../src/linux_mt5/units/tracking.py) — Read-only chain reports, derived from the durable pair journal.
@@ -146,6 +151,9 @@
 - [tests/fixtures/legacy/immediate.py](../tests/fixtures/legacy/immediate.py) — Small XAUUSD feed matching hprtest's SpikeConfig defaults. No order I/O.
 - [tests/fixtures/legacy/manifest.json](../tests/fixtures/legacy/manifest.json) — manifest
 - [tests/fixtures/legacy/phase_policy.py](../tests/fixtures/legacy/phase_policy.py) — Defaults taken from TwoSides.html. Money comes from broker observations.
+- [tests/fixtures/simulation/daily-limit.json](../tests/fixtures/simulation/daily-limit.json) — daily-limit
+- [tests/fixtures/simulation/first-win.json](../tests/fixtures/simulation/first-win.json) — first-win
+- [tests/fixtures/simulation/loss-recovery.json](../tests/fixtures/simulation/loss-recovery.json) — loss-recovery
 - [tests/test_account_monitor.py](../tests/test_account_monitor.py) — آزمون Clock, MonitorTests
 - [tests/test_account_preview.py](../tests/test_account_preview.py) — آزمون PreviewTests
 - [tests/test_advisory.py](../tests/test_advisory.py) — آزمون AdvisoryTests
@@ -170,6 +178,7 @@
 - [tests/test_rc9.py](../tests/test_rc9.py) — آزمون DemoTests
 - [tests/test_recovery.py](../tests/test_recovery.py) — Offline faults, real SQLite commits, disjoint personal and prop lanes.
 - [tests/test_resolution.py](../tests/test_resolution.py) — Accounting review over real SQLite and scripted broker responses.
+- [tests/test_simulation.py](../tests/test_simulation.py) — Offline replay regression and restart equivalence without a broker.
 - [tests/test_split_recovery.py](../tests/test_split_recovery.py) — Exact order evidence from fake MT5 history. Never open or close a position.
 - [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests

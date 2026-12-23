@@ -1,5 +1,9 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
+
+`phase simulate` مسیر پیش از ساخت Store/Bridge است. `simulation_policy.advance` فقط رویدادهای بسته‌شدهٔ مصنوعی را از طریق phase_policy ارزیابی می‌کند؛ `simulation_store` پایگاه مستقل و cursor تراکنشی دارد؛ `simulation_report` گزارش خواندنی ارائه می‌کند. آزمون محدود در `tests/test_simulation.py` است.
+
 [وضعیت](PROJECT_STATE.md) · [معماری](ARCHITECTURE.md) · [ماژول‌ها](MODULES.md) · [فایل‌ها](FILE_INDEX.md) · [مراحل](TASKS.md) · [تاریخچه](CHANGELOG.md) · [استقرار](DEPLOYMENT.md) · [تست](TESTING.md)
 
 [ادغام ابزار حساب‌ها](RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.
@@ -537,7 +541,7 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `6e086fd06b8a3149317fc2f392558f04763e49fc6797b3367c0e357e7f03682f`
+SHA256: `e4de071cfeccf286ec7eab479cf1338e765939c684b0d3e6913bf74523a4de14`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -545,15 +549,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–263
-- `intent_from(args, store)` — L266–277
-- `strategy_dispatch(args, store, bridge=None)` — L280–291
-- `phase_dispatch(args, store)` — L294–304
-- `dispatch(args, store)` — L307–356
-- `pair_v2_dispatch(args, store, bridge=None)` — L359–400
-- `broker_dispatch(args, bridge)` — L403–548
-- `signal_only(args, options)` — L551–578
-- `main(argv=None)` — L581–687
+- `parser()` — L91–269
+- `intent_from(args, store)` — L272–283
+- `strategy_dispatch(args, store, bridge=None)` — L286–297
+- `phase_dispatch(args, store)` — L300–310
+- `dispatch(args, store)` — L313–362
+- `pair_v2_dispatch(args, store, bridge=None)` — L365–406
+- `broker_dispatch(args, bridge)` — L409–554
+- `signal_only(args, options)` — L557–584
+- `main(argv=None)` — L587–701
 
 ### `src/linux_mt5/contracts.py`
 
@@ -995,6 +999,45 @@ Execution gate and personal guard; this is a deliberately bounded simulator poli
 - `BrokerRisk.budget(self, account, percent)` — L63–68
 - `BrokerRisk.approve(self, report, budget)` — L70–75
 
+### `src/linux_mt5/units/simulation.py`
+
+SHA256: `6cef1a244eb1849da68a2f365123e12dd9931bc856eddb915b0d44c5eb9a9857`
+
+Offline closed-pair scenario orchestration. Never opens a trading Store or Bridge.
+
+- `dispatch(home, simulation_id, action, scenario=None)` — L8–39
+
+### `src/linux_mt5/units/simulation_policy.py`
+
+SHA256: `2f9b603653fd60a4edf6e44a9db3458edd81b578f8609800e3e7b0911a16fb80`
+
+Deterministic replay of explicitly supplied closed-pair observations; no execution.
+
+- `snapshot(phase)` — L8–10
+- `initial(scenario)` — L13–20
+- `advance(state, event)` — L23–116
+
+### `src/linux_mt5/units/simulation_report.py`
+
+SHA256: `465bdf053222ad61be18073b39280245285b97edb987cd7ed2c584c644149201`
+
+Read-only financial views of synthetic closed-pair replay.
+
+- `report(state)` — L9–35
+- `export_csv(state)` — L38–49
+
+### `src/linux_mt5/units/simulation_store.py`
+
+SHA256: `6878a8d84ae300204d6c054c1dbf7f618998fbc915c58022acf44b290eabba13`
+
+Dedicated SQLite storage for synthetic replay, isolated from trading ledgers.
+
+- `database(home, simulation_id, create=False, write=False)` — L12–41
+- `encode(value)` — L44–45
+- `create_run(home, simulation_id, scenario, state)` — L48–55
+- `read_run(db)` — L58–61
+- `save_run(db, state)` — L64–65
+
 ### `src/linux_mt5/units/strategy.py`
 
 SHA256: `f048e28761742d46ff8bd6eef0e73e1d1f15b692b53f7154e4ca200b38f4d223`
@@ -1419,19 +1462,19 @@ Read-only manual trade workflows with a fake terminal and real SQLite.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `89e88a6b9e29340fc9869b7a8319f1b569094f144fdd328268d8b6e2e6a8fd60`
+SHA256: `89829745e38347189dbd20b7201d6999688cd2989323295ec4770040ad002fbb`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
-- `ModuleTests` — L13–75
-- `ModuleTests.test_allowed_project_dependencies(self)` — L14–42
-- `ModuleTests.test_ops_dependencies(self)` — L44–54
-- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L56–66
-- `ModuleTests.test_limits_without_broker(self)` — L68–75
-- `PreflightBoundary` — L78–85
-- `PreflightBoundary.test_preflight_has_only_observation_calls(self)` — L79–85
-- `WatchdogBoundary` — L88–93
-- `WatchdogBoundary.test_no_trading_or_forced_stop(self)` — L89–93
+- `ModuleTests` — L13–79
+- `ModuleTests.test_allowed_project_dependencies(self)` — L14–46
+- `ModuleTests.test_ops_dependencies(self)` — L48–58
+- `ModuleTests.test_tracking_read_only_with_concurrent_writer(self)` — L60–70
+- `ModuleTests.test_limits_without_broker(self)` — L72–79
+- `PreflightBoundary` — L82–89
+- `PreflightBoundary.test_preflight_has_only_observation_calls(self)` — L83–89
+- `WatchdogBoundary` — L92–97
+- `WatchdogBoundary.test_no_trading_or_forced_stop(self)` — L93–97
 
 ### `tests/test_ops.py`
 
@@ -1608,6 +1651,18 @@ Accounting review over real SQLite and scripted broker responses.
 - `ResolutionTests.test_active_pair_only_reports(self)` — L90–93
 - `ResolutionTests.test_missing_exit_proof(self)` — L95–100
 - `ResolutionTests.test_cli_preview(self)` — L102–110
+
+### `tests/test_simulation.py`
+
+SHA256: `c0ab443c05e171ca793008ca2c2e95c63931ef061d452c86dc49a129bc0d76cc`
+
+Offline replay regression and restart equivalence without a broker.
+
+- `SimulationTests` — L12–70
+- `SimulationTests.test_loss_then_three_phase_pass(self)` — L13–28
+- `SimulationTests.test_pause_resume_and_idempotent_create(self)` — L30–44
+- `SimulationTests.test_freeze_and_new_accounts(self)` — L46–58
+- `SimulationTests.test_daily_limit_and_new_day(self)` — L60–70
 
 ### `tests/test_split_recovery.py`
 
