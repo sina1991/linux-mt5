@@ -62,7 +62,9 @@ def match_bridge(p,data):
     require(a is not None,'BRIDGE_ACCOUNT_MISSING')
     expected={**identity(p),'password_env':p['password_env'],'dry_run':True,'terminal':p['terminal'] if p['enabled'] else None}
     require(all(a.get(k)==v for k,v in expected.items()),'PROFILE_BRIDGE_MISMATCH')
-    require(a.get('tick_offset_minutes',0)==p.get('tick_offset_minutes',0),'PROFILE_BRIDGE_OFFSET_MISMATCH')
+    # Legacy root profile seeds the offset; explicit Time Manager metadata is authoritative.
+    if 'time_manager' not in a:
+        require(a.get('tick_offset_minutes',0)==p.get('tick_offset_minutes',0),'PROFILE_BRIDGE_OFFSET_MISMATCH')
     return a
 
 def bridge_entry(p):

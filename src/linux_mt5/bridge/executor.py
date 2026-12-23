@@ -49,6 +49,8 @@ class BrokerExecutor:
             status = 'rejected'
         if raw == 'guard_skipped' and execution.get('guard_limits') and result.get('submitted') is False:
             status = 'skipped'
+        if raw == 'time_blocked' and result.get('submitted') is False:
+            status = 'rejected'
         if raw == 'daily_blocked' and execution.get('daily_gate') and result.get('submitted') is False:
             status = 'rejected'
         response = dict(result, status=status, request_id=request_id, retry_allowed=False)
@@ -83,6 +85,8 @@ class BrokerExecutor:
             policy = self.bridge.config.get('risk_percent')
             positive(policy, 'risk_percent')
             if not dry_run:
+                from .time_manager import TimeManager
+                TimeManager(self.bridge).entry_guard(intent.account_id,intent.symbol)
                 self.reserve(intent.request_id, intent.account_id, canonical, pair_id=pair_id, entry=True)
             try:
                 risk_start = latency.monotonic_ns()
@@ -136,7 +140,9 @@ class BrokerExecutor:
             try:
                 result = self.bridge.request(intent.account_id, 'open', execution, request_id='entry:' + intent.request_id)
             except TradeError as exc:
-                if exc.code != 'ENTRY_HALTED':
+                if exc.code not in ('ENTRY_HALTED','CLOCK_EVIDENCE_MISSING','CLOCK_DISCONTINUITY','CLOCK_EVIDENCE_STALE',
+                                    'CLOCK_UNCERTAINTY','CLOCK_ERROR','CLOCK_UNVERIFIED','OFFSET_UNVERIFIED',
+                                    'OFFSET_VALIDATION_DISABLED'):
                     raise
                 with self.store.transaction():
                     self.store.db.execute('UPDATE broker_jobs SET result=?,state=? WHERE id=?',

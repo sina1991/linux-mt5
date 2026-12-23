@@ -67,7 +67,8 @@ def tm_epoch(value, unit, source, offset=0):
 
 def tm_tick(raw, millis, now, profile, thresholds):
     offset = profile['effective_offset_minutes']
-    report = dict(timestamp_source=profile['tick_source'], raw_timestamp=raw, raw_timestamp_ms=millis,
+    report = dict(timestamp_source=profile['tick_source'], raw_timestamp=raw if tm_number(raw) else None,
+                  raw_timestamp_ms=millis if tm_number(millis) else None,
                   configured_offset=profile['offset_minutes'], effective_offset=offset,
                   normalized_utc=None, raw_tick_age=None, adjusted_tick_age=None, validation_status='invalid')
     try:
@@ -101,7 +102,7 @@ def tm_clock(evidence, observation, thresholds):
     drift = observation['wall'] - evidence['wall'] - age
     result.update(evidence_age=age, source=evidence['source'], clock_error=evidence['error'],
                   uncertainty=evidence['uncertainty'], discontinuity=drift)
-    if age < 0 or abs(drift) > thresholds['max_step']:
+    if evidence.get('revoked') or age < 0 or abs(drift) > thresholds['max_step']:
         result.update(clock_health='unsafe', blocking_reason='CLOCK_DISCONTINUITY')
     elif age >= thresholds['evidence_ttl']:
         result.update(clock_health='stale', blocking_reason='CLOCK_EVIDENCE_STALE')

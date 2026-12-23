@@ -15,7 +15,7 @@ from .evidence import rejected
 from .settings import Settings, terminal_key
 
 MUTATIONS = frozenset(("open", "close"))
-READS = frozenset(("manual_quote", "manual_positions", "manual_history", "probe", "snapshot", "exposure", "positions", "status", "configuration", "ready", "check", "recover_acknowledged", "risk_day", "paper_mark", "bars_m1"))
+READS = frozenset(("manual_quote", "manual_positions", "manual_history", "probe", "snapshot", "exposure", "positions", "status", "configuration", "ready", "check", "recover_acknowledged", "risk_day", "paper_mark", "bars_m1", "time_tick"))
 
 
 class Bridge:
@@ -116,6 +116,10 @@ class Bridge:
             identity = {"login": str(entry["login"]), "server": entry["server"], "password": password, "diagnostics": True}
             if expected_process is not None:
                 identity['expected_process'] = expected_process
+            if operation == 'open':
+                from .time_manager import TimeManager
+                identity['time_guard'] = TimeManager(self).entry_guard(account_id,data.get('symbol'))
+                identity['time_guard_required'] = True
             if mutable:
                 with self.store.transaction():
                     row = self.store.db.execute("SELECT payload,result FROM broker_requests WHERE id=?", (request_id,)).fetchone()
@@ -146,7 +150,8 @@ class Bridge:
                 state = result.get("state")
                 skipped = operation == 'close' and data.get('guard_limits') and state == 'guard_skipped' and result.get('submitted') is False
                 daily_blocked = operation == 'open' and data.get('daily_gate') and state == 'daily_blocked' and result.get('submitted') is False
-                if state != ('filled' if operation == 'open' else 'closed') and not skipped and not daily_blocked and not (operation == 'open' and rejected(result)):
+                time_blocked = operation == 'open' and state == 'time_blocked' and result.get('submitted') is False
+                if state != ('filled' if operation == 'open' else 'closed') and not skipped and not daily_blocked and not time_blocked and not (operation == 'open' and rejected(result)):
                     result = {"status": "review", "broker_result": result, "retry_allowed": False}
                 with self.store.transaction():
                     self.store.db.execute("UPDATE broker_requests SET result=? WHERE id=?", (encode(result), request_id))

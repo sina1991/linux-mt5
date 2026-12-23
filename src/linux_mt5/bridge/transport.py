@@ -18,7 +18,7 @@ PipeSelector = getattr(selectors, 'PollSelector', selectors.DefaultSelector)
 @lru_cache(maxsize=1)
 def source_text():
     return "\n".join(Path(__file__).with_name(name).read_text() for name in
-                     ("windows_process.py","daily_math.py","worker.py"))
+                     ("windows_process.py","daily_math.py","time_policy.py","worker.py"))
 
 
 @lru_cache(maxsize=1)

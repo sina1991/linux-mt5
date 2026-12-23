@@ -166,7 +166,10 @@ def prepare(mt, p, closing=None, *, report=None, demo=False):
                   "trade_stops_level", "point", "trade_mode", "trade_exemode"):
         report[field] = getattr(meta, field, None)
     reading = time.monotonic_ns()
-    tick = quote(mt, symbol, report, demo, p.get("tick_offset_minutes"))
+    # Protective exits require usable prices, not a healthy host clock.
+    tick = configuration_tick(mt,symbol) if closing is not None else quote(mt, symbol, report, demo, p.get("tick_offset_minutes"))
+    if closing is not None:
+        report.update(bid=tick.bid,ask=tick.ask,tick_ms=getattr(tick,'time_msc',0))
     report['tick_read_ms'] = (time.monotonic_ns()-reading)/1e6
     report["stage"] = "VOLUME"
     volume = p["volume"]
@@ -627,7 +630,31 @@ def manual_read(mt, c, op, p):
     return result
 
 
+def time_guard_check(mt, symbol, guard, origin):
+    if 'tm_tick' not in globals():
+        from linux_mt5.bridge.time_policy import tm_tick as inspect_tick
+    else:
+        inspect_tick = tm_tick
+    now = time.time()
+    thresholds = guard['thresholds']
+    if (now < guard['issued_utc']-thresholds['max_clock_error'] or now >= guard['expires_utc']
+            or abs(now-origin[0]-(time.monotonic()-origin[1])) > thresholds['max_step']):
+        return 'CLOCK_DISCONTINUITY_OR_EXPIRED'
+    tick = mt.symbol_info_tick(symbol)
+    if tick is None:
+        return 'TIMESTAMP_MISSING'
+    report = inspect_tick(getattr(tick,'time',None),getattr(tick,'time_msc',None),now,guard['profile'],thresholds)
+    return report['blocking_reason']
+
+
 def execute(mt, c, op, p):
+    guard = c.get('time_guard') if op=='open' else None
+    if op=='open' and c.get('time_guard_required') and not guard:
+        return dict(state='time_blocked',submitted=False,time_error='CLOCK_EVIDENCE_MISSING')
+    origin = (time.time(),time.monotonic()) if guard else None
+    if guard:
+        # Only the Bridge-provided profile determines the effective entry offset.
+        p = dict(p,tick_offset_minutes=guard['profile']['effective_offset_minutes'])
     if op in ('manual_quote','manual_positions','manual_history'):
         return manual_read(mt,c,op,p)
     if c.get("chain_demo") and op == "recover":
@@ -646,7 +673,14 @@ def execute(mt, c, op, p):
             if not a.trade_allowed or not a.trade_expert:
                 return dict(state="ACCOUNT_TRADING_DISABLED")
     else:
-        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status", "risk_day", "paper_mark", "bars_m1") or (op == "spec" and c.get("chain_demo")))
+        a = account(mt, c, probe=op in ("probe", "configuration", "exposure", "positions", "status", "risk_day", "paper_mark", "bars_m1", "time_tick") or (op == "spec" and c.get("chain_demo")))
+    if op == 'time_tick':
+        symbol = p['symbol']
+        validate(isinstance(symbol,str) and 0 < len(symbol) <= 128,'INVALID_SYMBOL')
+        validate(mt.symbol_select(symbol,True),'SYMBOL_SELECT_FAILED')
+        tick = mt.symbol_info_tick(symbol)
+        account(mt,c,probe=True)
+        return dict(state='time_tick',time=getattr(tick,'time',None),time_msc=getattr(tick,'time_msc',None))
     if op == 'risk_day':
         observe, _, _ = daily_functions()
         result = observe(mt, p['window'])
@@ -845,6 +879,13 @@ def execute(mt, c, op, p):
         except Exception:
             # This branch runs before order_send. Missing or changed history is a known no-send.
             return dict(state='daily_blocked', submitted=False, daily_error='DAILY_RECHECK_FAILED')
+    if guard:
+        try:
+            reason = time_guard_check(mt,p['symbol'],guard,origin)
+        except Exception:
+            reason = 'TIME_SAMPLE_UNAVAILABLE'
+        if reason:
+            return dict(state='time_blocked',submitted=False,time_error=reason)
     sent = time.time_ns() // 1000000
     send_started = time.monotonic_ns()
     response = mt.order_send(request)

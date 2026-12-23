@@ -52,6 +52,12 @@ def validate(data):
             key = terminal_key(value['terminal'])
             require(key not in assigned, 'TERMINAL_ASSIGNED', 'Terminal already assigned to another account.')
             assigned.add(key)
+    from .time_policy import tm_thresholds, tm_profile
+    tm_thresholds(data.get('clock_policy'))
+    for value in data['accounts'].values():
+        tm_profile(value)
+        require(type(value.get('time_revision',0)) is int and value.get('time_revision',0)>=0,
+                'TIME_PROFILE_INVALID','Invalid time configuration revision.')
     if 'risk_percent' in data:
         require(positive(data['risk_percent'], 'risk_percent') <= 100, 'RISK_POLICY', 'risk_percent must be <=100.')
     return data

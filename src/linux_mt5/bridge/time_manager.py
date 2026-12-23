@@ -17,7 +17,13 @@ class TimeManager:
 
     def status(self, observation=None):
         observation = self.clock.observe() if observation is None else observation
-        return tm_clock(self.store.state(CLOCK_KEY), observation, self.thresholds)
+        evidence = self.store.state(CLOCK_KEY)
+        result = tm_clock(evidence, observation, self.thresholds)
+        if evidence and result['blocking_reason']=='CLOCK_DISCONTINUITY' and not evidence.get('revoked'):
+            with self.store.transaction():
+                if self.store.state(CLOCK_KEY)==evidence:
+                    self.store.set_state(CLOCK_KEY,dict(evidence,revoked=True))
+        return result
 
     def attest(self, reference_utc, uncertainty, source):
         """Operator-provided independent UTC measurement, including measurement delay."""
@@ -39,7 +45,7 @@ class TimeManager:
         return entry, tm_profile(entry)
 
     def key(self, alias, symbol, entry, profile):
-        identity = [alias,entry.get('login'),entry.get('server'),entry.get('terminal'),profile,symbol]
+        identity = [alias,entry.get('login'),entry.get('server'),entry.get('terminal'),entry.get('time_revision',0),profile,symbol]
         return 'time:offset:v1:'+hashlib.sha256(encode(identity).encode()).hexdigest()
 
     def offset(self, alias, minutes, *, automatic_detection=None, validation=None):
@@ -51,6 +57,11 @@ class TimeManager:
         if self.store.db.execute("SELECT 1 FROM sqlite_master WHERE name='broker_jobs'").fetchone():
             require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review','filled')",(alias,)).fetchone(),
                     'ACCOUNT_BUSY','Reconcile managed orders before changing time configuration.')
+        for row in self.store.db.execute('SELECT payload,result FROM broker_requests'):
+            import json
+            if json.loads(row['payload']).get('account_id')==alias:
+                require(json.loads(row['result']).get('state') in ('filled','closed','time_blocked'),
+                        'ACCOUNT_UNRESOLVED','Resolve uncertain transport operations before changing time configuration.')
         with self.bridge.settings.edit() as data:
             target = data['accounts'][alias]
             target['tick_offset_minutes'] = minutes
@@ -61,17 +72,18 @@ class TimeManager:
             if validation is not None:
                 options['offset_validation'] = validation
             target['time_manager'] = options
+            target['time_revision'] = target.get('time_revision',0)+1
         self.bridge.config = self.bridge.settings.data
-        # A reverted offset must not reuse evidence from an earlier configuration.
+        # Revision is per account; other accounts retain their independent evidence.
         with self.store.transaction():
-            self.store.db.execute("DELETE FROM states WHERE key LIKE 'time:offset:v1:%'")
             self.store.event('time.offset_configured',dict(account_id=alias,offset_minutes=minutes))
         return self.show(alias)
 
     def samples(self, alias, symbol, observation):
         entry, profile = self.account(alias)
         samples = self.store.state(self.key(alias,symbol,entry,profile),[])
-        return [s for s in samples if s['boot']==observation['boot']
+        evidence = self.store.state(CLOCK_KEY) or {}
+        return [s for s in samples if s['boot']==observation['boot'] and s.get('clock_mono')==evidence.get('mono')
                 and 0 <= observation['mono']-s['mono'] < self.thresholds['offset_ttl']
                 and abs(observation['wall']-s['wall']-(observation['mono']-s['mono'])) <= self.thresholds['max_step']]
 
@@ -111,7 +123,7 @@ class TimeManager:
                 if report.get('raw_tick_age') is None or (samples and raw['time_msc'] < samples[-1]['raw_timestamp_ms']):
                     samples = []
                 elif not samples or raw['time_msc'] > samples[-1]['raw_timestamp_ms']:
-                    samples = (samples+[dict(report,**after)])[-20:]
+                    samples = (samples+[dict(report,**after,clock_mono=self.store.state(CLOCK_KEY)['mono'])])[-20:]
                 with self.store.transaction():
                     self.store.set_state(key,samples)
             return dict(self.show(alias,symbol), observation=report, roundtrip_seconds=elapsed)

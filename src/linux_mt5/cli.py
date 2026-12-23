@@ -97,6 +97,22 @@ def parser():
         group = groups.add_parser(unit)
         subs[unit] = group.add_subparsers(dest="action", required=True)
         subs[unit].add_parser("health")
+    # Operational diagnostics are separate from the eight trading units.
+    tm = groups.add_parser("time").add_subparsers(dest="action",required=True)
+    tm.add_parser("status")
+    attest = tm.add_parser("attest")
+    attest.add_argument("--reference-utc",type=float,required=True)
+    attest.add_argument("--uncertainty",type=float,required=True)
+    attest.add_argument("--source",required=True)
+    for action in ("show","validate","suggest"):
+        command = tm.add_parser(action)
+        command.add_argument("account")
+        command.add_argument("--symbol",default="XAUUSD")
+    offset = tm.add_parser("offset")
+    offset.add_argument("account")
+    offset.add_argument("minutes",type=int)
+    offset.add_argument("--automatic-detection",choices=("on","off"))
+    offset.add_argument("--validation",choices=("on","off"))
     a = subs["account"]
     q = a.add_parser("add")
     q.add_argument("account"); q.add_argument("--login", required=True); q.add_argument("--server")
@@ -409,6 +425,18 @@ def pair_v2_dispatch(args, store, bridge=None):
 
 
 def broker_dispatch(args, bridge):
+    if args.unit == 'time':
+        from .bridge.time_manager import TimeManager
+        manager = TimeManager(bridge)
+        if args.action == 'status':
+            return manager.status()
+        if args.action == 'attest':
+            return manager.attest(args.reference_utc,args.uncertainty,args.source)
+        if args.action == 'offset':
+            return manager.offset(args.account,args.minutes,
+                automatic_detection=None if args.automatic_detection is None else args.automatic_detection=='on',
+                validation=None if args.validation is None else args.validation=='on')
+        return getattr(manager,args.action)(args.account,args.symbol)
     from .bridge.accounts import BrokerAccounts
     from .bridge.executor import BrokerExecutor
     if args.unit=='mt5' and args.action.startswith('manual-'):
@@ -675,7 +703,7 @@ def main(argv=None):
                 result = initialize(options["bridge-config"], json.loads(args.command_json), args.risk_percent)
                 print(json.dumps({"schema_version": "1.0", "ok": True, "backend": "mt5", "data": result}))
                 return 0
-            require((args.unit == "pair" and args.action.endswith("-v2")) or (args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal", "preview", "compare", "manual-plan", "manual-find", "manual-link", "manual-refresh")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit == 'phase' or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'generate-live', 'status', 'reconcile')),
+            require((args.unit == "pair" and args.action.endswith("-v2")) or (args.unit == "mt5" and args.action in ("status", "show", "exposure", "entry", "close", "reconcile", "terminal", "preview", "compare", "manual-plan", "manual-find", "manual-link", "manual-refresh")) or (args.unit == "risk" and args.action in ("check", "daily")) or args.unit == "account" or args.unit in ('phase','time') or (args.unit == 'strategy' and args.action in ('run', 'run-generated', 'generate-live', 'status', 'reconcile')),
                     "BACKEND_OPERATION_UNAVAILABLE", "Unsupported MT5 backend operation.")
             bridge = Bridge(options["home"], options["bridge-config"])
             try:
@@ -690,6 +718,7 @@ def main(argv=None):
                 return 3
             return 2 if failed else (3 if isinstance(data, dict) and data.get("status") in ("review", "unknown", "partial", "rejected", "stop_pending", "ambiguous") else 0)
         require(options["backend"] == "simulator", "BACKEND_UNAVAILABLE", "Unknown backend.")
+        require(args.unit != "time","BACKEND_OPERATION_UNAVAILABLE","Time diagnostics use --backend mt5; simulator uses scenario time.")
         store = Store(options["home"])
         data = dispatch(args, store)
         result = {"schema_version": "1.0", "ok": True, "backend": "simulator", "data": data}
