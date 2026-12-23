@@ -95,3 +95,13 @@ class WatchdogBoundary(unittest.TestCase):
         calls = {node.func.attr for node in ast.walk(ast.parse(path.read_text()))
                  if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute)}
         self.assertFalse(calls & {'request','terminal_request','stop','stop_locked','adopt','reset','restart'})
+
+
+class TimePolicyBoundary(unittest.TestCase):
+    def test_pure_time_policy_has_no_io_dependencies(self):
+        path = Path(__file__).resolve().parents[1]/'src/linux_mt5/bridge/time_policy.py'
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                self.assertTrue(all(a.name in ('math','statistics') for a in node.names))
+            elif isinstance(node, ast.ImportFrom):
+                self.fail('Time policy must not import storage or broker')

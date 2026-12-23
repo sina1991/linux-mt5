@@ -44,11 +44,16 @@ class BridgeTests(unittest.TestCase):
                      "password_env": "TEST_BRIDGE_PASSWORD"}}}))
         self.env = patch.dict(os.environ, TEST_BRIDGE_PASSWORD="test-only-secret")
         self.env.start()
+        # Pre-existing broker tests model transport/risk with no real UTC source.
+        # Dedicated time-manager tests exercise the actual gates without this mock.
+        self.time_fixture = patch('linux_mt5.bridge.time_manager.TimeManager.entry_guard', return_value={'fixture':'synthetic broker clock'})
+        self.time_fixture.start()
         FakeWorker.calls = []
         FakeWorker.fail = False
         FakeWorker.result = {"state": "filled"}
 
     def tearDown(self):
+        self.time_fixture.stop()
         self.env.stop()
         self.tmp.cleanup()
 

@@ -101,7 +101,7 @@ class BrokerCoordinatorTests(unittest.TestCase):
                     closed.add(terminal)
                     return {'state':'closed'}
                 raise AssertionError(op)
-        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, {'TEST_PAIR_PASSWORD':'fake'}):
+        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, {'TEST_PAIR_PASSWORD':'fake'}), patch('linux_mt5.bridge.time_manager.TimeManager.entry_guard',return_value={'fixture':'parallel fake broker'}):
             config = Path(home)/'config.json'
             terminals = [r'C:\prop\terminal64.exe',r'C:\personal\terminal64.exe']
             config.write_text(json.dumps({'command':['fake'],'risk_percent':2,'accounts':{

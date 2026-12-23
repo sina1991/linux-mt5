@@ -154,6 +154,12 @@ class TimeManager:
         result['automatic_change']=False
         return result
 
+    def require_clock(self):
+        health = self.status()
+        require(health['clock_health']=='healthy',health['blocking_reason'] or 'CLOCK_UNVERIFIED',
+                'New entries require current UTC evidence.')
+        return health
+
     def entry_guard(self, alias, symbol):
         require(isinstance(symbol,str) and bool(symbol),'INVALID_SYMBOL','A timestamp-validated symbol is required.')
         obs = self.clock.observe()

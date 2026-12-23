@@ -253,7 +253,8 @@ class BrokerExecutor:
         if confirmed:
             daily_rejection = confirmed.get('state') == 'daily_blocked' and confirmed.get('submitted') is False and execution.get('daily_gate')
             opening = original['action']=='entry'
-            if confirmed.get('state') == ('filled' if opening else 'closed') or (opening and (daily_rejection or rejected(confirmed))):
+            time_rejection = confirmed.get('state')=='time_blocked' and confirmed.get('submitted') is False
+            if confirmed.get('state') == ('filled' if opening else 'closed') or (opening and (daily_rejection or time_rejection or rejected(confirmed))):
                 result = self.save(request_id, confirmed, execution)
                 if daily_rejection and confirmed.get('daily_report'):
                     from .daily import DailyGate

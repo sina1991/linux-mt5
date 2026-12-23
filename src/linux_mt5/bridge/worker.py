@@ -598,6 +598,23 @@ def configuration(mt, a, p, *, require_trade=False):
     return result
 
 
+def normalized_epoch(value, unit, source, offset=0):
+    if 'tm_epoch' not in globals():
+        from linux_mt5.bridge.time_policy import tm_epoch as normalize
+    else:
+        normalize = tm_epoch
+    try:
+        return normalize(value,unit,source,offset)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from None
+
+
+def manual_epoch_ms(value, offset):
+    # Explicitly captured legacy manual-history convention, not a new inference.
+    normalized_epoch(value,'ms','broker_shifted' if offset else 'utc_epoch',offset)
+    return value-offset*60000
+
+
 def manual_read(mt, c, op, p):
     """No trading permissions required. Return no credentials, comments or unrelated deals."""
     a = account(mt, c, probe=True)
@@ -617,14 +634,14 @@ def manual_read(mt, c, op, p):
         check(positions is not None)
         result['positions'] = [dict(ticket=x.ticket, position_id=x.identifier, symbol=x.symbol,
             type=x.type, magic=x.magic, reason=x.reason, volume=x.volume, price=x.price_open,
-            sl=x.sl,tp=x.tp, time_ms=x.time_msc-offset*60000) for x in positions
+            sl=x.sl,tp=x.tp, time_ms=manual_epoch_ms(x.time_msc,offset)) for x in positions
             if x.symbol==p['symbol'] or x.identifier==p.get('position_id')]
         if op == 'manual_history':
             deals = mt.history_deals_get(position=p['position_id'])
             check(deals is not None)
             result['deals'] = [dict(ticket=d.ticket, position_id=d.position_id, order=d.order,
                 entry=d.entry,type=d.type,magic=d.magic,reason=d.reason,symbol=d.symbol,
-                volume=d.volume,time_ms=d.time_msc-offset*60000,profit=d.profit,
+                volume=d.volume,time_ms=manual_epoch_ms(d.time_msc,offset),profit=d.profit,
                 commission=d.commission,fee=d.fee,swap=d.swap) for d in deals]
     account(mt, c, probe=True)
     return result
@@ -740,7 +757,8 @@ def execute(mt, c, op, p):
         validate(rows is not None and len(rows) == count, "BARS_UNAVAILABLE")
         bars = []
         for row in rows:
-            stamp = int(row["time"])
+            # MT5 rates contract is UTC epoch seconds, never the tick offset.
+            stamp = normalized_epoch(int(row["time"]),"s","utc_epoch")
             prices = {k:float(row[k]) for k in ("open","high","low","close")}
             validate(stamp % 60 == 0 and stamp + 60 <= time.time() and
                      all(math.isfinite(v) and v > 0 for v in prices.values()) and
