@@ -140,13 +140,16 @@ class Coordinator:
                 "code_fingerprints": {x: fingerprint(self.source/x) for x in CHECKED_CODE},
                 "adoption": "forbidden", "live_broker_verified": False}
 
-    def user_systemctl(self, *args):
-        """Use the user's own systemd bus without relying on sudo session variables."""
+    def user_exec(self, *args):
+        """Run as the runtime user with an explicit, independently addressable systemd bus."""
         uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
         return ("runuser", "-u", "linux-mt5", "--", "env",
                 "XDG_RUNTIME_DIR=/run/user/"+str(uid),
-                "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/"+str(uid)+"/bus",
-                "systemctl", "--user", *args)
+                "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/"+str(uid)+"/bus", *args)
+
+    def user_systemctl(self, *args):
+        """Use the runtime user's own systemd bus, not root's sudo environment."""
+        return self.user_exec("systemctl", "--user", *args)
 
     @staticmethod
     def service_state(*command):
@@ -159,7 +162,18 @@ class Coordinator:
         if self.live:
             if os.geteuid() != 0:
                 raise ValueError("ROOT_REQUIRED")
-            if not self.evidence:
+            state = self.journal.read()
+            quiesced = "quiesced" in state["steps"] or state.get("inflight") == "quiesced"
+            if quiesced:
+                sealed = self.workspace/"maintenance-evidence.json"
+                if sealed.is_symlink() or not sealed.is_file():
+                    raise ValueError("MAINTENANCE_EVIDENCE_MISSING")
+                record = json.loads(sealed.read_text())
+                if (record.get("schema") != 1 or record.get("source_sha") != self.sha
+                        or not isinstance(record.get("evidence_sha256"), str)
+                        or len(record["evidence_sha256"]) != 64):
+                    raise ValueError("MAINTENANCE_EVIDENCE_INVALID")
+            elif state["steps"] == ["staged"] and not state.get("inflight") and not self.evidence:
                 raise ValueError("INDEPENDENT_EXPOSURE_EVIDENCE_REQUIRED")
             # External writers must already have been stopped by A3; do not
             # silently stop a trading/terminal service during deployment.
@@ -170,8 +184,7 @@ class Coordinator:
                                            "--property=ActiveState", "--value", unit))
                 if state not in ("inactive", "failed"):
                     raise ValueError("SERVICE_MAINTENANCE_NOT_QUIESCENT")
-            completed = self.journal.read()["steps"] if self.journal.path.exists() else []
-            if "quiesced" in completed:
+            if quiesced:
                 for role in ("prop", "personal"):
                     state = self.service_state("systemctl", "show", "--property=ActiveState", "--value",
                                                "linux-mt5-account-"+role+".service")
@@ -184,7 +197,7 @@ class Coordinator:
                         raise ValueError("WATCHDOG_ACTIVE_DURING_MAINTENANCE")
         for db in self.ledgers():
             read_ledger(db)
-        if self.evidence:
+        if self.evidence and not (self.live and quiesced):
             if Path(self.evidence).is_symlink():
                 raise ValueError("EVIDENCE_SYMLINK")
             value = json.loads(Path(self.evidence).read_text())
@@ -209,7 +222,7 @@ class Coordinator:
         if self.backup.exists() or self.backup.is_symlink():
             raise ValueError("BACKUP_EXISTS")
         temp = Path(tempfile.mkdtemp(dir=self.workspace, prefix="backup-"))
-        hashes, modes, owners = {}, {}, {}
+        hashes, modes, owners, enablement_links = {}, {}, {}, {}
         try:
             for db in self.ledgers():
                 rel = db.relative_to(self.root)
@@ -227,11 +240,19 @@ class Coordinator:
                 if base.is_symlink() or not base.is_dir():
                     raise ValueError("BACKUP_SOURCE_UNSAFE")
                 for item in base.rglob("*"):
-                    if item.is_symlink():
-                        raise ValueError("BACKUP_SYMLINK_REJECTED")
-                    if not item.is_file():
+                    systemd_base = base in (bases[2], bases[3])
+                    # Ignore unrelated enablement links before validating app entries.
+                    if systemd_base and not item.name.startswith("linux-mt5-"):
                         continue
-                    if base in (bases[2], bases[3]) and not item.name.startswith("linux-mt5-"):
+                    if item.is_symlink():
+                        target = item.resolve(strict=True)
+                        if (not systemd_base or not item.parent.name.endswith((".wants", ".requires"))
+                                or target.parent != base or target.name != item.name
+                                or not target.is_file() or target.is_symlink()):
+                            raise ValueError("BACKUP_SYMLINK_REJECTED")
+                        enablement_links[str(item.relative_to(self.root))] = str(item.readlink())
+                        continue
+                    if not item.is_file():
                         continue
                     rel = item.relative_to(self.root)
                     hashes[str(rel)] = safe_copy(item, temp/rel)
@@ -244,7 +265,8 @@ class Coordinator:
                 modes[str(rel)] = stat.S_IMODE(entry.stat().st_mode)
                 owners[str(rel)] = [entry.stat().st_uid, entry.stat().st_gid]
             write(temp/"manifest.json", {"schema": 1, "files": hashes,
-                                          "modes": modes, "owners": owners})
+                                          "modes": modes, "owners": owners,
+                                          "enablement_links": enablement_links})
             temp.rename(self.backup)
         except BaseException:
             shutil.rmtree(temp)
@@ -259,6 +281,7 @@ class Coordinator:
         return {"completed": True}
 
     def health(self):
+        """Compare installed executables, account adapter and unit files against source."""
         details = {}
         for role in ROLES:
             file = self.admin/"accounts"/(role.lower()+".json")
@@ -267,12 +290,42 @@ class Coordinator:
                 value = json.loads(file.read_text())
                 details[role] = {"profile": True, "enabled": value.get("enabled"),
                                  "dry_run": value.get("dry_run"),
-                                 "credential_present": credential.is_file(),
+                                 "credential_present": credential.is_file() and not credential.is_symlink(),
                                  "connected": None, "terminal_managed": None}
             else:
                 details[role] = {"profile": False, "connected": None, "terminal_managed": None}
+        checks = {"cli": False, "adapter": False, "units": False}
+        current = self.home/".local/opt/linux-mt5/current"
+        releases = self.home/".local/opt/linux-mt5/releases"
+        if current.is_symlink() and releases.is_dir() and not releases.is_symlink():
+            deployed = current.resolve(strict=True)
+            if deployed.parent == releases.resolve() and (deployed/".managed").is_file():
+                sources = list((self.source/"src/linux_mt5").rglob("*.py"))
+                sources += [self.source/name for name in ("trade", "mt5-admin")]
+                sources += [p for p in (self.source/"systemd").glob("linux-mt5-*")
+                            if p.suffix in (".service", ".timer")]
+                checks["cli"] = bool(sources) and all(
+                    p.is_file() and not p.is_symlink()
+                    and (deployed/p.relative_to(self.source)).is_file()
+                    and not (deployed/p.relative_to(self.source)).is_symlink()
+                    and fingerprint(p) == fingerprint(deployed/p.relative_to(self.source))
+                    for p in sources)
+        if self.staging.is_dir() and not self.staging.is_symlink():
+            staged = [p for p in self.staging.rglob("*") if p.is_file() or p.is_symlink()]
+            def matches(prefixes):
+                expected = [p for p in staged if any(
+                    str(p.relative_to(self.staging)).startswith(prefix) for prefix in prefixes)]
+                return bool(expected) and all(
+                    not p.is_symlink() and not (self.root/p.relative_to(self.staging)).is_symlink()
+                    and (self.root/p.relative_to(self.staging)).is_file()
+                    and fingerprint(p) == fingerprint(self.root/p.relative_to(self.staging))
+                    for p in expected)
+            checks["adapter"] = matches(("usr/local/libexec/linux-mt5-accounts/",
+                                          "usr/local/sbin/mt5-account", "etc/systemd/system/linux-mt5-account-"))
+            checks["units"] = matches(("home/linux-mt5/.config/systemd/user/linux-mt5-",))
         return {"source_sha": self.sha, "accounts": details, "broker_verified": False,
-                "requires_independent_A3_checks": True, "local_checks_passed": True}
+                "requires_independent_A3_checks": True, "local_checks": checks,
+                "local_checks_passed": all(checks.values())}
 
     def advance(self, authorized=False):
         if not authorized:
@@ -287,6 +340,13 @@ class Coordinator:
             if step == "staged":
                 result = self.stage()
             elif step == "quiesced":
+                # Seal independent exposure evidence before stopping observers.
+                if self.live:
+                    proof = Path(self.evidence)
+                    write(self.workspace/"maintenance-evidence.json",
+                          {"schema": 1, "source_sha": self.sha,
+                           "evidence_sha256": fingerprint(proof),
+                           "captured_at": json.loads(proof.read_text())["captured_at"]})
                 for role in ("prop", "personal"):
                     self.command("systemctl", "stop", "linux-mt5-account-"+role+".service")
                 for role in ROLES:
@@ -301,13 +361,20 @@ class Coordinator:
                 result = self.command("python3", "-I", str(self.source/"deploy/accounts/install.py"),
                                       "install", "--user", "linux-mt5", "--display", ":97")
             elif step == "units_installed":
-                result = self.command("runuser", "-u", "linux-mt5", "--",
-                                      str(self.home/".local/opt/linux-mt5/current/mt5-admin"), "units")
+                if self.live:
+                    probe = subprocess.run(self.user_systemctl("show-environment"),
+                                           capture_output=True, text=True, timeout=15)
+                    if probe.returncode:
+                        raise ValueError("USER_SYSTEMD_BUS_UNAVAILABLE")
+                result = self.command(*self.user_exec(
+                    str(self.home/".local/opt/linux-mt5/current/mt5-admin"), "units"))
             elif step == "migrated":
                 result = {str(db): safe_migration(db) for db in self.ledgers()
                           if db.parent == self.state/"broker"} if self.live else {"offline": True}
             elif step == "verified":
                 result = self.health()
+                if self.live and not result["local_checks_passed"]:
+                    raise ValueError("INSTALLED_CONTENT_MISMATCH")
                 # No service or trading activation is part of deployment.
             else:
                 # The manifest excludes credentials and account metadata by design.
@@ -336,6 +403,12 @@ class Coordinator:
                 item = Path(rel)
                 if item.is_absolute() or ".." in item.parts or fingerprint(self.backup/item) != expected:
                     raise ValueError("BACKUP_CHECKSUM_MISMATCH")
+            for rel, target in manifest.get("enablement_links", {}).items():
+                item = Path(rel)
+                actual = self.root/item
+                if (item.is_absolute() or ".." in item.parts or not actual.is_symlink()
+                        or str(actual.readlink()) != target):
+                    raise ValueError("ENABLEMENT_LINK_CHANGED")
             previous = self.home/".local/opt/linux-mt5/previous"
             required = ("src/linux_mt5/bridge/time_manager.py",
                         "src/linux_mt5/bridge/time_policy.py",
@@ -449,6 +522,12 @@ class Coordinator:
                 item = Path(rel)
                 if item.is_absolute() or ".." in item.parts or fingerprint(self.backup/item) != digest:
                     raise ValueError("BACKUP_CHECKSUM_MISMATCH")
+            for rel, target in manifest.get("enablement_links", {}).items():
+                item = Path(rel)
+                actual = self.root/item
+                if (item.is_absolute() or ".." in item.parts or not actual.is_symlink()
+                        or str(actual.readlink()) != target):
+                    raise ValueError("ENABLEMENT_LINK_CHANGED")
             for db in self.ledgers():
                 original = self.backup/db.relative_to(self.root)
                 if not original.is_file():
@@ -493,7 +572,8 @@ class Coordinator:
                             if db.execute("SELECT 1 FROM states WHERE key=?", (key,)).fetchone() is None:
                                 raise ValueError("MIGRATION_MISSING_DESIRED_STATE")
         elif step == "verified":
-            self.health()
+            if self.live and not self.health()["local_checks_passed"]:
+                raise ValueError("INSTALLED_CONTENT_MISMATCH")
         elif step == "complete":
             manifest = json.loads((self.workspace/"installed-manifest.json").read_text())
             if manifest.get("source_sha") != self.sha or manifest.get("schema") != 1:
