@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import pwd
 import grp
@@ -158,6 +159,82 @@ class Coordinator:
             raise ValueError("SERVICE_STATE_UNVERIFIED")
         return result.stdout.strip()
 
+    @staticmethod
+    def boot_id():
+        """Kernel boot identity; never substitute a host wall-clock timestamp."""
+        value = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        if not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", value):
+            raise ValueError("BOOT_ID_UNAVAILABLE")
+        return value
+
+    def seal_maintenance_evidence(self):
+        """Validate broker observation under the deployment lock, before quiescing."""
+        if not self.evidence:
+            raise ValueError("INDEPENDENT_EXPOSURE_EVIDENCE_REQUIRED")
+        path = Path(self.evidence)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("EVIDENCE_UNTRUSTED")
+        before = path.stat()
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("EVIDENCE_UNTRUSTED")
+        with path.open("rb") as stream:
+            raw = stream.read(1024 * 1024 + 1)
+            after = os.fstat(stream.fileno())
+        if len(raw) > 1024 * 1024 or not os.path.samestat(before, after):
+            raise ValueError("EVIDENCE_UNTRUSTED")
+        value = json.loads(raw)
+        now = time.time()
+        validate_exposure(value, self.sha, now)
+        boot = self.boot_id()
+        return {"schema": 2, "source_sha": self.sha, "boot_id": boot,
+                "maintenance_started_at": now, "captured_at": value["captured_at"],
+                "evidence_sha256": hashlib.sha256(raw).hexdigest(),
+                "window": "quiesced", "journal_step": "quiesced"}
+
+    def check_maintenance_evidence(self):
+        """Require one boot and a sealed quiesce stage in the same journal."""
+        sealed = self.workspace/"maintenance-evidence.json"
+        if sealed.is_symlink() or not sealed.is_file():
+            raise ValueError("MAINTENANCE_EVIDENCE_MISSING")
+        record = json.loads(sealed.read_text())
+        if (record.get("schema") != 2 or record.get("source_sha") != self.sha
+                or record.get("boot_id") != self.boot_id()
+                or record.get("window") != "quiesced"
+                or record.get("journal_step") != "quiesced"
+                or not isinstance(record.get("evidence_sha256"), str)
+                or re.fullmatch(r"[a-f0-9]{64}", record["evidence_sha256"]) is None
+                or type(record.get("captured_at")) not in (int, float)
+                or type(record.get("maintenance_started_at")) not in (int, float)
+                or not 0 <= record["maintenance_started_at"] - record["captured_at"] <= 60
+                or not 0 <= time.time() - record["maintenance_started_at"] <= 86400):
+            raise ValueError("MAINTENANCE_EVIDENCE_INVALID")
+        steps = self.journal.read()
+        if "quiesced" not in steps["steps"] and steps.get("inflight") != "quiesced":
+            raise ValueError("MAINTENANCE_WINDOW_UNVERIFIED")
+        return record
+
+    @staticmethod
+    def systemd_enablement_target(item, base):
+        """Resolve only matching project unit/template links within the same unit folder."""
+        if not item.parent.name.endswith((".wants", ".requires")):
+            raise ValueError("BACKUP_SYMLINK_REJECTED")
+        name = item.name
+        suffix = ".timer" if name.endswith(".timer") else ".service" if name.endswith(".service") else None
+        if suffix is None:
+            raise ValueError("BACKUP_SYMLINK_REJECTED")
+        template = re.fullmatch(r"(linux-mt5-[a-z0-9-]+@)(PROP|PERSONAL)" + re.escape(suffix), name)
+        expected = template.group(1) + suffix if template else name
+        if not expected.startswith("linux-mt5-"):
+            raise ValueError("BACKUP_SYMLINK_REJECTED")
+        # Never resolve absolute, chained or escaping links; the target must be a regular unit.
+        link = item.readlink()
+        if link.is_absolute() or link != Path("..")/expected:
+            raise ValueError("BACKUP_SYMLINK_REJECTED")
+        target = base/expected
+        if target.is_symlink() or not target.is_file() or target.parent != base:
+            raise ValueError("BACKUP_SYMLINK_REJECTED")
+        return link
+
     def safety(self):
         if self.live:
             if os.geteuid() != 0:
@@ -165,14 +242,7 @@ class Coordinator:
             state = self.journal.read()
             quiesced = "quiesced" in state["steps"] or state.get("inflight") == "quiesced"
             if quiesced:
-                sealed = self.workspace/"maintenance-evidence.json"
-                if sealed.is_symlink() or not sealed.is_file():
-                    raise ValueError("MAINTENANCE_EVIDENCE_MISSING")
-                record = json.loads(sealed.read_text())
-                if (record.get("schema") != 1 or record.get("source_sha") != self.sha
-                        or not isinstance(record.get("evidence_sha256"), str)
-                        or len(record["evidence_sha256"]) != 64):
-                    raise ValueError("MAINTENANCE_EVIDENCE_INVALID")
+                self.check_maintenance_evidence()
             elif state["steps"] == ["staged"] and not state.get("inflight") and not self.evidence:
                 raise ValueError("INDEPENDENT_EXPOSURE_EVIDENCE_REQUIRED")
             # External writers must already have been stopped by A3; do not
@@ -245,12 +315,10 @@ class Coordinator:
                     if systemd_base and not item.name.startswith("linux-mt5-"):
                         continue
                     if item.is_symlink():
-                        target = item.resolve(strict=True)
-                        if (not systemd_base or not item.parent.name.endswith((".wants", ".requires"))
-                                or target.parent != base or target.name != item.name
-                                or not target.is_file() or target.is_symlink()):
+                        if not systemd_base:
                             raise ValueError("BACKUP_SYMLINK_REJECTED")
-                        enablement_links[str(item.relative_to(self.root))] = str(item.readlink())
+                        link = self.systemd_enablement_target(item, base)
+                        enablement_links[str(item.relative_to(self.root))] = str(link)
                         continue
                     if not item.is_file():
                         continue
@@ -330,23 +398,21 @@ class Coordinator:
     def advance(self, authorized=False):
         if not authorized:
             raise ValueError("EXPLICIT_MAINTENANCE_AUTHORIZATION_REQUIRED")
-        self.safety()
         with self.journal.lock():
             step = self.journal.next()
             if step is None:
                 return {"complete": True, "source_sha": self.sha}
+            # Recheck inside the lock; the evidence can expire while waiting.
+            self.safety()
+            sealed = self.seal_maintenance_evidence() if self.live and step == "quiesced" else None
             self.journal.begin(step)
             # Errors leave in-flight stage for explicit A1/A3 recovery; never blindly retry.
             if step == "staged":
                 result = self.stage()
             elif step == "quiesced":
                 # Seal independent exposure evidence before stopping observers.
-                if self.live:
-                    proof = Path(self.evidence)
-                    write(self.workspace/"maintenance-evidence.json",
-                          {"schema": 1, "source_sha": self.sha,
-                           "evidence_sha256": fingerprint(proof),
-                           "captured_at": json.loads(proof.read_text())["captured_at"]})
+                if sealed is not None:
+                    write(self.workspace/"maintenance-evidence.json", sealed)
                 for role in ("prop", "personal"):
                     self.command("systemctl", "stop", "linux-mt5-account-"+role+".service")
                 for role in ROLES:
@@ -391,8 +457,8 @@ class Coordinator:
         """Compatible prior release only; never revert ledgers, profiles or ciphertext."""
         if not authorized:
             raise ValueError("EXPLICIT_ROLLBACK_AUTHORIZATION_REQUIRED")
-        self.safety()
         with self.journal.lock():
+            self.safety()
             history = self.journal.read()
             if history["inflight"] or "complete" not in history["steps"] or history.get("rolled_back"):
                 raise ValueError("INTERRUPTED_OR_INCOMPLETE_DEPLOYMENT")
@@ -502,6 +568,7 @@ class Coordinator:
         elif step == "quiesced":
             if not self.live:
                 return
+            self.check_maintenance_evidence()
             for role in ("prop", "personal"):
                 state = self.service_state("systemctl", "show", "--property=ActiveState", "--value",
                                            "linux-mt5-account-"+role+".service")
@@ -586,8 +653,8 @@ class Coordinator:
             return self.journal.recovery()
         if not authorized:
             raise ValueError("RECOVERY_AUTHORIZATION_REQUIRED")
-        self.safety()
         with self.journal.lock():
+            self.safety()
             state = self.journal.read()
             step = state.get("inflight")
             if not step or step == "rollback":
