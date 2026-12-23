@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from .deployment_policy import ROLES, read_ledger, validate_exposure, safe_migration
 from .deployment_journal import Journal, write
 
@@ -139,12 +140,29 @@ class Coordinator:
                 "code_fingerprints": {x: fingerprint(self.source/x) for x in CHECKED_CODE},
                 "adoption": "forbidden", "live_broker_verified": False}
 
+    @staticmethod
+    def service_state(*command):
+        result = subprocess.run(command, capture_output=True, text=True, timeout=20)
+        if result.returncode != 0 or result.stdout.strip() not in ("inactive", "failed", "active", "activating", "deactivating"):
+            raise ValueError("SERVICE_STATE_UNVERIFIED")
+        return result.stdout.strip()
+
     def safety(self):
         if self.live:
             if os.geteuid() != 0:
                 raise ValueError("ROOT_REQUIRED")
             if not self.evidence:
                 raise ValueError("INDEPENDENT_EXPOSURE_EVIDENCE_REQUIRED")
+            # External writers must already have been stopped by A3; do not
+            # silently stop a trading/terminal service during deployment.
+            for unit in ("linux-mt5-paper.service", "linux-mt5-pair-watch.service",
+                         "linux-mt5-monitor.service", "linux-mt5-terminal@PROP.service",
+                         "linux-mt5-terminal@PERSONAL.service"):
+                state = self.service_state("runuser", "-u", "linux-mt5", "--",
+                                           "systemctl", "--user", "show",
+                                           "--property=ActiveState", "--value", unit)
+                if state not in ("inactive", "failed"):
+                    raise ValueError("SERVICE_MAINTENANCE_NOT_QUIESCENT")
         for db in self.ledgers():
             read_ledger(db)
         if self.evidence:
@@ -278,7 +296,7 @@ class Coordinator:
                 result = {"activated": False}
                 write(self.workspace/"installed-manifest.json", {
                     "schema": 1, "source_sha": self.sha,
-                    "application_version": "1.0.0rc9",
+                    "application_version": tomllib.loads((self.source/"pyproject.toml").read_text())["project"]["version"],
                     "fingerprints": {p: fingerprint(self.source/p) for p in CHECKED_CODE},
                     "broker_verified": False})
             self.journal.complete(step)
