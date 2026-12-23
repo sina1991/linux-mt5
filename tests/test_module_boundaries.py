@@ -1,0 +1,51 @@
+"""Exercise the reporting and policy components independently of the trading runtime."""
+import ast
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+
+from linux_mt5.units.chain_policy import equity_breach, news_blocked
+from linux_mt5.units.data import Store, report_snapshot
+from linux_mt5.units.tracking import track, render
+
+
+class ModuleTests(unittest.TestCase):
+    def test_allowed_project_dependencies(self):
+        units = Path(__file__).resolve().parents[1]/'src/linux_mt5/units'
+        for name, allowed in {
+            'tracking': {'data','contracts'},
+            'advisory': {'contracts','legacy_m1','legacy_signals'},
+            'chain_policy': {'contracts','phase_policy'},
+            'chain_ledger': {'contracts','phase_policy','data'},
+            'reservations': {'contracts'},
+            'phase_policy': {'contracts'},
+            'data': {'contracts'},
+        }.items():
+            for node in ast.walk(ast.parse((units/(name+'.py')).read_text())):
+                if isinstance(node, ast.ImportFrom) and (node.level or (node.module or '').startswith('linux_mt5')):
+                    refs = {node.module} if node.module else {a.name for a in node.names}
+                    self.assertTrue(refs <= allowed, (name, refs))
+                if isinstance(node, ast.Import):
+                    self.assertFalse(any(a.name.startswith(('linux_mt5','MetaTrader5')) for a in node.names))
+
+    def test_tracking_read_only_with_concurrent_writer(self):
+        with tempfile.TemporaryDirectory() as home:
+            store = Store(home)
+            try:
+                with store.transaction():
+                    self.assertEqual(track(home)['total'],0)
+                    self.assertIn('LOCAL LEDGER',render(track(home)))
+                    with report_snapshot(home) as db, self.assertRaises(sqlite3.OperationalError):
+                        db.execute("DELETE FROM states")
+            finally:
+                store.close()
+
+    def test_limits_without_broker(self):
+        spec = dict(news_utc=[5000], news_valid_until=20000)
+        self.assertTrue(news_blocked(spec,1400,3600))
+        self.assertFalse(news_blocked(spec,1400,600))
+        config = dict(base_balance='6000',total_loss_percent='10',daily_loss_percent='5')
+        state = dict(prop_balance='5875',day_pnl='-125')
+        self.assertTrue(equity_breach(config,state,5700))
+        self.assertFalse(equity_breach(config,state,5700.01))

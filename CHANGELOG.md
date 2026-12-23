@@ -1,3 +1,10 @@
+# 1.0.0rc2
+
+- Add independent strategy signal-only with manual side selection and no order dispatch.
+- Add separate chain orchestration, policy, verified-net accounting, execution lanes and read-only tracking.
+- Require fresh matching position evidence, parallelize compensating exits and test module boundaries.
+- Fake-broker verification only. No live release.
+
 # 1.0.0rc1
 
 - Pair V2: separate orders, parallel lanes, persistent reservation, follower/compensation exits.

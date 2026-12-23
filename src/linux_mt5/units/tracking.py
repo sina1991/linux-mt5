@@ -1,0 +1,72 @@
+"""Read-only chain reports, derived from the durable pair journal."""
+import json
+from .data import report_snapshot
+from decimal import Decimal
+from ..contracts import require
+
+
+def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None,
+          ticket=None, status=None, timeline=False, limit=100, offset=0):
+    require(1 <= limit <= 1000 and offset >= 0 and (number is None or number > 0),
+            'TRACK_INPUT', 'Check limit, offset and sequence number.')
+    runs, pairs = [], []
+    with report_snapshot(home) as db:
+        for row in db.execute("SELECT value FROM states WHERE key LIKE 'chain:%'"):
+            state = json.loads(row[0])
+            if phase and state['phase'] != phase or run_id and state['run_id'] != run_id:
+                continue
+            if account and account not in state['accounts']:
+                continue
+            runs.append(state)
+        for row in db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'"):
+            pair = json.loads(row[0])
+            if pair.get('protocol') != 2:
+                continue
+            link = pair.get('chain', {})
+            if any(wanted is not None and actual != wanted for wanted, actual in (
+                (phase,link.get('phase')), (run_id,link.get('run_id')), (number,link.get('number')),
+                (pair_id,pair['request_id']), (status,pair['status']))):
+                continue
+            legs = []
+            for i, order in enumerate(pair['payload']['orders']):
+                obs = pair.get('observed',[{},{}])[i]
+                result = pair.get('results',[{},{}])[i]
+                receipt = obs.get('receipt',result)
+                leg = dict(order, role=('prop','personal')[i], status='closed' if obs.get('closed')
+                           else obs.get('status',result.get('status','unknown')),
+                           ticket=obs.get('ticket') or receipt.get('ticket'),position=receipt.get('position'),
+                           order_id=receipt.get('order_id'),deal=receipt.get('deal'),
+                           net=obs.get('net'),closed_at_ms=obs.get('closed_at_ms'),reason=obs.get('reason'))
+                legs.append(leg)
+            if (account or ticket is not None) and not any(
+                    (not account or leg['account_id']==account) and
+                    (ticket is None or leg['ticket'] is not None and str(leg['ticket'])==str(ticket)) for leg in legs):
+                continue
+            item = dict(link, pair_id=pair['request_id'], status=pair['status'], legs=legs,
+                        started_at=pair['started_at'], observed_at=pair.get('observed_at'),
+                        closing=bool(pair.get('closing')), dispatch_ms=pair.get('dispatch_ms'),
+                        settlement=pair.get('settlement'), signal=pair.get('source'))
+            if timeline:
+                item['timeline'] = pair.get('timeline',[])
+            pairs.append(item)
+    pairs.sort(key=lambda p:(p['started_at'],p['pair_id']), reverse=True)
+    for run in runs:
+        run.pop('fingerprint',None)
+        run['remaining_target'] = str(max(Decimal('0.00'),Decimal(run['target_balance'])-Decimal(run['prop_balance'])))
+    return dict(source='local-ledger', submitted=False, runs=runs, total=len(pairs),
+                offset=offset, pairs=pairs[offset:offset+limit])
+
+
+def render(report):
+    """Compact terminal view. Retain the full machine-readable contract by default."""
+    lines = ['LOCAL LEDGER | latest observations | matching pairs: '+str(report['total'])]
+    for run in report['runs']:
+        lines.append(f"Phase {run['phase']} / {run['run_id']} | {run['status']} | settled {run['count']}/{run['max_pairs']} | remaining {run['remaining_target']} {run['currency']} | pending {run['pending'] or '-'}")
+    for item in report['pairs']:
+        sequence = f"Phase {item['phase']} / {item['run_id']} / #{item['number']} of {item['max_pairs']} / {item['day']} #{item['day_number']}" if 'phase' in item else 'Standalone V2'
+        lines.append(f"{sequence} | {item['pair_id']} | {item['status']} | observed UTC epoch {item['observed_at'] or '-'}")
+        for leg in item['legs']:
+            lines.append(f"  {leg['role']:<9} {leg['account_id']} {leg['symbol']} {leg['side']} {leg['volume']} | {leg['status']} | ticket {leg['ticket'] or '-'} | net {leg['net'] if leg['net'] is not None else '-'}")
+        for change in item.get('timeline',[]):
+            lines.append(f"  {change['at']:.3f} {change['event']['status']} " + ' / '.join(v['status'] for v in change['event']['legs']))
+    return '\n'.join(lines)

@@ -19,3 +19,9 @@
 
 - Update docs/AGENT-HANDBOOK.md on every release and behavior change; maintain the narrative and regenerate the API index with python3 scripts/update_handbook.py. CI checks the index with --check.
 - Pair V2 is a release candidate. Keep v1 compatibility, and never describe fake broker tests as live MT5 verification.
+
+## Mandatory modularity for every task
+- Preserve independent responsibilities in every implementation, fix, test and documentation update. Keep orchestration, pure policy, accounting, reporting, storage and broker adapters separate.
+- Exchange explicit contracts. Keep CLI routing thin. Never import an orchestration layer from a lower layer. Keep tracking read-only and usable with no trading runtime or credentials.
+- Test each changed component independently and exercise affected integrations. Update the dependency map and tests/test_module_boundaries.py whenever the architecture changes.
+- Keep strategy signal-only independent of all trade execution, reservation and phase mutations. Manual side selection is display-only.

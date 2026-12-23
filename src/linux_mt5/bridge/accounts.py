@@ -25,7 +25,7 @@ class BrokerAccounts:
     def idle(self, alias):
         entry = self.get(alias)
         store = self.bridge.store
-        from ..units.coordinator import check_reservation
+        from ..units.reservations import check_reservation
         check_reservation(store, alias, None)
         if self._exists('broker_jobs'):
             require(not store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (alias,)).fetchone(),

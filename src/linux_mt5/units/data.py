@@ -68,3 +68,16 @@ class Store:
     def events(self, limit=100):
         return [dict(row) | {"payload": json.loads(row["payload"])} for row in
                 self.db.execute("SELECT * FROM events ORDER BY seq DESC LIMIT ?", (limit,))]
+
+
+@contextmanager
+def report_snapshot(home):
+    """Read the same WAL snapshot for runs and pairs without taking a writer lock."""
+    path = Path(home).resolve() / 'simulator.sqlite'
+    require(path.is_file(), 'LEDGER_MISSING', 'No ledger at this backend and home.')
+    db = sqlite3.connect(path.as_uri()+'?mode=ro', uri=True, isolation_level=None)
+    try:
+        db.execute('BEGIN')
+        yield db
+    finally:
+        db.close()

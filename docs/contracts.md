@@ -1,3 +1,5 @@
+> به‌روزرسانی RC2 — [گزارش مستقل و زنجیرهٔ آزمایشی](chain-tracking.md) اضافه شد. توضیحات قدیمی دربارهٔ نبود اتصال فاز به Pair مربوط به نسخه‌های قبلی است. تأیید عملی روی دمو باقی است.
+
 # قرارداد v1.0
 
 `OrderIntent`: schema_version، request_id، account_id، symbol، side، volume، sl، tp، unit، expires_at.

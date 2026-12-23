@@ -1,104 +1,12 @@
-"""Version 2 explicit two-account execution; durable reservation before parallel I/O."""
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+"""Pair V2 lifecycle, parallel dispatch and compensation."""
+from contextlib import contextmanager, nullcontext
 import fcntl
-from decimal import Decimal
-import json
 import time
 
 from ..contracts import OrderIntent, TradeError, identifier, require
-from .data import Store
 from .accounts import Accounts
-from .mt5 import MT5
-
-FINAL = ('completed', 'rejected')
-
-
-def check_reservation(store, account, pair_id):
-    for row in store.db.execute("SELECT value FROM states WHERE key LIKE 'pair:%'"):
-        state = json.loads(row[0])
-        if account in (state.get('prop'), state.get('personal')) and state['status'] not in FINAL:
-            require(state['request_id'] == pair_id, 'ACCOUNT_RESERVED', 'Account has an unresolved pair.')
-
-
-class Lane:
-    """Single-thread-owned database and persistent terminal worker."""
-    def __init__(self, store, bridge):
-        self.home = store.home
-        self.config = bridge.settings.path if bridge else None
-        self.factory = bridge.worker_factory if bridge else None
-        self.pool = ThreadPoolExecutor(max_workers=1)
-        self.bridge = None
-        self.store = None
-
-    def initialize(self):
-        if self.store is None:
-            if self.config:
-                from ..bridge.client import Bridge
-                from ..bridge.executor import BrokerExecutor
-                self.bridge = Bridge(self.home.parent, self.config, worker_factory=self.factory)
-                self.store = self.bridge.store
-                self.executor = BrokerExecutor(self.bridge)
-            else:
-                self.store = Store(self.home)
-                self.executor = MT5(self.store)
-
-    def call(self, operation, *args):
-        return self.pool.submit(self.invoke, operation, *args)
-
-    def invoke(self, operation, *args):
-        self.initialize()
-        return getattr(self, operation)(*args)
-
-    def entry(self, order, pair_id, dry_run, fault):
-        kwargs = dict(pair_id=pair_id, dry_run=dry_run)
-        if not self.bridge:
-            kwargs['fault'] = fault
-            return self.executor.execute(order, **kwargs)
-        return self.executor.entry(order, **kwargs)
-
-    def observe(self, order):
-        if self.bridge:
-            try:
-                result = self.executor.reconcile(order.request_id)
-            except TradeError as exc:
-                if exc.code == 'REQUEST_NOT_FOUND':
-                    return {'status': 'unknown'}
-                raise
-            receipt = result['receipt']
-            evidence = result['evidence']
-            return dict(status=receipt['status'], ticket=receipt.get('ticket'),
-                        closed=evidence.get('state') == 'closed',
-                        net=evidence.get('net'), receipt=receipt)
-        try:
-            result = self.executor.reconcile(order.request_id)
-        except TradeError as exc:
-            if exc.code == 'REQUEST_NOT_FOUND':
-                return {'status': 'unknown'}
-            raise
-        receipt, position = result['request'], result['position']
-        status = receipt['status']
-        if position and status == 'unknown':
-            status = 'filled' if Decimal(position['volume']) == Decimal(order.volume) else 'partial'
-        return dict(status=status, ticket=position['ticket'] if position else None,
-                    closed=bool(position and position['status'] == 'closed'), receipt=receipt)
-
-    def exit(self, order, ticket, request_id):
-        if self.bridge:
-            return self.executor.close(order.account_id, ticket, request_id)
-        return self.executor.close_position(order.account_id, ticket, request_id)
-
-    def dispose(self):
-        if self.bridge:
-            self.bridge.close()
-        elif self.store:
-            self.store.close()
-
-    def close(self):
-        try:
-            self.pool.submit(self.dispose).result()
-        finally:
-            self.pool.shutdown()
+from .lane import Lane
+from .reservations import FINAL, check_reservation
 
 
 class Coordinator:
@@ -121,7 +29,18 @@ class Coordinator:
         require(state and state.get('protocol') == 2, 'PAIR_NOT_FOUND', 'Unknown version 2 pair.')
         return state
 
+    @staticmethod
+    def journal(state):
+        legs = state.get('observed', state.get('results', []))
+        event = dict(status=state['status'], closing=bool(state.get('closing')),
+                     legs=[dict(status='closed' if v.get('closed') else v.get('status'),
+                                ticket=v.get('ticket'), net=v.get('net')) for v in legs])
+        timeline = state.setdefault('timeline', [])
+        if not timeline or timeline[-1]['event'] != event:
+            timeline.append(dict(at=time.time(),event=event))
+
     def save(self, state):
+        self.journal(state)
         with self.store.transaction():
             self.store.set_state('pair:' + state['request_id'], state)
 
@@ -152,7 +71,8 @@ class Coordinator:
                 results.append({'status': 'unknown', 'retry_allowed': False})
         return results
 
-    def run(self, key, orders, *, dry_run=False, faults=('none', 'none')):
+    def run(self, key, orders, *, dry_run=False, faults=('none', 'none'),
+            lanes=None, on_reserve=None):
         identifier(key)
         require(len(key) <= 80 and len(orders) == 2, 'PAIR_INPUT', 'Two orders and a bounded pair ID required.')
         prop, personal = orders
@@ -172,7 +92,7 @@ class Coordinator:
                 return dict(old, replayed=True)
             for order in orders:
                 order.validate()
-            with self.lanes() as lanes:
+            with (self.lanes() if lanes is None else nullcontext(lanes)) as lanes:
                 checks = self.parallel(lanes, 'entry', [(o, key, True, f) for o, f in zip(orders, faults)])
                 require(all(x.get('status') == 'validated' for x in checks), 'PAIR_PREFLIGHT', 'Both risk checks must succeed.')
                 if dry_run:
@@ -188,6 +108,9 @@ class Coordinator:
                                     'ACCOUNT_BUSY', 'Account has managed or unresolved exposure.')
                         else:
                             Accounts(self.store).idle(order.account_id)
+                    if on_reserve:
+                        on_reserve(state)
+                    self.journal(state)
                     self.store.set_state('pair:' + key, state)
                 started = time.monotonic_ns()
                 state['results'] = self.parallel(lanes, 'entry', [(o, key, False, f) for o, f in zip(orders, faults)])
@@ -199,6 +122,7 @@ class Coordinator:
     def inspect(self, state, orders, lanes):
         observed = self.parallel(lanes, 'observe', [(o,) for o in orders])
         state['observed'] = observed
+        state['observed_at'] = time.time()
         statuses = [o['status'] for o in observed]
         # Close only a positively identified live leg if its peer is definitively
         # rejected/closed, or when an incomplete pair has a known partial fill.
@@ -208,14 +132,15 @@ class Coordinator:
         if compensate:
             state['closing'] = True
             self.save(state)
-            for lane, order, evidence in zip(lanes, orders, observed):
-                if evidence.get('ticket') and not evidence.get('closed') and evidence['status'] in ('filled', 'partial'):
-                    try:
-                        lane.call('exit', order, evidence['ticket'], order.request_id+':exit').result()
-                    except Exception:
-                        pass   # Durable entry/exit receipt remains reserved for inspection.
+            exits = [(lane, order, evidence) for lane, order, evidence in zip(lanes, orders, observed)
+                     if evidence.get('ticket') and not evidence.get('closed')
+                     and evidence['status'] in ('filled', 'partial')]
+            if exits:
+                state['exits'] = self.parallel([lane for lane, _, _ in exits], 'exit',
+                    [(order, item['ticket'], order.request_id+':exit') for _, order, item in exits])
             observed = self.parallel(lanes, 'observe', [(o,) for o in orders])
             state['observed'] = observed
+            state['observed_at'] = time.time()
         if all(o['status'] == 'rejected' for o in observed):
             state['status'] = 'rejected'
         elif all(o['status'] == 'rejected' or o.get('closed') for o in observed):

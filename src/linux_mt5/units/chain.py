@@ -1,0 +1,104 @@
+"""Broker-only chain. Commit the pending pair with its reservation and settle once."""
+import time
+from decimal import Decimal
+from math import isfinite
+
+from ..contracts import identifier, require
+from .chain_policy import equity_breach, pair_orders, news_blocked
+from . import phase_policy as policy
+from .coordinator import Coordinator, FINAL
+from .chain_ledger import ChainLedger
+from .legacy_m1 import trading_session
+from .legacy_signals import generate, validate_source
+
+
+class Chain:
+    def __init__(self, bridge, spec):
+        fields = {'phase', 'config', 'prop', 'personal', 'strategy', 'armed_at',
+                  'daily_pairs', 'news_utc', 'news_valid_until'}
+        require(isinstance(spec, dict) and set(spec) == fields, 'CHAIN_INPUT', 'Invalid chain specification.')
+        self.config = policy.normalize(spec['phase'], spec['config'])
+        self.accounts = [identifier(spec[k]) for k in ('prop','personal')]
+        require(self.accounts[0] != self.accounts[1] and spec['strategy'] in ('immediate','spike')
+                and self.config['symbol'] == 'XAUUSD' and type(spec['daily_pairs']) is int
+                and spec['daily_pairs'] > 0 and isinstance(spec['news_utc'], list)
+                and all(type(t) in (float,int) and isfinite(t) and t > 0
+                        for t in [spec['armed_at'], spec['news_valid_until'], *spec['news_utc']]),
+                'CHAIN_INPUT', 'Invalid accounts, market, daily cap or UTC calendar.')
+        self.spec = spec
+        self.unit = Coordinator(bridge.store, bridge)
+        self.binding = [self.unit.identity(a) for a in self.accounts]
+        self.ledger = ChainLedger(bridge.store, spec, self.config, self.accounts, self.binding)
+
+    def state(self):
+        return self.ledger.state()
+
+    def probes(self, lanes):
+        values = self.unit.parallel(lanes, 'read', [(a,'probe') for a in self.accounts])
+        for item, identity in zip(values, self.binding):
+            require(item.get('connected') is True and str(item.get('login')) == str(identity['login'])
+                    and item.get('server') == identity['server'] and item.get('currency') == self.config['currency'],
+                    'CHAIN_IDENTITY', 'Fresh account identity and currency required.')
+        return values
+
+    def news(self, now, lead):
+        return news_blocked(self.spec, now, lead)
+
+    def step(self, lanes, execute=False):
+        now = time.time()
+        session = trading_session(now)
+        state = self.state()
+        if state['pending']:
+            key = state['pending']
+            if not execute:
+                return self.unit.status(key)
+            pair = self.unit.reconcile(key, lanes=lanes, close=self.news(now,600))
+            if pair['status'] not in FINAL:
+                if pair['status'] == 'paired':
+                    probes = self.probes(lanes)
+                    if equity_breach(self.config, state, probes[0]['equity']):
+                        return self.unit.reconcile(key, close=True, lanes=lanes)
+                return pair
+            if pair['status'] == 'rejected':
+                return {'status':'review','reason':'BOTH_REJECTED','pending':key}
+            return self.ledger.settle(pair, self.probes(lanes))
+        if state['status'] not in ('active','day_limit'):
+            return state
+        if state['day'] == session['day'] and state['status']=='day_limit':
+            return state
+        if not session['active'] or self.news(now,3600) or now <= state['armed_at']:
+            return {'status':'hold','reason':'SESSION_CALENDAR_OR_ARM'}
+        if state['day'] != session['day']:
+            require(state['day'] < session['day'] and state.get('last_pair')
+                    and not (self.config['phase']==1 and self.config['profile']=='legacy-selected'),
+                    'CHAIN_DAY', 'Check run start day or legacy single-session restriction.')
+            state.update(day=session['day'], losses=0, day_pnl='0.00', daily_count=0, status='active')
+        if state['daily_count'] >= self.spec['daily_pairs'] or state['status']=='day_limit':
+            return {'status':'day_limit'}
+        bars = lanes[0].call('read', self.accounts[0], 'bars_m1', {'symbol':'XAUUSD','count':31}).result()
+        require(bars.get('state') == 'bars_m1', 'BARS_UNAVAILABLE', 'Verified M1 bars required.')
+        probes = self.probes(lanes)
+        for role, probe in zip(('prop','personal'),probes):
+            require(Decimal(state[role+'_balance']) == Decimal(str(probe['balance'])),
+                    'CHAIN_BALANCE','Unexpected change in balance.')
+        snapshot = self.ledger.snapshot(state, probes)
+        quote = policy.quote(self.config, {k:str(v) if isinstance(v,Decimal) else v for k,v in snapshot.items()})
+        if not quote['entry_allowed']:
+            return quote
+        prop, personal = quote['prop'], quote['personal']
+        template = dict(account_id=self.accounts[0], symbol='XAUUSD', volume=prop['volume'],
+                        sl=prop['sl_cash'], tp=prop['tp_cash'], unit='cash')
+        signal = generate(dict(schema_version='1.0',strategy=self.spec['strategy'],scope=self.config['run_id'],
+                               symbol='XAUUSD',armed_at=state['armed_at'],bars=bars['bars'],order=template))
+        if signal['status'] != 'signal':
+            return signal
+        request = signal['request']
+        key = request['signal_id']
+        orders = pair_orders(request, personal, self.accounts[1])
+
+        def reserve(pair):
+            stamp = time.time()
+            validate_source(request, now=stamp)
+            require(not self.news(stamp,3600), 'CHAIN_NEWS', 'Calendar blocks entry.')
+            self.ledger.reserve(pair, state, request)
+        return self.unit.run(key, orders, dry_run=not execute, lanes=lanes, on_reserve=reserve)

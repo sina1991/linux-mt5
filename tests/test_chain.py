@@ -1,0 +1,170 @@
+from decimal import Decimal
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from linux_mt5.bridge.client import Bridge
+from linux_mt5.contracts import TradeError
+from linux_mt5.units.chain import Chain
+from test_phase_policy import config
+
+
+class ChainTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026,12,23,12,0,5,tzinfo=timezone.utc).timestamp()
+        self.enterContext(patch('time.time', side_effect=lambda:self.now))
+        self.enterContext(patch.dict(os.environ, {'CHAIN_TEST':'fake'}))
+        home = self.enterContext(tempfile.TemporaryDirectory())
+        path = Path(home)/'client.json'
+        path.write_text(json.dumps({'command':['fake'],'risk_percent':2,'accounts':{
+            alias:dict(login=str(i+1),server='test',terminal='C:\\'+alias+'\\terminal64.exe',
+                       password_env='CHAIN_TEST') for i,alias in enumerate(('P','S'))}}))
+        self.balances = [6000,10000]
+        self.closed = {}
+        self.sent = []
+        self.bad_status = False
+        outer = self
+
+        class Worker:
+            def __init__(self, command): pass
+            def close(self): pass
+            def call(self, request, timeout=25):
+                terminal, identity, op, data = request
+                i = int(identity['login'])-1
+                if op == 'bars_m1':
+                    stamp = int(outer.now//60)*60-60
+                    return dict(state=op,bars=[dict(isOpen=False,open=2000,high=2005,low=1999,close=2004,
+                        openTime=datetime.fromtimestamp(stamp,timezone.utc).isoformat())])
+                if op == 'probe':
+                    return dict(connected=True,login=str(i+1),server='test',currency='USD',
+                                balance=outer.balances[i],equity=outer.balances[i])
+                if op == 'check':
+                    return dict(state='ready',estimated_loss=data['bracket']['stop'])
+                if op == 'open':
+                    outer.sent.append((i,data))
+                    outer.closed.pop(i,None)
+                    return dict(state='filled',ticket=100+i,position=10+i,order_id=20+i,
+                                stop_price=100,target_price=200)
+                if op == 'positions':
+                    return dict(state=op,positions=[])
+                if op == 'close':
+                    outer.closed[i] = 15
+                    outer.balances[i] += 15
+                    return dict(state='closed',net=15)
+                if op == 'status':
+                    if outer.bad_status:
+                        return {'failure':'NO_ACCOUNT'}
+                    if i in outer.closed:
+                        return dict(state='closed',net=outer.closed[i])
+                    return dict(state='open',ticket=100+i)
+                raise AssertionError(op)
+
+        self.bridge = Bridge(home,path,worker_factory=Worker)
+        self.addCleanup(self.bridge.close)
+        self.spec = dict(phase=1,config=dict(config(),personal_base='10000',max_pairs=4),
+                         prop='P',personal='S',strategy='spike',armed_at=self.now-120,
+                         daily_pairs=2,news_utc=[],news_valid_until=self.now+86400)
+        self.chain = Chain(self.bridge,self.spec)
+        self.lanes = self.enterContext(self.chain.unit.lanes())
+
+    def step(self):
+        return self.chain.step(self.lanes,execute=True)
+
+    def test_slippage_recovery_and_next_target(self):
+        self.assertEqual(self.chain.step(self.lanes)['status'],'validated')
+        self.assertFalse(self.sent)
+        self.assertEqual(self.step()['status'],'paired')
+        self.closed[0] = -125
+        self.balances[0] -= 125
+        self.chain = Chain(self.bridge,self.spec)
+        state = self.step()
+        self.assertEqual((state['count'],state['phase_pnl'],state['personal_balance']),(1,'-125.00','10015.00'))
+        self.assertEqual(self.step()['status'],'hold')
+        self.now += 60
+        self.assertEqual(self.step()['status'],'paired')
+        self.assertEqual([x['bracket']['take'] for i,x in self.sent if i==0],[480,605])
+        self.closed[0] = -100
+        self.balances[0] -= 100
+        self.assertEqual(self.step()['count'],2)
+        self.now += 60
+        self.assertEqual(self.step()['status'],'day_limit')
+        self.assertEqual(len(self.sent),4)
+
+    def test_unverified_status_never_paired(self):
+        self.bad_status = True
+        self.assertEqual(self.step()['status'],'review')
+        self.assertEqual(self.step()['status'],'review')
+        self.assertEqual(len(self.sent),2)
+
+    def test_freeze(self):
+        self.step()
+        self.closed[0] = 480
+        self.balances[0] += 480
+        self.assertEqual(self.step()['status'],'passed')
+        self.now += 60
+        self.assertEqual(self.step()['status'],'passed')
+        self.assertEqual(len(self.sent),2)
+
+    def test_mismatch_blocks_settlement(self):
+        self.step()
+        self.closed[0] = -125
+        with self.assertRaises(TradeError):
+            self.step()
+        self.assertTrue(self.chain.state()['pending'])
+        self.assertEqual(self.chain.state()['count'],0)
+
+    def test_news_and_expired_calendar(self):
+        self.spec['news_utc'] = [self.now+3500]
+        self.assertEqual(self.step()['status'],'hold')
+        self.spec['news_utc'] = []
+        self.spec['news_valid_until'] = self.now-1
+        self.assertEqual(self.step()['status'],'hold')
+        self.assertFalse(self.sent)
+
+    def test_phase_two_and_three_targets(self):
+        for phase, target in [(2,300),(3,360)]:
+            spec = dict(self.spec, phase=phase, config=dict(config(phase,run_id='phase'+str(phase)),personal_base='10000'))
+            chain = Chain(self.bridge,spec)
+            state = chain.step(self.lanes,execute=True)
+            self.assertEqual(state['status'],'paired')
+            self.assertEqual(Decimal(state['payload']['orders'][0]['tp']),target)
+            self.closed.update({0:0,1:0})
+            self.assertEqual(chain.step(self.lanes,execute=True)['count'],1)
+
+    def test_calendar_close_both_legs(self):
+        self.step()
+        self.spec['news_utc'] = [self.now+590]
+        self.assertEqual(self.step()['count'],1)
+        self.assertEqual(set(self.closed),{0,1})
+
+    def test_changed_account_mapping_blocks_replay(self):
+        self.step()
+        self.spec.update(prop='S',personal='P')
+        with self.assertRaises(TradeError):
+            Chain(self.bridge,self.spec).step(self.lanes,execute=True)
+        self.assertEqual(len(self.sent),2)
+
+    def test_track_pair_number_legs_and_settlement(self):
+        from linux_mt5.units.tracking import track
+        pair = self.step()
+        report = track(self.bridge.store.home,phase=1,number=1,account='P',ticket='100',timeline=True)
+        self.assertEqual(report['total'],1)
+        self.assertEqual(report['runs'][0]['pending'],pair['request_id'])
+        item = report['pairs'][0]
+        self.assertEqual(item['timeline'][0]['event']['status'],'opening')
+        self.assertEqual(item['timeline'][-1]['event']['status'],'paired')
+        self.assertEqual(item['legs'][1]['ticket'],101)
+        self.assertEqual(track(self.bridge.store.home,account='S',ticket='100')['total'],0)
+        self.assertEqual(track(self.bridge.store.home,phase=2)['total'],0)
+        self.closed[0] = -125
+        self.balances[0] -= 125
+        self.step()
+        report = track(self.bridge.store.home,run_id='run-001',pair_id=pair['request_id'],status='completed')
+        self.assertEqual(report['pairs'][0]['settlement']['remaining_target'],'605.00')
+        self.assertEqual(report['pairs'][0]['legs'][0]['net'],-125)
+        self.assertEqual(report['runs'][0]['count'],1)
+        self.assertEqual(len(self.sent),2)

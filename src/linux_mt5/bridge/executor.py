@@ -1,5 +1,6 @@
 """Public broker execution over the migrated bridge, with policy and durable decisions."""
 import hashlib
+from decimal import Decimal
 import json
 from ..contracts import identifier, positive, require
 from ..units.data import encode
@@ -28,7 +29,7 @@ class BrokerExecutor:
     def reserve(self, request_id, account, canonical, *, pair_id=None, entry=False):
         with self.store.transaction():
             if entry:
-                from ..units.coordinator import check_reservation
+                from ..units.reservations import check_reservation
                 check_reservation(self.store, account, pair_id)
             require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (account,)).fetchone(),
                     'ACCOUNT_UNRESOLVED', 'Resolve the previous uncertain operation before submitting another request.')
@@ -59,7 +60,7 @@ class BrokerExecutor:
                 return previous
             intent.validate()
             from .lifecycle import terminal_control
-            from ..units.coordinator import check_reservation
+            from ..units.reservations import check_reservation
             check_reservation(self.store, intent.account_id, pair_id)
             require(terminal_control(self.store, self.bridge.settings, self.bridge.config['accounts'][intent.account_id]).get('phase')
                     not in ('stopped', 'stopping', 'stop_pending', 'starting', 'unknown'),
@@ -71,6 +72,15 @@ class BrokerExecutor:
                 self.reserve(intent.request_id, intent.account_id, canonical, pair_id=pair_id, entry=True)
             try:
                 account = self.bridge.request(intent.account_id, 'probe')
+                if pair_id and not dry_run:
+                    pair = self.store.state('pair:' + pair_id)
+                    require(pair and pair['status']=='opening' and intent.payload() in pair['payload']['orders'],
+                            'PAIR_CONFLICT', 'Pair reservation no longer matches entry.')
+                    if 'expected_funds' in pair:
+                        expected = pair['expected_funds'][intent.account_id]
+                        require(account.get('currency') == expected['currency'] and
+                                Decimal(str(account['balance'])) == Decimal(expected['balance']),
+                                'CHAIN_BALANCE', 'Account changed during preflight.')
                 budget = BrokerRisk().budget(account, policy)
                 execution = dict(symbol=intent.symbol, side=intent.side.upper(), role='prop', volume=float(intent.volume),
                                  deviation=30, id='lm' + hashlib.sha256(intent.request_id.encode()).hexdigest()[:20],

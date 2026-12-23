@@ -143,6 +143,14 @@ def parser():
     q.add_argument('--fault', default='none', choices=('none', 'reject', 'timeout', 'lost-response', 'partial'))
     q = subs['strategy'].add_parser('generate'); q.add_argument('--input', required=True)
     q.add_argument('--now', type=float)
+    q = subs['strategy'].add_parser('signal-only',allow_abbrev=False)
+    q.add_argument('--strategy',required=True,choices=('immediate','spike'))
+    q.add_argument('--manual',default='both',choices=('prop','personal','both'))
+    feed = q.add_mutually_exclusive_group(required=True)
+    feed.add_argument('--account')
+    feed.add_argument('--bars')
+    q.add_argument('--count',type=int,default=1)
+    q.add_argument('--interval',type=float,default=1)
     q = subs['strategy'].add_parser('generate-live'); q.add_argument('--input', required=True)
     q = subs['strategy'].add_parser('run-generated'); q.add_argument('--input', required=True)
     q.add_argument('--dry-run', action='store_true')
@@ -170,6 +178,20 @@ def parser():
             command.add_argument('--max-losses', type=int)
             command.add_argument('--timezone', default='UTC')
             command.add_argument('--reset-hour', type=int, default=0)
+    q = subs["phase"].add_parser("track")
+    q.add_argument("--phase", type=int, choices=(1,2,3))
+    for field in ("run-id","pair-id","account","ticket","status"):
+        q.add_argument("--"+field)
+    q.add_argument("--number",type=int)
+    q.add_argument("--limit",type=int,default=100)
+    q.add_argument("--offset",type=int,default=0)
+    q.add_argument("--timeline",action="store_true")
+    q.add_argument("--table",action="store_true")
+    q = subs["phase"].add_parser("chain")
+    q.add_argument("--input", required=True)
+    q.add_argument("--execute", action="store_true")
+    q.add_argument("--count", type=int, default=1)
+    q.add_argument("--interval", type=float, default=1)
     for name in ("start", "stop", "resume", "status"):
         subs["phase"].add_parser(name).add_argument("phase", type=int, choices=(1, 2, 3))
     for name in ('configure', 'record', 'evaluate'):
@@ -275,6 +297,7 @@ def dispatch(args, store):
             return Risk(store).guard(args.account, args.pnl, args.loss_limit)
         return Risk(store).evaluate(intent_from(args, store), accounts.get(args.account))
     if unit == "phase":
+        require(action != "chain", "BACKEND_OPERATION_UNAVAILABLE", "Chain requires MT5.")
         return phase_dispatch(args,store)
     if unit == "pair":
         if action.endswith("-v2"): return pair_v2_dispatch(args, store)
@@ -342,6 +365,20 @@ def broker_dispatch(args, bridge):
             return generate(dict(value,bars=response['bars']))
         return strategy_dispatch(args, bridge.store, bridge)
     if args.unit == 'phase':
+        if args.action == 'chain':
+            from .units.chain import Chain
+            from .units.strategy_engine import read_request
+            require(args.count >= 0 and 0.1 <= args.interval <= 60, 'CHAIN_INPUT', 'Invalid count or interval.')
+            chain = Chain(bridge, read_request(args.input))
+            with chain.unit.lanes() as lanes:
+                cycles = 0
+                while True:
+                    data = chain.step(lanes, execute=args.execute)
+                    cycles += 1
+                    if cycles == args.count or data['status'] in ('passed','ended','failed','exhausted'):
+                        return data
+                    print(json.dumps({'event':'phase.chain','data':data}), flush=True)
+                    time.sleep(args.interval)
         return phase_dispatch(args,bridge.store)
     accounts = BrokerAccounts(bridge)
     if args.unit == 'risk' and args.action == 'daily':
@@ -405,12 +442,51 @@ def broker_dispatch(args, bridge):
     return bridge.request(args.account, operation)
 
 
+def signal_only(args, options):
+    from .units.advisory import advise
+    from .units.strategy_engine import read_request
+    from contextlib import closing, nullcontext
+    require(args.count >= 0 and 0.1 <= args.interval <= 60, 'SIGNAL_INPUT', 'Invalid interval or count.')
+    if args.account:
+        from .bridge.client import Bridge
+        from .bridge.signal_feed import read_gold
+        require(options['backend']=='mt5' and options['bridge-config'], 'BRIDGE_CONFIG', 'Select MT5 and configure a feed.')
+        context = closing(Bridge(options['home'],options['bridge-config']))
+    else:
+        require(options['backend']=='simulator' and args.count==1, 'SIGNAL_INPUT', 'File mode is offline and single-shot.')
+        context = nullcontext()
+    with context as bridge:
+        cycles = 0
+        while True:
+            bars = read_gold(bridge,args.account) if args.account else read_request(args.bars)
+            data = advise(bars,args.strategy,args.manual,time.time())
+            print(json.dumps(dict(schema_version='1.0',ok=True,backend=options['backend'],data=data)),flush=True)
+            cycles += 1
+            if args.count == cycles:
+                return 0
+            time.sleep(args.interval)
+
+
 def main(argv=None):
     store = None
     try:
         argv, options = normalize(sys.argv[1:] if argv is None else argv)
         p = parser()
         args = p.parse_args(argv)
+        if args.unit == 'strategy' and args.action == 'signal-only':
+            return signal_only(args,options)
+        if args.unit == 'phase' and args.action == 'track':
+            from .units.tracking import track, render
+            backend = options['backend']
+            require(backend in ('simulator','mt5'),'BACKEND_UNAVAILABLE','Unknown backend.')
+            home = Path(options['home'])
+            ledger_home = home/'broker' if backend=='mt5' else home
+            data = track(ledger_home, **{k:v for k,v in vars(args).items() if k not in ('unit','action','table')})
+            if args.table:
+                print(render(data))
+                return 0
+            print(json.dumps(dict(schema_version='1.0',ok=True,backend=backend,data=data),allow_nan=False))
+            return 0
         if args.unit == 'phase' and args.action in ('defaults','evaluate'):
             from .units import phase_policy
             from .units.strategy_engine import read_request
