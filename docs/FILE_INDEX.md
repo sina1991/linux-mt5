@@ -25,9 +25,11 @@
 - [deploy/accounts/persistent_service.py](../deploy/accounts/persistent_service.py) — Independent read-only socket service; retains one warm worker per account.
 - [deploy/accounts/profiles.py](../deploy/accounts/profiles.py) — Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 - [deploy/accounts/rpc_client.py](../deploy/accounts/rpc_client.py) — Local read-only per-account RPC. No credentials in protocol.
+- [deploy/accounts/switches.py](../deploy/accounts/switches.py) — Per-role monitor switches. No authority over trading, credentials or terminals.
 - [deploy/accounts/test_accounts.py](../deploy/accounts/test_accounts.py) — آزمون fixture, Contracts, ReadOnlyAuditTests, LifecycleGuard
 - [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
 - [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
+- [deploy/accounts/test_switches.py](../deploy/accounts/test_switches.py) — No host services or credentials are accessed.
 - [docs/AGENT-HANDBOOK.md](AGENT-HANDBOOK.md) — مرجع AGENT-HANDBOOK
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها

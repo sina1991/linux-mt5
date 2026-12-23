@@ -1,5 +1,8 @@
 # Unreleased — RC9.2
 
+- Separate per-role observer runtime and boot controls. Report installed code and unit drift without reading credentials.
+
+
 - Add independent opt-in terminal watchdog timers, persist stop intent after a crash and respect lifecycle stops in the demo observer.
 
 

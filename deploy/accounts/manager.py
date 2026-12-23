@@ -109,6 +109,10 @@ def main():
     parser=argparse.ArgumentParser(description='RC9.1 demo administration; no order-execution commands.')
     sub=parser.add_subparsers(dest='operation',required=True)
     sub.add_parser('list')
+    for switch in ('monitor','autostart'):
+        q=sub.add_parser(switch)
+        q.add_argument('role',choices=ROLES)
+        q.add_argument('mode',choices=('show','on','off'),nargs='?',default='show')
     for name in ('create','status','enable','disable','start','stop','diagnose','benchmark','snapshot','health'):
         q=sub.add_parser(name);q.add_argument('role',choices=ROLES)
     q=sub.add_parser('audit');q.add_argument('role',choices=ROLES);q.add_argument('--volume',default='0.01')
@@ -119,6 +123,9 @@ def main():
     q=sub.add_parser('preflight');q.add_argument('--prop-volume',required=True);q.add_argument('--personal-volume',required=True)
     args=parser.parse_args();require(os.geteuid()==0,'RUN_FROM_ADMINISTRATIVE_SSH_WITH_SUDO')
     op=args.operation
+    if op in ('monitor','autostart'):
+        from switches import control
+        return control(args.role,op,args.mode,sys.modules[__name__])
     if op=='list':return {'accounts':[summary(r) for r in ROLES]}
     if op=='status':
         p=profile(args.role)

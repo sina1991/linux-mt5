@@ -1,6 +1,8 @@
 """Install the optional root-managed observers from a trusted checkout."""
 import argparse
 import grp
+import json
+import stat
 import os
 from pathlib import Path
 import pwd
@@ -22,7 +24,7 @@ def render(user, group, uid, home, display):
         raise ValueError('Unsafe runtime parameters')
     paths = [HERE / (name + '.py') for name in (
         'audit_adapter', 'bridge_admin', 'credential_run', 'live_validate',
-        'manager', 'persistent_service', 'profiles', 'rpc_client', 'check_systemd_credentials')]
+        'manager', 'switches', 'persistent_service', 'profiles', 'rpc_client', 'check_systemd_credentials')]
     paths.append(HERE.parents[1] / 'scripts/rc9_preflight.py')
     for path in paths + [HERE / 'mt5-account'] + list(HERE.glob('linux-mt5-account-*.service')):
         dest = LIB / path.name
@@ -41,6 +43,36 @@ def render(user, group, uid, home, display):
         yield dest, data
 
 
+def compare_files(files):
+    """Compare only rendered application files. Never follow a destination symlink."""
+    result = {}
+    for path, data in files.items():
+        try:
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                state = 'unexpected_type'
+            elif info.st_uid != 0 or info.st_mode & 0o022:
+                state = 'unsafe_permissions'
+            elif path.name == 'mt5-account' and not info.st_mode & 0o100:
+                state = 'not_executable'
+            elif info.st_size != len(data.encode()):
+                state = 'different'
+            else:
+                fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(fd, 'rb') as stream:
+                    opened = os.fstat(fd)
+                    if not os.path.samestat(info,opened):
+                        state = 'changed_during_check'
+                    else:
+                        state = 'matched' if stream.read(info.st_size+1) == data.encode() else 'different'
+        except FileNotFoundError:
+            state = 'missing'
+        except OSError:
+            state = 'unreadable'
+        result[str(path)] = state
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['install', 'uninstall', 'check'])
@@ -53,7 +85,9 @@ def main():
         raise SystemExit('Dedicated group required')
     files = dict(render(args.user, group.gr_name, user.pw_uid, user.pw_dir, args.display))
     if args.action == 'check':
-        print('Rendered', len(files), 'files. No service changes.')
+        states = compare_files(files)
+        print(json.dumps(dict(files=states,all_matched=all(s=='matched' for s in states.values()),
+                              changed=False),indent=2))
         return
     if os.geteuid():
         raise SystemExit('Root required')

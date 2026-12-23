@@ -1,5 +1,10 @@
 # نقشهٔ مسئولیت ماژول‌ها
 
+[مرحلهٔ ۵، کلیدهای ناظر و مقایسهٔ نصب](RC9-ACCOUNTS.md) در آزمون آفلاین بررسی شد. پیش از نصب روی VPS از install.py check استفاده کنید.
+
+در deploy/accounts، manager.main به switches.control نقش و حالت را می‌دهد. inspect_service فقط LoadState، ActiveState و UnitFileState را می‌خواند. کنترل تحت config_lock انجام می‌شود. نصب‌کننده با compare_files فقط مقصدهای render را گزارش می‌کند. test_switches.py و test_install.py مستقل از بروکرند.
+
+
 [مرحلهٔ ۴، پایش مستقل ترمینال](terminal-lifecycle.md) در آزمون آفلاین تأیید شد. تایمرها پیش‌فرض خاموش‌اند. پیش از فعال‌سازی، وضعیت سرویس‌های کاربر و مالکیت هر دو نقش را روی VPS بررسی کنید.
 
 CLI → bridge/watchdog.py → Terminals.inspect و start_locked. قفل‌ها و هویت در bridge/terminals.py و بودجهٔ تلاش در Store نگهداری می‌شوند. ops/services.py فایل timer را هم نصب می‌کند. ObserverBridge در deploy/accounts/credential_run.py پیش از هر درخواست خواندنی، قصد توقف را زیر قفل بررسی می‌کند. آزمون‌های test_watchdog.py به Worker ساختگی محدودند.

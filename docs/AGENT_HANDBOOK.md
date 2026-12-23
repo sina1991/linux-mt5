@@ -61,6 +61,11 @@ units/mt5.py اجرا و ثبت اتمیک در SQLite را انجام می‌د
 
 ## فصل ۵ — MT5 Bridge
 
+[مرحلهٔ ۵، کلیدهای ناظر و مقایسهٔ نصب](RC9-ACCOUNTS.md) در آزمون آفلاین بررسی شد. پیش از نصب روی VPS از install.py check استفاده کنید.
+
+در deploy/accounts، manager.main به switches.control نقش و حالت را می‌دهد. inspect_service فقط LoadState، ActiveState و UnitFileState را می‌خواند. کنترل تحت config_lock انجام می‌شود. نصب‌کننده با compare_files فقط مقصدهای render را گزارش می‌کند. test_switches.py و test_install.py مستقل از بروکرند.
+
+
 [مرحلهٔ ۴، پایش مستقل ترمینال](terminal-lifecycle.md) در آزمون آفلاین تأیید شد. تایمرها پیش‌فرض خاموش‌اند. پیش از فعال‌سازی، وضعیت سرویس‌های کاربر و مالکیت هر دو نقش را روی VPS بررسی کنید.
 
 CLI → bridge/watchdog.py → Terminals.inspect و start_locked. قفل‌ها و هویت در bridge/terminals.py و بودجهٔ تلاش در Store نگهداری می‌شوند. ops/services.py فایل timer را هم نصب می‌کند. ObserverBridge در deploy/accounts/credential_run.py پیش از هر درخواست خواندنی، قصد توقف را زیر قفل بررسی می‌کند. آزمون‌های test_watchdog.py به Worker ساختگی محدودند.
@@ -1854,12 +1859,13 @@ Credential-to-environment adapter. All broker work remains unprivileged/read-onl
 
 ### `deploy/accounts/install.py`
 
-SHA256: `9f34835b84799db5262ec3e9aa90f77fd4194e4dcbd0d377bc2aa3d3979e8bac`
+SHA256: `9f820e35ddca2d179f77236cbb1d5b464adfcd88d5db007e05c6ea2885bb41ca`
 
 Install the optional root-managed observers from a trusted checkout.
 
-- `render(user, group, uid, home, display)` — L18–41
-- `main()` — L44–94
+- `render(user, group, uid, home, display)` — L20–43
+- `compare_files(files)` — L46–73 — Compare only rendered application files. Never follow a destination symlink.
+- `main()` — L76–128
 
 ### `deploy/accounts/live_validate.py`
 
@@ -1872,7 +1878,7 @@ Read-only bounded latency, persistence and credential re-authentication checks.
 
 ### `deploy/accounts/manager.py`
 
-SHA256: `c594a717e39cf8d2113df24cd5c2a12e29b03008bf555cf086da55173d4adc07`
+SHA256: `4e3b340192771b7399a4b6ce4bfd6b3fc57ee53b016860b3aee29f1480df683e`
 
 Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 
@@ -1888,7 +1894,7 @@ Administrative RC9.1 control plane. Never runs Wine or imports runtime code as r
 - `encrypt(p, password)` — L74–79
 - `passwords(roles)` — L81–100
 - `summary(role)` — L102–105
-- `main()` — L107–193
+- `main()` — L107–200
 
 ### `deploy/accounts/persistent_service.py`
 
@@ -1926,6 +1932,15 @@ SHA256: `4f84c9ae7877939e9b166f2f70b20325c63bd647fe3ed4c6e01daab411dc8c46`
 Local read-only per-account RPC. No credentials in protocol.
 
 - `call(role, action)` — L7–20
+
+### `deploy/accounts/switches.py`
+
+SHA256: `b9ea342aaad501a0345d410a3233541f2643f220ff57bd3b25cf3f0264e0bb55`
+
+Per-role monitor switches. No authority over trading, credentials or terminals.
+
+- `inspect_service(role, env)` — L7–17
+- `control(role, target, mode, admin)` — L20–56 — Runtime and persistent enablement are deliberately separate.
 
 ### `deploy/accounts/test_accounts.py`
 
@@ -1965,11 +1980,12 @@ SHA256: `00d3b9bc67f0a59a7470ec8a38b7f7aaab3aa890e9ba31fb96a0b55135c25f54`
 
 ### `deploy/accounts/test_install.py`
 
-SHA256: `350edc35213c461b844130c8046da53f48cf279c51abdd27828c371979ec111d`
+SHA256: `34671e7fc95bc2b91517e7cb99e1f8a9d0004a7bde44061bb9376e40d5320fd0`
 
-- `Installer` — L5–16
-- `Installer.test_render(self)` — L6–12
-- `Installer.test_root_rejected(self)` — L14–16
+- `Installer` — L5–31
+- `Installer.test_render(self)` — L6–13
+- `Installer.test_root_rejected(self)` — L15–17
+- `Installer.test_inventory_read_only(self)` — L19–31
 
 ### `deploy/accounts/test_persistent_service.py`
 
@@ -1983,3 +1999,19 @@ SHA256: `a82a79da724dff721e459107e695c3032fdce4ba13f1b471f2f2bdd344c55871`
 - `ServiceTests.test_stale_snapshot_fails_explicitly(self)` — L28–31
 - `ServiceTests.test_live_query_reuses_worker_and_releases_config(self)` — L32–39
 - `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L40–41
+
+### `deploy/accounts/test_switches.py`
+
+SHA256: `fad265d603fb8bcc09c7179012fc648e3678cd1168ec4c995df3a11feec718a5`
+
+No host services or credentials are accessed.
+
+- `SwitchTests` — L10–60
+- `SwitchTests.setUp(self)` — L11–19
+- `SwitchTests.test_show_without_login(self)` — L21–28
+- `SwitchTests.test_runtime_independent(self)` — L30–37
+- `SwitchTests.test_boot_only(self)` — L39–43
+- `SwitchTests.test_stop_without_profile_or_login(self)` — L45–50
+- `SwitchTests.test_invalid_identity_and_failed_state(self)` — L52–60
+- `ServiceTests` — L63–70
+- `ServiceTests.test_missing_service_is_not_off(self)` — L64–70
