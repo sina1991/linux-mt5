@@ -13,7 +13,10 @@ def safe_error(error):
     if isinstance(error,AdminError):return str(error)
     known={'CONNECTION_UNVERIFIED','BRIDGE_UNAVAILABLE','BRIDGE_CONFIG','CONFIG_BUSY',
            'TERMINAL_BUSY','CREDENTIAL_MISSING','ACCOUNT_NOT_FOUND','CONFIG_CLOSED',
-           'ACCOUNT_BUSY','ACCOUNT_UNRESOLVED','EXPOSURE_UNVERIFIED'}
+           'ACCOUNT_BUSY','ACCOUNT_UNRESOLVED','EXPOSURE_UNVERIFIED','TERMINAL_NOT_READY',
+           'TERMINAL_STOPPED','TERMINAL_START_UNCONFIRMED','TERMINAL_IDENTITY_UNVERIFIED',
+           'TERMINAL_NOT_REGISTERED','STARTUP_WAIT_INVALID','TERMINAL_CONTROL_UNCONFIRMED',
+           'TERMINAL_CONTROL'}
     code=getattr(error,'code',None)
     if isinstance(code,str) and code in known:return code
     for kind,code in ((PermissionError,'RUNTIME_PERMISSION_DENIED'),

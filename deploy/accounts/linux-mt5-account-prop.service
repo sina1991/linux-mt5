@@ -18,6 +18,9 @@ UMask=0077
 LimitCORE=0
 NoNewPrivileges=true
 Environment=HOME=/home/linux-mt5
+Environment=LINUX_MT5_STARTUP_WAIT=45
+Environment=LINUX_MT5_LOCK_BACKOFF_INITIAL_MS=20
+Environment=LINUX_MT5_LOCK_BACKOFF_MAX_MS=250
 Environment=DISPLAY=:97
 Environment=XAUTHORITY=/home/linux-mt5/.config/linux-mt5/Xauthority
 Environment=WINEPREFIX=/home/linux-mt5/.local/share/linux-mt5/wine
@@ -25,6 +28,7 @@ LoadCredentialEncrypted=mt5-prop-password:/etc/linux-mt5/credentials/prop.cred
 ExecStart=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/credential_run.py prop monitor
 Restart=on-failure
 RestartSec=10
+TimeoutStartSec=180
 TimeoutStopSec=30
 KillMode=process
 [Install]

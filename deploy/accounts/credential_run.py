@@ -1,33 +1,49 @@
 #!/usr/bin/env python3
 """Credential-to-environment adapter. All broker work remains unprivileged/read-only."""
-import json,os,resource,sys,subprocess,importlib.util
+import json,os,resource,sys,subprocess,importlib.util,time
 from contextlib import closing
 from pathlib import Path
 from profiles import HOME,BRIDGE,STATE,ROLES,AdminError,profile,identity,permitted,match_bridge,require,safe_error
 sys.path.insert(0,str(HOME/'.local/opt/linux-mt5/current/src'))
 from linux_mt5.bridge.client import Bridge
 from linux_mt5.bridge.accounts import BrokerAccounts
+from linux_mt5.bridge.startup import managed_attachment, startup_wait, backoff_bounds
 from audit_adapter import ReadOnlyAuditWorker
 
 class ObserverBridge(Bridge):
+    readiness_timeout = None
+
     def request(self, account_id, operation, payload=None, **options):
-        from linux_mt5.bridge.lifecycle import terminal_control
-        entry = self.config['accounts'][account_id]
         require(operation in ('probe','configuration','exposure','positions'),'RC91_READ_ONLY')
-        with self.terminal_lock('executor:' + entry['terminal']):
-            phase = terminal_control(self.store,self.settings,entry).get('phase')
-            require(phase in (None,'running','observed_running'),'TERMINAL_STOPPED')
-            return super().request(account_id,operation,payload,**options)
+        entry = self.config['accounts'][account_id]
+        wait = startup_wait(45) if self.readiness_timeout is None else self.readiness_timeout
+        with managed_attachment(self, entry, wait) as expected:
+            return super().request(account_id,operation,payload,expected_process=expected,**options)
+
+    def terminal_request(self, terminal, operation, payload=None):
+        require(operation == 'terminal_status','RC91_READ_ONLY')
+        return super().terminal_request(terminal,operation,payload)
 
 
 def bridge():return ObserverBridge(STATE,BRIDGE,worker_factory=ReadOnlyAuditWorker)
 
-def environment():
+def environment(wait=0):
     require(os.geteuid()!=0,'NON_ROOT_RUNTIME_REQUIRED')
     resource.setrlimit(resource.RLIMIT_CORE,(0,0));os.umask(0o077)
     os.environ.update(HOME=str(HOME),WINEPREFIX=str(HOME/'.local/share/linux-mt5/wine'),DISPLAY=':97',XAUTHORITY=str(HOME/'.config/linux-mt5/Xauthority'),LINUX_MT5_HOME=str(STATE),LINUX_MT5_BRIDGE_CONFIG=str(BRIDGE))
-    display=subprocess.run(['xdpyinfo'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5)
-    require(display.returncode==0,'DISPLAY_UNAVAILABLE')
+    deadline=time.monotonic()+wait
+    delay,maximum=backoff_bounds()
+    while True:
+        try:
+            display=subprocess.run(['xdpyinfo'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                   timeout=min(5,max(.01,deadline-time.monotonic())) if wait else 5)
+            if display.returncode==0:break
+        except subprocess.TimeoutExpired:
+            pass
+        remaining=deadline-time.monotonic()
+        require(remaining>0,'DISPLAY_UNAVAILABLE')
+        time.sleep(min(delay,remaining))
+        delay=min(maximum,delay*2)
     for key in ('MT5_PROP_PASSWORD','MT5_PERSONAL_PASSWORD'):os.environ.pop(key,None)
 
 def load(p):
@@ -50,7 +66,8 @@ def verify(b,p):
     return report
 
 def main():
-    environment();role,action=sys.argv[1:3];require(role in ROLES,'UNKNOWN_ROLE');p=profile(role)
+    role,action=sys.argv[1:3];require(role in ROLES,'UNKNOWN_ROLE')
+    environment(startup_wait(45) if action=='monitor' else 0);p=profile(role)
     if action=='preflight':
         for r in ROLES:load(profile(r))
         # Existing RC9 script has only observation calls and never authorizes orders.
@@ -65,6 +82,9 @@ def main():
         result.update(schema_version=1,status='blocked' if result['issue'] else 'observed',trading_authorized=False)
         print(json.dumps(result,allow_nan=False));return 2 if result['issue'] else 0
     load(p)
+    if action=='monitor':
+        from persistent_service import serve
+        return serve(role)
     b=bridge()
     try:
         if action=='diagnose':
@@ -95,12 +115,8 @@ def main():
         elif action=='disable':result=accounts.unassign(p['alias'])
         elif action=='set-login':result=accounts.edit(p['alias'],login=sys.argv[3])
         elif action=='set-server':result=accounts.edit(p['alias'],server=sys.argv[3])
-        elif action=='monitor':result=None
         else:require(False,'UNSUPPORTED_CREDENTIAL_ACTION')
     finally:b.close()
-    if action=='monitor':
-        from persistent_service import serve
-        return serve(role)
     if action in ('status','audit'):result.update(source='cold_live',stale=False,observed_unix=__import__('time').time())
     print(json.dumps(result,allow_nan=False));return 0
 if __name__=='__main__':

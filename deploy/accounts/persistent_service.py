@@ -6,7 +6,7 @@ from credential_run import bridge,verify
 
 class AccountService:
     def __init__(self,role):
-        self.role=role;self.workers={};self.snapshot=None;self.bound_identity=identity(profile(role))
+        self.role=role;self.workers={};self.snapshot=None;self.bound_identity=identity(profile(role));self.started=False
     def query(self,action):
         require(action in ('status','audit','snapshot','health'),'READ_ONLY_OPERATION_REQUIRED')
         p=profile(self.role);permitted(p);require(p['enabled'],'ACCOUNT_DISABLED')
@@ -21,6 +21,8 @@ class AccountService:
             return value
         self.snapshot=None
         started=time.perf_counter();b=bridge();b.workers=self.workers
+        # Cold startup may wait for readiness; periodic/RPC queries must not wait on lifecycle locks.
+        if self.started:b.readiness_timeout=0
         try:
             match_bridge(p,b.config);observed=verify(b,p)
             result={'ok':True,'profile':{k:p[k] for k in ('alias','login','server','dry_run','enabled','authentication')},
@@ -33,6 +35,7 @@ class AccountService:
                 age=spec.get("adjusted_age")
                 require(type(age) in (float,int) and -2<=age<=15,"QUOTE_STALE")
             result['service_elapsed_ms']=round((time.perf_counter()-started)*1000,3)
+            self.started=True
             self.snapshot=result
             return result
         finally:
@@ -46,18 +49,18 @@ def serve(role):
     require(path.parent.is_dir(),'ACCOUNT_RUNTIME_DIRECTORY_REQUIRED')
     if path.exists():path.unlink()
     server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);server.bind(str(path));os.chmod(path,0o600);server.listen(8);server.settimeout(1)
-    service.query('status')
-    notify=os.environ.get('NOTIFY_SOCKET')
-    if notify:
-        with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as ready:
-            ready.connect('\0'+notify[1:] if notify.startswith('@') else notify)
-            ready.sendall(b'READY=1')
     running=True
     def stop(*_):
         nonlocal running
         running=False
     signal.signal(signal.SIGTERM,stop);signal.signal(signal.SIGINT,stop)
     try:
+        service.query('status')
+        notify=os.environ.get('NOTIFY_SOCKET')
+        if notify and running:
+            with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as ready:
+                ready.connect('\0'+notify[1:] if notify.startswith('@') else notify)
+                ready.sendall(b'READY=1')
         while running:
             try:conn,_=server.accept()
             except socket.timeout:

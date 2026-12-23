@@ -24,10 +24,21 @@ def startup_wait(default=0):
     return value
 
 
+def backoff_bounds():
+    try:
+        initial = float(os.environ.get('LINUX_MT5_LOCK_BACKOFF_INITIAL_MS', 20))
+        maximum = float(os.environ.get('LINUX_MT5_LOCK_BACKOFF_MAX_MS', 250))
+    except ValueError:
+        raise TradeError('STARTUP_WAIT_INVALID', 'Invalid startup backoff.') from None
+    require(math.isfinite(initial) and math.isfinite(maximum) and 1 <= initial <= maximum <= 1000,
+            'STARTUP_WAIT_INVALID', 'Backoff must satisfy 1 <= initial <= maximum <= 1000 ms.')
+    return initial / 1000, maximum / 1000
+
+
 @contextmanager
 def coordinated_lock(bridge, path, wait=0):
     deadline = time.monotonic() + wait
-    delay = .02
+    delay, maximum = backoff_bounds()
     while True:
         stack = ExitStack()
         try:
@@ -41,7 +52,7 @@ def coordinated_lock(bridge, path, wait=0):
             time.sleep(min(delay, remaining))
             if time.monotonic() >= deadline:
                 raise
-            delay = min(.25, delay * 2)
+            delay = min(maximum, delay * 2)
         else:
             break
     # The operation itself is deliberately outside the retry handler.
@@ -69,7 +80,7 @@ def lifecycle_status(record, processes, runtime, boot, uid, managed):
 def ready_terminal(terminals, terminal_id, timeout):
     path = terminals.path(terminal_id)
     deadline = time.monotonic() + timeout
-    delay = .05
+    delay, maximum = backoff_bounds()
     reason = 'TERMINAL_NOT_READY'
     while True:
         stack = ExitStack()
@@ -107,7 +118,23 @@ def ready_terminal(terminals, terminal_id, timeout):
         require(remaining > 0, reason, 'Terminal readiness deadline expired.')
         time.sleep(min(delay, remaining))
         require(time.monotonic() < deadline, reason, 'Terminal readiness deadline expired.')
-        delay = min(.5, delay * 2)
+        delay = min(maximum, delay * 2)
+
+
+@contextmanager
+def managed_attachment(bridge, entry, timeout=0):
+    # Local imports keep the orchestration out of the lower-level lock module.
+    from .terminals import Terminals
+    from .settings import terminal_key
+    path = entry.get('terminal')
+    require(path is not None, 'TERMINAL_NOT_ASSIGNED', 'Assign a Terminal first.')
+    matches = [name for name, value in bridge.config.get('terminals', {}).items()
+               if terminal_key(value['path']) == terminal_key(path)]
+    require(len(matches) == 1, 'TERMINAL_NOT_REGISTERED', 'Register the unique Terminal path first.')
+    # The same Bridge owns both locks and all Worker calls. Its RLock/held-key
+    # guard reuses an existing file-lock lease without a second flock.
+    with ready_terminal(Terminals(bridge), matches[0], timeout) as expected:
+        yield expected
 
 
 def diagnose_terminal(terminals, terminal_id):

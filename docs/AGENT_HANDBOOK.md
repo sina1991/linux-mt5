@@ -253,11 +253,11 @@ MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
 
 ### `src/linux_mt5/bridge/accounts.py`
 
-SHA256: `6ac018f9a2ccd858ae1d86973d9bd61918c059fbdf0cf121ccdeca10adc58b46`
+SHA256: `ab3a524fd7ca63f3b875195f13ea9da34adb79532acfc2eb4a24284350da64bc`
 
 Broker account metadata and exclusive assignment managed through CLI.
 
-- `BrokerAccounts` — L10–178
+- `BrokerAccounts` — L10–179
 - `BrokerAccounts.__init__(self, bridge)` — L11–12
 - `BrokerAccounts.get(self, alias)` — L14–17
 - `BrokerAccounts.list(self)` — L19–20
@@ -271,10 +271,10 @@ Broker account metadata and exclusive assignment managed through CLI.
 - `BrokerAccounts.assign(self, alias, terminal)` — L92–105
 - `BrokerAccounts.unassign(self, alias)` — L107–112
 - `BrokerAccounts.edit(self, alias, login=None, server=None, password_env=None)` — L114–129
-- `BrokerAccounts.status(self, alias, *, record_event=True)` — L131–143
-- `BrokerAccounts.terminals(self)` — L145–154
-- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L156–164
-- `BrokerAccounts.remove_terminal(self, terminal_id)` — L166–178
+- `BrokerAccounts.status(self, alias, *, record_event=True, expected_process=None)` — L131–144
+- `BrokerAccounts.terminals(self)` — L146–155
+- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L157–165
+- `BrokerAccounts.remove_terminal(self, terminal_id)` — L167–179
 
 ### `src/linux_mt5/bridge/client.py`
 
@@ -388,7 +388,7 @@ Explicit, read-only broker observation for a protected chain leg.
 
 ### `src/linux_mt5/bridge/monitor.py`
 
-SHA256: `a0245f1a346841362182a0bcfb2a977500ab61554fbd38db68b957ca5d0fc436`
+SHA256: `2e95ae485701fa0defe89b92b91d9ac3750270d719d65f667bbdad09a58aff0a`
 
 Read-only account polling with durable samples, identity-aware caching and backoff.
 
@@ -402,16 +402,16 @@ Read-only account polling with durable samples, identity-aware caching and backo
 - `Samples.view(self, record, alias, freshness, cached, polled=False, next_poll_in=None)` — L83–94
 - `MonitorSignal` — L97–99
 - `MonitorSignal.__init__(self, number)` — L98–99
-- `Monitor` — L102–299
+- `Monitor` — L102–300
 - `Monitor.__init__(self, home, *, backend='mt5', config=None, interval=10, max_backoff=None, freshness=30, bridge_factory=None, clock=time.time, monotonic=time.monotonic, sleep=time.sleep)` — L103–121
 - `Monitor.close(self)` — L123–127
 - `Monitor.runtime(self, config)` — L129–130
 - `Monitor.selection(self, entries, alias, all_accounts)` — L132–137
 - `Monitor._pool(self, bridge, runtime)` — L139–149
 - `Monitor.control(self, settings, entry)` — L151–152
-- `Monitor.poll(self, alias=None, *, all_accounts=False)` — L154–227
-- `Monitor.last(self, alias=None, *, all_accounts=False)` — L229–251
-- `Monitor.run(self, alias=None, *, all_accounts=False, count=0, emit=None)` — L253–299
+- `Monitor.poll(self, alias=None, *, all_accounts=False)` — L154–228
+- `Monitor.last(self, alias=None, *, all_accounts=False)` — L230–252
+- `Monitor.run(self, alias=None, *, all_accounts=False, count=0, emit=None)` — L254–300
 
 ### `src/linux_mt5/bridge/preview.py`
 
@@ -449,16 +449,18 @@ Read closed M1 bars through one explicitly read-only terminal operation.
 
 ### `src/linux_mt5/bridge/startup.py`
 
-SHA256: `61ccf2494107d69fd06b83985ae6c44b8a94003cd0ee022b6da0adfcff077731`
+SHA256: `0a23a9b7c6635d9c21bdd3082f1c8aad86a9ecb01c22f97668bfd133892a988e`
 
 Per-terminal startup coordination, boot identity and read-only readiness.
 
 - `boot_identity()` — L11–15
 - `startup_wait(default=0)` — L18–24
-- `coordinated_lock(bridge, path, wait=0)` — L28–49
-- `lifecycle_status(record, processes, runtime, boot, uid, managed)` — L52–65
-- `ready_terminal(terminals, terminal_id, timeout)` — L69–110
-- `diagnose_terminal(terminals, terminal_id)` — L113–121
+- `backoff_bounds()` — L27–35
+- `coordinated_lock(bridge, path, wait=0)` — L39–60
+- `lifecycle_status(record, processes, runtime, boot, uid, managed)` — L63–76
+- `ready_terminal(terminals, terminal_id, timeout)` — L80–121
+- `managed_attachment(bridge, entry, timeout=0)` — L125–137
+- `diagnose_terminal(terminals, terminal_id)` — L140–148
 
 ### `src/linux_mt5/bridge/terminals.py`
 
@@ -1892,7 +1894,7 @@ Refresh and verify the source API inventory in the agent handbook.
 
 ### `deploy/accounts/audit_adapter.py`
 
-SHA256: `55a211b09717b2ea9119ef967eb971c434b2cc064ac4d59438433fb67d92d062`
+SHA256: `97863ec2158a6403a2ad46c6ed0fa7b9a037c1b1a602f0f351da8bdae78caca6`
 
 Read-only deployment adapter using Bridge's existing worker_factory contract.
 
@@ -1915,17 +1917,18 @@ SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
 
 ### `deploy/accounts/credential_run.py`
 
-SHA256: `454482c23907276412fc9a6339607ef15e44b99efd77dd52b0e8b7a0d56a8c4d`
+SHA256: `8940526dd4a9cd040f960f4784ff0956ea421e59bdde423cac09b5fa07b14f3a`
 
 Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 
-- `ObserverBridge` — L12–20
-- `ObserverBridge.request(self, account_id, operation, payload=None, **options)` — L13–20
-- `bridge()` — L23–23
-- `environment()` — L25–31
-- `load(p)` — L33–41
-- `verify(b, p)` — L43–50
-- `main()` — L52–105
+- `ObserverBridge` — L13–25
+- `ObserverBridge.request(self, account_id, operation, payload=None, **options)` — L16–21
+- `ObserverBridge.terminal_request(self, terminal, operation, payload=None)` — L23–25
+- `bridge()` — L28–28
+- `environment(wait=0)` — L30–47
+- `load(p)` — L49–57
+- `verify(b, p)` — L59–66
+- `main()` — L68–121
 
 ### `deploy/accounts/install.py`
 
@@ -1968,32 +1971,32 @@ Administrative RC9.1 control plane. Never runs Wine or imports runtime code as r
 
 ### `deploy/accounts/persistent_service.py`
 
-SHA256: `5bd58bb3f40b35f85f359f39fa232128490d8a790b7bfd933fc8c17f882bc760`
+SHA256: `778acc7acd44af75909305453c07f32013d54e2c219e6bfcc81a0145d52a0e07`
 
 Independent read-only socket service; retains one warm worker per account.
 
-- `AccountService` — L7–42
+- `AccountService` — L7–45
 - `AccountService.__init__(self, role)` — L8–9
-- `AccountService.query(self, action)` — L10–39
-- `AccountService.close(self)` — L40–42
-- `serve(role)` — L44–81
+- `AccountService.query(self, action)` — L10–42
+- `AccountService.close(self)` — L43–45
+- `serve(role)` — L47–84
 
 ### `deploy/accounts/profiles.py`
 
-SHA256: `1c10ea73363ecf1d7dce66f5637471d3f6f1bffaba0ac57a3a156ec060f424c3`
+SHA256: `2ae46f0c2221c5399cae7bfe39e1262beb72cff169e965f615c46e2679a3fa2b`
 
 Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 
 - `AdminError` — L9–9
-- `safe_error(error)` — L11–23 — Export only fixed diagnostic codes; never exception messages or locals.
-- `require(ok, code)` — L25–26
-- `read_json(path)` — L28–30
-- `validate(p, role)` — L32–42
-- `profile(role)` — L44–46
-- `identity(p)` — L48–48
-- `permitted(p)` — L50–55
-- `match_bridge(p, data)` — L57–63
-- `bridge_entry(p)` — L65–66
+- `safe_error(error)` — L11–26 — Export only fixed diagnostic codes; never exception messages or locals.
+- `require(ok, code)` — L28–29
+- `read_json(path)` — L31–33
+- `validate(p, role)` — L35–45
+- `profile(role)` — L47–49
+- `identity(p)` — L51–51
+- `permitted(p)` — L53–58
+- `match_bridge(p, data)` — L60–66
+- `bridge_entry(p)` — L68–69
 
 ### `deploy/accounts/rpc_client.py`
 

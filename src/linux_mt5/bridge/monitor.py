@@ -1,5 +1,4 @@
 """Read-only account polling with durable samples, identity-aware caching and backoff."""
-from contextlib import nullcontext
 import hashlib
 import json
 import math
@@ -13,6 +12,7 @@ from ..units.data import Store, encode
 from .accounts import BrokerAccounts
 from .client import Bridge
 from .settings import Settings, terminal_key
+from .startup import managed_attachment
 from .lifecycle import terminal_control
 
 FIELDS = ('balance', 'equity', 'currency', 'trade_mode', 'account_trading', 'expert_allowed',
@@ -185,27 +185,28 @@ class Monitor:
                 data = None
                 try:
                     path = entries[name].get('terminal')
-                    lock = bridge.terminal_lock('executor:' + path) if bridge and path else nullcontext()
-                    with lock:
-                        # Re-read process intent under the same lock as start/stop. A stop
-                        # completed after the scheduling check must not be undone by initialize().
-                        current = self.control(bridge.settings, entries[name]) if bridge else {}
-                        self.controls[name] = encode(current)
-                        blocked = current.get('phase') in ('stopped', 'stopping', 'stop_pending', 'starting', 'unknown')
-                        if blocked:
-                            worker = bridge.workers.pop(path, None)
-                            if worker:
-                                worker.close()
-                            code = 'TERMINAL_START_UNCONFIRMED' if current.get('action') == 'start' else 'TERMINAL_STOPPED'
-                            raise TradeError(code, 'Terminal lifecycle requires explicit operator action.')
-                        observed = accounts.status(name, record_event=False) if bridge else accounts.status(name)
-                        require(observed.get('connected') is True, observed.get('reason', 'TERMINAL_OFFLINE'), 'Connection not observed.')
-                        require(not bridge or observed.get('verified') is True, 'CONNECTION_UNVERIFIED', 'Identity not verified.')
-                        if not bridge:
-                            observed = dict(observed, account_trading=bool(observed['algo']), expert_allowed=bool(observed['algo']),
-                                            terminal_trading=bool(observed['algo']), python_api=True)
-                        data = sample_data(observed)
+                    if bridge:
+                        # The batch monitor never waits on one role's startup; its existing
+                        # per-account schedule retries observation, not an unknown operation.
+                        with managed_attachment(bridge, entries[name]) as expected:
+                            self.controls[name] = encode(self.control(bridge.settings, entries[name]))
+                            observed = accounts.status(name, record_event=False, expected_process=expected)
+                    else:
+                        observed = accounts.status(name)
+                    require(observed.get('connected') is True, observed.get('reason', 'TERMINAL_OFFLINE'), 'Connection not observed.')
+                    require(not bridge or observed.get('verified') is True, 'CONNECTION_UNVERIFIED', 'Identity not verified.')
+                    if not bridge:
+                        observed = dict(observed, account_trading=bool(observed['algo']), expert_allowed=bool(observed['algo']),
+                                        terminal_trading=bool(observed['algo']), python_api=True)
+                    data = sample_data(observed)
                 except TradeError as exc:
+                    if bridge and exc.code in ('TERMINAL_STOPPED', 'TERMINAL_START_UNCONFIRMED',
+                                                'TERMINAL_NOT_READY', 'TERMINAL_IDENTITY_UNVERIFIED',
+                                                'TERMINAL_NOT_REGISTERED'):
+                        stale_worker = bridge.workers.pop(path, None)
+                        if stale_worker:
+                            stale_worker.close()
+                        self.controls[name] = encode(self.control(bridge.settings, entries[name]))
                     # Codes are the public contract. Exception messages may contain runtime details.
                     error = exc.code if isinstance(exc.code, str) and exc.code.isascii() and len(exc.code) <= 64 and exc.code.replace('_', '').isalnum() else 'MONITOR_CHECK_FAILED'
                 except (ValueError, TypeError, ArithmeticError, KeyError):

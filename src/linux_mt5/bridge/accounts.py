@@ -128,11 +128,12 @@ class BrokerAccounts:
         self._commit('broker.account.edited', alias, change)
         return self.get(alias)
 
-    def status(self, alias, *, record_event=True):
+    def status(self, alias, *, record_event=True, expected_process=None):
         entry = self.get(alias)
         if entry.get('terminal') is None:
             return entry | {'connected': False, 'verified': False, 'reason': 'TERMINAL_NOT_ASSIGNED'}
-        observed = self.bridge.request(alias, 'probe')
+        options = {} if expected_process is None else {'expected_process': expected_process}
+        observed = self.bridge.request(alias, 'probe', **options)
         require('failure' not in observed and observed.get('connected') is True
                 and str(observed.get('login')) == str(entry['login']) and observed.get('server') == entry['server'],
                 'CONNECTION_UNVERIFIED', 'Broker did not verify this account identity.')

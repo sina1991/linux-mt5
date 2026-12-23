@@ -66,6 +66,6 @@ class ReadOnlyAuditWorker(TerminalWorker):
         self.source += '\n'+AUDIT_SOURCE
 
     def call(self,request,timeout=25):
-        if len(request)!=4 or request[2] not in ('probe','configuration','exposure','positions'):
+        if len(request)!=4 or request[2] not in ('terminal_status','probe','configuration','exposure','positions'):
             raise ValueError('RC91_READ_ONLY')
         return super().call(request,timeout)

@@ -7,11 +7,14 @@ After=linux-mt5-xvfb.service linux-mt5-terminal@%i.service
 Type=oneshot
 UMask=0077
 NoNewPrivileges=true
+Environment=LINUX_MT5_STARTUP_WAIT=30
+Environment=LINUX_MT5_LOCK_BACKOFF_INITIAL_MS=20
+Environment=LINUX_MT5_LOCK_BACKOFF_MAX_MS=250
 Environment=DISPLAY=:97
 Environment="XAUTHORITY=%h/.config/linux-mt5/Xauthority"
 Environment="WINEPREFIX=%h/.local/share/linux-mt5/wine"
 Environment="LINUX_MT5_BRIDGE_CONFIG=%h/.config/linux-mt5/bridge.json"
 Environment="LINUX_MT5_HOME=%h/.local/state/linux-mt5"
 ExecStart=%h/.local/bin/trade --backend mt5 mt5 terminal watchdog %i --recover
-TimeoutStartSec=120
+TimeoutStartSec=180
 KillMode=process
