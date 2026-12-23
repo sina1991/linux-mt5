@@ -1,4 +1,4 @@
-# نصب و مهاجرت هماهنگ Linux-MT5 — A2-0008 / Stage 10.1.12
+# نصب و مهاجرت هماهنگ Linux-MT5 — A2-0009 / Stage 10.1.12
 
 وضعیت: **تحویل شاخه آزمایشی، بدون مجوز نصب یا ادغام نهایی**. مرجع توسعه پس از ادغام مصوب Time Manager:
 `07f7ce844eae6226fd8d1835de88eefe39edbd9d`.
@@ -73,7 +73,7 @@ sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated r
 sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated advance --source "$ADMIN_CHECKOUT" --sha "$APPROVED_SHA" --evidence "$EVIDENCE" --authorize
 ```
 
-هر invocation فقط یک گام را ثبت می‌کند. خروجی و شواهد هر مرحله را بررسی و پیش از مرحله بعد evidence تازه تهیه کنید؛ هنگام قطع یا خطا **اجرای تکراری کورکورانه ممنوع است**. مرحله `inflight` هرگز خودکار replay نمی‌شود. ابتدا `recover` را بدون تغییر اجرا کنید؛ سپس فقط وقتی A3 مستقلاً ثابت کرد همان مرحله **کامل** شده و گیت ایمنی برقرار است، با `--confirm-verified --authorize` همان مرحله از حیث فایل، hash، schema و وضعیت سرویس به‌طور مستقل اعتبارسنجی و در journal تکمیل می‌شود. در صورت هر اختلاف، مرحله بدون تغییر باقی می‌ماند و باید به A1 ارجاع شود. برای `inflight=rollback` هیچ تأیید خودکار فراهم نیست.
+هر invocation فقط یک گام را ثبت می‌کند. شاهد exposure تازه و مستقل برای هر دو نقش باید درست پیش از `quiesced` فراهم و بررسی شود؛ hash و زمان ثبت آن پیش از توقف observers در `maintenance-evidence.json` مهر می‌شود. در مراحل پس از quiesce، شاهد قبلی فقط گواهی لحظهٔ قبل از قرنطینه است، نه ادعای زندهٔ نبود معامله؛ از اپراتور تکرار غیرممکن جمع‌آوری شاهد با ناظر خاموش خواسته نمی‌شود. فعال شدن دوباره هر writer یا نامعلوم بودن وضعیت Broker مستلزم توقف و بازبینی A3 است؛ هنگام قطع یا خطا **اجرای تکراری کورکورانه ممنوع است**. مرحله `inflight` هرگز خودکار replay نمی‌شود. ابتدا `recover` را بدون تغییر اجرا کنید؛ سپس فقط وقتی A3 مستقلاً ثابت کرد همان مرحله **کامل** شده و گیت ایمنی برقرار است، با `--confirm-verified --authorize` همان مرحله از حیث فایل، hash، schema و وضعیت سرویس به‌طور مستقل اعتبارسنجی و در journal تکمیل می‌شود. در صورت هر اختلاف، مرحله بدون تغییر باقی می‌ماند و باید به A1 ارجاع شود. برای `inflight=rollback` هیچ تأیید خودکار فراهم نیست.
 
 ### بازیابی قطع‌شدن بعد از راستی‌آزمایی A1/A3
 
@@ -141,3 +141,26 @@ python3 scripts/file_index.py --check
 ```
 
 حساب‌های تست با ciphertext ساختگی و SQLite در temporary directory ساخته می‌شوند. CI آفلاین **جایگزین** آزمون متصل و reboot کنترل‌شدهٔ A3 نیست.
+
+## A2-0009 — دستور کار عملی مهاجرت از RC9 نصب‌شده
+
+**این دستورالعمل صرفاً برای A3 پس از مجوز جداگانه است؛ در مأموریت A2 اجرا نشده است.** مبنای گزارش‌شدهٔ نصب قدیمی RC9 برابر `52c02d2ab6d36076816bcf5736c52be42e89f439` است و باید روی خود VPS مجدداً اثبات شود. از نصب قدیمی مستقیم rollback خودکار به RC9 استفاده نکنید: نسخه‌ای بدون Time Manager و بدون gateهای UTC/Desired State با کد کنونی سازگار نیست و `ROLLBACK_SAFETY_GATES_INCOMPATIBLE` باید مانع بازگشت شود.
+
+1. پیش از هر توقف، با حساب `linux-mt5` وضعیت نصب فعلی، `current/previous`، نسخه CLI، `bridge.json`، `tick_offset_minutes` مستقل هر حساب (از جمله صفر)، `dry_run`، desired state، receipt، reservation، ledgers، systemd `ActiveState` و `UnitFileState` را در یک گزارش محدوددسترسی ثبت کنید. از `/etc/linux-mt5`، `~linux-mt5/.config/linux-mt5`، SQLite از طریق backup API و ciphertext نسخهٔ محافظت‌شده بگیرید؛ رمز را decrypt یا در گزارش چاپ نکنید.
+2. **قبل از خاموش‌کردن observer** از هر دو حساب با ابزار read-only مستقل و اتصال تأییدشدهٔ Broker، positions/orders و identity را مشاهده و به همراه زمان و عدم‌قطعیت واقعی در فایل evidence با دسترسی root ثبت کنید. در همان بازه باید writerهای خارجی، سفارش‌های در حال گذر و عملیات نامعلوم متوقف/رفع شوند. اگر حساب قابل مشاهده نیست، deployment متوقف می‌شود. بعد از quiesce دیگر جمع‌آوری evidence از observer خاموش ممکن نیست؛ فقط شاهد مهرشدهٔ قبل از quiesce و تضمین ایزوله‌بودن writers استفاده می‌شود، نه شاهد ساختگی.
+3. از checkout ثابت و root-owned با HEAD و وضعیت Git تأییدشده، ابتدا `plan` را اجرا کنید. مرحلهٔ `staged` غیرمعاملاتی است. درست قبل از `quiesced` شاهد تازه (حداکثر ۶۰ ثانیه) بدهید؛ پس از آن مراحل با journal و hash شواهد ثبت‌شده قابل ادامه‌اند، به‌شرط آنکه سرویس‌های معاملاتی خاموش و ledgerها معتبر باشند. هر مرحله فقط یک بار با بررسی خروجی اجرا شود.
+4. هنگام snapshot، symlinkهای فعال‌سازی systemd تحت `.wants/.requires` برای فایل‌های پروژه فقط با مقصد معتبرِ همان پوشه ثبت می‌شوند، تغییر یا dereference نمی‌شوند؛ لینک‌های سایر سرویس‌ها نادیده گرفته می‌شوند. هنگام rollback تغییر این لینک‌ها موجب توقف است. `UnitFileState` هر سرویس را قبل و بعد مقایسه کنید.
+5. پیش از `units_installed` کاربر runtime باید bus فعال داشته باشد. `loginctl show-user linux-mt5 -p RuntimePath -p Linger` و `runuser -u linux-mt5 -- env XDG_RUNTIME_DIR=/run/user/$(id -u linux-mt5) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u linux-mt5)/bus systemctl --user show-environment` باید موفق باشد؛ اگر نیست، متوقف شوید و از طریق تغییر خودکار linger یا راه‌اندازی سرویس عبور نکنید.
+6. بعد از نصب، `health` باید hash تمام فایل‌های Python CLI، `trade`، `mt5-admin`، systemd unitها و account adapter واقعی را با سورس بررسی کند. `local_checks_passed=false` مانع تکمیل مرحلهٔ `verified` است. این آزمون اتصال Broker یا صحت UTC را تأیید نمی‌کند.
+7. در پایان A3، `time show PROP` و `time show PERSONAL` را مستقل بخوانید؛ در صورت نبود UTC مستقل `clock_health=unknown` قابل قبول برای diagnostics/simulation است ولی **هیچ new entry** مجاز نیست. `time offset` را صرفاً بنا به تصمیم اپراتور و بدون تغییر خودکار استفاده کنید؛ `120` فقط candidate است.
+
+**بازیابی ناسازگار RC9:** اگر ارتقای CLI یا adapter قطع شد، journal/backup را نگه دارید، سرویس‌های writer و ورود جدید را غیرفعال نگاه دارید و از `recover` برای تشخیص مرحلهٔ ناقص استفاده کنید. تنها در صورت اثبات نصب کامل همان مرحله، `--confirm-verified` مجاز است؛ در غیر این صورت A1/A3 باید با یک محیط بازیابی ایزوله، مسیر سازگار جدید یا بازسازی کنترل‌شدهٔ CLI و adapter را طراحی کند. بازگرداندن داده‌ها، receipt، credential، offset یا desired state به snapshot قدیمی و راه‌اندازی خودکار معامله ممنوع است. `rollback` مکانیکی به RC9 قبلی راه‌حل امن نیست.
+
+```bash
+# صرفاً مشاهده (در آینده، بعد از checkout و تأیید A1/A3)
+git -C /opt/linux-mt5-reviewed rev-parse HEAD
+git -C /opt/linux-mt5-reviewed status --short
+id linux-mt5
+loginctl show-user linux-mt5 -p RuntimePath -p Linger
+sudo systemctl show linux-mt5-account-prop.service linux-mt5-account-personal.service -p ActiveState -p UnitFileState
+```

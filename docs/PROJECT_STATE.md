@@ -1,3 +1,5 @@
+**A2-0009 — Final Deployment Fixes (development branch only):** اصلاح snapshot برای systemd enablement symlink، کنترل فایل‌های نصب‌شده در مقابل SHA سورس، بررسی user systemd bus، و حفظ شاهد exposure جمع‌آوری‌شده قبل از quiesce. Time Manager موجود بدون ایجاد معماری جدید یا تغییر خودکار offset نگه داشته شد. وضعیت اجرای CI و SHA نهایی باید از GitHub Actions واقعی خوانده شود. هیچ merge، VPS deployment، release یا trade انجام نشده است. [راهنمای مهاجرت](COORDINATED-DEPLOYMENT.md).
+
 # وضعیت توسعه
 
 **A2-0008 / 10.1.12 / Stage 8 — Coordinated Deployment:** با تأیید A1، Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` به‌صورت Fast-forward در `feat/rc9-2-project-standard` ادغام شد. توسعهٔ نصب هماهنگ فقط در `feat/coordinated-deployment` است و ادغام/استقرار آن هنوز مجاز نیست. [قرارداد مهاجرت و اجرای A3](COORDINATED-DEPLOYMENT.md)؛ نصب SHA-pinned، backup، journal و gateهای برگشت. هیچ وضعیت CI یا Broker متصل بدون شاهد اعلام نشود. مطالب تاریخی A2-0007 دربارهٔ ممنوعیت ادغام با این تصمیم A1 جایگزین شده‌اند.

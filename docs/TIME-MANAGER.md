@@ -91,3 +91,7 @@ python3 scripts/update_handbook.py --check
 python3 scripts/file_index.py --check
 ```
 تست های قدیمی broker ساختگی برای تمرکز بر قرارداد قبلی از fixture صریح time evidence gate استفاده می‌کنند؛ تست جدید TimeManager و Bridge واقعی با Worker ساختگی و ساعت تزریقی را بدون آن mock اجرا می‌کند. CI سبز شاهد آفلاین است، نه UTC مطلق یا اتصال زنده.
+
+## A2-0009 — استفادهٔ ساده و بدون تأیید دستی تکراری
+
+پیکربندی دستی PROP و PERSONAL مستقل و پایدار است؛ مقدار صریح `0` و offsetهای قبلی هیچ‌گاه به پیشنهاد `120` بازنویسی نمی‌شوند. `automatic_detection=false` پیش‌فرض است و حتی با فعال‌سازی آن فقط پیشنهاد نشان داده می‌شود. دستورهای `trade ... time status/show/offset/validate/suggest/attest` بدون تغییر باقی می‌مانند. پایش موجود monitor/watchdog می‌تواند برای گزارش clock/tick health استفاده شود، ولی بدون منبع مستقل UTC معتبر حق جعل `attest`، تغییر offset یا مجاز کردن ورود جدید ندارد. هیچ تأیید دستی دوره‌ای برای حفظ مقدار تنظیم‌شده لازم نیست؛ تنها ایجاد شاهد تازهٔ قابل‌اتکا پیش‌نیاز entry است. نصب، diagnostics، simulation و dry-run به شاهد UTC مستقل وابسته نیستند؛ protective exit و reconciliation از gate ورود جدا می‌مانند.
