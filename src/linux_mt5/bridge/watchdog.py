@@ -25,8 +25,12 @@ def check_terminal(terminals, terminal_id, *, recover=False):
 
         if record.get('runtime') != terminals.runtime:
             return report('unmanaged')
+        desired = terminals.desired(path)
         if record.get('phase') != 'running':
-            return report('manual_stop' if record.get('phase') == 'stopped' else 'review')
+            if record.get('phase') == 'stopped':
+                return report('manual_stop' if not desired['desired_running'] else 'policy_blocked') | {
+                    'desired': desired, 'stop_reason': 'TERMINAL_STOPPED'}
+            return report('review')
         if not terminals.boot or record.get('boot_id') != terminals.boot or record.get('runtime_uid') != terminals.uid:
             return report('review')
         if status['status'] == 'running':
@@ -39,7 +43,7 @@ def check_terminal(terminals, terminal_id, *, recover=False):
             return report('review')
         if not recover:
             return report('missing')
-        reason = denied(terminals.desired(path), terminals.boot, 'recovery')
+        reason = denied(desired, terminals.boot, 'recovery')
         if reason:
             return report('manual_stop' if reason == 'TERMINAL_STOPPED' else 'policy_blocked') | {'stop_reason': reason}
         if len(attempts) >= 3 or (attempts and now-max(attempts) < 30):

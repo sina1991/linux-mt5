@@ -3,6 +3,7 @@ import os
 import json
 from ..contracts import TradeError, require
 from ..units.data import encode
+from ..units.reservations import check_reservation
 from .accounts import BrokerAccounts
 from .settings import terminal_key, runtime_identity
 from .startup import boot_identity, coordinated_lock, lifecycle_status, startup_wait
@@ -44,6 +45,7 @@ class Terminals:
                 require(state['status'] == 'stopped' and self.record(path).get('phase') not in
                         ('starting', 'unknown', 'stopping', 'stop_pending'),
                         'TERMINAL_DISABLE_REQUIRES_STOP', 'Stop safely before disabling.')
+                self.local_idle(path)
             desired = self.set_desired(path, 'configure', switch=switch, value=value)
             return dict(terminal_id=terminal_id, desired=desired, process_changed=False,
                         broker_connection_checked=False)
@@ -99,9 +101,13 @@ class Terminals:
             return dict(terminal_id=terminal_id, status='skipped', stop_reason=reason,
                         desired=self.desired(path), broker_connection_checked=False)
         require(reason is None, reason or 'TERMINAL_POLICY_INVALID', 'Desired state does not authorize startup.')
+        record = self.record(path)
+        if purpose != 'explicit':
+            require(record.get('runtime') == self.runtime and record.get('runtime_uid') == self.uid,
+                    'TERMINAL_IDENTITY_UNVERIFIED', 'Automatic start requires a known lifecycle runtime.')
+            require_managed = True
         state = self.inspect(terminal_id, path)
         require(state['status'] != 'ambiguous', 'DUPLICATE_TERMINAL', 'Multiple Terminal processes match this path.')
-        record = self.record(path)
         if state['status'] == 'running':
             uncertain = record.get('phase') in ('starting', 'unknown', 'stopping', 'stop_pending')
             if uncertain:
@@ -167,22 +173,31 @@ class Terminals:
             self.event('ownership_reset', terminal_id)
             return self.inspect(terminal_id, path)
 
+    def assigned(self, path):
+        return [a['account_id'] for a in self.accounts.list()
+                if a.get('terminal') is not None and terminal_key(a['terminal']) == terminal_key(path)]
+
+    def local_idle(self, path):
+        # No broker attachment when a process is absent. Reservations and uncertain
+        # operations cannot be bypassed even by an explicit remote-exposure override.
+        for alias in self.assigned(path):
+            check_reservation(self.store, alias, None)
+            if self.accounts._exists('broker_jobs'):
+                require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (alias,)).fetchone(),
+                        'ACCOUNT_UNRESOLVED', 'Resolve uncertain execution first.')
+            for row in self.store.db.execute('SELECT payload,result FROM broker_requests'):
+                if json.loads(row['payload'])['account_id'] == alias:
+                    require(json.loads(row['result']).get('state') in ('filled', 'closed'),
+                            'ACCOUNT_UNRESOLVED', 'Resolve uncertain transport operations first.')
+
     def idle(self, path, skip_exposure):
-        assigned = [a['account_id'] for a in self.accounts.list()
-                    if a.get('terminal') is not None and terminal_key(a['terminal']) == terminal_key(path)]
+        assigned = self.assigned(path)
+        if skip_exposure:
+            self.local_idle(path)
+            return
         for alias in assigned:
-            if skip_exposure:
-                # Explicit override concerns the remote exposure check only. Local unknowns remain protected.
-                if self.accounts._exists('broker_jobs'):
-                    require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (alias,)).fetchone(),
-                            'ACCOUNT_UNRESOLVED', 'Resolve uncertain execution first.')
-                for row in self.store.db.execute('SELECT payload,result FROM broker_requests'):
-                    if json.loads(row['payload'])['account_id'] == alias:
-                        require(json.loads(row['result']).get('state') in ('filled', 'closed'),
-                                'ACCOUNT_UNRESOLVED', 'Resolve uncertain transport operations first.')
-            else:
-                self.accounts.idle(alias)
-        if not assigned and not skip_exposure:
+            self.accounts.idle(alias)
+        if not assigned:
             result = self.call(path, 'terminal_exposure')
             require(result.get('state') == 'exposure' and type(result.get('positions')) is int and type(result.get('orders')) is int,
                     'EXPOSURE_UNVERIFIED', 'Cannot verify Terminal exposure.')
@@ -193,12 +208,15 @@ class Terminals:
                 'TERMINAL_POLICY_INVALID', 'Invalid stop mode.')
         state = self.inspect(terminal_id, path)
         record = self.record(path)
+        action = 'stop' if mode == 'persistent' else mode
         if state['status'] == 'stopped':
             require(record.get('phase') not in ('starting', 'unknown', 'stopping', 'stop_pending'),
                     'TERMINAL_STOP_UNCONFIRMED', 'Review the unresolved receipt; do not overwrite it.')
+            self.local_idle(path)
             desired = self.set_desired(path, mode)
-            self.save(path, 'stopped', action='stop')
-            return dict(state, desired=desired, last_operation='stopped', already_stopped=True)
+            self.save(path, 'stopped', action=action)
+            return dict(state, desired=desired, last_operation='stopped', already_stopped=True,
+                        lifecycle_status='manually_stopped' if not desired['desired_running'] else 'missing')
         require(state['status'] == 'running' and state['managed'], 'TERMINAL_UNMANAGED', 'Only a positively identified managed process can be stopped.')
         require(record.get('phase') not in ('starting', 'unknown'), 'TERMINAL_STOP_UNCONFIRMED',
                 'Review the unresolved receipt; do not overwrite it.')
@@ -206,19 +224,20 @@ class Terminals:
         # Persist intent only after exposure checks, before any process-stop dispatch.
         desired = self.set_desired(path, mode)
         identity = state['processes'][0]
-        self.save(path, 'stopping', identity, 'stop')
+        self.save(path, 'stopping', identity, action)
         try:
             result = self.call(path, 'terminal_stop', {'expected': identity, 'force': force, 'timeout': 5})
             require(result.get('state') in ('stopped', 'stop_pending'), 'TERMINAL_STOP_UNCONFIRMED', 'No confirmed process-stop result.')
         except BaseException:
-            self.save(path, 'unknown', identity, 'stop')
+            self.save(path, 'unknown', identity, action)
             raise
         observed = self.inspect(terminal_id, path)
         if observed['status'] == 'stopped':
-            self.save(path, 'stopped', identity, 'stop')
+            self.save(path, 'stopped', identity, action)
             self.event('stopped', terminal_id)
-            return observed | {'desired': desired, 'last_operation': 'stopped', 'exposure_check_skipped': skip_exposure}
-        self.save(path, 'stop_pending', identity, 'stop')
+            return observed | {'desired': desired, 'last_operation': 'stopped', 'exposure_check_skipped': skip_exposure,
+                               'lifecycle_status': 'manually_stopped' if not desired['desired_running'] else 'missing'}
+        self.save(path, 'stop_pending', identity, action)
         return observed | {'status': 'stop_pending', 'desired': desired, 'last_operation': 'stop_pending', 'exposure_check_skipped': skip_exposure}
 
     def stop(self, terminal_id, *, force=False, skip_exposure=False, mode='persistent'):

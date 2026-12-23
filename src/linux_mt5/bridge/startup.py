@@ -65,7 +65,7 @@ def lifecycle_status(record, processes, runtime, boot, uid, managed):
     phase, action = record.get('phase'), record.get('action')
     if len(processes) > 1:
         return 'ambiguous'
-    if phase == 'stopped' and action == 'stop':
+    if phase == 'stopped' and action == 'stop' and not processes:
         return 'manually_stopped'
     if phase in ('starting', 'unknown', 'stopping', 'stop_pending'):
         return 'unknown'
