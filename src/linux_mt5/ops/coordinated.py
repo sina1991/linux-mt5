@@ -140,6 +140,14 @@ class Coordinator:
                 "code_fingerprints": {x: fingerprint(self.source/x) for x in CHECKED_CODE},
                 "adoption": "forbidden", "live_broker_verified": False}
 
+    def user_systemctl(self, *args):
+        """Use the user's own systemd bus without relying on sudo session variables."""
+        uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
+        return ("runuser", "-u", "linux-mt5", "--", "env",
+                "XDG_RUNTIME_DIR=/run/user/"+str(uid),
+                "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/"+str(uid)+"/bus",
+                "systemctl", "--user", *args)
+
     @staticmethod
     def service_state(*command):
         result = subprocess.run(command, capture_output=True, text=True, timeout=20)
@@ -158,8 +166,7 @@ class Coordinator:
             for unit in ("linux-mt5-paper.service", "linux-mt5-pair-watch.service",
                          "linux-mt5-monitor.service", "linux-mt5-terminal@PROP.service",
                          "linux-mt5-terminal@PERSONAL.service"):
-                state = self.service_state("runuser", "-u", "linux-mt5", "--",
-                                           "systemctl", "--user", "show",
+                state = self.service_state(*self.user_systemctl("show",
                                            "--property=ActiveState", "--value", unit)
                 if state not in ("inactive", "failed"):
                     raise ValueError("SERVICE_MAINTENANCE_NOT_QUIESCENT")
@@ -171,8 +178,7 @@ class Coordinator:
                     if state not in ("inactive", "failed"):
                         raise ValueError("ACCOUNT_OBSERVER_ACTIVE_DURING_MAINTENANCE")
                 for role in ROLES:
-                    state = self.service_state("runuser", "-u", "linux-mt5", "--",
-                                               "systemctl", "--user", "show", "--property=ActiveState",
+                    state = self.service_state(*self.user_systemctl("show", "--property=ActiveState",
                                                "--value", "linux-mt5-watchdog@"+role+".timer")
                     if state not in ("inactive", "failed"):
                         raise ValueError("WATCHDOG_ACTIVE_DURING_MAINTENANCE")
@@ -284,8 +290,7 @@ class Coordinator:
                 for role in ("prop", "personal"):
                     self.command("systemctl", "stop", "linux-mt5-account-"+role+".service")
                 for role in ROLES:
-                    self.command("runuser", "-u", "linux-mt5", "--", "systemctl", "--user", "stop",
-                                 "linux-mt5-watchdog@"+role+".timer")
+                    self.command(*self.user_systemctl("stop", "linux-mt5-watchdog@"+role+".timer"))
                 result = {"terminal_processes_untouched": True}
             elif step == "backed_up":
                 result = self.snapshot()
@@ -372,9 +377,7 @@ class Coordinator:
                     if status.returncode == 0:
                         raise ValueError("ACCOUNT_OBSERVER_ACTIVE")
                 for role in ROLES:
-                    status = subprocess.run(["runuser", "-u", "linux-mt5", "--",
-                                             "systemctl", "--user", "is-active", "--quiet",
-                                             "linux-mt5-watchdog@"+role+".timer"])
+                    status = subprocess.run(self.user_systemctl("is-active", "--quiet", "linux-mt5-watchdog@"+role+".timer"))
                     if status.returncode == 0:
                         raise ValueError("WATCHDOG_TIMER_ACTIVE")
             # Persist intent before crossing service-manager and filesystem boundaries.
@@ -399,7 +402,7 @@ class Coordinator:
                     if os.path.exists(temporary):
                         os.unlink(temporary)
             self.command("systemctl", "daemon-reload")
-            self.command("runuser", "-u", "linux-mt5", "--", "systemctl", "--user", "daemon-reload")
+            self.command(*self.user_systemctl("daemon-reload"))
             # Data/ledger version is never rolled back, nor credentials or offset metadata.
             state = self.journal.read()
             state["inflight"] = None
@@ -432,8 +435,7 @@ class Coordinator:
                 if state not in ("inactive", "failed"):
                     raise ValueError("ACCOUNT_OBSERVER_ACTIVE")
             for role in ROLES:
-                state = self.service_state("runuser", "-u", "linux-mt5", "--",
-                                           "systemctl", "--user", "show", "--property=ActiveState", "--value",
+                state = self.service_state(*self.user_systemctl("show", "--property=ActiveState", "--value",
                                            "linux-mt5-watchdog@"+role+".timer")
                 if state not in ("inactive", "failed"):
                     raise ValueError("WATCHDOG_TIMER_ACTIVE")
