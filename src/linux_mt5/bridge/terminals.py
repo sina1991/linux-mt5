@@ -117,6 +117,7 @@ class Terminals:
     def adopt(self, terminal_id):
         path = self.path(terminal_id)
         with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
+            require(self.boot is not None, 'BOOT_ID_UNAVAILABLE', 'Cannot record a verified boot identity.')
             state = self.inspect(terminal_id, path)
             require(state['status'] == 'running' and len(state['processes']) == 1,
                     'PROCESS_IDENTITY_UNVERIFIED', 'Adopt requires exactly one observed process matching the registered path.')

@@ -1,5 +1,8 @@
 """Cross-process startup lock and managed readiness regression tests."""
 import contextlib
+import fcntl
+import statistics
+import time
 import io
 import json
 import sys
@@ -10,7 +13,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 from linux_mt5.bridge.client import Bridge
-from linux_mt5.bridge.startup import coordinated_lock, ready_terminal, backoff_bounds
+from linux_mt5.bridge.startup import coordinated_lock, ready_terminal, managed_attachment, backoff_bounds
 from linux_mt5.bridge.terminals import Terminals
 from linux_mt5.contracts import TradeError
 from linux_mt5.bridge import worker
@@ -129,6 +132,42 @@ class StartupTests(unittest.TestCase):
             with self.assertRaises(TradeError):
                 backoff_bounds()
 
+    def test_readiness_timeout_without_record(self):
+        now = [0.0]
+        sleeps = []
+        def sleep(delay):
+            sleeps.append(delay)
+            now[0] += delay
+        with patch.dict('os.environ',LINUX_MT5_LOCK_BACKOFF_INITIAL_MS='20',LINUX_MT5_LOCK_BACKOFF_MAX_MS='250'):
+            with patch('linux_mt5.bridge.startup.time.monotonic',side_effect=lambda:now[0]),patch('linux_mt5.bridge.startup.time.sleep',side_effect=sleep):
+                with self.assertRaises(TradeError) as error:
+                    with ready_terminal(self.terminals,'PROP',.04):
+                        self.fail('missing receipt accepted')
+        self.assertEqual('TERMINAL_NOT_READY',error.exception.code)
+        self.assertAlmostEqual(.04,sum(sleeps))
+
+    def test_uncontended_lock_cost_and_no_nested_flock(self):
+        path = self.terminals.path('PROP')
+        with patch('linux_mt5.bridge.client.fcntl.flock',wraps=fcntl.flock) as flock:
+            with coordinated_lock(self.bridge,path,0):
+                with self.bridge.terminal_lock(path):
+                    pass
+        self.assertEqual(4,flock.call_count)  # two acquisitions and two releases
+        results = {}
+        with patch('linux_mt5.bridge.startup.time.sleep',side_effect=AssertionError('unexpected wait')):
+            for name, acquire in (('transport',lambda:self.bridge.terminal_lock(path)),
+                                  ('coordinated',lambda:coordinated_lock(self.bridge,path,0))):
+                samples = []
+                for _ in range(500):
+                    started = time.perf_counter_ns()
+                    with acquire():
+                        pass
+                    samples.append((time.perf_counter_ns()-started)/1000)
+                samples.sort()
+                results[name] = dict(samples=len(samples),median_us=round(statistics.median(samples),2),
+                                     p95_us=round(samples[474],2))
+        print('STARTUP_LOCK_BENCH '+json.dumps(results,sort_keys=True),flush=True)
+
     def test_terminal_first_and_missing_binary_peer(self):
         path = self.home/'prop.missing'
         path.touch()
@@ -166,6 +205,16 @@ class StartupTests(unittest.TestCase):
                     pass
         finally:
             other.close()
+
+    def test_adopt_refuses_missing_boot_without_overwriting_record(self):
+        self.terminals.start('PROP')
+        path = self.terminals.path('PROP')
+        before = self.terminals.record(path)
+        with patch('linux_mt5.bridge.terminals.boot_identity',return_value=None):
+            with self.assertRaises(TradeError) as error:
+                Terminals(self.bridge).adopt('PROP')
+        self.assertEqual('BOOT_ID_UNAVAILABLE',error.exception.code)
+        self.assertEqual(before,self.terminals.record(path))
 
     def test_duplicate_unmanaged_and_unknown_receipts(self):
         path = self.terminals.path('PROP')
@@ -248,6 +297,42 @@ class StartupTests(unittest.TestCase):
                     process.join()
             queue.close()
 
+    def test_reconnect_and_watchdog_during_active_creation(self):
+        self.terminals.start('PROP')
+        path = self.terminals.path('PROP')
+        (self.home/'prop.json').write_text('[]')
+        ctx = multiprocessing.get_context('spawn')
+        entered, release, queue = ctx.Event(),ctx.Event(),ctx.Queue()
+        process = ctx.Process(target=child_blocked_start,args=(self.home,self.config,entered,release,queue))
+        process.start()
+        try:
+            self.assertTrue(entered.wait(10))
+            self.assertEqual('starting',self.terminals.record(path)['phase'])
+            with self.assertRaises(TradeError) as error:
+                with managed_attachment(self.bridge,{'terminal':path},0):
+                    self.fail('reconnect before managed readiness')
+            self.assertEqual('TERMINAL_BUSY',error.exception.code)
+            with patch.dict('os.environ',LINUX_MT5_STARTUP_WAIT='0'):
+                with self.assertRaises(TradeError) as error:
+                    check_terminal(self.terminals,'PROP',recover=True)
+                self.assertEqual('TERMINAL_BUSY',error.exception.code)
+            self.assertEqual('1',(self.home/'prop.count').read_text())
+            self.assertTrue(self.terminals.start('PERSONAL')['managed'])
+            release.set()
+            self.assertEqual('ok',queue.get(timeout=10))
+            process.join(10)
+            self.assertEqual(0,process.exitcode)
+            with managed_attachment(self.bridge,{'terminal':path},0) as expected:
+                self.assertEqual(102,expected['pid'])
+            self.assertEqual('2',(self.home/'prop.count').read_text())
+            self.assertEqual('healthy',check_terminal(self.terminals,'PROP',recover=True)['status'])
+        finally:
+            release.set()
+            if process.is_alive():
+                process.terminate()
+                process.join()
+            queue.close()
+
     def test_attachment_serializes_manual_stop_and_watchdog(self):
         self.terminals.start('PROP')
         ctx = multiprocessing.get_context('spawn')
@@ -296,6 +381,25 @@ def child_gate(home, config, role, action, gate, started, queue):
         bridge.close()
 
 
+def child_blocked_start(home, config, entered, release, queue):
+    class BlockedWorker(InventoryWorker):
+        def call(self, request, timeout=25):
+            if request[2] == 'terminal_start':
+                entered.set()
+                if not release.wait(10):
+                    raise RuntimeError('release timeout')
+            return super().call(request,timeout)
+    bridge = Bridge(home,config,worker_factory=BlockedWorker)
+    try:
+        if not Terminals(bridge).start('PROP',require_managed=True)['managed']:
+            raise RuntimeError('not managed')
+        queue.put('ok')
+    except Exception as exc:
+        queue.put(getattr(exc,'code',str(exc)))
+    finally:
+        bridge.close()
+
+
 def child_hold(home, config, entered, release, queue):
     bridge = Bridge(home,config,worker_factory=InventoryWorker)
     try:
@@ -316,9 +420,9 @@ class WorkerStartupTests(unittest.TestCase):
         self.mt = SimpleNamespace(initialize=Mock(return_value=True),shutdown=Mock(),
                                   terminal_info=Mock(return_value=SimpleNamespace(connected=True,path=r'C:\LinuxMT5\PROP')))
 
-    def serve(self, count):
-        request = [self.path,self.identity,'probe',{}]
-        data = (json.dumps(request)+'\n')*count
+    def serve(self, count, identities=None):
+        identities = [self.identity]*count if identities is None else identities
+        data = ''.join(json.dumps([self.path,identity,'probe',{}])+'\n' for identity in identities)
         stdin = SimpleNamespace(buffer=io.BytesIO(data.encode()))
         with patch.dict(sys.modules,MetaTrader5=self.mt),patch.object(worker.sys,'stdin',stdin),contextlib.redirect_stdout(io.StringIO()) as out:
             worker.serve()
@@ -353,3 +457,28 @@ class WorkerStartupTests(unittest.TestCase):
         self.assertEqual('TERMINAL_ATTACHMENT_CHANGED',results[1]['failure'])
         self.mt.initialize.assert_called_once()
         execute.assert_called_once()
+
+    def test_worker_reconnects_only_after_new_verified_identity(self):
+        replacement = dict(self.expected,pid=102,created='1002')
+        next_identity = dict(self.identity,expected_process=replacement)
+        generations = []
+        def execute(mt, identity, operation, payload):
+            generations.append(identity['connection_generation'])
+            return {'state':'probe'}
+        with patch.object(worker,'process_identity',side_effect=lambda terminal,expected:expected),patch.object(worker,'verify_live_process',side_effect=worker.ValidationError('TERMINAL_ATTACHMENT_CHANGED')),patch.object(worker,'account'),patch.object(worker,'execute',side_effect=execute):
+            results = self.serve(3,[self.identity,self.identity,next_identity])
+        self.assertEqual('probe',results[0]['state'])
+        self.assertEqual('TERMINAL_ATTACHMENT_CHANGED',results[1]['failure'])
+        self.assertEqual('probe',results[2]['state'])
+        self.assertEqual(2,self.mt.initialize.call_count)
+        self.assertEqual([1,2],generations)
+
+    def test_live_process_checks_pid_without_enumeration(self):
+        with patch('linux_mt5.bridge.windows_process.WindowsProcesses') as api:
+            api.return_value.read.return_value = self.expected
+            worker.verify_live_process(self.expected)
+            api.return_value.read.assert_called_once_with(101)
+            api.return_value.find.assert_not_called()
+            api.return_value.read.return_value = dict(self.expected,created='different')
+            with self.assertRaisesRegex(worker.ValidationError,'TERMINAL_ATTACHMENT_CHANGED'):
+                worker.verify_live_process(self.expected)
