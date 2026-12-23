@@ -128,11 +128,21 @@ def parser():
     watch.add_argument("--recover", action="store_true")
     register = q.add_parser("register"); register.add_argument("terminal"); register.add_argument("--path", required=True)
     assign = q.add_parser("assign"); assign.add_argument("terminal"); assign.add_argument("--account", required=True)
-    for name in ("create", "start", "stop", "restart", "remove", "status", "diagnose", "adopt", "reset"):
+    for name in ("enabled", "autostart", "recovery"):
+        command = q.add_parser(name)
+        command.add_argument("terminal")
+        command.add_argument("mode", choices=("on", "off", "show"), nargs="?", default="show")
+    for name in ("create", "start", "resume", "stop", "restart", "remove", "status", "diagnose", "adopt", "reset"):
         command = q.add_parser(name)
         command.add_argument("terminal")
         if name == 'start':
             command.add_argument('--require-managed', action='store_true')
+            command.add_argument('--autostart', action='store_true')
+        if name == 'stop':
+            mode = command.add_mutually_exclusive_group()
+            mode.add_argument('--temporary', action='store_const', const='temporary', dest='stop_mode')
+            mode.add_argument('--shutdown', action='store_const', const='shutdown', dest='stop_mode')
+            command.set_defaults(stop_mode='persistent')
         if name in ("stop", "restart"):
             command.add_argument("--force", action="store_true")
             command.add_argument("--skip-exposure-check", action="store_true")
@@ -332,7 +342,9 @@ def dispatch(args, store):
         return getattr(accounts, action if action != "show" else "get")(args.account)
     if unit == "mt5":
         if action == "terminal":
-            require(args.terminal_action not in ('watchdog','diagnose'),'BACKEND_OPERATION_UNAVAILABLE','Process diagnostics require MT5.')
+            require(args.terminal_action not in ('watchdog','diagnose','resume','enabled','autostart','recovery')
+                    and not getattr(args,'autostart',False) and getattr(args,'stop_mode','persistent') == 'persistent',
+                    'BACKEND_OPERATION_UNAVAILABLE','Desired-state lifecycle requires MT5.')
             return mt5.terminals() if args.terminal_action == "list" else mt5.terminal(args.terminal_action, args.terminal)
         if action == "entry": return mt5.execute(intent_from(args, store), dry_run=args.dry_run, fault=args.fault)
         if action in ("show", "history"): return mt5.positions(args.account, history=action == "history")
@@ -527,14 +539,23 @@ def broker_dispatch(args, bridge):
             from .bridge.startup import diagnose_terminal
             return diagnose_terminal(terminals, args.terminal)
         if args.terminal_action == 'start':
-            return terminals.start(args.terminal, require_managed=args.require_managed)
+            return terminals.start(args.terminal, require_managed=args.require_managed, autostart=args.autostart)
+        if args.terminal_action == 'resume':
+            return terminals.start(args.terminal, require_managed=True)
+        if args.terminal_action in ('enabled','autostart','recovery'):
+            if args.mode == 'show':
+                return terminals.status(args.terminal)
+            switch = 'watchdog_recovery' if args.terminal_action == 'recovery' else args.terminal_action
+            return terminals.configure(args.terminal, switch, args.mode == 'on')
         if args.terminal_action == 'watchdog':
             from .bridge.watchdog import check_terminal
             return check_terminal(terminals,args.terminal,recover=args.recover)
         if args.terminal_action in ("status", "adopt", "reset"):
             return getattr(terminals, args.terminal_action)(args.terminal)
-        if args.terminal_action in ("stop", "restart"):
-            return getattr(terminals, args.terminal_action)(args.terminal, force=args.force, skip_exposure=args.skip_exposure_check)
+        if args.terminal_action == 'stop':
+            return terminals.stop(args.terminal, force=args.force, skip_exposure=args.skip_exposure_check, mode=args.stop_mode)
+        if args.terminal_action == 'restart':
+            return terminals.restart(args.terminal, force=args.force, skip_exposure=args.skip_exposure_check)
         raise TradeError("BACKEND_OPERATION_UNAVAILABLE", "Register an installed binary. Terminal installation is not implemented.")
     executor = BrokerExecutor(bridge)
     if args.unit == 'mt5' and args.action in ('preview','compare'):

@@ -17,8 +17,8 @@ Environment="LINUX_MT5_HOME=%h/.local/state/linux-mt5"
 PassEnvironment=MT5_PROP_PASSWORD MT5_PERSONAL_PASSWORD
 Type=oneshot
 RemainAfterExit=true
-ExecStart=%h/.local/bin/trade --backend mt5 mt5 terminal start %i --require-managed
-ExecStop=%h/.local/bin/trade --backend mt5 mt5 terminal stop %i
+ExecStart=%h/.local/bin/trade --backend mt5 mt5 terminal start %i --require-managed --autostart
+ExecStop=%h/.local/bin/trade --backend mt5 mt5 terminal stop %i --shutdown
 KillMode=process
 TimeoutStartSec=180
 TimeoutStopSec=120

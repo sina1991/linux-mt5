@@ -2,6 +2,7 @@
 import time
 from .startup import coordinated_lock, startup_wait
 from .settings import terminal_key
+from .terminal_policy import denied
 
 
 def check_terminal(terminals, terminal_id, *, recover=False):
@@ -38,6 +39,9 @@ def check_terminal(terminals, terminal_id, *, recover=False):
             return report('review')
         if not recover:
             return report('missing')
+        reason = denied(terminals.desired(path), terminals.boot, 'recovery')
+        if reason:
+            return report('manual_stop' if reason == 'TERMINAL_STOPPED' else 'policy_blocked') | {'stop_reason': reason}
         if len(attempts) >= 3 or (attempts and now-max(attempts) < 30):
             return report('rate_limited')
         # Consume the attempt before crossing the process boundary, even on timeout.
@@ -45,7 +49,7 @@ def check_terminal(terminals, terminal_id, *, recover=False):
             store.set_state(key, dict(attempts=attempts+[now]))
             store.event('terminal.recovery_attempt', dict(terminal_id=terminal_id))
         result['attempts'] += 1
-        after = terminals.start_locked(terminal_id, path)
+        after = terminals.start_locked(terminal_id, path, purpose='recovery')
         result.update(observed=after['status'], managed=after['managed'], phase=after['last_operation'])
         if after['status'] != 'running' or not after['managed'] or after.get('already_running'):
             return report('review')

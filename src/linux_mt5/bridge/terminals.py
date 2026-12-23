@@ -7,6 +7,8 @@ from .accounts import BrokerAccounts
 from .settings import terminal_key, runtime_identity
 from .startup import boot_identity, coordinated_lock, lifecycle_status, startup_wait
 from .windows_process import same_process
+from .desired_state import read_desired, change_desired
+from .terminal_policy import denied
 
 
 class Terminals:
@@ -26,6 +28,25 @@ class Terminals:
     def record(self, path):
         row = self.store.db.execute('SELECT record FROM terminal_processes WHERE path=?', (terminal_key(path),)).fetchone()
         return json.loads(row[0]) if row else {}
+
+    def desired(self, path):
+        return read_desired(self.store, path, self.record(path), self.boot)
+
+    def set_desired(self, path, action, **options):
+        # Caller holds executor and transport locks for this path.
+        return change_desired(self.store, path, self.record(path), self.boot, action, **options)
+
+    def configure(self, terminal_id, switch, value):
+        path = self.path(terminal_id)
+        with coordinated_lock(self.bridge, path):
+            if switch == 'enabled' and value is False:
+                state = self.inspect(terminal_id, path)
+                require(state['status'] == 'stopped' and self.record(path).get('phase') not in
+                        ('starting', 'unknown', 'stopping', 'stop_pending'),
+                        'TERMINAL_DISABLE_REQUIRES_STOP', 'Stop safely before disabling.')
+            desired = self.set_desired(path, 'configure', switch=switch, value=value)
+            return dict(terminal_id=terminal_id, desired=desired, process_changed=False,
+                        broker_connection_checked=False)
 
     def save(self, path, phase, identity=None, action=None):
         record = {'runtime': self.runtime, 'boot_id': self.boot, 'runtime_uid': self.uid,
@@ -60,7 +81,7 @@ class Terminals:
                 'lifecycle_status': lifecycle_status(record, processes, self.runtime, self.boot, self.uid, owned),
                 'boot_id': self.boot, 'record_boot_id': record.get('boot_id'),
                 'runtime_matches': record.get('runtime') == self.runtime and record.get('runtime_uid') == self.uid,
-                'binary_exists': result.get('binary_exists')}
+                'binary_exists': result.get('binary_exists'), 'desired': self.desired(path)}
 
     def status(self, terminal_id):
         path = self.path(terminal_id)
@@ -71,7 +92,13 @@ class Terminals:
         with self.store.transaction():
             self.store.event('terminal.' + operation, {'terminal_id': terminal_id})
 
-    def start_locked(self, terminal_id, path, *, require_managed=False):
+    def start_locked(self, terminal_id, path, *, require_managed=False, purpose='explicit'):
+        reason = denied(self.desired(path), self.boot, purpose)
+        if purpose == 'autostart' and reason in ('TERMINAL_DISABLED', 'TERMINAL_NOT_READY',
+                                                  'TERMINAL_STOPPED', 'TERMINAL_AUTOSTART_DISABLED'):
+            return dict(terminal_id=terminal_id, status='skipped', stop_reason=reason,
+                        desired=self.desired(path), broker_connection_checked=False)
+        require(reason is None, reason or 'TERMINAL_POLICY_INVALID', 'Desired state does not authorize startup.')
         state = self.inspect(terminal_id, path)
         require(state['status'] != 'ambiguous', 'DUPLICATE_TERMINAL', 'Multiple Terminal processes match this path.')
         record = self.record(path)
@@ -85,7 +112,10 @@ class Terminals:
             if state['managed'] or record.get('phase') in (None, 'stopped', 'observed_running'):
                 self.save(path, 'running' if state['managed'] else 'observed_running',
                           state['processes'][0] if state['managed'] else None, 'start')
-            return self.inspect(terminal_id, path) | {'already_running': True}
+            observed = self.inspect(terminal_id, path)
+            if purpose == 'explicit' and observed['managed']:
+                observed['desired'] = self.set_desired(path, 'resume')
+            return observed | {'already_running': True}
         require(state['status'] != 'unknown' and record.get('phase') not in ('starting', 'unknown', 'stopping', 'stop_pending'),
                 'TERMINAL_START_UNCONFIRMED', 'Inspect status, then explicitly reset ownership if no process is present.')
         require(state.get('binary_exists') is not False, 'TERMINAL_BINARY_NOT_FOUND', 'Registered executable is missing.')
@@ -107,12 +137,15 @@ class Terminals:
         self.event('started', terminal_id)
         observed = self.inspect(terminal_id, path)
         require(not require_managed or observed['managed'], 'TERMINAL_START_UNCONFIRMED', 'Creation receipt no longer matches process inventory.')
+        if observed['managed'] and purpose == 'explicit':
+            observed['desired'] = self.set_desired(path, 'resume')
         return observed
 
-    def start(self, terminal_id, *, require_managed=False):
+    def start(self, terminal_id, *, require_managed=False, autostart=False):
         path = self.path(terminal_id)
         with coordinated_lock(self.bridge, path, startup_wait()):
-            return self.start_locked(terminal_id, path, require_managed=require_managed)
+            return self.start_locked(terminal_id, path, require_managed=require_managed or autostart,
+                                     purpose='autostart' if autostart else 'explicit')
 
     def adopt(self, terminal_id):
         path = self.path(terminal_id)
@@ -155,14 +188,23 @@ class Terminals:
                     'EXPOSURE_UNVERIFIED', 'Cannot verify Terminal exposure.')
             require(result['positions'] == result['orders'] == 0, 'ACCOUNT_BUSY', 'Terminal has positions or pending orders.')
 
-    def stop_locked(self, terminal_id, path, force, skip_exposure):
+    def stop_locked(self, terminal_id, path, force, skip_exposure, mode='persistent'):
+        require(mode in ('persistent', 'temporary', 'shutdown', 'restart'),
+                'TERMINAL_POLICY_INVALID', 'Invalid stop mode.')
         state = self.inspect(terminal_id, path)
+        record = self.record(path)
         if state['status'] == 'stopped':
-            # Explicit stop after a crash must override the last running intent.
+            require(record.get('phase') not in ('starting', 'unknown', 'stopping', 'stop_pending'),
+                    'TERMINAL_STOP_UNCONFIRMED', 'Review the unresolved receipt; do not overwrite it.')
+            desired = self.set_desired(path, mode)
             self.save(path, 'stopped', action='stop')
-            return dict(state, last_operation='stopped', already_stopped=True)
+            return dict(state, desired=desired, last_operation='stopped', already_stopped=True)
         require(state['status'] == 'running' and state['managed'], 'TERMINAL_UNMANAGED', 'Only a positively identified managed process can be stopped.')
+        require(record.get('phase') not in ('starting', 'unknown'), 'TERMINAL_STOP_UNCONFIRMED',
+                'Review the unresolved receipt; do not overwrite it.')
         self.idle(path, skip_exposure)
+        # Persist intent only after exposure checks, before any process-stop dispatch.
+        desired = self.set_desired(path, mode)
         identity = state['processes'][0]
         self.save(path, 'stopping', identity, 'stop')
         try:
@@ -175,18 +217,20 @@ class Terminals:
         if observed['status'] == 'stopped':
             self.save(path, 'stopped', identity, 'stop')
             self.event('stopped', terminal_id)
-            return observed | {'exposure_check_skipped': skip_exposure}
+            return observed | {'desired': desired, 'last_operation': 'stopped', 'exposure_check_skipped': skip_exposure}
         self.save(path, 'stop_pending', identity, 'stop')
-        return observed | {'status': 'stop_pending', 'exposure_check_skipped': skip_exposure}
+        return observed | {'status': 'stop_pending', 'desired': desired, 'last_operation': 'stop_pending', 'exposure_check_skipped': skip_exposure}
 
-    def stop(self, terminal_id, *, force=False, skip_exposure=False):
+    def stop(self, terminal_id, *, force=False, skip_exposure=False, mode='persistent'):
         path = self.path(terminal_id)
-        with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
-            return self.stop_locked(terminal_id, path, force, skip_exposure)
+        with coordinated_lock(self.bridge, path):
+            return self.stop_locked(terminal_id, path, force, skip_exposure, mode)
 
     def restart(self, terminal_id, *, force=False, skip_exposure=False):
         path = self.path(terminal_id)
         with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
-            stopped = self.stop_locked(terminal_id, path, force, skip_exposure)
+            reason = denied(self.desired(path), self.boot, 'explicit')
+            require(reason is None, reason or 'TERMINAL_POLICY_INVALID', 'Desired state does not authorize restart.')
+            stopped = self.stop_locked(terminal_id, path, force, skip_exposure, 'restart')
             require(stopped['status'] == 'stopped', 'TERMINAL_STOP_PENDING', 'Restart waits for confirmed process exit.')
             return self.start_locked(terminal_id, path)

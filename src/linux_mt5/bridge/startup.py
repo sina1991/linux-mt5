@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 from uuid import UUID
 from ..contracts import TradeError, require
+from .terminal_policy import denied
 
 
 def boot_identity():
@@ -93,8 +94,11 @@ def ready_terminal(terminals, terminal_id, timeout):
                     'TERMINAL_STOPPED', 'Explicit lifecycle stop blocks attachment.')
             require(phase not in ('starting', 'unknown'),
                     'TERMINAL_START_UNCONFIRMED', 'Lifecycle requires operator review.')
+            policy_reason = denied(terminals.desired(path), terminals.boot, 'attachment')
+            require(policy_reason in (None, 'TERMINAL_NOT_READY'), policy_reason or 'TERMINAL_POLICY_INVALID',
+                    'Desired state blocks attachment.')
             # Until a current-boot creation/adoption receipt exists, do not call MT5.
-            if (phase == 'running' and record.get('runtime') == terminals.runtime
+            if (policy_reason is None and phase == 'running' and record.get('runtime') == terminals.runtime
                     and terminals.boot and record.get('boot_id') == terminals.boot
                     and record.get('runtime_uid') == terminals.uid):
                 observed = terminals.inspect(terminal_id, path)
