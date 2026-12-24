@@ -39,7 +39,8 @@ class Journal:
     def read(self):
         if not self.path.exists():
             return {"schema": 1, "source_sha": self.sha, "steps": [], "inflight": None}
-        if self.path.is_symlink() or not self.path.is_file():
+        if (self.path.is_symlink() or self.path.parent.is_symlink()
+                or self.path.parent.parent.is_symlink() or not self.path.is_file()):
             raise ValueError("JOURNAL_UNTRUSTED")
         value = json.loads(self.path.read_text())
         if (value.get("schema") != 1 or value.get("source_sha") != self.sha
@@ -51,7 +52,7 @@ class Journal:
     @contextmanager
     def lock(self):
         self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-        if self.path.parent.is_symlink():
+        if self.path.parent.is_symlink() or self.path.parent.parent.is_symlink():
             raise ValueError("JOURNAL_DIRECTORY_SYMLINK")
         fd = os.open(self.path.parent/"lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "a") as stream:
