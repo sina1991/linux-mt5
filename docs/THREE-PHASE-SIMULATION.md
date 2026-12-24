@@ -1,4 +1,4 @@
-# مرحله ۶ — Replay آفلاین سه فاز (تحویل جزئی)
+# مرحله ۶ — Replay سه‌فاز آفلاین (schema 1.0 و مدل قیمت‌محور 2.0)
 
 این نسخه فقط replay قطعی نتایج بسته‌شدهٔ صریح سناریو است؛ نه موتور قیمت، اجرای سفارش یا آزمون کامل سه فاز معاملاتی. هیچ Bridge، Worker، حساب واقعی یا دمو فراخوانی نمی‌شود. موتور موجود phase_policy برای normalize، quote، snapshot و assess مصرف می‌شود. حساب‌ها شناسهٔ ساختگی دارند. داده‌ها نه در دفتر اپراتور و نه در دفتر اجرای معاملات نوشته می‌شوند.
 
@@ -36,3 +36,48 @@ export SIM_HOME="$(mktemp -d)"
 - اجرای تست کامل و CI همان SHA لازم است. این تحویل جزئی را مرحله ۶ تکمیل‌شده یا شاهد دمو/بروکر ندانید.
 
 بازگشت کد با revert کامیت این تحویل است؛ دفتر مصنوعی مستقل باقی می‌ماند. هیچ نصب یا restart میزبان لازم نیست.
+
+
+## مدل قیمت‌محور — schema 2.0
+
+schema 1.0 و fixtureهای قبلی محفوظ‌اند. schema 2.0 مدل مستقل قیمت را برای همان `phase simulate` و SQLite ایزوله انتخاب می‌کند؛ پیش از ساخت Trading Store و Bridge، بدون Worker، Terminal، رمز، شبکه یا Broker.
+
+ریشهٔ سند باید دقیقاً `schema_version`, `market`, `events` را داشته باشد. `market` تمام قراردادهای نماد را صریح می‌گیرد: `tick_size`, `contract_size`, `spread_ticks`, `slippage_ticks`, `commission_per_lot`, `swap_per_lot_per_day`. کمیسیون یک مقدار round-turn برای هر lot و swap مقدار علامت‌دار هر lot در هر روز نگهداری است؛ اندازهٔ قرارداد یا مشخصات نماد از کد حدس زده نمی‌شود.
+
+اولین رویداد باید approve فاز ۱ با همان پیکربندی کامل schema 1.0 در [phase-policy.md](phase-policy.md) و شناسه‌های ساختگی مجزای PROP/PERSONAL باشد. فاز ۲ و ۳ تنها پس از pass فاز قبل و با approve صریح و حساب‌های ساختگی تازه آغاز می‌شوند.
+
+نمونهٔ رویداد جفت:
+
+```json
+{
+  "type": "pair",
+  "pair_id": "p1",
+  "day": "2026-12-24",
+  "entry_price": "1.10000",
+  "side": "buy",
+  "bars": [{"open":"1.10000","high":"1.20000","low":"1.09000","close":"1.11000"}],
+  "modes": {"prop": false, "personal": true},
+  "execution": {"prop":{"status":"filled"},"personal":{"status":"partial","filled_ratio":"0.5"}}
+}
+```
+
+قیمت ورود و OHLC ورودی از نوع Bid هستند. سمت Personal مستقل از PROP و مخالف آن است. شبیه‌ساز Ask را با spread صریح می‌سازد، slippage ورود و خروج را در جهت نامطلوب اعمال می‌کند، حجم را بر شبکهٔ tick/lot پیکربندی‌شدهٔ Phase می‌نشاند و PnL هر leg را با contract size، commission و swap محاسبه می‌کند. اگر یک کندل هم SL و هم TP را لمس کند، ترتیب نامعلوم است و مدل محافظه‌کارانه SL را اول فرض می‌کند. کندل پایانی بدون لمس bracket با قیمت mark بسته می‌شود و در گزارش `data_end_mark` مشخص است؛ آن را fill تأییدشدهٔ Broker ندانید.
+
+`modes.prop` و `modes.personal` هرکدام Boolean و مستقل‌اند؛ چهار ترکیب ممکن است. `true` فقط leg را در گزارش با mode=`dry-run` مشخص می‌کند. `false` اجرای فرضی `simulated-submit` را انتخاب می‌کند. هر دو مسیر فقط در replay مدل قیمت هستند: `submitted=false`, `execution=false`, `broker_verified=false`. این گزینه‌ها dry-run واقعی Broker نیستند و هیچ فرمان اجرایی را فراخوانی نمی‌کنند.
+
+برای خطای مصنوعی، status هر leg می‌تواند filled، partial، unknown یا rejected باشد. partial به `filled_ratio` نیاز دارد؛ فقط حجم پرشده PnL فرضی می‌سازد، اما جفت تسویه نمی‌شود و فاز در `review` متوقف می‌ماند. یک رد در برابر fill طرف دیگر نیز review است. رد قطعی هر دو طرف بدون تغییر مانده ثبت می‌شود. هیچ وضعیت partial/unknown به‌صورت خودکار دوباره ارسال نمی‌شود.
+
+unknown فقط با رویداد recovery حاوی `receipt_id` ساختگی و status قطعی filled/partial/rejected قابل حل در همان سناریو است. این receipt صرفاً دادهٔ آزمون برای مسیر read-only reconciliation است. فقدان receipt یا وضعیت نامتقارن، review پایدار می‌سازد و step/run بعدی را متوقف می‌کند؛ تغییر سناریو یا تکرار خودکار سفارش مجاز نیست.
+
+اجرای مدل و گزارش:
+
+```bash
+export SIM_HOME="$(mktemp -d)"
+./trade --backend simulator --home "$SIM_HOME" phase simulate create market --input price-scenario.json
+./trade --backend simulator --home "$SIM_HOME" phase simulate run market
+./trade --backend simulator --home "$SIM_HOME" phase simulate report market
+./trade --backend simulator --home "$SIM_HOME" phase simulate export-json market
+./trade --backend simulator --home "$SIM_HOME" phase simulate export-csv market
+```
+
+گزارش schema 2.0 قیمت ورود/خروج، SL/TP، دلیل خروج، gross، کمیسیون، swap، net، حجم درخواستی/پرشده/باقی‌مانده، حالت dry-run، وضعیت execution و وضعیت recovery را جدا نگه می‌دارد. `step` و `pause/resume` همان cursor پایدار و تراکنش SQLite را به‌کار می‌برند. بررسی قیمت با OHLC داده‌شده است؛ مدل spread/slippage فرضی است و شکاف قیمت، ترتیب tick درون کندل، تأخیر شبکه، partial execution واقعی، margin و floating equity را بازسازی نمی‌کند. نتیجهٔ price-driven یک مدل پژوهشی آفلاین است، نه شاهد عملکرد استراتژی یا سازگاری مقررات Prop firm.
