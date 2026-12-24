@@ -27,7 +27,7 @@ class Installer(unittest.TestCase):
         user_unit = (root.parents[1]/'systemd/linux-mt5-terminal@.service').read_text()
         self.assertIn('ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service',user_unit)
         self.assertIn('ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service',user_unit)
-        self.assertIn('ExecStartPost=/usr/bin/systemctl --system is-active --quiet linux-mt5-terminal-start-%i.service',user_unit)
+        self.assertIn('ExecStartPost=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/start_preflight.py --owned %i',user_unit)
         self.assertIn('ExecStartPre=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/start_preflight.py %i',user_unit)
         self.assertIn('KillMode=control-group', user_unit)
         self.assertNotIn('KillMode=process', user_unit)
