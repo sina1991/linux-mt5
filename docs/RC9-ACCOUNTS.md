@@ -66,3 +66,8 @@ sudo mt5-account autostart personal show
 ### مقایسهٔ بدون نصب
 
 از ریشهٔ checkout مورد اعتماد، با کاربر عادی، python3 -I deploy/accounts/install.py check --user linux-mt5 --display :97 را اجرا کنید. خروجی JSON کلید all_matched و وضعیت هر فایل برنامه و واحد را دارد. خروج صفر یعنی گزارش تولید شده است. اختلاف محتوا، فایل مفقود، نوع غیرعادی و دسترسی ناکافی را قبل از مهاجرت بررسی کنید. گزارش صلاحیت نصب صادر نمی‌کند و policy، credential، کلید میزبان و حساب‌های خصوصی را مقایسه نمی‌کند. نصب CLI با update.sh ابزار سیستمی را تعویض نمی‌کند.
+
+
+## A2-0012 — مسیر credential-backed ترمینال
+
+واحد user دیگر برای start/stop به password environment در user manager متکی نیست. ExecStart و ExecStop چهار helper ثابت systemd در system manager را درخواست می‌کنند. polkit فقط شروع همین unitهای PROP/PERSONAL را به کاربر سرویس مجاز می‌کند. هر helper یک credential رمزگذاری‌شده با کلید میزبان را از مسیر systemd به process غیر-root می‌دهد و CLI موجود را با همان سیاست managed lifecycle فراخوانی می‌کند. هیچ رمز در argv، log یا فایل محیط plaintext ذخیره نمی‌شود. آزمون واقعی restart/shutdown، نصب root adapter و تطبیق exposure روی VPS همچنان الزامی است؛ نصب این شاخه مجاز نیست.

@@ -1,5 +1,5 @@
 import unittest
-from install import render, LIB, UNITS
+from install import render, LIB, UNITS, POLKIT
 
 
 class Installer(unittest.TestCase):
@@ -19,6 +19,27 @@ class Installer(unittest.TestCase):
             for setting in ('LINUX_MT5_STARTUP_WAIT=45','LINUX_MT5_LOCK_BACKOFF_INITIAL_MS=20',
                             'LINUX_MT5_LOCK_BACKOFF_MAX_MS=250','TimeoutStartSec=180'):
                 self.assertIn(setting,unit)
+
+    def test_terminal_lifecycle_uses_fixed_credential_backed_system_units(self):
+        from pathlib import Path
+        root = Path(__file__).parent
+        user_unit = (root.parents[1]/'systemd/linux-mt5-terminal@.service').read_text()
+        self.assertIn('ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service',user_unit)
+        self.assertIn('ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service',user_unit)
+        self.assertNotIn('PassEnvironment=MT5_PROP_PASSWORD MT5_PERSONAL_PASSWORD',user_unit)
+        files = dict(render('observer','demo',2345,'/srv/observer',':101'))
+        for action in ('start','stop'):
+            for role in ('PROP','PERSONAL'):
+                unit = files[UNITS/('linux-mt5-terminal-'+action+'-'+role+'.service')]
+                self.assertIn('LoadCredentialEncrypted=',unit)
+                self.assertIn('User=observer',unit)
+                self.assertIn('terminal-'+action,unit)
+        rule = files[POLKIT/'50-linux-mt5-terminal.rules']
+        for action in ('start','stop'):
+            for role in ('PROP','PERSONAL'):
+                self.assertIn('linux-mt5-terminal-'+action+'-'+role+'.service',rule)
+        self.assertIn('subject.user == "observer"',rule)
+        self.assertIn('action.lookup("verb") == "start"',rule)
 
     def test_root_rejected(self):
         with self.assertRaises(ValueError):

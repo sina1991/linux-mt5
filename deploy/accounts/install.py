@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 LIB = Path('/usr/local/libexec/linux-mt5-accounts')
 BASE = Path('/etc/linux-mt5')
 UNITS = Path('/etc/systemd/system')
+POLKIT = Path('/etc/polkit-1/rules.d')
 ROLES = ('personal', 'prop')
 
 
@@ -26,14 +27,19 @@ def render(user, group, uid, home, display):
         'audit_adapter', 'bridge_admin', 'credential_run', 'live_validate',
         'manager', 'switches', 'persistent_service', 'profiles', 'rpc_client', 'check_systemd_credentials')]
     paths.append(HERE.parents[1] / 'scripts/rc9_preflight.py')
+    paths.extend(HERE/name for name in ('linux-mt5-terminal-start-PROP.service', 'linux-mt5-terminal-start-PERSONAL.service', 'linux-mt5-terminal-stop-PROP.service', 'linux-mt5-terminal-stop-PERSONAL.service', 'linux-mt5-terminal.rules'))
     for path in paths + [HERE / 'mt5-account'] + list(HERE.glob('linux-mt5-account-*.service')):
         dest = LIB / path.name
         if path.suffix == '.service':
             dest = UNITS / path.name
+        elif path.suffix == '.rules':
+            dest = POLKIT / '50-linux-mt5-terminal.rules'
         elif path.name == 'mt5-account':
             dest = Path('/usr/local/sbin/mt5-account')
         data = path.read_text().replace('/home/linux-mt5', home).replace('@UID@', str(uid))
         data = data.replace(':97', display).replace('User=linux-mt5', 'User='+user)
+        if path.suffix == '.rules':
+            data = data.replace('subject.user == "linux-mt5"', 'subject.user == "'+user+'"')
         data = data.replace('Group=linux-mt5', 'Group='+group)
         data = data.replace("'-u','linux-mt5'", "'-u','"+user+"'")
         data = data.replace("getpwnam('linux-mt5')", f"getpwnam('{user}')")
@@ -92,12 +98,14 @@ def main():
     if os.geteuid():
         raise SystemExit('Root required')
     os.umask(0o077)
+    if args.action != 'check' and (not POLKIT.is_dir() or POLKIT.is_symlink()):
+        raise SystemExit('Polkit rules directory unavailable')
     for role in ROLES:
         unit = f'linux-mt5-account-{role}.service'
         state = subprocess.check_output(['systemctl','show','-p','ActiveState','--value',unit],text=True).strip()
         if state != 'inactive':
             raise SystemExit('Stop observer first: '+unit)
-    for path in (*files, LIB, BASE, BASE/'accounts', BASE/'credentials', BASE/'policy.json'):
+    for path in (*files, LIB, BASE, BASE/'accounts', BASE/'credentials', BASE/'policy.json', POLKIT):
         if path.is_symlink() or (path.exists() and (path.stat().st_uid or path.stat().st_mode & 0o022)):
             raise SystemExit('Untrusted destination: '+str(path))
     if args.action == 'uninstall':
@@ -105,7 +113,7 @@ def main():
             if path.exists() and path.read_text() != data:
                 raise SystemExit('Changed file: '+str(path))
         for path in files:
-            if path.exists() and path.parent == UNITS:
+            if path.exists() and path.parent == UNITS and path.name.startswith('linux-mt5-account-'):
                 subprocess.run(['systemctl','disable',path.name],check=True)
             path.unlink(missing_ok=True)
     else:

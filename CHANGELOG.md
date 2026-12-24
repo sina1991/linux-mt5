@@ -1,5 +1,10 @@
 # Unreleased — RC9.2
 
+## A2-0012 (development branch; CI pending)
+
+- Replace terminal user-unit password environment dependency with fixed PROP/PERSONAL system helper units. Deliver host-encrypted systemd credentials only through LoadCredentialEncrypted; polkit permits the service user to start only the four fixed helper units. Both helpers invoke the existing CLI lifecycle path, preserving exposure checks, managed identity, desired state and boot-scoped shutdown. No VPS installation or broker orders.
+
+
 ## A2-0008 (unreleased, development branch only)
 
 - A1-approved Time Manager integrated by non-forced fast-forward (`07f7ce844eae6226fd8d1835de88eefe39edbd9d`).

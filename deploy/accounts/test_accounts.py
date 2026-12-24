@@ -79,6 +79,31 @@ class Contracts(unittest.TestCase):
   self.assertEqual(profiles.safe_error(PermissionError('sensitive-path')),'RUNTIME_PERMISSION_DENIED')
 
 
+ def test_terminal_lifecycle_uses_credential_backed_cli_without_secret_arguments(self):
+  secret=secrets.token_urlsafe(32)
+  def load(_):
+   os.environ['MT5_PROP_PASSWORD']=secret
+  for action in ('terminal-start','terminal-stop'):
+   with patch.object(credential_run,'environment'), \
+        patch.object(credential_run,'profile',return_value=fixture()), \
+        patch.object(credential_run,'load',side_effect=load), \
+        patch.object(credential_run.subprocess,'run',
+                     return_value=SimpleNamespace(returncode=0)) as run, \
+        patch.object(sys,'argv',['credential_run.py','prop',action]):
+    self.assertEqual(0,credential_run.main())
+   args=run.call_args.args[0]
+   self.assertNotIn(secret,' '.join(args))
+   self.assertEqual(run.call_args.kwargs['env']['MT5_PROP_PASSWORD'],secret)
+   self.assertIs(run.call_args.kwargs['stdout'],subprocess.DEVNULL)
+   if action=='terminal-start':
+    self.assertIn('--require-managed',args)
+    self.assertIn('--autostart',args)
+   else:
+    self.assertEqual(args[-3:],['stop','PROP','--shutdown'])
+  os.environ.pop('MT5_PROP_PASSWORD',None)
+
+
+
 from audit_adapter import AUDIT_SOURCE,ReadOnlyAuditWorker
 from linux_mt5.bridge.transport import TerminalWorker
 

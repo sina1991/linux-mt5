@@ -72,3 +72,5 @@ Codex و RTK اختیاری‌اند. اجرای واقعی VPS از CI و آز�
 - Keep per-terminal desired state independent of process ownership, account switches and systemd enablement. Automatic launch requires explicit persisted intent; missing or uncertain state fails closed. Service shutdown must preserve persistent operator intent. See docs/TERMINAL-DESIRED-STATE.md.
 
 - A2-0008: Time Manager integration is approved and fast-forwarded to development at 07f7ce844eae6226fd8d1835de88eefe39edbd9d. Coordinated deployment is a separate unmerged branch. Read docs/COORDINATED-DEPLOYMENT.md. Do not retry an interrupted phase automatically, do not overwrite explicit account offsets, preserve reservations/unknown receipts, and require independent PROP/PERSONAL exposure evidence before any host mutation. No VPS actions by A2.
+
+- Terminal user units must use the fixed credential-backed system start/stop helpers. Keep host-encrypted LoadCredentialEncrypted, exact polkit unit allowlists, and the CLI lifecycle/exposure/boot-scope gates; never restore password PassEnvironment or plaintext credential files. Validate helper units and installer rendering offline.

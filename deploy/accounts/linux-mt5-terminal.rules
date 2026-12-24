@@ -1,0 +1,11 @@
+polkit.addRule(function(action, subject) {
+    if (subject.user == "linux-mt5" &&
+        action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("verb") == "start" &&
+        ["linux-mt5-terminal-start-PROP.service",
+         "linux-mt5-terminal-start-PERSONAL.service",
+         "linux-mt5-terminal-stop-PROP.service",
+         "linux-mt5-terminal-stop-PERSONAL.service"].indexOf(action.lookup("unit")) >= 0) {
+        return polkit.Result.YES;
+    }
+});

@@ -14,11 +14,10 @@ Environment="XAUTHORITY=%h/.config/linux-mt5/Xauthority"
 Environment="WINEPREFIX=%h/.local/share/linux-mt5/wine"
 Environment="LINUX_MT5_BRIDGE_CONFIG=%h/.config/linux-mt5/bridge.json"
 Environment="LINUX_MT5_HOME=%h/.local/state/linux-mt5"
-PassEnvironment=MT5_PROP_PASSWORD MT5_PERSONAL_PASSWORD
 Type=oneshot
 RemainAfterExit=true
-ExecStart=%h/.local/bin/trade --backend mt5 mt5 terminal start %i --require-managed --autostart
-ExecStop=%h/.local/bin/trade --backend mt5 mt5 terminal stop %i --shutdown
+ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service
+ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service
 KillMode=process
 TimeoutStartSec=180
 TimeoutStopSec=120

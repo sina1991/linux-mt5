@@ -95,3 +95,17 @@ python3 scripts/file_index.py --check
 ## A2-0009 — استفادهٔ ساده و بدون تأیید دستی تکراری
 
 پیکربندی دستی PROP و PERSONAL مستقل و پایدار است؛ مقدار صریح `0` و offsetهای قبلی هیچ‌گاه به پیشنهاد `120` بازنویسی نمی‌شوند. `automatic_detection=false` پیش‌فرض است و حتی با فعال‌سازی آن فقط پیشنهاد نشان داده می‌شود. دستورهای `trade ... time status/show/offset/validate/suggest/attest` بدون تغییر باقی می‌مانند. پایش موجود monitor/watchdog می‌تواند برای گزارش clock/tick health استفاده شود، ولی بدون منبع مستقل UTC معتبر حق جعل `attest`، تغییر offset یا مجاز کردن ورود جدید ندارد. هیچ تأیید دستی دوره‌ای برای حفظ مقدار تنظیم‌شده لازم نیست؛ تنها ایجاد شاهد تازهٔ قابل‌اتکا پیش‌نیاز entry است. نصب، diagnostics، simulation و dry-run به شاهد UTC مستقل وابسته نیستند؛ protective exit و reconciliation از gate ورود جدا می‌مانند.
+
+
+## روش عملی اعتبارسنجی مستقل UTC و offset برای A3
+
+این روش شواهد را ثبت می‌کند؛ ساعت سیستم را تنظیم نمی‌کند و هیچ درخواست شبکه‌ای به مسیر سفارش اضافه نمی‌کند.
+
+1. پیش از هر تغییر، Boot ID و ساعت میزبان را ثبت کنید: cat /proc/sys/kernel/random/boot_id و date -u +%s.%N. خروجی timedatectl و وضعیت سرویس همگام‌سازی فقط شواهد کمکی‌اند، نه مرجع مستقل UTC.
+2. هم‌زمان با یک مرجع UTC مستقل از VPS (برای مثال GNSS یا میزبان جداگانه با منبع زمان مستقل) epoch را بخوانید. زمان جمع‌آوری، round-trip، resolution و عدم‌قطعیت مرجع را لحاظ کنید. اگر مرجع مستقل یا عدم‌قطعیت قابل دفاع ندارید، attest نکنید.
+3. با مقدار اندازه‌گیری‌شده اجرا کنید: trade time attest --reference-utc UTC_EPOCH --uncertainty SECONDS --source INDEPENDENT_SOURCE_AND_MEASUREMENT. سپس trade time status را بررسی کنید. healthy فقط اعتبار همان شاهد، همان Boot و TTL را نشان می‌دهد؛ به معنی تأیید دائمی ساعت نیست.
+4. برای هر حساب جداگانه trade time show PROP --symbol XAUUSD و trade time show PERSONAL --symbol XAUUSD و سپس trade time validate را اجرا کنید. چند tick متوالی باید زمان advancing، spread و age معتبر داشته باشند. raw tick را با قرارداد اعلام‌شده تطبیق دهید؛ UTC = raw - offset_minutes*60 فقط برای منبع broker-shifted است.
+5. offset را مستقل و فقط پس از تطبیق منبع همان حساب تنظیم کنید: trade time offset PROP MINUTES و جداگانه برای PERSONAL. مقدار صفر صریح را حفظ کنید. پس از هر تغییر، show/validate هر دو حساب را دوباره بررسی کنید. offset tick را به تاریخچهٔ M1 یا dealها تعمیم ندهید؛ history source و manual history offset مستقل‌اند.
+6. تا وقتی evidence همان Boot معتبر و تازه است، attest دستی تکراری لازم نیست. پس از reboot، TTL، clock discontinuity یا evidence revoke شده، gate ورود fail-closed باقی می‌ماند تا شاهد مستقل تازه ارائه شود. Protective exit و reconciliation نباید با این gate مسدود شوند.
+
+نمونه‌ها placeholder هستند؛ هیچ epoch، offset یا خروجی UTC را بدون اندازه‌گیری واقعی وارد نکنید. هیچ network clock query در order execution path مجاز نیست.

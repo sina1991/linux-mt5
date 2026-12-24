@@ -40,6 +40,7 @@ jobs:
           "$HOME/.local/bin/trade" --version
           test -x "$HOME/.local/bin/mt5-admin"
           systemd-analyze --user verify systemd/*.service
+          systemd-analyze verify deploy/accounts/linux-mt5-terminal-*.service
           bash install.sh update
           bash install.sh rollback
           bash install.sh uninstall

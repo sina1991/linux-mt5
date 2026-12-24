@@ -82,6 +82,24 @@ def main():
         result.update(schema_version=1,status='blocked' if result['issue'] else 'observed',trading_authorized=False)
         print(json.dumps(result,allow_nan=False));return 2 if result['issue'] else 0
     load(p)
+    if action in ('terminal-start','terminal-stop'):
+        # Fixed system units provide host-encrypted credentials to this unprivileged process.
+        # Keep all lifecycle/exposure/desired-state policy in the supported CLI.
+        if action=='terminal-start':
+            command=[str(HOME/'.local/bin/trade'),'--backend','mt5','mt5','terminal','start',
+                     role.upper(),'--require-managed','--autostart']
+            failure='TERMINAL_START_UNCONFIRMED'
+        else:
+            command=[str(HOME/'.local/bin/trade'),'--backend','mt5','mt5','terminal','stop',
+                     role.upper(),'--shutdown']
+            failure='TERMINAL_STOP_UNCONFIRMED'
+        result=subprocess.run(command,env=os.environ.copy(),stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                               timeout=80,check=False)
+        require(result.returncode==0,failure)
+        print(json.dumps({'role':role,'terminal_action':action,'shutdown_scope':'current_boot',
+                          'trading_authorized':False}))
+        return 0
     if action=='monitor':
         from persistent_service import serve
         return serve(role)

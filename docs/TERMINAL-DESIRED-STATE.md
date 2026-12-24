@@ -87,3 +87,12 @@ python3 scripts/file_index.py --check
 ```
 
 تست reboot با boot identity جدید و بازگشایی SQLite، تست concurrency با فرایندهای مستقل Linux، flock واقعی و inventory ساختگی انجام می‌شود. آزمون actual Wine/MT5 و reboot VPS در این مأموریت انجام نمی‌شود. نتیجه CI دقیق هر SHA در تحویل A2 گزارش شود.
+
+
+## A2-0012 — Credential-backed user-unit lifecycle
+
+The terminal user unit no longer receives either account password through PassEnvironment. Its ExecStart and ExecStop request one of four fixed root-managed system units (linux-mt5-terminal-{start,stop}-{PROP,PERSONAL}.service). A narrow polkit rule authorizes the linux-mt5 service user to start only those exact units; it does not grant arbitrary systemd management. Each system unit is root-owned, runs the credential adapter as the unprivileged account user, and receives exactly one host-encrypted account credential with LoadCredentialEncrypted. The adapter reads only CREDENTIALS_DIRECTORY, places the value in the short-lived CLI child environment, suppresses child output, and never puts the secret in arguments or logs.
+
+Both start and stop still call the supported trade --backend mt5 mt5 terminal lifecycle commands. Start retains --require-managed --autostart; stop retains --shutdown. Therefore process identity, exposure checks, local reservation/unknown checks, persistent operator intent and current-Boot hold semantics remain owned by the existing lifecycle implementation. Missing credential, polkit authorization, display or CLI readiness fails the helper action; it does not bypass the exposure gate. The helper units are not enabled at boot and do not initiate broker orders.
+
+The root installer renders the two helper units per role and the polkit allowlist, verifies destinations, and reloads the system manager. Offline tests cover rendering, exact polkit scope, credential-to-CLI separation and user-unit wiring. A3 must still verify the installed unit graph and actual stop/restart behavior on the target Ubuntu/systemd/polkit versions before installation is approved.
