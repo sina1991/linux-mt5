@@ -1,5 +1,7 @@
 # Linux MT5 — 1.0.0rc9
 
+**A2-0012 / Final validation:** شاخهٔ `feat/final-validation` اکنون مدل Replay قیمت‌محور سه‌فاز schema 2.0 و stress harnessهای ۱k/۱۰k برای Pair Simulator را در کنار credential-backed systemd start/stop دارد. این قابلیت‌های جدید صرفاً آفلاین و مصنوعی‌اند؛ CI روی آخرین SHA و اعتبارسنجی زندهٔ VPS/UTC هنوز شرط پذیرش‌اند. هیچ معامله یا استقرار زنده اجرا نشده است.
+
 **A2-0008 / Stage 8:** Time Manager با مجوز A1 در Development ادغام شد (`07f7ce844eae6226fd8d1835de88eefe39edbd9d`). مدیریت نصب هماهنگ، migration و rollback روی شاخهٔ مستقل `feat/coordinated-deployment` در حال آزمون است؛ [راهنما](docs/COORDINATED-DEPLOYMENT.md). هیچ استقرار VPS، ورود معامله یا ادغام شاخهٔ جدید مجاز نیست.
 
 
