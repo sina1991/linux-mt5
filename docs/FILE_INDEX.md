@@ -7,7 +7,7 @@
 - [.gitignore](../.gitignore) — موارد خارج از Git
 - [AGENTS.md](../AGENTS.md) — Linux MT5 — استاندارد توسعه
 - [CHANGELOG.md](../CHANGELOG.md) — Unreleased — RC9.2
-- [README.md](../README.md) — Linux MT5 — 1.0.0rc9
+- [README.md](../README.md) — Linux-MT5
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
 - [benchmarks/pair_concurrency.py](../benchmarks/pair_concurrency.py) — Concurrent simulator Pair V2 stress. No broker, credentials or network access.
