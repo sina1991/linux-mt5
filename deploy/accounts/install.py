@@ -79,6 +79,13 @@ def compare_files(files):
     return result
 
 
+def ensure_library_directory(path=LIB):
+    """Create the root-owned helper payload directory on a fresh host."""
+    if path.is_symlink():
+        raise SystemExit('Untrusted destination: '+str(path))
+    path.mkdir(mode=0o755, parents=True, exist_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['install', 'uninstall', 'check'])
@@ -117,6 +124,7 @@ def main():
                 subprocess.run(['systemctl','disable',path.name],check=True)
             path.unlink(missing_ok=True)
     else:
+        ensure_library_directory(LIB)
         subprocess.run(['systemd-creds','setup'],check=True)
         for directory in (BASE, BASE/'accounts', BASE/'credentials'):
             directory.mkdir(exist_ok=True)
