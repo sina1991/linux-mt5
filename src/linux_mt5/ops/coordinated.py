@@ -118,9 +118,12 @@ class Coordinator:
         self.config = self.home/".config/linux-mt5"
         self.admin = self.root/"etc/linux-mt5"
         self.workspace = self.root/"var/lib/linux-mt5-deployment"
-        self.staging = self.workspace/"staging"
-        self.backup = self.workspace/"backup"
-        self.journal = Journal(self.workspace/"journal.json", sha)
+        # Every source SHA owns an immutable run namespace. Legacy root-level
+        # journal/backup/manifest files remain untouched for recovery and audit.
+        self.run_workspace = self.workspace/"runs"/sha
+        self.staging = self.run_workspace/"staging"
+        self.backup = self.run_workspace/"backup"
+        self.journal = Journal(self.run_workspace/"journal.json", sha)
 
     def ledgers(self):
         return [p for p in (self.state/"simulator.sqlite", self.state/"broker/simulator.sqlite") if p.is_file()]
@@ -216,7 +219,7 @@ class Coordinator:
 
     def check_maintenance_evidence(self):
         """Require one boot and a sealed quiesce stage in the same journal."""
-        sealed = self.workspace/"maintenance-evidence.json"
+        sealed = self.run_workspace/"maintenance-evidence.json"
         if sealed.is_symlink() or not sealed.is_file():
             raise ValueError("MAINTENANCE_EVIDENCE_MISSING")
         record = json.loads(sealed.read_text())
@@ -265,9 +268,11 @@ class Coordinator:
         """Read-only backup feasibility checks before any observers are stopped."""
         if self.backup.exists() or self.backup.is_symlink():
             raise ValueError("BACKUP_EXISTS")
-        if self.workspace.is_symlink() or not self.workspace.is_dir():
+        if (self.workspace.is_symlink() or not self.workspace.is_dir()
+                or self.run_workspace.parent.is_symlink() or self.run_workspace.is_symlink()
+                or not self.run_workspace.is_dir()):
             raise ValueError("BACKUP_WORKSPACE_UNSAFE")
-        if not os.access(self.workspace, os.W_OK | os.X_OK):
+        if not os.access(self.run_workspace, os.W_OK | os.X_OK):
             raise ValueError("BACKUP_WORKSPACE_UNWRITABLE")
         for db in self.ledgers():
             read_ledger(db)
@@ -313,7 +318,7 @@ class Coordinator:
                              self.admin/"credentials"/(role+".cred")):
                     if file.is_symlink() or not file.is_file():
                         raise ValueError("BACKUP_ACCOUNT_PREREQUISITE_MISSING")
-        free = shutil.disk_usage(self.workspace).free
+        free = shutil.disk_usage(self.run_workspace).free
         if free < max(16 * 1024 * 1024, size * 2):
             raise ValueError("BACKUP_SPACE_INSUFFICIENT")
         return {"source_files": len(files), "required_bytes": size,
@@ -366,7 +371,7 @@ class Coordinator:
             raise ValueError("STAGING_EXISTS")
         uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
         group = grp.getgrgid(pwd.getpwnam("linux-mt5").pw_gid).gr_name if self.live else "linux-mt5"
-        temp = Path(tempfile.mkdtemp(dir=self.workspace, prefix="stage-"))
+        temp = Path(tempfile.mkdtemp(dir=self.run_workspace, prefix="stage-"))
         try:
             result = render_isolated(self.source, temp, uid, group, Path("/home/linux-mt5"), ":97")
             temp.rename(self.staging)
@@ -378,7 +383,7 @@ class Coordinator:
     def snapshot(self):
         """Online SQLite copies after quiesce; protected configs and ciphertext copied."""
         self.backup_preflight()
-        temp = Path(tempfile.mkdtemp(dir=self.workspace, prefix="backup-"))
+        temp = Path(tempfile.mkdtemp(dir=self.run_workspace, prefix="backup-"))
         hashes, modes, owners, enablement_links = {}, {}, {}, {}
         try:
             for db in self.ledgers():
@@ -542,7 +547,7 @@ class Coordinator:
             else:
                 # The manifest excludes credentials and account metadata by design.
                 result = {"activated": False}
-                write(self.workspace/"installed-manifest.json", {
+                write(self.run_workspace/"installed-manifest.json", {
                     "schema": 1, "source_sha": self.sha,
                     "application_version": tomllib.loads((self.source/"pyproject.toml").read_text())["project"]["version"],
                     "fingerprints": {p: fingerprint(self.source/p) for p in CHECKED_CODE},
@@ -653,7 +658,7 @@ class Coordinator:
         if step == "staged":
             if not self.staging.is_dir() or self.staging.is_symlink():
                 raise ValueError("STAGE_INCOMPLETE")
-            with tempfile.TemporaryDirectory(dir=self.workspace) as temporary:
+            with tempfile.TemporaryDirectory(dir=self.run_workspace) as temporary:
                 uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
                 group = grp.getgrgid(pwd.getpwnam("linux-mt5").pw_gid).gr_name if self.live else "linux-mt5"
                 expected = Path(temporary)
