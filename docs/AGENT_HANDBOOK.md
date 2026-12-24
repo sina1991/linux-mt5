@@ -2429,7 +2429,7 @@ SHA256: `b4fc431738db5ff62b821df2d3ba73d3bcfc814a2d2330a79357daa94e4f6af8`
 
 ### `deploy/accounts/test_install.py`
 
-SHA256: `317a473c3d28ce71311797f6e43be79d0bc84703eebc1001fe10dab00dad6e86`
+SHA256: `52b5d8756b0e7a60e644c9b3a9b5bbb75bf37ef8b6867ce30200fad2b9cf43db`
 
 - `Installer` — L5–80
 - `Installer.test_render(self)` — L6–13
