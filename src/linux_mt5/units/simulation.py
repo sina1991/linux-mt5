@@ -32,7 +32,7 @@ def dispatch(home, simulation_id, action, scenario=None):
                 if state['cursor'] < len(scenario['events']):
                     state = advance(state,scenario['events'][state['cursor']])
                 if state['cursor']==len(scenario['events']) and state['status'] not in (
-                        'failed','ended','exhausted','completed','stopped','awaiting_approval'):
+                        'failed','ended','exhausted','completed','stopped','awaiting_approval','review'):
                     state.update(status='scenario_exhausted',stop_reason='NO_MORE_EVENTS')
             save_run(db,state)
         if action!='run' or state['paused'] or terminal or state['cursor']>=len(scenario['events']):
