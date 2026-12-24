@@ -90,15 +90,16 @@ sudo systemctl list-units --all 'linux-mt5-*'
 sudo /usr/bin/python3 -I deploy/accounts/install.py check --user linux-mt5 --display :97
 ```
 
-خروجی `all_matched=false` یا هر وضعیت غیرمنتظره، symlink، مالکیت/permission نامعتبر، سرویس فعال ناشناخته یا عملیات معلق، gate توقف است. قبل از ادامه وضعیت را ثبت و بررسی کنید.
+در میزبان تازه، وضعیت `missing` برای فایل‌هایی که هنوز نصب نشده‌اند طبیعی است؛ در نصب موجود، هر فایل مورد انتظار که `missing` یا `different` باشد gate توقف است. در هر دو حالت `unexpected_type`، `unsafe_permissions`، `unreadable`، symlink، سرویس فعال ناشناخته یا عملیات معلق gate توقف است. پیش از ادامه وضعیت را ثبت و بررسی کنید.
 
 ### نصب و آماده‌سازی Demo
 
-فقط پس از ثبت backup و تأیید A1:
+پیش از نصب، نسخهٔ systemd را بررسی کنید؛ `LoadCredentialEncrypted` به systemd نسخهٔ 250 یا بالاتر نیاز دارد. CI نصب و اعتبارسنجی Unitها را روی Ubuntu 24.04 انجام می‌دهد. نسخهٔ پایین‌تر یا شکست `systemd-analyze verify` مانع نصب است. فقط پس از ثبت backup و تأیید A1:
 
 ```bash
 clear
 sudo /usr/bin/python3 -I deploy/accounts/install.py install --user linux-mt5 --display :97
+sudo systemd-analyze verify /etc/systemd/system/linux-mt5-terminal-*.service
 sudo mt5-account create personal
 sudo mt5-account create prop
 sudo mt5-account list
