@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 import start_preflight
@@ -26,10 +26,10 @@ class StartPreflightTests(unittest.TestCase):
         run.assert_not_called()
 
     def test_main_requires_exactly_one_inactive_role(self):
-        with unittest.mock.patch.object(start_preflight, "check_inactive", return_value=True):
+        with patch.object(start_preflight, "check_inactive", return_value=True):
             self.assertEqual(0, start_preflight.main(["PROP"]))
             self.assertEqual(1, start_preflight.main(["PROP", "PERSONAL"]))
-        with unittest.mock.patch.object(start_preflight, "check_inactive", return_value=False):
+        with patch.object(start_preflight, "check_inactive", return_value=False):
             self.assertEqual(1, start_preflight.main(["PERSONAL"]))
 
 
