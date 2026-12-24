@@ -83,24 +83,52 @@ class Contracts(unittest.TestCase):
   secret=secrets.token_urlsafe(32)
   def load(_):
    os.environ['MT5_PROP_PASSWORD']=secret
-  for action in ('terminal-start','terminal-stop'):
-   with patch.object(credential_run,'environment'), \
-        patch.object(credential_run,'profile',return_value=fixture()), \
-        patch.object(credential_run,'load',side_effect=load), \
-        patch.object(credential_run.subprocess,'run',
-                     return_value=SimpleNamespace(returncode=0)) as run, \
-        patch.object(sys,'argv',['credential_run.py','prop',action]):
-    self.assertEqual(0,credential_run.main())
-   args=run.call_args.args[0]
-   self.assertNotIn(secret,' '.join(args))
-   self.assertEqual(run.call_args.kwargs['env']['MT5_PROP_PASSWORD'],secret)
-   self.assertIs(run.call_args.kwargs['stdout'],subprocess.DEVNULL)
-   if action=='terminal-start':
-    self.assertIn('--require-managed',args)
-    self.assertIn('--autostart',args)
-   else:
-    self.assertEqual(args[-3:],['stop','PROP','--shutdown'])
-  os.environ.pop('MT5_PROP_PASSWORD',None)
+  ready={'status':'running','managed':True,'lifecycle_status':'running_managed',
+         'processes':[{'pid':123,'created':'456','path':'C:\\LinuxMT5\\PROP\\terminal64.exe'}]}
+  stopped={'status':'stopped'}
+  for role in ('prop','personal'):
+   p=fixture(role)
+   os.environ[p['password_env']]=secret
+   for action in ('terminal-start','terminal-stop'):
+    with patch.object(credential_run,'environment'), \
+         patch.object(credential_run,'profile',return_value=p), \
+         patch.object(credential_run,'load',side_effect=load), \
+         patch.object(credential_run,'run_terminal',side_effect=[ready,ready] if action=='terminal-start' else [stopped]) as run, \
+         patch.object(credential_run,'notify_ready') as notify, \
+         patch.object(credential_run,'stop_start_unit') as stop_unit, \
+         patch.object(sys,'argv',['credential_run.py',role,action]):
+     self.assertEqual(0,credential_run.main())
+    if action=='terminal-start':
+     self.assertEqual(run.call_count,2)
+     notify.assert_called_once_with(role)
+     stop_unit.assert_not_called()
+    else:
+     run.assert_called_once_with(role,'stop')
+     stop_unit.assert_called_once_with(role)
+     notify.assert_not_called()
+   os.environ.pop(p['password_env'],None)
+
+ def test_run_terminal_uses_explicit_managed_start_not_autostart(self):
+  payload={'status':'running','managed':True,'processes':[{'pid':7,'created':'8','path':'C:\\LinuxMT5\\PROP\\terminal64.exe'}]}
+  document=json.dumps({'ok':True,'data':payload})
+  with patch.object(credential_run.subprocess,'run',
+                   return_value=SimpleNamespace(returncode=0,stdout=document)) as run:
+   self.assertEqual(payload,credential_run.run_terminal('prop','start'))
+  args=run.call_args.args[0]
+  self.assertIn('--require-managed',args)
+  self.assertNotIn('--autostart',args)
+  self.assertIs(run.call_args.kwargs['stdout'],subprocess.PIPE)
+
+ def test_stop_start_unit_is_role_scoped(self):
+  for role in ('prop','personal'):
+   with patch.object(credential_run.subprocess,'run',
+                     side_effect=[SimpleNamespace(returncode=0),SimpleNamespace(returncode=0)]) as run:
+    credential_run.stop_start_unit(role)
+   self.assertEqual(run.call_args_list[0].args[0][-1],
+                    'linux-mt5-terminal-start-'+role.upper()+'.service')
+   self.assertEqual(run.call_args_list[1].args[0][-1],
+                    'linux-mt5-terminal-start-'+role.upper()+'.service')
+   self.assertEqual(run.call_args_list[1].args[0][2],'stop')
 
 
 
