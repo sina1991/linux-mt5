@@ -34,7 +34,7 @@ class ModuleTests(unittest.TestCase):
             'simulation': {'contracts','simulation_policy','simulation_store','simulation_report'},
             'simulation_policy': {'contracts','phase_policy','market_simulation'},
             'simulation_store': {'contracts'},
-            'simulation_report': {'phase_policy','simulation_policy'},
+            'simulation_report': {'phase_policy','simulation_policy','market_simulation'},
             'phase_policy': {'contracts'},
             'data': {'contracts'},
         }.items():
