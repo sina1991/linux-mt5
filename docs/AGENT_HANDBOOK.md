@@ -2231,7 +2231,7 @@ SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
 
 ### `deploy/accounts/credential_run.py`
 
-SHA256: `8940526dd4a9cd040f960f4784ff0956ea421e59bdde423cac09b5fa07b14f3a`
+SHA256: `dc24631aeb67f5052c87a13c743f841c10d419924d9ba659bdf6488144ce033c`
 
 Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 
@@ -2242,17 +2242,17 @@ Credential-to-environment adapter. All broker work remains unprivileged/read-onl
 - `environment(wait=0)` — L30–47
 - `load(p)` — L49–57
 - `verify(b, p)` — L59–66
-- `main()` — L68–121
+- `main()` — L68–139
 
 ### `deploy/accounts/install.py`
 
-SHA256: `9f820e35ddca2d179f77236cbb1d5b464adfcd88d5db007e05c6ea2885bb41ca`
+SHA256: `1a171f1306f29af99f8676829f1e0d9bf5a122e94f6275391b0cc8cd8a23d159`
 
 Install the optional root-managed observers from a trusted checkout.
 
-- `render(user, group, uid, home, display)` — L20–43
-- `compare_files(files)` — L46–73 — Compare only rendered application files. Never follow a destination symlink.
-- `main()` — L76–128
+- `render(user, group, uid, home, display)` — L21–49
+- `compare_files(files)` — L52–79 — Compare only rendered application files. Never follow a destination symlink.
+- `main()` — L82–136
 
 ### `deploy/accounts/live_validate.py`
 
@@ -2297,7 +2297,7 @@ Independent read-only socket service; retains one warm worker per account.
 
 ### `deploy/accounts/profiles.py`
 
-SHA256: `15794d0658d615378f11afaa69e5d7b37cb2177b9d3ac1a7c6dfd0d407c10a04`
+SHA256: `0423a2a182ae8fd19d6cb483eafe5acfff55676dc8c02a5c60e77a920982bb7c`
 
 Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 
@@ -2331,10 +2331,10 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_accounts.py`
 
-SHA256: `8d27b001a571765e873945f028e8a19e62c7119527bc5358b2ec82071ec41383`
+SHA256: `b4fc431738db5ff62b821df2d3ba73d3bcfc814a2d2330a79357daa94e4f6af8`
 
 - `fixture(role='prop', login='1')` — L8–9
-- `Contracts` — L11–79
+- `Contracts` — L11–103
 - `Contracts.test_validated_profile_and_projection(self)` — L12–14
 - `Contracts.test_disabled_profile_removes_terminal_assignment(self)` — L15–16
 - `Contracts.test_profile_rejects_unprotected_or_investor(self)` — L17–20
@@ -2351,31 +2351,33 @@ SHA256: `8d27b001a571765e873945f028e8a19e62c7119527bc5358b2ec82071ec41383`
 - `Contracts.test_unloaded_unit_does_not_block_initial_start(self)` — L67–71
 - `Contracts.test_native_error_code_is_reported_without_message(self)` — L72–77
 - `Contracts.test_os_error_message_is_not_exported(self)` — L78–79
-- `ReadOnlyAuditTests` — L85–142
-- `ReadOnlyAuditTests.harness(self, master=True)` — L86–93
-- `ReadOnlyAuditTests.test_probe_forces_explicit_login_and_adds_margin_fields(self)` — L94–97
-- `ReadOnlyAuditTests.test_persistent_worker_reuses_authenticated_identity(self)` — L98–101
-- `ReadOnlyAuditTests.test_reconnect_generation_requires_explicit_login(self)` — L102–107
-- `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L108–110
-- `ReadOnlyAuditTests.test_investor_permission_is_rejected(self)` — L111–113
-- `ReadOnlyAuditTests.test_login_failure_is_not_cached(self)` — L114–117
-- `ReadOnlyAuditTests.test_configuration_adds_tick_and_spread_without_claiming_offset(self)` — L118–120
-- `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L121–132
-- `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L133–137
-- `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L138–142
-- `LifecycleGuard` — L147–174
-- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L148–160
-- `LifecycleGuard.test_expected_identity_forwarded(self)` — L161–174
+- `Contracts.test_terminal_lifecycle_uses_credential_backed_cli_without_secret_arguments(self)` — L82–103
+- `ReadOnlyAuditTests` — L110–167
+- `ReadOnlyAuditTests.harness(self, master=True)` — L111–118
+- `ReadOnlyAuditTests.test_probe_forces_explicit_login_and_adds_margin_fields(self)` — L119–122
+- `ReadOnlyAuditTests.test_persistent_worker_reuses_authenticated_identity(self)` — L123–126
+- `ReadOnlyAuditTests.test_reconnect_generation_requires_explicit_login(self)` — L127–132
+- `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L133–135
+- `ReadOnlyAuditTests.test_investor_permission_is_rejected(self)` — L136–138
+- `ReadOnlyAuditTests.test_login_failure_is_not_cached(self)` — L139–142
+- `ReadOnlyAuditTests.test_configuration_adds_tick_and_spread_without_claiming_offset(self)` — L143–145
+- `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L146–157
+- `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L158–162
+- `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L163–167
+- `LifecycleGuard` — L172–199
+- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L173–185
+- `LifecycleGuard.test_expected_identity_forwarded(self)` — L186–199
 
 ### `deploy/accounts/test_install.py`
 
-SHA256: `b71f609c70623287f8a4dfe8920db3fcf0d5a34fba16ab8bc81fc624f537813b`
+SHA256: `669c88d4d0f482deba0869c0db97b7903d66099421c0ead7aaf1717d8ab1c737`
 
-- `Installer` — L5–39
+- `Installer` — L5–60
 - `Installer.test_render(self)` — L6–13
 - `Installer.test_startup_settings(self)` — L15–21
-- `Installer.test_root_rejected(self)` — L23–25
-- `Installer.test_inventory_read_only(self)` — L27–39
+- `Installer.test_terminal_lifecycle_uses_fixed_credential_backed_system_units(self)` — L23–42
+- `Installer.test_root_rejected(self)` — L44–46
+- `Installer.test_inventory_read_only(self)` — L48–60
 
 ### `deploy/accounts/test_persistent_service.py`
 

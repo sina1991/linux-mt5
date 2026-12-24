@@ -20,6 +20,11 @@
 - [deploy/accounts/install.py](../deploy/accounts/install.py) — Install the optional root-managed observers from a trusted checkout.
 - [deploy/accounts/linux-mt5-account-personal.service](../deploy/accounts/linux-mt5-account-personal.service) — Linux MT5 PERSONAL read-only account monitor
 - [deploy/accounts/linux-mt5-account-prop.service](../deploy/accounts/linux-mt5-account-prop.service) — Linux MT5 PROP read-only account monitor
+- [deploy/accounts/linux-mt5-terminal-start-PERSONAL.service](../deploy/accounts/linux-mt5-terminal-start-PERSONAL.service) — Linux MT5 credential-backed personal terminal start
+- [deploy/accounts/linux-mt5-terminal-start-PROP.service](../deploy/accounts/linux-mt5-terminal-start-PROP.service) — Linux MT5 credential-backed prop terminal start
+- [deploy/accounts/linux-mt5-terminal-stop-PERSONAL.service](../deploy/accounts/linux-mt5-terminal-stop-PERSONAL.service) — Linux MT5 credential-backed personal terminal stop
+- [deploy/accounts/linux-mt5-terminal-stop-PROP.service](../deploy/accounts/linux-mt5-terminal-stop-PROP.service) — Linux MT5 credential-backed prop terminal stop
+- [deploy/accounts/linux-mt5-terminal.rules](../deploy/accounts/linux-mt5-terminal.rules) — linux-mt5-terminal
 - [deploy/accounts/live_validate.py](../deploy/accounts/live_validate.py) — Read-only bounded latency, persistence and credential re-authentication checks.
 - [deploy/accounts/manager.py](../deploy/accounts/manager.py) — Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 - [deploy/accounts/mt5-account](../deploy/accounts/mt5-account) — مدیریت ناظر دمو
