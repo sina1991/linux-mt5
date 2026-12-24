@@ -20,6 +20,17 @@ class StartPreflightTests(unittest.TestCase):
             run.return_value = SimpleNamespace(returncode=4)
             self.assertFalse(start_preflight.check_inactive(role, run))
 
+    def test_owned_requires_helper_exit_and_active_child_cgroup(self):
+        for role in ("prop", "personal"):
+            run = Mock(return_value=SimpleNamespace(returncode=0, stdout="active\n0\n"))
+            self.assertTrue(start_preflight.check_owned(role, run))
+            self.assertEqual(run.call_args.args[0][-1],
+                             "linux-mt5-terminal-start-" + role.upper() + ".service")
+        run = Mock(return_value=SimpleNamespace(returncode=0, stdout="active\n123\n"))
+        ticks = iter((0, 6))
+        self.assertFalse(start_preflight.check_owned("prop", run, sleep=Mock(),
+                                                     clock=lambda: next(ticks)))
+
     def test_invalid_role_fails_without_systemctl(self):
         run = Mock()
         self.assertFalse(start_preflight.check_inactive("unknown", run))
