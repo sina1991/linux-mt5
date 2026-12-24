@@ -1,3 +1,23 @@
+## A2-0012 — معیار مدل قیمت و stress
+
+آزمون replay بسته و قیمت‌محور:
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -p test_simulation.py -v
+PYTHONPATH=src python3 -m unittest discover -s tests -p test_market_simulation.py -v
+```
+
+معیارهای schema 2.0: گذر صریح سه فاز، چهار ترکیب مستقل dry-run، spread/slippage، اولویت محافظه‌کارانهٔ SL در کندل مبهم، fill ناقص، unknown با receipt، unknown بدون receipt، reject دوطرفه/یک‌طرفه، restart و عدم resend. unresolved partial/unknown باید در `review` بماند و در ماندهٔ فاز تسویه نشود.
+
+Stress فقط روی Simulator مصنوعی انجام می‌شود. در هر Pair دو leg مستقل PROP/PERSONAL به‌صورت موازی dispatch و سپس بسته می‌شوند. سناریوهای ۱٬۰۰۰ و ۱۰٬۰۰۰ جفت:
+```bash
+PYTHONPATH=src python3 benchmarks/pair_latency.py --mode warm --count 1000 --warmup 10
+PYTHONPATH=src python3 benchmarks/pair_latency.py --mode warm --count 10000 --warmup 10
+PYTHONPATH=src python3 benchmarks/pair_concurrency.py --count 1000 --concurrency 8
+PYTHONPATH=src python3 benchmarks/pair_concurrency.py --count 10000 --concurrency 8
+```
+
+خروجی شامل p50/p95/p99/max، throughput، CPU، RSS، WAL/DB و زمان dispatch موازی است. هر دو harness فقط حساب‌های SIM موقت می‌سازند، خروج دو طرف را تأیید می‌کنند و با صفر position باز پایان می‌یابند؛ این آزمون، latency یا پایداری روی MT5/Wine/VPS نیست.
+
 # آزمون و معیار پذیرش
 
 **A2-0008 — Coordinated Deployment:** با مجوز A1 Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` در development ادغام شد. شاخهٔ deployment مستقل و هنوز بدون مجوز نصب/ادغام است. [راهنما](COORDINATED-DEPLOYMENT.md). آزمون آفلاین جایگزین شواهد A3 نیست.
