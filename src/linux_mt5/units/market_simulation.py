@@ -252,6 +252,7 @@ def _record(state, phase, event):
         return
     fills = {role: _fill_state(event, role) for role in ROLES}
     if any(fill["status"] == "unknown" for fill in fills.values()):
+        phase.update(status="review", reason="UNKNOWN_EXECUTION_NO_RECEIPT")
         state.update(status="review", stop_reason="UNKNOWN_EXECUTION_NO_RECEIPT")
         state["history"].append({"phase_id": phase["config"]["phase"],
                                  "chain_id": phase["config"]["run_id"], "pair_id": pair_id,
@@ -263,6 +264,7 @@ def _record(state, phase, event):
         return
     rejected = [role for role in ROLES if fills[role]["status"] == "rejected"]
     if rejected and len(rejected) != 2:
+        phase.update(status="review", reason="ASYMMETRIC_REJECTION")
         state.update(status="review", stop_reason="ASYMMETRIC_REJECTION")
         state["history"].append({"phase_id": phase["config"]["phase"],
                                  "chain_id": phase["config"]["run_id"], "pair_id": pair_id,
@@ -282,6 +284,18 @@ def _record(state, phase, event):
                                       "submitted": False} for role in ROLES]})
         return
     legs = [_leg(role, phase, quote, state["market"], event, fills[role]) for role in ROLES]
+    if any(fill["status"] == "partial" for fill in fills.values()):
+        phase.update(status="review", reason="PARTIAL_EXECUTION_REQUIRES_RECONCILIATION")
+        remaining = max(Decimal("0.00"),
+                        Decimal(phase["config"]["target_balance"])-Decimal(phase["prop_balance"]))
+        state["history"].append({"phase_id": phase["config"]["phase"],
+                                 "chain_id": phase["config"]["run_id"], "pair_id": pair_id,
+                                 "day": phase["day"], "status": "review",
+                                 "reason": "PARTIAL_EXECUTION_REQUIRES_RECONCILIATION",
+                                 "legs": legs, "remaining_target": str(policy.cash(remaining)),
+                                 "phase_status": phase["status"], "stop_reason": phase["reason"]})
+        state.update(status="review", stop_reason=phase["reason"])
+        return
     for leg in legs:
         role = leg["account_role"]
         balance_key = role + "_balance"
