@@ -149,6 +149,32 @@ class PriceSimulationTests(unittest.TestCase):
         self.assertEqual("completed", final["status"])
         self.assertEqual(final, dispatch(home, "price-run", "run"))
 
+
+    def test_commission_swap_and_end_of_data_mark(self):
+        market = dict(MARKET, commission_per_lot="5", swap_per_lot_per_day="-2")
+        event = pair("carry", bars=[{"open":"1.10000","high":"1.10100",
+                                     "low":"1.09900","close":"1.10050"}],
+                     holding_days=2)
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        dispatch(home.name, "carry", "create",
+                 {"schema_version":"2.0", "market":market, "events":[approve(), event]})
+        state = dispatch(home.name, "carry", "run")
+        legs = state["history"][0]["legs"]
+        self.assertEqual("data_end_mark", legs[0]["exit_reason"])
+        self.assertEqual("-4.00", legs[0]["commission"])
+        self.assertEqual("-3.20", legs[0]["swap"])
+        self.assertEqual("data_end_mark", legs[1]["exit_reason"])
+        self.assertEqual("-0.50", legs[1]["commission"])
+        self.assertEqual("-0.40", legs[1]["swap"])
+
+    def test_unknown_at_end_remains_review_not_exhausted(self):
+        event = pair("unknown-last", execution={"prop":{"status":"unknown"}})
+        home = self.run_scenario([approve(), event])
+        state = dispatch(home, "price-run", "run")
+        self.assertEqual("review", state["status"])
+        self.assertEqual("UNKNOWN_EXECUTION_NO_RECEIPT", state["stop_reason"])
+
     def test_requires_explicit_approval_and_valid_mode_matrix(self):
         with tempfile.TemporaryDirectory() as home:
             with self.assertRaises(TradeError):
