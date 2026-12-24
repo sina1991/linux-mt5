@@ -21,7 +21,7 @@
 
 `staged` فقط فایل‌های renderer و unitها را در workspace ایجاد می‌کند و مسیر میزبان را تغییر نمی‌دهد. `quiesced` فقط ناظرهای account و تایمرهای watchdog را متوقف می‌کند؛ Terminal process را stop یا kill نمی‌کند. `backed_up` با SQLite online backup و فایل‌های پیکربندی محافظت‌شده انجام می‌شود. `cli_installed` نسخهٔ برنامه را تحت کاربر runtime ارتقا می‌دهد؛ `adapter_installed` فقط از checkout تحت مالکیت مدیر اجرا می‌شود؛ `units_installed` قالب‌های user systemd را منتشر می‌کند. بازگرداندن خودکار monitor و terminal بعد از deployment **ممنوع** است؛ A3 برای هر نقش جداگانه health و policy را بازبینی می‌کند.
 
-`installed-manifest.json` شامل `source_sha`، نسخه برنامه و SHA256 فایل‌های کد غیرحساس است؛ به جای credential، fingerprint منبع **کد** ثبت می‌شود. `journal.json` و backup در مسیر پیش‌فرض `/var/lib/linux-mt5-deployment`، تحت دسترسی محدود، قرار می‌گیرند. ابزار حساب‌های واقعی را شبیه‌سازی یا فعال نمی‌کند.
+`installed-manifest.json` شامل `source_sha`، نسخه برنامه و SHA256 فایل‌های کد غیرحساس است؛ به جای credential، fingerprint منبع **کد** ثبت می‌شود. هر اجرای جدید از A2-0014 در مسیر SHA-namespaced یعنی `/var/lib/linux-mt5-deployment/runs/<SOURCE_SHA>/`، شامل journal، staging، backup و installed-manifest نگهداری می‌شود. journal/backup/manifest قدیمی در مسیر ریشه‌ای legacy حفظ می‌شوند و overwrite نمی‌شوند. ابزار حساب‌های واقعی را شبیه‌سازی یا فعال نمی‌کند.
 
 ## Phase A و پیش‌نیازهای A3
 
@@ -230,3 +230,18 @@ python3 scripts/file_index.py --check
 ## A2-0012 — backup of terminal credential helpers
 
 The coordinated snapshot and preflight inventories include /etc/polkit-1/rules.d alongside systemd units and the root-managed account adapter. The credential-backed terminal helper units and their exact polkit allowlist are therefore included in maintenance backup/rollback validation; a newly installed allowlist is not silently left behind on rollback.
+
+
+## A2-0014 — اجرای متوالی بر اساس SHA
+
+هر deployment run مالکیت انحصاری مسیر runs/<SOURCE_SHA> را دارد. Journal، staging، backup، installed-manifest و maintenance-evidence بین دو SHA مشترک نیستند. مسیر legacy ریشه‌ای برای نصب‌های قدیمی حفظ شده است: اگر journal legacy متعلق به همان SHA باشد، همان مسیر قدیمی ادامه می‌یابد؛ اگر SHA متفاوت باشد، فقط در صورت کامل بودن تمام STEPS و خالی بودن inflight اجرای جدید مجاز است و در runs/<NEW_SHA> شروع می‌شود. journal legacy ناقص، inflight یا نامعتبر باعث LEGACY_DEPLOYMENT_REVIEW_REQUIRED یا خطای trust می‌شود؛ ابزار نباید آن را نادیده بگیرد.
+
+برای مهاجرت متوالی، ابتدا plan/recover اجرای قدیمی را با SHA همان اجرا فقط خواندنی بررسی کنید. اگر آن اجرا کامل نیست، قبل از هر تغییر جدید recovery آن را با A1/A3 تعیین تکلیف کنید. اگر کامل است، source checkout جدید و clean را با SHA تازه ارائه کنید؛ Coordinator مسیر مستقل همان SHA را ایجاد می‌کند. فایل‌های قبلی هرگز حذف، جابه‌جا، truncate یا overwrite نمی‌شوند. هیچ دستور rm برای journal، manifest، backup یا evidence در این runbook مجاز نیست.
+
+مسیر اجرای جاری:
+- journal: /var/lib/linux-mt5-deployment/runs/<SOURCE_SHA>/journal.json
+- backup manifest: /var/lib/linux-mt5-deployment/runs/<SOURCE_SHA>/backup/manifest.json
+- installed manifest: /var/lib/linux-mt5-deployment/runs/<SOURCE_SHA>/installed-manifest.json
+- maintenance evidence: /var/lib/linux-mt5-deployment/runs/<SOURCE_SHA>/maintenance-evidence.json
+
+برای میزبان legacy، journal و backup قبلی در ریشهٔ /var/lib/linux-mt5-deployment همچنان منبع audit و recovery همان اجرای قبلی هستند.
