@@ -108,6 +108,19 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertNotEqual(upgraded.backup, old_backup)
         self.assertNotEqual(upgraded.journal.path, old_journal)
 
+    def test_incomplete_legacy_journal_blocks_new_SHA_without_mutation(self):
+        old_sha = "3333333333333333333333333333333333333333"
+        legacy = self.deploy.workspace/"journal.json"
+        legacy.write_text(json.dumps({
+            "schema": 1, "source_sha": old_sha,
+            "steps": ["staged"], "inflight": None}))
+        before = legacy.read_bytes()
+        with self.assertRaisesRegex(ValueError, "LEGACY_DEPLOYMENT_REVIEW_REQUIRED"):
+            Coordinator(SOURCE, "4444444444444444444444444444444444444444", self.root)
+        self.assertEqual(before, legacy.read_bytes())
+        self.assertFalse((self.deploy.workspace/"runs"/
+                          "4444444444444444444444444444444444444444").exists())
+
     def test_interrupted_step_is_not_replayed(self):
         with self.deploy.journal.lock():
             self.deploy.journal.begin("staged")
