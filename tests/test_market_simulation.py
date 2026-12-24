@@ -97,7 +97,10 @@ class PriceSimulationTests(unittest.TestCase):
         self.assertEqual("0.4", leg["filled_volume"])
         self.assertEqual("0.4", leg["unfilled_volume"])
         self.assertEqual(1, leg["attempts"])
-        self.assertEqual("partial", state["history"][0]["status"])
+        self.assertEqual("review", state["status"])
+        self.assertEqual("PARTIAL_EXECUTION_REQUIRES_RECONCILIATION", state["stop_reason"])
+        self.assertEqual(0, state["phases"][0]["count"])
+        self.assertEqual(state, dispatch(home, "price-run", "run"))
 
     def test_unknown_execution_recovers_only_from_receipt(self):
         event = pair("unknown", execution={"prop": {"status": "unknown"}},
