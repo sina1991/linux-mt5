@@ -225,3 +225,8 @@ python3 scripts/file_index.py --check
 ```
 
 **وضعیت:** این فصل راهنمای آزمایش و اجرای بعدی A3 است، نه گزارش موفقیت مهاجرت واقعی VPS؛ انتشار Stable و VPS deployment در A2-0011 انجام نمی‌شود.
+
+
+## A2-0012 — backup of terminal credential helpers
+
+The coordinated snapshot and preflight inventories include /etc/polkit-1/rules.d alongside systemd units and the root-managed account adapter. The credential-backed terminal helper units and their exact polkit allowlist are therefore included in maintenance backup/rollback validation; a newly installed allowlist is not silently left behind on rollback.

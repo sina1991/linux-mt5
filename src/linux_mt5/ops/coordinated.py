@@ -272,7 +272,8 @@ class Coordinator:
         for db in self.ledgers():
             read_ledger(db)
         bases = (self.config, self.admin, self.home/".config/systemd/user",
-                 self.root/"etc/systemd/system", self.root/"usr/local/libexec/linux-mt5-accounts")
+                 self.root/"etc/systemd/system", self.root/"usr/local/libexec/linux-mt5-accounts",
+                 self.root/"etc/polkit-1/rules.d")
         files = []
         size = sum(db.stat().st_size for db in self.ledgers())
         for base in bases:
@@ -389,7 +390,8 @@ class Coordinator:
                 modes[str(rel)] = 0o600
                 owners[str(rel)] = [db.stat().st_uid, db.stat().st_gid]
             bases = (self.config, self.admin, self.home/".config/systemd/user",
-                     self.root/"etc/systemd/system", self.root/"usr/local/libexec/linux-mt5-accounts")
+                     self.root/"etc/systemd/system", self.root/"usr/local/libexec/linux-mt5-accounts",
+                 self.root/"etc/polkit-1/rules.d")
             for base in bases:
                 if not base.exists():
                     continue
