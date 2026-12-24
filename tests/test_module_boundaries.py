@@ -32,7 +32,7 @@ class ModuleTests(unittest.TestCase):
             'resolution': {'contracts','emergency','data'},
             'reservations': {'contracts'},
             'simulation': {'contracts','simulation_policy','simulation_store','simulation_report'},
-            'simulation_policy': {'contracts','phase_policy'},
+            'simulation_policy': {'contracts','phase_policy','market_simulation'},
             'simulation_store': {'contracts'},
             'simulation_report': {'phase_policy','simulation_policy'},
             'phase_policy': {'contracts'},
