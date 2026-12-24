@@ -65,12 +65,48 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertTrue((self.deploy.staging/"home/linux-mt5/.config/systemd/user/linux-mt5-terminal@.service").exists())
         self.assertTrue((self.deploy.backup/"manifest.json").is_file())
         self.assertEqual(self.deploy.journal.next(), None)
-        manifest = json.loads((self.deploy.workspace/"installed-manifest.json").read_text())
+        manifest = json.loads((self.deploy.run_workspace/"installed-manifest.json").read_text())
         self.assertEqual(manifest["source_sha"], SHA)
         self.assertNotIn("credentials", json.dumps(manifest))
         for role in ("prop", "personal"):
             self.assertEqual(initial[role], (self.root/"etc/linux-mt5/credentials"/(role+".cred")).read_bytes())
             self.assertEqual(account_json[role], (self.root/"etc/linux-mt5/accounts"/(role+".json")).read_bytes())
+
+    def test_sequential_upgrade_preserves_previous_journal_manifest_and_backup(self):
+        old_sha = "1111111111111111111111111111111111111111"
+        new_sha = "2222222222222222222222222222222222222222"
+        legacy = self.deploy.workspace
+        legacy.mkdir(parents=True, exist_ok=True)
+        old_journal = legacy/"journal.json"
+        old_journal.write_text(json.dumps({
+            "schema": 1, "source_sha": old_sha,
+            "steps": ["staged", "quiesced", "backed_up", "cli_installed",
+                      "adapter_installed", "units_installed", "migrated",
+                      "verified", "complete"], "inflight": None}))
+        old_manifest = legacy/"installed-manifest.json"
+        old_manifest.write_text(json.dumps({"schema": 1, "source_sha": old_sha,
+                                            "fingerprints": {"prior": "preserved"}}))
+        old_backup = legacy/"backup"
+        old_backup.mkdir()
+        (old_backup/"manifest.json").write_text(json.dumps({
+            "schema": 1, "files": {"retained.txt": "sha256:prior"}}))
+        (old_backup/"retained.txt").write_text("prior backup bytes")
+        snapshots = {p: p.read_bytes() for p in
+                     (old_journal, old_manifest, old_backup/"manifest.json",
+                      old_backup/"retained.txt")}
+
+        upgraded = Coordinator(SOURCE, new_sha, self.root)
+        upgraded.workspace.mkdir(parents=True, exist_ok=True)
+        self.assertEqual([], upgraded.journal.read()["steps"])
+        self.assertEqual("staged", upgraded.journal.next())
+        with upgraded.journal.lock():
+            upgraded.journal.begin("staged")
+            upgraded.journal.complete("staged")
+        self.assertEqual(["staged"], upgraded.journal.read()["steps"])
+        self.assertEqual("complete", json.loads(old_journal.read_text())["steps"][-1])
+        self.assertTrue(all(path.read_bytes() == value for path, value in snapshots.items()))
+        self.assertNotEqual(upgraded.backup, old_backup)
+        self.assertNotEqual(upgraded.journal.path, old_journal)
 
     def test_interrupted_step_is_not_replayed(self):
         with self.deploy.journal.lock():
@@ -282,7 +318,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
                 self.deploy.advance(authorized=True)
             command.assert_not_called()
         self.assertIsNone(self.deploy.journal.read()["inflight"])
-        self.assertFalse((self.deploy.workspace/"maintenance-evidence.json").exists())
+        self.assertFalse((self.deploy.run_workspace/"maintenance-evidence.json").exists())
 
     def test_maintenance_evidence_bound_to_boot_window_and_journal(self):
         proof = self.root/"exposure.json"
