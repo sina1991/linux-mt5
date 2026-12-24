@@ -145,6 +145,21 @@ class Coordinator:
         self.backup = self.run_workspace/"backup"
         self.journal = Journal(self.run_workspace/"journal.json", sha)
 
+    def ensure_run_workspace(self):
+        if self.workspace.is_symlink() or (self.workspace.exists() and not self.workspace.is_dir()):
+            raise ValueError("DEPLOYMENT_WORKSPACE_UNTRUSTED")
+        self.workspace.mkdir(parents=True, mode=0o700, exist_ok=True)
+        if self.run_workspace != self.workspace:
+            parent = self.run_workspace.parent
+            if parent.is_symlink():
+                raise ValueError("JOURNAL_DIRECTORY_SYMLINK")
+            parent.mkdir(mode=0o700, exist_ok=True)
+        if self.run_workspace.is_symlink():
+            raise ValueError("JOURNAL_DIRECTORY_SYMLINK")
+        self.run_workspace.mkdir(mode=0o700, exist_ok=True)
+        if self.workspace.is_symlink() or self.run_workspace.is_symlink():
+            raise ValueError("JOURNAL_DIRECTORY_SYMLINK")
+
     def ledgers(self):
         return [p for p in (self.state/"simulator.sqlite", self.state/"broker/simulator.sqlite") if p.is_file()]
 
@@ -286,6 +301,7 @@ class Coordinator:
 
     def backup_preflight(self):
         """Read-only backup feasibility checks before any observers are stopped."""
+        self.ensure_run_workspace()
         if self.backup.exists() or self.backup.is_symlink():
             raise ValueError("BACKUP_EXISTS")
         if (self.workspace.is_symlink() or not self.workspace.is_dir()
@@ -387,6 +403,7 @@ class Coordinator:
             validate_exposure(value, self.sha, time.time())
 
     def stage(self):
+        self.ensure_run_workspace()
         if self.staging.exists() or self.staging.is_symlink():
             raise ValueError("STAGING_EXISTS")
         uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
