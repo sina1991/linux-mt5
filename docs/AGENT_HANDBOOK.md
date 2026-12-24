@@ -1704,7 +1704,7 @@ Read-only manual trade workflows with a fake terminal and real SQLite.
 
 ### `tests/test_market_simulation.py`
 
-SHA256: `8262f53736830ef31e37f6ebfc6788870e301792a206d7153636c1509d236400`
+SHA256: `90872dfc6fce97fefbac997e7fec43e0564c9911c83638082f078ba47896192b`
 
 Price-driven three-phase simulation, execution faults and recovery regression.
 
@@ -1712,7 +1712,7 @@ Price-driven three-phase simulation, execution faults and recovery regression.
 - `approve(phase=1)` — L24–27
 - `pair(pair_id='pair-1', **changes)` — L30–36
 - `scenario(events)` — L39–40
-- `PriceSimulationTests` — L43–185
+- `PriceSimulationTests` — L43–186
 - `PriceSimulationTests.run_scenario(self, events)` — L44–48
 - `PriceSimulationTests.test_three_phase_price_replay_and_exports(self)` — L50–65
 - `PriceSimulationTests.test_all_four_independent_dry_run_modes(self)` — L67–79
@@ -1725,10 +1725,10 @@ Price-driven three-phase simulation, execution faults and recovery regression.
 - `PriceSimulationTests.test_step_restart_equivalence(self)` — L142–150
 - `PriceSimulationTests.test_commission_swap_and_end_of_data_mark(self)` — L153–169
 - `PriceSimulationTests.test_unknown_at_end_remains_review_not_exhausted(self)` — L171–176
-- `PriceSimulationTests.test_requires_explicit_approval_and_valid_mode_matrix(self)` — L178–185
+- `PriceSimulationTests.test_requires_explicit_approval_and_valid_mode_matrix(self)` — L178–186
 ### `tests/test_module_boundaries.py`
 
-SHA256: `a5b86aee6a04f71902f445edb4eeb1d05ce511d6dd885eebda6ff173f5908604`
+SHA256: `168803a341f9eb77a689dd61936797335fa46372713aaf8e153d3e2b48ac1d2c`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
