@@ -118,6 +118,8 @@ class Coordinator:
         self.config = self.home/".config/linux-mt5"
         self.admin = self.root/"etc/linux-mt5"
         self.workspace = self.root/"var/lib/linux-mt5-deployment"
+        if self.workspace.is_symlink() or (self.workspace.exists() and not self.workspace.is_dir()):
+            raise ValueError("DEPLOYMENT_WORKSPACE_UNTRUSTED")
         # A legacy single-run journal may be reused only for the same SHA. A
         # different SHA may proceed only after that journal is complete; its
         # evidence remains immutable at the legacy paths.
