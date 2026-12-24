@@ -2,6 +2,8 @@
 
 ## 1.0.1 (candidate)
 
+- A2-0021: separate the proven manual Wine9 MT5 setup sequence from Wine11 production provisioning; report each stage, allow guarded pre-account repair of the failed candidate. VPS result pending.
+
 - نصب کامل headless روی Ubuntu 24.04 با WineHQ 11 و پین Python packages.
 - Account Book شماره‌دار، credential رمزگذاری‌شده مستقل، انتخاب DEMO و موجودی احرازشده.
 - اصلاح umask libexec، warm runtime، هماهنگی cold start، watchdog credential-backed و exposure مستقل از quote.

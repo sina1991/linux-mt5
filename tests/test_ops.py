@@ -105,8 +105,9 @@ class DeploymentTests(unittest.TestCase):
         with patch.dict(os.environ,DISPLAY=':97'),patch.object(runtime.os,'geteuid',return_value=1000),patch.object(runtime.subprocess,'run') as run:
             result=runtime.provision(args,self.home/'prefix',self.home/'config/bridge.json')
             self.assertEqual(run.call_args_list[0].args[0],('wineboot','-u'))
-            self.assertIn('/quiet',run.call_args_list[1].args[0])
-            self.assertIn('numpy==1.26.4',run.call_args_list[2].args[0])
-            self.assertIn('MetaTrader5==5.0.6231',run.call_args_list[2].args[0])
-            self.assertIn('--only-binary=:all:',run.call_args_list[2].args[0])
+            self.assertEqual(run.call_args_list[1].args[0],('wine','cmd','/c','echo','WINDOWS_OK'))
+            self.assertIn('/quiet',run.call_args_list[2].args[0])
+            self.assertIn('numpy==1.26.4',run.call_args_list[3].args[0])
+            self.assertIn('MetaTrader5==5.0.6231',run.call_args_list[3].args[0])
+            self.assertIn('--only-binary=:all:',run.call_args_list[3].args[0])
             self.assertFalse(result['services_enabled'])

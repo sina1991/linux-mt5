@@ -1,5 +1,8 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+**A2-0021 — اصلاح Provision:** نخستین آزمون VPS نامزد a69964d پس از نصب وابستگی‌ها و CLI، در Provision متوقف شد. Wine 9 فقط برای استخراج MT5 در prefix ایزوله و WineHQ 11 برای محیط اصلی استفاده می‌شود؛ ادامه نصب نیمه‌تمام تنها قبل از ایجاد حساب‌ها و حالت پروژه مجاز است. علت دقیق خروج Wine و نتیجه اجرای اصلاح روی VPS هنوز تأیید نشده است.
+
+
 **A2-0020 / v1.0.1 — Fresh Installation:** مرجع پایدار مدیریت v1.0.0 در SHA `f63751e78f150879a6e5803e00bc8ba016f66a47` ثابت است. شاخه توسعه `develop/v1.0.1` برای نصب تک‌فرمانی، WineHQ 11، حساب‌های متنی با رمزگذاری و هماهنگی cold boot است. A2 مسئول توسعه، CI و انتشار؛ مالک پروژه مسئول اجرای نصب روی VPS و ارسال شواهد است. هیچ Tag پایدار قبل از تأیید VPS/reboot ساخته نمی‌شود. [راهنمای نصب](FRESH-INSTALL.md). مطالب مأموریت‌های قبلی شواهد تاریخی هستند.
 
 
@@ -776,7 +779,7 @@ Pure fail-closed deployment compatibility and ledger inspection.
 
 ### `src/linux_mt5/ops/runtime.py`
 
-SHA256: `249d26fead8dee041c750d5cc48c620e8454851c16812e1e3c7bfdf4ced1d380`
+SHA256: `abb33e59f34dc8ea0d8935f4f22fd56a2262f7c96b782ed63343714848931299`
 
 Provision a dedicated Wine prefix with separate portable MT5 slots.
 
@@ -784,8 +787,8 @@ Provision a dedicated Wine prefix with separate portable MT5 slots.
 - `slot_path(name)` — L24–25
 - `copy_slots(source, prefix)` — L28–52
 - `register(config)` — L55–69
-- `provision(args, prefix, config)` — L72–102
-- `health(prefix, config)` — L105–124
+- `provision(args, prefix, config)` — L72–104
+- `health(prefix, config)` — L107–126
 
 ### `src/linux_mt5/ops/services.py`
 
@@ -1569,15 +1572,18 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `47f9dcbcecdfbdbde94a204a5638afac36965bf120b96bd18e18e935d6894fc2`
+SHA256: `808ac6447276b2f79ee8faedc6d5a2c7a22ebf1a8bfeca31961610fdf2bb36b5`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L9–42
-- `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L10–12
-- `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L14–21
-- `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L23–30
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L32–42
+- `FreshInstallerTests` — L10–112
+- `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
+- `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L15–22
+- `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L24–31
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L33–49
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L51–68
+- `FreshInstallerTests.test_extraction_shell_flow_requires_success_and_all_binaries(self)` — L70–100
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L102–112
 
 ### `tests/test_guard.py`
 
@@ -1768,9 +1774,9 @@ Exercise the reporting and policy components independently of the trading runtim
 
 ### `tests/test_ops.py`
 
-SHA256: `d9dd4f8325e39d99931567ae5a72168dc9092bbbcecd5a98836e08cafcb9b194`
+SHA256: `d28fb6070fed5e6cb1b74cac62915cb96b060436dc0e6e6a6bd012a1e15b57cb`
 
-- `DeploymentTests` — L14–112
+- `DeploymentTests` — L14–113
 - `DeploymentTests.setUp(self)` — L15–18
 - `DeploymentTests.deploy(self, action='install', success=True)` — L20–23
 - `DeploymentTests.test_install_upgrade_rollback_uninstall_keeps_state(self)` — L25–38
@@ -1778,7 +1784,7 @@ SHA256: `d9dd4f8325e39d99931567ae5a72168dc9092bbbcecd5a98836e08cafcb9b194`
 - `DeploymentTests.test_snapshot_consistent_wal_restore_and_tamper(self)` — L47–69
 - `DeploymentTests.test_clean_slots_no_login_copy_and_repeat(self)` — L71–84
 - `DeploymentTests.test_units_do_not_enable_or_start(self)` — L86–94
-- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L96–112
+- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L96–113
 
 ### `tests/test_pair_supervisor.py`
 
@@ -2298,7 +2304,7 @@ Refresh and verify the source API inventory in the agent handbook.
 
 ### `deploy/accounts/account_book.py`
 
-SHA256: `ab07dc35b329b3edf7487702748df901d71c4361a2eae2f014f7750e2389a6ff`
+SHA256: `9d979881cf14bec12575bef492da0beb101c3da779817369fcd9e8ff38229a9d`
 
 Private editable account catalogue and explicit DEMO role selection.
 
@@ -2465,17 +2471,18 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_account_book.py`
 
-SHA256: `0a896199b5da1cd97fc11cebcbbcc9b112a40c038bb650e784b494f0684c6e35`
+SHA256: `e6544967905b9fed29e435af6a5f5178773bee7732f8935d0b73a84d42badab9`
 
 Offline account catalogue contract and protected credential routing.
 
-- `CatalogueTests` — L11–57
+- `CatalogueTests` — L11–64
 - `CatalogueTests.fixture(self)` — L12–14
-- `CatalogueTests.test_round_trip(self)` — L16–22
-- `CatalogueTests.test_malformed_and_plaintext_rejected(self)` — L24–30
-- `CatalogueTests.test_number_path_traversal_rejected(self)` — L32–35
-- `CatalogueTests.test_identity_change_requires_new_password(self)` — L37–49
-- `CatalogueTests.test_balance_not_accepted_without_live_identity(self)` — L51–57
+- `CatalogueTests.test_runtime_commands_use_runtime_home(self)` — L16–21
+- `CatalogueTests.test_round_trip(self)` — L23–29
+- `CatalogueTests.test_malformed_and_plaintext_rejected(self)` — L31–37
+- `CatalogueTests.test_number_path_traversal_rejected(self)` — L39–42
+- `CatalogueTests.test_identity_change_requires_new_password(self)` — L44–56
+- `CatalogueTests.test_balance_not_accepted_without_live_identity(self)` — L58–64
 
 ### `deploy/accounts/test_accounts.py`
 

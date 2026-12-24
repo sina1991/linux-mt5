@@ -7,14 +7,31 @@
 Ubuntu 24.04 amd64، systemd فعال، دسترسی root و ترمینال SSH تعاملی لازم است. پس از تأیید و انتشار تگ:
 
 ```bash
-sudo -i bash -c 'bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/v1.0.1/install.sh)'
+clear; (set -e; command -v curl >/dev/null || { apt-get update; apt-get install -y curl ca-certificates; }; p=$(mktemp); trap 'rm -f -- "$p"' EXIT; curl -fsSL --retry 4 -o "$p" https://raw.githubusercontent.com/sina1991/linux-mt5/v1.0.1/install.sh; bash "$p" --fresh v1.0.1)
 ```
 
 برای نامزد پیش از انتشار، به جای تگ در URL از SHA کامل تحویل استفاده کنید و بعد از پرانتز `--fresh SHA` بدهید. اسکریپت همان revision را در checkout اختصاصی root-owned دریافت می‌کند. اجرای `bash install.sh` داخل checkout همچنان نصب CLI کاربر است، نه نصب کامل سرور.
 
 این نصب یک‌بار ورودی تعاملی می‌گیرد: رمز Linux برای linux-mt5 و اطلاعات دو حساب DEMO. در صورت تمایل رمز انتخابی خود را در prompt وارد کنید؛ رمز ثابت عمومی در مخزن قرار نمی‌گیرد. ورود SSH موجود و سیاست SSH تغییر نمی‌کنند. کلید عمومی root روی کاربر تازه کپی می‌شود، اگر مقصد از قبل وجود نداشته باشد.
 
-WineHQ stable 11.0.0.0~noble-1، Python Windows 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 استفاده می‌شوند. هش دو installer برابر بایت‌هایی است که در نصب دستی کاربر مشاهده شده بودند؛ این هش‌ها تأیید مستقل امضای سازنده نیستند. در صورت تغییر vendor bootstrapper نصب متوقف می‌شود. نصب MT5 با /auto در prefix آزمایشی و سپس ساخت دو slot مستقل از فایل‌های exe/dll انجام می‌شود. Xvfb فقط محلی است؛ VNC یا انتقال از VPS قبلی نیاز نیست. Wine daemon قبل از شروع ترمینال‌ها در سرویس مستقل warm می‌شود. START/STOP تحت قفل مشترک Wine انجام می‌شوند.
+WineHQ stable 11.0.0.0~noble-1، Python Windows 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 استفاده می‌شوند. هش دو installer برابر بایت‌هایی است که در نصب دستی کاربر مشاهده شده بودند؛ این هش‌ها تأیید مستقل امضای سازنده نیستند. در صورت تغییر vendor bootstrapper نصب متوقف می‌شود. نصب MT5 با /auto روی Wine 9 بسته Ubuntu در prefix آزمایشی مستقل انجام می‌شود، سپس پس از کنترل چهار فایل اجرایی و توقف Wine آزمایشی، WineHQ 11 برای محیط اصلی Python و دو slot مستقل نصب می‌شود. این ترتیب بر اساس نصب دستی موفق مالک است؛ علت دقیق خروج Wine در نخستین تلاش خودکار مشخص نیست. مرحله و کد خروج خطای نصب جداگانه گزارش می‌شوند. همه فرمان‌های Wine از HOME کاربر اختصاصی و محیط پاک اجرا می‌شوند، نه /root؛ پیش از نصب Windows Python فرمان readiness اجرا می‌شود. Xvfb فقط محلی است؛ VNC یا انتقال از VPS قبلی نیاز نیست. Wine daemon قبل از شروع ترمینال‌ها در سرویس مستقل warm می‌شود. START/STOP تحت قفل مشترک Wine انجام می‌شوند.
+
+## تطبیق با نصب دستی موفق VPS
+
+| مرحله دستی | مسیر اسکریپت اصلاح‌شده |
+| --- | --- |
+| Ubuntu 24.04 و runtime user | apt، کاربر اختصاصی، SSH key، linger و user bus |
+| Wine 9 و MT5 /auto | فقط prefix آزمایشی مستقل، چهار فایل اجرایی و توقف Wine آزمایشی |
+| ارتقا به WineHQ 11 | پس از استخراج برنامه، قبل از ساخت محیط عملیاتی |
+| Python 3.11.9 و NumPy 1.26.4 / MT5 5.0.6231 | نسخه‌های پین‌شده، readiness ویندوز، import API |
+| دو ترمینال portable و Xvfb | دو slot مستقل؛ بدون کپی login، بدون VNC |
+| خطای libexec و credential | نصب adapter با والد 0755 و credential رمزگذاری‌شده root-only |
+| شروع terminal و اتصال | محیط Wine گرم، مسیر کاربر درست، START helper مستقل و read-only status قبل از observer |
+| نمایش Balance | فقط بعد از احراز هویت زنده DEMO، با dry-run و trading authorization خاموش |
+| Offset، Watchdog و reboot | 120 دقیقه اولیه، دو تایمر، intent پایدار؛ UTC و reboot نیازمند شاهد واقعی |
+| خطای میانه نصب | نام مرحله و کد خروج؛ ادامه از marker مجاز، بدون حذف حساب یا ledger |
+
+Python محیط عملیاتی روی Wine11 تازه نصب می‌شود، نه ارتقای prefix Python ساخته‌شده با Wine9؛ این تفاوت عمدی برای حذف مهاجرت DLL و runtime قدیمی است و هنوز روی VPS تأیید نشده است. ساعت، شبکه، حساب‌های موجود و سیاست معامله بدون مجوز تغییر نمی‌کنند.
 
 ## حساب‌های قابل انتخاب
 
@@ -59,4 +76,4 @@ sudo -iu linux-mt5 bash -c 'export PATH="$HOME/.local/bin:$PATH"; eval "$(mt5-ad
 
 با نشست SSH خود linux-mt5 تایمرها را نیز بررسی کنید. Watchdog فقط با رسید معتبر همان boot و intent مجاز از START helper استفاده می‌کند و محدودیت سه تلاش در 300 ثانیه را حفظ می‌کند. هر receipt نامعلوم نیازمند بررسی اپراتور است، نه reset خودکار.
 
-اجرای دوباره همان SHA برای نصب ناقص/سالم فقط در مسیر fresh marker مجاز است. برای نصب‌های قبلی بدون marker از Coordinated Deployment استفاده کنید. ارتقای موجود و rollback روی VPS در این مأموریت تأیید نشده‌اند. نسخه پایدار پس از تأیید مستقل نصب خام و reboot.
+اجرای دوباره همان SHA برای نصب ناقص/سالم فقط در مسیر fresh marker مجاز است. اصلاح A2-0021 همچنین اجازه ادامه نصب شکست‌خورده SHA پین‌شده a69964d را فقط پیش از ایجاد config، ledger و حساب‌ها می‌دهد؛ CLI تازه نصب و marker به SHA جدید منتقل می‌شود. prefix آزمایشی قبلی حفظ می‌شود. این مسیر هنوز روی VPS آزموده نشده است. برای نصب‌های قبلی بدون marker از Coordinated Deployment استفاده کنید. ارتقای موجود و rollback روی VPS در این مأموریت تأیید نشده‌اند. نسخه پایدار پس از تأیید مستقل نصب خام و reboot.

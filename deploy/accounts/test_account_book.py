@@ -13,6 +13,13 @@ class CatalogueTests(unittest.TestCase):
         return dict(Name='Demo',Type='Forex Hedged USD',Server='Example-Demo',
                     Login='00123456',Password='',Role='Reserve')
 
+    def test_runtime_commands_use_runtime_home(self):
+        admin=SimpleNamespace(SAFE_ENV={'PATH':'/usr/bin'})
+        with patch.object(book.os,'stat',return_value=SimpleNamespace(st_uid=1000)), \
+             patch.object(book.subprocess,'run') as run:
+            book.runtime(admin,'/usr/bin/systemctl','--user','show')
+        self.assertEqual(run.call_args.kwargs['cwd'],book.HOME)
+
     def test_round_trip(self):
         data=book.parse(book.format_record(self.fixture()))
         self.assertEqual(data['Login'],'123456')

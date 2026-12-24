@@ -83,9 +83,11 @@ def provision(args,prefix,config):
     prefix.mkdir(mode=0o700,parents=True,exist_ok=True)
     (prefix/'.linux-mt5-prefix').touch()
     env=dict(os.environ,WINEPREFIX=str(prefix),WINEARCH='win64',WINEDLLOVERRIDES='mscoree,mshtml=')
-    def run(*cmd):
-        subprocess.run(cmd,check=True,env=env,timeout=1200)
-    run('wineboot','-u')
+    def run(*cmd, timeout=1200):
+        print('Provision:', ' '.join(cmd), flush=True)
+        subprocess.run(cmd,check=True,env=env,timeout=timeout)
+    run('wineboot','-u',timeout=300)
+    run('wine','cmd','/c','echo','WINDOWS_OK',timeout=90)
     if not (prefix/'drive_c/LinuxMT5Python/python.exe').is_file():
         run('wine',str(python),'/quiet','InstallAllUsers=0','TargetDir=C:\\LinuxMT5Python',
             'Include_pip=1','Include_test=0','Include_launcher=0','Shortcuts=0')

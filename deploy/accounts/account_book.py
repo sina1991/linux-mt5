@@ -135,7 +135,7 @@ def runtime(admin, *args):
                'DISPLAY=:97', 'XAUTHORITY='+str(HOME/'.config/linux-mt5/Xauthority'),
                'WINEPREFIX='+str(HOME/'.local/share/linux-mt5/wine'),
                'WINEDLLOVERRIDES=mscoree,mshtml=', *args]
-    return subprocess.run(command, env=admin.SAFE_ENV, text=True, capture_output=True, timeout=540)
+    return subprocess.run(command, cwd=HOME, env=admin.SAFE_ENV, text=True, capture_output=True, timeout=540)
 
 
 def user_unit(admin, *args):
