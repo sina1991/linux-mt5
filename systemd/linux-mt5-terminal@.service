@@ -17,6 +17,7 @@ Environment="LINUX_MT5_HOME=%h/.local/state/linux-mt5"
 Type=oneshot
 RemainAfterExit=true
 ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service
+ExecStartPost=/usr/bin/systemctl --system is-active --quiet linux-mt5-terminal-start-%i.service
 ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service
 KillMode=process
 TimeoutStartSec=180
