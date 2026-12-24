@@ -116,6 +116,7 @@ class Contracts(unittest.TestCase):
    self.assertEqual(payload,credential_run.run_terminal('prop','start'))
   args=run.call_args.args[0]
   self.assertIn('--require-managed',args)
+  self.assertIn('--systemd-restart',args)
   self.assertNotIn('--autostart',args)
   self.assertIs(run.call_args.kwargs['stdout'],subprocess.PIPE)
 
