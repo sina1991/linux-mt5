@@ -95,7 +95,7 @@ class Terminals:
         with self.store.transaction():
             self.store.event('terminal.' + operation, {'terminal_id': terminal_id})
 
-    def start_locked(self, terminal_id, path, *, require_managed=False, purpose='explicit'):
+    def start_locked(self, terminal_id, path, *, require_managed=False, purpose='explicit', systemd_restart=False):
         reason = denied(self.desired(path), self.boot, purpose)
         if purpose == 'autostart' and reason in ('TERMINAL_DISABLED', 'TERMINAL_NOT_READY',
                                                   'TERMINAL_STOPPED', 'TERMINAL_AUTOSTART_DISABLED'):
@@ -104,7 +104,7 @@ class Terminals:
         require(reason is None, reason or 'TERMINAL_POLICY_INVALID', 'Desired state does not authorize startup.')
         record = self.record(path)
         desired = self.desired(path)
-        if (purpose == 'explicit' and record.get('phase') == 'stopped'
+        if (systemd_restart and purpose == 'explicit' and record.get('phase') == 'stopped'
                 and record.get('action') == 'stop' and not desired['desired_running']
                 and desired.get('hold_reason') is None):
             require(False, 'TERMINAL_STOPPED',
@@ -154,11 +154,12 @@ class Terminals:
             observed['desired'] = self.set_desired(path, 'resume')
         return observed
 
-    def start(self, terminal_id, *, require_managed=False, autostart=False):
+    def start(self, terminal_id, *, require_managed=False, autostart=False, systemd_restart=False):
         path = self.path(terminal_id)
         with coordinated_lock(self.bridge, path, startup_wait()):
-            return self.start_locked(terminal_id, path, require_managed=require_managed or autostart,
-                                     purpose='autostart' if autostart else 'explicit')
+            return self.start_locked(terminal_id, path, require_managed=require_managed or autostart or systemd_restart,
+                                     purpose='autostart' if autostart else 'explicit',
+                                     systemd_restart=systemd_restart)
 
     def adopt(self, terminal_id):
         path = self.path(terminal_id)
