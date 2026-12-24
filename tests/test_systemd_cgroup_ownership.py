@@ -2,7 +2,6 @@
 import os
 from pathlib import Path
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -34,7 +33,7 @@ class SystemdCgroupOwnershipTests(unittest.TestCase):
                 f"open({str(pid_file)!r},'w').write(str(p.pid)); "
                 "import os,socket; "
                 "a=os.environ['NOTIFY_SOCKET']; "
-                "a=('\\0'+a[1:]) if a.startswith('@') else a; "
+                "a=('\0'+a[1:]) if a.startswith('@') else a; "
                 "s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM); "
                 "s.connect(a); s.sendall(b'READY=1'); s.close()"
             )
@@ -61,8 +60,11 @@ class SystemdCgroupOwnershipTests(unittest.TestCase):
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
                         try:
+                            stat = Path("/proc")/str(pid)/"stat"
+                            if not stat.exists() or stat.read_text().split()[2] == "Z":
+                                break
                             os.kill(pid, 0)
-                        except ProcessLookupError:
+                        except (ProcessLookupError, FileNotFoundError):
                             break
                         time.sleep(0.05)
                     else:
