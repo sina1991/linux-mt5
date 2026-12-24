@@ -119,6 +119,19 @@ class Contracts(unittest.TestCase):
   self.assertNotIn('--autostart',args)
   self.assertIs(run.call_args.kwargs['stdout'],subprocess.PIPE)
 
+ def test_start_intentional_skip_is_reported_as_failure_not_success(self):
+  for role in ('prop','personal'):
+   p=fixture(role)
+   with patch.object(credential_run,'environment'), \
+        patch.object(credential_run,'profile',return_value=p), \
+        patch.object(credential_run,'load'), \
+        patch.object(credential_run,'run_terminal',return_value={'status':'skipped','managed':False}), \
+        patch.object(credential_run,'notify_ready') as notify, \
+        patch.object(sys,'argv',['credential_run.py',role,'terminal-start']):
+    with self.assertRaisesRegex(profiles.AdminError,'TERMINAL_START_UNCONFIRMED'):
+     credential_run.main()
+   notify.assert_not_called()
+
  def test_stop_start_unit_is_role_scoped(self):
   for role in ('prop','personal'):
    with patch.object(credential_run.subprocess,'run',
