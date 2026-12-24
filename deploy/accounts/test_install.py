@@ -34,12 +34,20 @@ class Installer(unittest.TestCase):
                 self.assertIn('LoadCredentialEncrypted=',unit)
                 self.assertIn('User=observer',unit)
                 self.assertIn('terminal-'+action,unit)
+                if action == 'start':
+                    for setting in ('Type=notify', 'ExitType=cgroup', 'NotifyAccess=main',
+                                    'KillMode=control-group'):
+                        self.assertIn(setting, unit)
+                    self.assertNotIn('Type=oneshot', unit)
         rule = files[POLKIT/'50-linux-mt5-terminal.rules']
         for action in ('start','stop'):
             for role in ('PROP','PERSONAL'):
                 self.assertIn('linux-mt5-terminal-'+action+'-'+role+'.service',rule)
         self.assertIn('subject.user == "observer"',rule)
         self.assertIn('action.lookup("verb") == "start"',rule)
+        self.assertIn('action.lookup("verb") == "stop"',rule)
+        self.assertIn('"linux-mt5-terminal-start-PROP.service"', rule)
+        self.assertIn('"linux-mt5-terminal-start-PERSONAL.service"', rule)
 
     def test_library_directory_created_on_fresh_install(self):
         import tempfile
