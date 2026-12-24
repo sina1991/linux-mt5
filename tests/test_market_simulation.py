@@ -148,9 +148,8 @@ class PriceSimulationTests(unittest.TestCase):
 
     def test_requires_explicit_approval_and_valid_mode_matrix(self):
         with tempfile.TemporaryDirectory() as home:
-            dispatch(home, "bad", "create", scenario([pair()]))
             with self.assertRaises(TradeError):
-                dispatch(home, "bad", "run")
+                dispatch(home, "bad", "create", scenario([pair()]))
         malformed = pair(modes={"prop": True})
         home = self.run_scenario([approve(), malformed])
         with self.assertRaises(TradeError):
