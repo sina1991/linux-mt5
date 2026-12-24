@@ -32,10 +32,12 @@
 - [deploy/accounts/persistent_service.py](../deploy/accounts/persistent_service.py) — Independent read-only socket service; retains one warm worker per account.
 - [deploy/accounts/profiles.py](../deploy/accounts/profiles.py) — Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 - [deploy/accounts/rpc_client.py](../deploy/accounts/rpc_client.py) — Local read-only per-account RPC. No credentials in protocol.
+- [deploy/accounts/start_preflight.py](../deploy/accounts/start_preflight.py) — Fail closed unless the role's START cgroup is ready for a new lifecycle.
 - [deploy/accounts/switches.py](../deploy/accounts/switches.py) — Per-role monitor switches. No authority over trading, credentials or terminals.
 - [deploy/accounts/test_accounts.py](../deploy/accounts/test_accounts.py) — آزمون fixture, Contracts, ReadOnlyAuditTests, LifecycleGuard
 - [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
 - [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
+- [deploy/accounts/test_start_preflight.py](../deploy/accounts/test_start_preflight.py) — آزمون StartPreflightTests
 - [deploy/accounts/test_switches.py](../deploy/accounts/test_switches.py) — No host services or credentials are accessed.
 - [docs/AGENT-HANDBOOK.md](AGENT-HANDBOOK.md) — مرجع AGENT-HANDBOOK
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
@@ -206,6 +208,7 @@
 - [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
 - [tests/test_startup_coordination.py](../tests/test_startup_coordination.py) — Cross-process startup lock and managed readiness regression tests.
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests
+- [tests/test_systemd_cgroup_ownership.py](../tests/test_systemd_cgroup_ownership.py) — Real systemd cgroup ownership regression; skipped when no suitable manager exists.
 - [tests/test_terminal_desired_state.py](../tests/test_terminal_desired_state.py) — Persistent desired state, boot-scoped holds and independent lifecycle concurrency.
 - [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests
 - [tests/test_time_manager.py](../tests/test_time_manager.py) — Deterministic time policy and real Bridge gates with fake broker observations.
