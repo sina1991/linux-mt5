@@ -10,6 +10,7 @@
 - [README.md](../README.md) — Linux MT5 — 1.0.0rc9
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
+- [benchmarks/pair_concurrency.py](../benchmarks/pair_concurrency.py) — Concurrent simulator Pair V2 stress. No broker, credentials or network access.
 - [benchmarks/pair_latency.py](../benchmarks/pair_latency.py) — Reproducible simulator measurements. Never instantiate a broker client.
 - [benchmarks/worker_roundtrip.py](../benchmarks/worker_roundtrip.py) — Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
 - [checks/windows_process_check.py](../checks/windows_process_check.py) — Exercise actual Win32 handles against an executable compiled solely for CI.
@@ -138,6 +139,7 @@
 - [src/linux_mt5/units/legacy_signals.py](../src/linux_mt5/units/legacy_signals.py) — Pure legacy M1 signal-to-request adapter; no data fetching or order I/O.
 - [src/linux_mt5/units/manual_ledger.py](../src/linux_mt5/units/manual_ledger.py) — Manual observations only. Never write pair, chain or execution records.
 - [src/linux_mt5/units/manual_policy.py](../src/linux_mt5/units/manual_policy.py) — Pure manual-trade matching and accounting. No access to trading or phase state.
+- [src/linux_mt5/units/market_simulation.py](../src/linux_mt5/units/market_simulation.py) — Deterministic candle-driven three-phase simulation; no broker or order I/O.
 - [src/linux_mt5/units/mt5.py](../src/linux_mt5/units/mt5.py) — Terminal and position operations against the persistent simulator only.
 - [src/linux_mt5/units/pair.py](../src/linux_mt5/units/pair.py) — Recoverable non-atomic two-account coordinator for the simulator.
 - [src/linux_mt5/units/pair_supervisor.py](../src/linux_mt5/units/pair_supervisor.py) — Pure cross-leg decisions. No transport, database, clock or account controller.
@@ -190,6 +192,7 @@
 - [tests/test_legacy_signals.py](../tests/test_legacy_signals.py) — آزمون load, rows, specification, ParityTests
 - [tests/test_live_bars.py](../tests/test_live_bars.py) — آزمون LiveBarsTests
 - [tests/test_manual.py](../tests/test_manual.py) — Read-only manual trade workflows with a fake terminal and real SQLite.
+- [tests/test_market_simulation.py](../tests/test_market_simulation.py) — Price-driven three-phase simulation, execution faults and recovery regression.
 - [tests/test_module_boundaries.py](../tests/test_module_boundaries.py) — Exercise the reporting and policy components independently of the trading runtime.
 - [tests/test_ops.py](../tests/test_ops.py) — آزمون DeploymentTests
 - [tests/test_pair_supervisor.py](../tests/test_pair_supervisor.py) — Cross-leg policy, actual worker request construction and independent settlement.
