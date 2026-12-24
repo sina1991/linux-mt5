@@ -2304,13 +2304,14 @@ Credential-to-environment adapter. All broker work remains unprivileged/read-onl
 
 ### `deploy/accounts/install.py`
 
-SHA256: `1a171f1306f29af99f8676829f1e0d9bf5a122e94f6275391b0cc8cd8a23d159`
+SHA256: `7e0e90b392caa9ef5741cff13eb1e144479ca943f5f9f712a7f7eb333d89caf7`
 
 Install the optional root-managed observers from a trusted checkout.
 
 - `render(user, group, uid, home, display)` — L21–49
 - `compare_files(files)` — L52–79 — Compare only rendered application files. Never follow a destination symlink.
-- `main()` — L82–136
+- `ensure_library_directory(path=LIB)` — L82–86 — Create the root-owned helper payload directory on a fresh host.
+- `main()` — L89–144
 
 ### `deploy/accounts/live_validate.py`
 
@@ -2428,14 +2429,16 @@ SHA256: `b4fc431738db5ff62b821df2d3ba73d3bcfc814a2d2330a79357daa94e4f6af8`
 
 ### `deploy/accounts/test_install.py`
 
-SHA256: `669c88d4d0f482deba0869c0db97b7903d66099421c0ead7aaf1717d8ab1c737`
+SHA256: `317a473c3d28ce71311797f6e43be79d0bc84703eebc1001fe10dab00dad6e86`
 
-- `Installer` — L5–60
+- `Installer` — L5–80
 - `Installer.test_render(self)` — L6–13
 - `Installer.test_startup_settings(self)` — L15–21
 - `Installer.test_terminal_lifecycle_uses_fixed_credential_backed_system_units(self)` — L23–42
-- `Installer.test_root_rejected(self)` — L44–46
-- `Installer.test_inventory_read_only(self)` — L48–60
+- `Installer.test_library_directory_created_on_fresh_install(self)` — L44–51
+- `Installer.test_library_directory_symlink_rejected(self)` — L53–62
+- `Installer.test_root_rejected(self)` — L64–66
+- `Installer.test_inventory_read_only(self)` — L68–80
 
 ### `deploy/accounts/test_persistent_service.py`
 
