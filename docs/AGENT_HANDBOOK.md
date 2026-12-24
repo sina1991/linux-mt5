@@ -240,7 +240,6 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 [گزارش آزمون RC8](RC8-LATENCY.md) در بخش ۵، میانهٔ ورود گرم ۱٫۲۰ میلی‌ثانیه در ۶۰۰ نمونه و ۱٫۵۱ در ۱۰هزار جفت را ثبت کرده است. جهش تطبیق خروج تا ۱۰۱ میلی‌ثانیه در شبیه‌ساز نیازمند بررسی است.
 
-
 ### RC9 — مشاهدهٔ دو حساب
 
 در scripts/rc9_preflight.py تابع main ورودی و خروجی پالایش‌شده، inspect_pair تخصیص مستقل و قفل دو ترمینال و observe هویت، نوع دمو، مجوز، قرارداد، تیک و وضعیت باز را کنترل می‌کند. number مقادیر غیرمتناهی و بولی را رد می‌کند. تست مستقل tests/test_rc9.py است.
@@ -263,18 +262,15 @@ SHA256: `d8a6b35b2e9068f42f65ed46a66014ea35a18a8e3d3d98c05f9d630e38dcd104`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
-
 ### `src/linux_mt5/__main__.py`
 
 SHA256: `935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d`
-
 
 ### `src/linux_mt5/bridge/__init__.py`
 
 SHA256: `bdfca9995d05834d6009acbe9699a4efcb853d8d49cca8d99a6341a56e324813`
 
 MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
-
 
 ### `src/linux_mt5/bridge/accounts.py`
 
@@ -698,7 +694,6 @@ SHA256: `87804ad620f4fdb27a4f10bc5f620d50f19418f97378291e89a9cef3615c6282`
 
 Deployment tools independent of broker execution.
 
-
 ### `src/linux_mt5/ops/admin.py`
 
 SHA256: `2e4608f852e719525ac78670c9ac82bbe05dba61d82e92b1d0c014ffa288d0cf`
@@ -743,7 +738,6 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `Coordinator._verify_interrupted(self, step)` — L693–797 — Check evidence of a finished interrupted stage, never execute it again.
 - `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L799–813
 - `main(argv=None)` — L816–838
-
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
@@ -812,7 +806,6 @@ Offline recovery bundles. Always restore to a fresh staging directory.
 SHA256: `b7283fc619e1f09bc24c80a6b664ba3bb51684d72d011d4f3ef428f0cb69c8fa`
 
 Independently callable domain units sharing typed contracts.
-
 
 ### `src/linux_mt5/units/accounts.py`
 
@@ -1486,7 +1479,6 @@ Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 - `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L618–622
 - `CoordinatedDeploymentTests.test_sequential_deployment_seals_run_evidence_recovers_and_preserves_legacy_bytes(self)` — L624–700
 
-
 ### `tests/test_coordinator.py`
 
 SHA256: `8922a3b7ab033d3363b9dff769eb6c67d662cf8c5ed05e792e2913f4b50f1da1`
@@ -2070,7 +2062,6 @@ Real systemd cgroup ownership regression; skipped when no suitable manager exist
 - `SystemdCgroupOwnershipTests` — L34–88
 - `SystemdCgroupOwnershipTests.test_detached_child_survives_helper_exit_and_is_stopped_with_its_unit(self)` — L35–88
 
-
 ### `tests/test_terminal_desired_state.py`
 
 SHA256: `ecedccbeb067e6ce7f73620d8085f2a37869aec2071380c54afe7fb8f54fe443`
@@ -2306,7 +2297,6 @@ Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 ### `deploy/accounts/check_systemd_credentials.py`
 
 SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
-
 
 ### `deploy/accounts/credential_run.py`
 
