@@ -620,3 +620,80 @@ class CoordinatedDeploymentTests(unittest.TestCase):
             self.deploy.rollback()
         with self.assertRaisesRegex(ValueError,"INCOMPLETE"):
             self.deploy.rollback(authorized=True)
+
+    def test_sequential_deployment_seals_run_evidence_recovers_and_preserves_legacy_bytes(self):
+        old_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        new_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        legacy = self.deploy.workspace
+        legacy.mkdir(parents=True, exist_ok=True)
+        old_journal = legacy/"journal.json"
+        old_journal.write_text(json.dumps({
+            "schema": 1, "source_sha": old_sha, "steps": [
+                "staged", "quiesced", "backed_up", "cli_installed",
+                "adapter_installed", "units_installed", "migrated",
+                "verified", "complete"], "inflight": None}))
+        old_seal = legacy/"maintenance-evidence.json"
+        old_seal.write_bytes(b'{"legacy":"sealed-evidence"}\\n')
+        old_manifest = legacy/"installed-manifest.json"
+        old_manifest.write_bytes(b'{"schema":1,"source_sha":"' + old_sha.encode() + b'"}\\n')
+        old_backup = legacy/"backup"
+        old_backup.mkdir()
+        old_backup_manifest = old_backup/"manifest.json"
+        old_backup_manifest.write_bytes(b'{"schema":1,"files":{"old":"unchanged"}}\\n')
+        old_backup_file = old_backup/"retained.bin"
+        old_backup_file.write_bytes(b"previous-backup-bytes\\x00\\xff")
+        protected = (old_journal, old_seal, old_manifest, old_backup_manifest, old_backup_file)
+        snapshots = {path: path.read_bytes() for path in protected}
+
+        deploy = Coordinator(SOURCE, new_sha, self.root)
+        sealed = {
+            "schema": 2, "source_sha": new_sha,
+            "boot_id": "11111111-2222-3333-4444-555555555555",
+            "maintenance_started_at": 120, "captured_at": 100,
+            "evidence_sha256": "c" * 64,
+            "window": "quiesced", "journal_step": "quiesced"
+        }
+        original_complete = deploy.journal.complete
+
+        def fail_final_complete(step):
+            if step == "complete":
+                raise OSError("simulated interruption after manifest fsync")
+            return original_complete(step)
+
+        def seal_then_return_offline():
+            deploy.live = False
+            return sealed
+
+        with patch.object(deploy, "safety"), patch.object(
+                deploy, "seal_maintenance_evidence", side_effect=seal_then_return_offline), patch.object(
+                deploy, "boot_id", return_value=sealed["boot_id"]), patch(
+                "linux_mt5.ops.coordinated.time.time", return_value=130), patch.object(
+                deploy.journal, "complete", side_effect=fail_final_complete):
+            deploy.live = False
+            completed = []
+            for expected in ("staged", "quiesced", "backed_up", "cli_installed",
+                             "adapter_installed", "units_installed", "migrated", "verified"):
+                if expected == "quiesced":
+                    deploy.live = True
+                result = deploy.advance(authorized=True)
+                completed.append(result["step"])
+            self.assertEqual(["staged", "quiesced", "backed_up", "cli_installed",
+                              "adapter_installed", "units_installed", "migrated", "verified"], completed)
+            with self.assertRaisesRegex(OSError, "simulated interruption"):
+                deploy.advance(authorized=True)
+
+        self.assertEqual(sealed, json.loads(
+            (deploy.run_workspace/"maintenance-evidence.json").read_text()))
+        self.assertEqual(sealed, deploy.check_maintenance_evidence())
+        self.assertTrue((deploy.run_workspace/"installed-manifest.json").is_file())
+        self.assertEqual(new_sha, json.loads(
+            (deploy.run_workspace/"installed-manifest.json").read_text())["source_sha"])
+        self.assertEqual("complete", deploy.recovery()["inflight"])
+        recovered = deploy.recovery(confirm_verified=True, authorized=True)
+        self.assertEqual("complete", recovered["verified_stage"])
+        self.assertIsNone(deploy.recovery()["inflight"])
+        self.assertEqual(list(__import__(
+            "linux_mt5.ops.deployment_journal", fromlist=["STEPS"]).STEPS),
+            deploy.journal.read()["steps"])
+        self.assertTrue(all(path.read_bytes() == value for path, value in snapshots.items()))
+

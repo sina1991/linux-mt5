@@ -10,6 +10,24 @@ import unittest
 import uuid
 
 
+def systemd_run_command(unit, child):
+    """Build the exact systemd-run argv used by the real cgroup integration test."""
+    return [
+        "systemd-run", "--system", "--unit=" + unit,
+        "--property=Type=notify", "--property=ExitType=cgroup",
+        "--property=NotifyAccess=main", "--property=KillMode=control-group",
+        "--property=TimeoutStartSec=10", sys.executable, "-c", child
+    ]
+
+
+class SystemdCommandConstructionTests(unittest.TestCase):
+    def test_generated_systemd_command_has_executable_and_nul_free_arguments(self):
+        command = systemd_run_command("a2-0015-regression.service", "pass")
+        self.assertEqual("systemd-run", command[0])
+        self.assertEqual(["-c", "pass"], command[-2:])
+        self.assertTrue(all("\\x00" not in argument for argument in command))
+
+
 @unittest.skipUnless(os.geteuid() == 0 and Path("/run/systemd/system").exists()
                      and shutil.which("systemd-run") and shutil.which("systemctl"),
                      "requires root and a running system systemd manager")
@@ -33,18 +51,17 @@ class SystemdCgroupOwnershipTests(unittest.TestCase):
                 f"open({str(pid_file)!r},'w').write(str(p.pid)); "
                 "import os,socket; "
                 "a=os.environ['NOTIFY_SOCKET']; "
-                "a=('\0'+a[1:]) if a.startswith('@') else a; "
+                "a=('\\0'+a[1:]) if a.startswith('@') else a; "
                 "s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM); "
                 "s.connect(a); s.sendall(b'READY=1'); s.close()"
             )
             started = False
             try:
-                result = subprocess.run([
-                    "systemd-run", "--system", "--unit=" + unit,
-                    "--property=Type=notify", "--property=ExitType=cgroup",
-                    "--property=NotifyAccess=main", "--property=KillMode=control-group",
-                    "--property=TimeoutStartSec=10", sys.executable, "-c", child
-                ], capture_output=True, text=True, timeout=20)
+                command = systemd_run_command(unit, child)
+                self.assertIsNotNone(shutil.which(command[0]), "systemd-run executable is unavailable")
+                self.assertTrue(all("\\x00" not in argument for argument in command),
+                                "subprocess argv must never contain embedded NUL")
+                result = subprocess.run(command, capture_output=True, text=True, timeout=20)
                 self.assertEqual(0, result.returncode, result.stderr)
                 started = True
                 self.assertTrue(pid_file.is_file(), "helper did not publish child PID")
