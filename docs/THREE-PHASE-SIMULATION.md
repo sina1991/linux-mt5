@@ -22,7 +22,7 @@ export SIM_HOME="$(mktemp -d)"
 
 ## قرارداد رویداد و مالی
 
-سناریو schema_version=1.0 و events دارد. approve شامل phase، config مطابق phase-policy.md، accounts با دو شناسهٔ ساختگی جدید و daily_pairs صریح است. فاز بعد فقط بعد از passed و با approve صریح آغاز می‌شود. pair شامل pair_id یکتا و legs با gross_pnl، commission غیرمثبت و swap علامت‌دار است؛ net جمع سه مقدار است. day تاریخ ISO بعدی را اعلام می‌کند؛ halt فقط type دارد. هیچ دادهٔ مشاهده‌شده‌ای از Broker پذیرفته نمی‌شود. حجم و SL/TP نقدی نقل‌قول پیش از جفت هستند، نه fill واقعی. equity برابر balance بسته‌شده و drawdown فقط از قلهٔ ماندهٔ بسته‌شده است. ابتدا risk budget و حد زیان پیش‌بینی‌شدهٔ Phase بررسی می‌شود؛ Risk اجرایی حساب‌ها هنوز به replay متصل نیست. زمان، قیمت، spread، slippage و قرارداد نماد مدل نشده‌اند.
+سناریو schema_version=1.0 و events دارد. approve شامل phase، config مطابق phase-policy.md، accounts با دو شناسهٔ ساختگی جدید و daily_pairs صریح است. فاز بعد فقط بعد از passed و با approve صریح آغاز می‌شود. pair شامل pair_id یکتا و legs با gross_pnl، commission غیرمثبت و swap علامت‌دار است؛ net جمع سه مقدار است. day تاریخ ISO بعدی را اعلام می‌کند؛ halt فقط type دارد. هیچ دادهٔ مشاهده‌شده‌ای از Broker پذیرفته نمی‌شود. حجم و SL/TP نقدی نقل‌قول پیش از جفت هستند، نه fill واقعی. equity برابر balance بسته‌شده و drawdown فقط از قلهٔ ماندهٔ بسته‌شده است. ابتدا risk budget و حد زیان پیش‌بینی‌شدهٔ Phase بررسی می‌شود؛ Risk اجرایی حساب‌ها هنوز به replay متصل نیست. این محدودیت‌ها مربوط به schema 1.0 هستند؛ schema 2.0 در ادامه مدل قیمت‌محور، spread/slippage و قرارداد نماد را در حالت replay آفلاین اضافه می‌کند.
 
 فایل‌های نمونه: first-win.json، loss-recovery.json و daily-limit.json در tests/fixtures/simulation. در سناریوی loss-recovery ورودی نخست gross=-123 و commission=-2 است، پس balance=5875 و TP باقی‌مانده 605؛ سودهای بعدی fixture هستند نه حاصل شبیه‌سازی بازار. اهداف پایهٔ 6000 برابر 6480/6300/6360 هستند. انتخاب پروفایل پنج جفت فقط برای نمونه است. legacy-selected فاز 1 تک‌جفتی است؛ پیش‌فرض کد تغییر نکرده است.
 
@@ -33,7 +33,7 @@ export SIM_HOME="$(mktemp -d)"
 - انتخاب پروفایل مرجع (five-pairs یا legacy-selected) و مبنای هزینهٔ تجمعی؛ سقف daily_pairs مستقل از daily_max_losses است.
 - مدل قیمت و مشخصات نماد برای دو حساب، spread، slippage، commission/swap، زمان معاملاتی و Equity شناور. مدل بسته‌شدهٔ Phase و DailyGate بروکر مبنای یکسان ندارند.
 - اجرای واقعی آفلاین دو leg با Risk و Pair Supervisor موجود، faultهای reject/unknown و جبران قطعی، کنترل چهار ترکیب مستقل dry_run، restart بین ورود و خروج، گزارش قیمت و زمان، و ماتریس کامل Regression.
-- اجرای تست کامل و CI همان SHA لازم است. این تحویل جزئی را مرحله ۶ تکمیل‌شده یا شاهد دمو/بروکر ندانید.
+- Regression کامل و CI روی SHA `4145e356934b676d0d3a69d7329f7ffda55aaa18` موفق‌اند (486 تست در هر نسخه Python 3.11–3.13). schema 2.0، مرحلهٔ offline replay را از نظر مدل قیمت/سناریو پوشش می‌دهد؛ آن را هرگز شاهد دمو، fill یا عملکرد بروکر زنده ندانید.
 
 بازگشت کد با revert کامیت این تحویل است؛ دفتر مصنوعی مستقل باقی می‌ماند. هیچ نصب یا restart میزبان لازم نیست.
 

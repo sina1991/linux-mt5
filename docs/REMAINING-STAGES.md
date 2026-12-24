@@ -1,11 +1,11 @@
-**A2-0012 / `feat/final-validation`:** credential-backed systemd start/stop و polkit محدود قبلاً پیاده‌سازی شده؛ schema 2.0 قیمت‌محور، مدل خطا و recovery آفلاین، گزارش JSON/CSV و harnessهای ۱٬۰۰۰/۱۰٬۰۰۰ ترتیبی و هم‌زمان نیز اضافه شدند. اجرای CI روی HEAD جدید برای Regression و stress اجباری است. آزمون واقعی helperها و تحویل credential رمزگذاری‌شده روی VPS، شاهد مستقل UTC و مجوز نهایی A1/A3 هنوز باز است. هیچ merge/deploy/release یا سفارش بروکر انجام نشده است.
+**A2-0012 / `feat/final-validation`:** credential-backed systemd start/stop و polkit محدود پیاده‌سازی شده؛ schema 2.0 قیمت‌محور، مدل خطا و recovery آفلاین، گزارش JSON/CSV و stress ترتیبی/هم‌زمان ۱٬۰۰۰/۱۰٬۰۰۰ جفت اضافه شدند. CI evidence (2026-12-24): source SHA `4145e356934b676d0d3a69d7329f7ffda55aaa18`; [Simulator contracts run 51604396773](https://github.com/sina1991/linux-mt5/actions/runs/51604396773) and [documentation run 51604396880](https://github.com/sina1991/linux-mt5/actions/runs/51604396880) succeeded. The suite passed 486 tests on each of Python 3.11, 3.12 and 3.13, plus 45 account-adapter tests per version, Ubuntu deployment/systemd verification, Windows process checks, handbook and file-index checks, and all four 1k/10k latency/concurrency stress steps. Warm Pair latency wall time: 1k 15.864 s, 10k 175.705 s; 10k entry-to-end p50/p95/p99 2.317/30.674/143.888 ms. Concurrent Pair run (8 slots): 1k 14.832 s / 67.42 pairs/s; 10k 218.054 s / 45.86 pairs/s, end-to-end p50/p95/p99 27.747/346.757/855.467 ms, peak RSS 51,056 KiB. Simulator-only measurements; not MT5/VPS/broker latency or throughput. موارد باز برای تحویل عملیاتی: آزمون زندهٔ helper و تحویل credential رمزگذاری‌شده روی VPS، شاهد مستقل UTC و مجوز نهایی A1/A3. هیچ merge/deploy/release یا سفارش بروکر انجام نشده است.
 
 # ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
 
 **A2-0008 / 10.1.12 / Stage 8 — Coordinated Deployment:** با تأیید A1، Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` به‌صورت Fast-forward در `feat/rc9-2-project-standard` ادغام شد. توسعهٔ نصب هماهنگ فقط در `feat/coordinated-deployment` است و ادغام/استقرار آن هنوز مجاز نیست. [قرارداد مهاجرت و اجرای A3](COORDINATED-DEPLOYMENT.md)؛ نصب SHA-pinned، backup، journal و gateهای برگشت. هیچ وضعیت CI یا Broker متصل بدون شاهد اعلام نشود. مطالب تاریخی A2-0007 دربارهٔ ممنوعیت ادغام با این تصمیم A1 جایگزین شده‌اند.
 
 - [x] 10.1.11: Time Manager با مجوز A1 در توسعه ادغام شد؛ شواهد UTC و MT5 زنده همچنان مسئولیت A3 است.
-- [ ] 10.1.12: بازبینی مستقل و استقرار کنترل‌شدهٔ Coordinated Deployment با A1/A3؛ مرحله ۶ همچنان ناقص است.
+- [ ] 10.1.12: بازبینی مستقل و استقرار کنترل‌شدهٔ Coordinated Deployment با A1/A3؛ مدل Stage 6 در سطح replay آفلاین schema 2.0 پیاده‌سازی و CI شده، اما اعتبارسنجی زندهٔ VPS/Broker و مجوز A1/A3 در این مأموریت انجام نشده است.
 
 
 **A2-0007 / 10.1.11 — Time Manager:** توسعه روی شاخهٔ مستقل `feat/time-manager`؛ [راهنمای زمان](TIME-MANAGER.md). قرارداد tick_offset_minutes مستقل هر حساب، مشاهده UTC با شاهد مستقل و TTL، نمونه‌های advancing tick و کنترل fail-closed ورود جدید اضافه شده‌اند. عدد 120 فقط نامزد تنظیم اولیه است؛ UTC مطلق VPS و قرارداد timestamp واقعی Broker هنوز به تأیید A3 نیاز دارند. ادغام و استقرار غیرمجاز؛ Stage 6 ناقص و A2-0006 با تأیید A1 در شاخهٔ توسعه به صورت fast-forward تا `bc0937141aee15b5476fe5b75e11d390b8a49662` ادغام شد.
@@ -22,7 +22,7 @@
 - [x] 10.1.2-D: ادغام توسعهٔ Startup با تأیید A1 و حفظ تاریخچه.
 - [ ] 10.1.2: اعتبارسنجی زنده A3 پس از مجوز جداگانه؛ تا آن زمان استقرار ممنوع.
 - [ ] Clock Health: برنامه‌ریزی شده، شروع نشده.
-- [ ] Stage 6: تکمیل شبیه‌سازی در مأموریت جداگانه؛ فعلاً متوقف.
+- [x] Stage 6 — offline simulation: schema 2.0 price-driven three-phase replay, independent PROP/PERSONAL mode matrix, fees/slippage and fail-closed partial/unknown recovery passed CI. Live broker/VPS validation remains outside this offline deliverable.
 
 
 A2-0004: CI استاندارد در d3310a1 (51422482285) سبز بود. پوشش تکمیلی reconnect، watchdog هنگام ایجاد، timeout و سنجش قفل در SHA بعدی باید جداگانه اعتبارسنجی شود؛ A3 و تصمیم رفتار توقف در reboot هنوز بازند.
@@ -31,7 +31,7 @@ A2-0004: CI استاندارد در d3310a1 (51422482285) سبز بود. پوش�
 
 [مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.
 
-[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
+[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) مدل قیمت‌محور schema 2.0 و چهار حالت مستقل dry-run را دارد و CI شده است؛ این مدل هیچ ارتباطی با Broker ندارد و آزمون زندهٔ VPS/A3 جداست.
 
 [مرحلهٔ ۵، کلیدهای ناظر و مقایسهٔ نصب](RC9-ACCOUNTS.md) در آزمون آفلاین بررسی شد. پیش از نصب روی VPS از install.py check استفاده کنید.
 

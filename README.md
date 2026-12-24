@@ -1,6 +1,6 @@
 # Linux MT5 — 1.0.0rc9
 
-**A2-0012 / Final validation:** شاخهٔ `feat/final-validation` اکنون مدل Replay قیمت‌محور سه‌فاز schema 2.0 و stress harnessهای ۱k/۱۰k برای Pair Simulator را در کنار credential-backed systemd start/stop دارد. این قابلیت‌های جدید صرفاً آفلاین و مصنوعی‌اند؛ CI روی آخرین SHA و اعتبارسنجی زندهٔ VPS/UTC هنوز شرط پذیرش‌اند. هیچ معامله یا استقرار زنده اجرا نشده است.
+**A2-0012 / Final validation:** شاخهٔ `feat/final-validation` اکنون مدل Replay قیمت‌محور سه‌فاز schema 2.0 و stress harnessهای ۱k/۱۰k برای Pair Simulator را در کنار credential-backed systemd start/stop دارد. این قابلیت‌های جدید صرفاً آفلاین و مصنوعی‌اند؛ CI روی SHA `4145e356934b676d0d3a69d7329f7ffda55aaa18` (run `51604396773`) و تولید مستندات (run `51604396880`) سبز شده‌اند. اعتبارسنجی زندهٔ VPS/UTC و مجوز A1/A3 هنوز شرط انتشار است. هیچ معامله یا استقرار زنده اجرا نشده است.
 
 **A2-0008 / Stage 8:** Time Manager با مجوز A1 در Development ادغام شد (`07f7ce844eae6226fd8d1835de88eefe39edbd9d`). مدیریت نصب هماهنگ، migration و rollback روی شاخهٔ مستقل `feat/coordinated-deployment` در حال آزمون است؛ [راهنما](docs/COORDINATED-DEPLOYMENT.md). هیچ استقرار VPS، ورود معامله یا ادغام شاخهٔ جدید مجاز نیست.
 
@@ -16,7 +16,7 @@
 
 [مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](docs/STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.
 
-[مرحلهٔ ۶، Replay آفلاین سه فاز](docs/THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
+[مرحلهٔ ۶، Replay آفلاین سه فاز](docs/THREE-PHASE-SIMULATION.md) اکنون schema 1.0 و مدل قیمت‌محور schema 2.0 را دارد؛ replay سه‌فاز، spread/slippage، fees، dry-run مستقل PROP/PERSONAL، گزارش و recovery fault cases پیاده‌سازی شده‌اند. همهٔ این مسیرها آفلاین و بدون Broker هستند؛ اعتبارسنجی زندهٔ VPS و مجوز A1/A3 همچنان باز است.
 
 [مرحلهٔ ۵، کلیدهای ناظر و مقایسهٔ نصب](docs/RC9-ACCOUNTS.md) در آزمون آفلاین بررسی شد. پیش از نصب روی VPS از install.py check استفاده کنید.
 

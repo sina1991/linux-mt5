@@ -1,4 +1,6 @@
-## A2-0012 — معیار مدل قیمت و stress
+## A2-0012 — نتیجهٔ CI و معیار مدل قیمت و stress
+
+CI evidence (2026-12-24): source SHA `4145e356934b676d0d3a69d7329f7ffda55aaa18`; [Simulator contracts run 51604396773](https://github.com/sina1991/linux-mt5/actions/runs/51604396773) and [documentation run 51604396880](https://github.com/sina1991/linux-mt5/actions/runs/51604396880) succeeded. The suite passed 486 tests on each of Python 3.11, 3.12 and 3.13, plus 45 account-adapter tests per version, Ubuntu deployment/systemd verification, Windows process checks, handbook and file-index checks, and all four 1k/10k latency/concurrency stress steps. Warm Pair latency wall time: 1k 15.864 s, 10k 175.705 s; 10k entry-to-end p50/p95/p99 2.317/30.674/143.888 ms. Concurrent Pair run (8 slots): 1k 14.832 s / 67.42 pairs/s; 10k 218.054 s / 45.86 pairs/s, end-to-end p50/p95/p99 27.747/346.757/855.467 ms, peak RSS 51,056 KiB. Simulator-only measurements; not MT5/VPS/broker latency or throughput.
 
 آزمون replay بسته و قیمت‌محور:
 ```bash
@@ -36,7 +38,7 @@ A2-0004: CI استاندارد در d3310a1 (51422482285) سبز بود. پوش�
 
 [مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.
 
-[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
+[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) دارای schema 2.0 قیمت‌محور و مسیرهای مستقل dry-run، گزارش و fault recovery است؛ این مدل فقط دادهٔ مصنوعی مصرف می‌کند و جایگزین آزمون زندهٔ VPS/Broker نیست.
 
 آزمون محدود: `PYTHONPATH=src python3 -m unittest discover -s tests -p test_simulation.py -v`؛ جایگزین رگرسیون کامل نیست.
 
