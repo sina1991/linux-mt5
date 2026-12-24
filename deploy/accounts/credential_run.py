@@ -72,13 +72,14 @@ def run_terminal(role, action):
     result=subprocess.run(command,env=os.environ.copy(),stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
                            text=True,timeout=80,check=False)
-    require(result.returncode==0,'TERMINAL_START_UNCONFIRMED' if action=='start' else 'TERMINAL_STOP_UNCONFIRMED')
+    failure='TERMINAL_STOP_UNCONFIRMED' if action=='stop' else 'TERMINAL_START_UNCONFIRMED'
+    require(result.returncode==0,failure)
     try:
         document=json.loads(result.stdout)
-        require(document.get('ok') is True,'TERMINAL_START_UNCONFIRMED' if action=='start' else 'TERMINAL_STOP_UNCONFIRMED')
+        require(isinstance(document,dict) and document.get('ok') is True,failure)
         return document.get('data',document)
     except (ValueError,TypeError):
-        require(False,'TERMINAL_START_UNCONFIRMED' if action=='start' else 'TERMINAL_STOP_UNCONFIRMED')
+        require(False,failure)
 
 
 def notify_ready(role):
