@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Credential-to-environment adapter. All broker work remains unprivileged/read-only."""
-import json,os,resource,sys,subprocess,importlib.util,time
+import json,os,resource,sys,subprocess,importlib.util,time,socket
 from contextlib import closing
 from pathlib import Path
 from profiles import HOME,BRIDGE,STATE,ROLES,AdminError,profile,identity,permitted,match_bridge,require,safe_error
@@ -65,6 +65,43 @@ def verify(b,p):
     require(report.get('hedging_mode') is True,'HEDGING_ACCOUNT_REQUIRED')
     return report
 
+def run_terminal(role, action):
+    command=[str(HOME/'.local/bin/trade'),'--backend','mt5','mt5','terminal',action,role.upper()]
+    if action=='start':command.append('--require-managed')
+    if action=='stop':command.append('--shutdown')
+    result=subprocess.run(command,env=os.environ.copy(),stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                           text=True,timeout=80,check=False)
+    require(result.returncode==0,'TERMINAL_START_UNCONFIRMED' if action=='start' else 'TERMINAL_STOP_UNCONFIRMED')
+    try:
+        document=json.loads(result.stdout)
+        require(document.get('ok') is True,'TERMINAL_START_UNCONFIRMED' if action=='start' else 'TERMINAL_STOP_UNCONFIRMED')
+        return document.get('data',document)
+    except (ValueError,TypeError):
+        require(False,'TERMINAL_START_UNCONFIRMED' if action=='start' else 'TERMINAL_STOP_UNCONFIRMED')
+
+
+def notify_ready(role):
+    address=os.environ.get('NOTIFY_SOCKET')
+    require(bool(address),'SYSTEMD_NOTIFY_UNAVAILABLE')
+    if address.startswith('@'):address=chr(0)+address[1:]
+    with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as channel:
+        channel.connect(address)
+        channel.sendall(('READY=1\nSTATUS=Managed '+role.upper()+' terminal verified').encode())
+
+
+def stop_start_unit(role):
+    unit='linux-mt5-terminal-start-'+role.upper()+'.service'
+    active=subprocess.run(['systemctl','--system','is-active','--quiet',unit],
+                          stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL,timeout=10,check=False)
+    if active.returncode==0:
+        stopped=subprocess.run(['systemctl','--system','stop',unit],
+                               stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL,timeout=30,check=False)
+        require(stopped.returncode==0,'TERMINAL_CGROUP_STOP_UNCONFIRMED')
+
+
 def main():
     role,action=sys.argv[1:3];require(role in ROLES,'UNKNOWN_ROLE')
     environment(startup_wait(45) if action=='monitor' else 0);p=profile(role)
@@ -82,23 +119,25 @@ def main():
         result.update(schema_version=1,status='blocked' if result['issue'] else 'observed',trading_authorized=False)
         print(json.dumps(result,allow_nan=False));return 2 if result['issue'] else 0
     load(p)
-    if action in ('terminal-start','terminal-stop'):
-        # Fixed system units provide host-encrypted credentials to this unprivileged process.
-        # Keep all lifecycle/exposure/desired-state policy in the supported CLI.
-        if action=='terminal-start':
-            command=[str(HOME/'.local/bin/trade'),'--backend','mt5','mt5','terminal','start',
-                     role.upper(),'--require-managed','--autostart']
-            failure='TERMINAL_START_UNCONFIRMED'
-        else:
-            command=[str(HOME/'.local/bin/trade'),'--backend','mt5','mt5','terminal','stop',
-                     role.upper(),'--shutdown']
-            failure='TERMINAL_STOP_UNCONFIRMED'
-        result=subprocess.run(command,env=os.environ.copy(),stdin=subprocess.DEVNULL,
-                               stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                               timeout=80,check=False)
-        require(result.returncode==0,failure)
+    if action=='terminal-start':
+        # Type=notify + ExitType=cgroup leaves the Wine child owned after this helper exits.
+        started=run_terminal(role,'start')
+        require(started.get('status')=='running' and started.get('managed') is True
+                and len(started.get('processes',[]))==1,'TERMINAL_START_UNCONFIRMED')
+        observed=run_terminal(role,'status')
+        require(observed.get('status')=='running' and observed.get('managed') is True
+                and observed.get('lifecycle_status')=='running_managed'
+                and len(observed.get('processes',[]))==1,'TERMINAL_START_UNCONFIRMED')
+        notify_ready(role)
+        print(json.dumps({'role':role,'terminal_action':action,'managed':True,
+                          'process_survival_check':True,'trading_authorized':False}))
+        return 0
+    if action=='terminal-stop':
+        stopped=run_terminal(role,'stop')
+        require(stopped.get('status')=='stopped','TERMINAL_STOP_UNCONFIRMED')
+        stop_start_unit(role)
         print(json.dumps({'role':role,'terminal_action':action,'shutdown_scope':'current_boot',
-                          'trading_authorized':False}))
+                          'managed_stop_confirmed':True,'trading_authorized':False}))
         return 0
     if action=='monitor':
         from persistent_service import serve
