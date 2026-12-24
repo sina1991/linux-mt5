@@ -96,11 +96,16 @@ def stop_start_unit(role):
     active=subprocess.run(['systemctl','--system','is-active','--quiet',unit],
                           stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL,timeout=10,check=False)
+    require(active.returncode in (0,3),'TERMINAL_CGROUP_STATE_UNVERIFIED')
     if active.returncode==0:
         stopped=subprocess.run(['systemctl','--system','stop',unit],
                                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL,timeout=30,check=False)
         require(stopped.returncode==0,'TERMINAL_CGROUP_STOP_UNCONFIRMED')
+    after=subprocess.run(['systemctl','--system','is-active','--quiet',unit],
+                         stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL,timeout=10,check=False)
+    require(after.returncode==3,'TERMINAL_CGROUP_STOP_UNCONFIRMED')
 
 
 def main():
