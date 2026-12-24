@@ -134,9 +134,9 @@ def main():
         require(observed.get('status')=='running' and observed.get('managed') is True
                 and observed.get('lifecycle_status')=='running_managed'
                 and len(observed.get('processes',[]))==1,'TERMINAL_START_UNCONFIRMED')
-        notify_ready(role)
         print(json.dumps({'role':role,'terminal_action':action,'managed':True,
                           'process_survival_check':True,'trading_authorized':False}))
+        notify_ready(role)
         return 0
     if action=='terminal-stop':
         stopped=run_terminal(role,'stop')
