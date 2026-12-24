@@ -2298,7 +2298,7 @@ Refresh and verify the source API inventory in the agent handbook.
 
 ### `deploy/accounts/account_book.py`
 
-SHA256: `15fbbf6d6f071730310e5fc245525e403a875e3e064414144176c10c25a18525`
+SHA256: `ab07dc35b329b3edf7487702748df901d71c4361a2eae2f014f7750e2389a6ff`
 
 Private editable account catalogue and explicit DEMO role selection.
 
@@ -2349,7 +2349,7 @@ SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
 
 ### `deploy/accounts/credential_run.py`
 
-SHA256: `a0c0a0c9b02fa6269865990ec1fbe977f3967bb54f94c9708ee3b80e1b7e4826`
+SHA256: `25bb8838aeaea35a7efecee6a285404fa348ba7b39e1e26b44832a84cd6e1940`
 
 Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 
@@ -2360,11 +2360,11 @@ Credential-to-environment adapter. All broker work remains unprivileged/read-onl
 - `environment(wait=0)` — L30–47
 - `load(p)` — L49–57
 - `verify(b, p)` — L59–66
-- `run_terminal(role, action)` — L68–92
-- `notify_ready(role)` — L95–101
-- `stop_start_unit(role)` — L104–118
-- `main()` — L121–137
-- `dispatch(role, action)` — L140–240
+- `run_terminal(role, action)` — L68–95
+- `notify_ready(role)` — L98–104
+- `stop_start_unit(role)` — L107–121
+- `main()` — L124–140
+- `dispatch(role, action)` — L143–243
 
 ### `deploy/accounts/install.py`
 
@@ -2388,23 +2388,23 @@ Read-only bounded latency, persistence and credential re-authentication checks.
 
 ### `deploy/accounts/manager.py`
 
-SHA256: `a24b6e487169f4f546a674d0d26ba4015a1b51fa8e896910644a0b0fcf164e1c`
+SHA256: `2289272167cde8abaebeabc27f4629f4f65614164fe229c7ca04a25e612b9721`
 
 Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 
-- `atomic(path, data, mode=416, gid=None)` — L13–25
-- `save(p)` — L27–27
-- `unit(role)` — L29–29
-- `active(role)` — L30–30
-- `systemctl(action, role)` — L32–37
-- `config_lock()` — L40–47
-- `decoded(result)` — L49–55
-- `local(action, *values)` — L57–58
-- `credential_operation(role, action, *values, pair=False)` — L60–72
-- `encrypt(p, password)` — L74–79
-- `passwords(roles)` — L81–100
-- `summary(role)` — L102–105
-- `main()` — L107–214
+- `atomic(path, data, mode=416, gid=None)` — L14–26
+- `save(p)` — L28–28
+- `unit(role)` — L30–30
+- `active(role)` — L31–31
+- `systemctl(action, role)` — L33–38
+- `config_lock()` — L41–48
+- `decoded(result)` — L50–57
+- `local(action, *values)` — L59–60
+- `credential_operation(role, action, *values, pair=False)` — L62–74
+- `encrypt(p, password)` — L76–81
+- `passwords(roles)` — L83–102
+- `summary(role)` — L104–107
+- `main()` — L109–216
 
 ### `deploy/accounts/persistent_service.py`
 
@@ -2590,7 +2590,7 @@ Recovery routing remains credential-backed and honours persisted intent.
 
 ### `deploy/accounts/watchdog_systemd.py`
 
-SHA256: `2e76c80e4f72c39dc58714fa55bb4823cfc9a49913b46f812abd0ec5e992d983`
+SHA256: `5e68a18b00e2f4945a20071a17c2370001f125ee5b112483b7ffb25e4d5702ca`
 
 Route bounded watchdog recovery through the fixed credential-backed START unit.
 

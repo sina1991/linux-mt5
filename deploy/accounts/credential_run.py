@@ -70,10 +70,13 @@ def run_terminal(role, action):
     if action=='start':command.extend(['--require-managed','--systemd-restart'])
     if action=='stop':command.append('--shutdown')
     if action=='watchdog':command.append('--recover')
-    result=subprocess.run(command,env=os.environ.copy(),stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
-                           text=True,timeout=80,check=False)
     failure='TERMINAL_STOP_UNCONFIRMED' if action=='stop' else 'TERMINAL_START_UNCONFIRMED'
+    try:
+        result=subprocess.run(command,env=os.environ.copy(),stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                               text=True,timeout=80,check=False)
+    except subprocess.TimeoutExpired:
+        require(False,failure)
     if result.returncode:
         try:
             code=json.loads(result.stdout).get('error',{})

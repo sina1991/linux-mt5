@@ -17,5 +17,5 @@ Environment="LINUX_MT5_BRIDGE_CONFIG=%h/.config/linux-mt5/bridge.json"
 Environment="LINUX_MT5_HOME=%h/.local/state/linux-mt5"
 Environment=WINEDLLOVERRIDES=mscoree,mshtml=
 ExecStart=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/watchdog_systemd.py %i
-TimeoutStartSec=360
+TimeoutStartSec=680
 KillMode=control-group

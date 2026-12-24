@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root."""
 import grp
+import re
 import argparse,fcntl,getpass,json,os,resource,subprocess,sys,tempfile,math
 from contextlib import contextmanager
 from pathlib import Path
@@ -50,7 +51,8 @@ def decoded(result):
     if result.returncode:
         try:error=json.loads(result.stdout).get('error','ACCOUNT_OPERATION_FAILED')
         except Exception:error='ACCOUNT_OPERATION_FAILED'
-        require(False,error if isinstance(error,str) and error.replace('_','').isalnum() else 'ACCOUNT_OPERATION_FAILED')
+        if isinstance(error,dict):error=error.get('code')
+        require(False,error if isinstance(error,str) and re.fullmatch('[A-Z0-9_]{1,80}',error) else 'ACCOUNT_OPERATION_FAILED')
     try:return json.loads(result.stdout)
     except Exception:raise AdminError('INVALID_ADMIN_RESPONSE') from None
 

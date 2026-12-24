@@ -21,8 +21,8 @@ ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service
 ExecStartPost=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/start_preflight.py --owned %i
 ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service
 KillMode=control-group
-TimeoutStartSec=360
-TimeoutStopSec=240
+TimeoutStartSec=510
+TimeoutStopSec=390
 
 [Install]
 WantedBy=default.target

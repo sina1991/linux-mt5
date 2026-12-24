@@ -11,5 +11,5 @@ NoNewPrivileges=true
 Environment=HOME=/home/linux-mt5
 LoadCredentialEncrypted=mt5-prop-password:/etc/linux-mt5/credentials/prop.cred
 ExecStart=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/credential_run.py prop terminal-stop
-TimeoutStartSec=90
+TimeoutStartSec=330
 TimeoutStopSec=30

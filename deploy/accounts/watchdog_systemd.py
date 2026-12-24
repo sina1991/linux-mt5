@@ -38,7 +38,7 @@ def command(role, run=subprocess.run):
     # Re-establish the wrapper if it failed; otherwise activate only its
     # dead system cgroup without invoking the normal STOP path.
     target=['systemctl','--system','start',unit] if wrapper_state.returncode==0 else ['systemctl','--user','start',wrapper]
-    started=run(target,capture_output=True,text=True,timeout=365,check=False)
+    started=run(target,capture_output=True,text=True,timeout=530,check=False)
     require(started.returncode==0,'TERMINAL_RECOVERY_NOT_CONFIRMED')
     state=query('status')
     require(state.get('lifecycle_status')=='running_managed','TERMINAL_RECOVERY_NOT_CONFIRMED')
