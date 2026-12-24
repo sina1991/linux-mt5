@@ -44,3 +44,21 @@ jobs:
           bash install.sh update
           bash install.sh rollback
           bash install.sh uninstall
+
+  pair-stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Warm Pair latency stress — 1k
+        run: python benchmarks/pair_latency.py --mode warm --count 1000 --warmup 10
+      - name: Warm Pair latency stress — 10k
+        run: python benchmarks/pair_latency.py --mode warm --count 10000 --warmup 10
+      - name: Concurrent Pair stress — 1k
+        run: python benchmarks/pair_concurrency.py --count 1000 --concurrency 8
+      - name: Concurrent Pair stress — 10k
+        run: python benchmarks/pair_concurrency.py --count 10000 --concurrency 8
