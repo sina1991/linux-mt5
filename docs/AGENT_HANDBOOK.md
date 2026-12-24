@@ -20,9 +20,9 @@ A2-0004: CI استاندارد در d3310a1 (51422482285) سبز بود. پوش�
 
 [مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.
 
-[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
+[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) اکنون schema 1.0 رویداد بسته‌شده و schema 2.0 مدل قیمت‌محور OHLC، spread/slippage، fill/recovery و گزارش را دارد؛ هر دو فقط دادهٔ مصنوعی مصرف می‌کنند و با Broker ارتباط ندارند.
 
-`phase simulate` مسیر پیش از ساخت Store/Bridge است. `simulation_policy.advance` فقط رویدادهای بسته‌شدهٔ مصنوعی را از طریق phase_policy ارزیابی می‌کند؛ `simulation_store` پایگاه مستقل و cursor تراکنشی دارد؛ `simulation_report` گزارش خواندنی ارائه می‌کند. آزمون محدود در `tests/test_simulation.py` است.
+`phase simulate` پیش از ساخت Trading Store/Bridge اجرا می‌شود. schema 1.0 از closed-pair observation و schema 2.0 از `market_simulation` برای OHLC، spread، slippage، commission/swap، دو حالت dry-run مستقل، partial و unknown/recovery استفاده می‌کند. unresolved partial/unknown در `review` متوقف می‌شود. `simulation_store` SQLite مستقل و cursor تراکنشی دارد؛ `simulation_report` JSON/CSV فقط‌خواندنی می‌دهد. آزمون‌ها در `tests/test_simulation.py` و `tests/test_market_simulation.py` هستند.
 
 [وضعیت](PROJECT_STATE.md) · [معماری](ARCHITECTURE.md) · [ماژول‌ها](MODULES.md) · [فایل‌ها](FILE_INDEX.md) · [مراحل](TASKS.md) · [تاریخچه](CHANGELOG.md) · [استقرار](DEPLOYMENT.md) · [تست](TESTING.md)
 
@@ -160,13 +160,14 @@ units/pair.py مسیر V1 ترتیبی است. در V2، Coordinator.run ورو�
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
-PYTHONPATH=src python3 benchmarks/pair_latency.py
+PYTHONPATH=src python3 benchmarks/pair_latency.py --mode warm --count 1000 --warmup 10
+PYTHONPATH=src python3 benchmarks/pair_concurrency.py --count 1000 --concurrency 8
 python3 scripts/update_handbook.py --check
 ./trade --version
 ./trade mt5 health
 ```
 
-Benchmark فقط Simulator است؛ اعداد MT5، شبکه و بروکر باید روی Demo اندازه‌گیری شوند. tests/test_coordinator.py آزمون v2 و parallel fake broker را دارد. تست‌های سایر فایل‌ها نام هم‌خانواده با واحد مربوط دارند. تست‌ها از نسخه‌های 3.11، 3.12 و 3.13 در GitHub Actions استفاده می‌کنند و Windows process check جداست.
+Benchmark فقط Simulator است؛ CI برای Pair latency و concurrency هر دو اندازهٔ ۱٬۰۰۰ و ۱۰٬۰۰۰ را اجرا می‌کند و p50/p95/p99/max، throughput، CPU، RSS، WAL/DB و dispatch را گزارش می‌دهد. tests/test_coordinator.py آزمون v2 و parallel fake broker را دارد؛ `tests/test_market_simulation.py` قیمت، چهار dry-run mode، stop-first، fee، partial و unknown را می‌سنجد. اعداد MT5، شبکه و بروکر باید جداگانه روی Demo/VPS اندازه‌گیری شوند.
 
 ## فصل ۱۱ — انتشار و نگهداری
 
@@ -1032,6 +1033,26 @@ Pure manual-trade matching and accounting. No access to trading or phase state.
 - `compare(plan, actual)` — L26–29
 - `outcome(plan, original, positions, deals)` — L32–65 — Rebuild from the complete history every time. Never sum previous polls.
 
+### `src/linux_mt5/units/market_simulation.py`
+
+SHA256: `e8c7ed50bf15041dccd03527018b511a24d471968f1fa4f36301495548883f59`
+
+Deterministic candle-driven three-phase simulation; no broker or order I/O.
+
+- `_decimal(value, field, *, minimum=None)` — L15–21
+- `_market(value)` — L24–38
+- `initial(scenario)` — L41–50
+- `_snapshot(phase)` — L53–56
+- `_approve(state, event)` — L59–87
+- `_fill_state(event, role)` — L90–133
+- `_bars(value)` — L136–148
+- `_format_decimal(value)` — L151–152
+- `_ticks(distance, volume, market, rounding)` — L155–158
+- `_leg(role, phase, quote, market, event, fill)` — L161–224
+- `_record(state, phase, event)` — L227–332
+- `advance(state, event)` — L335–362
+- `report(state)` — L365–396
+- `export_csv(state)` — L399–413
 ### `src/linux_mt5/units/mt5.py`
 
 SHA256: `4c390fa66f49ca90b7245dd7a505c31c9d5baeef533889d09901364a7d4bd629`
@@ -1182,7 +1203,7 @@ Execution gate and personal guard; this is a deliberately bounded simulator poli
 
 ### `src/linux_mt5/units/simulation.py`
 
-SHA256: `6cef1a244eb1849da68a2f365123e12dd9931bc856eddb915b0d44c5eb9a9857`
+SHA256: `c8e2278dcc1b6ac292c8dd975897d21ae354514a8106e77c4239cfd5d56021c7`
 
 Offline closed-pair scenario orchestration. Never opens a trading Store or Bridge.
 
@@ -1190,22 +1211,22 @@ Offline closed-pair scenario orchestration. Never opens a trading Store or Bridg
 
 ### `src/linux_mt5/units/simulation_policy.py`
 
-SHA256: `2f9b603653fd60a4edf6e44a9db3458edd81b578f8609800e3e7b0911a16fb80`
+SHA256: `ac7b6876f2dae64e18bdfadd75fef0db9fad786321e38330c879b00d8556625e`
 
 Deterministic replay of explicitly supplied closed-pair observations; no execution.
 
 - `snapshot(phase)` — L8–10
-- `initial(scenario)` — L13–20
-- `advance(state, event)` — L23–116
+- `initial(scenario)` — L13–23
+- `advance(state, event)` — L26–122
 
 ### `src/linux_mt5/units/simulation_report.py`
 
-SHA256: `465bdf053222ad61be18073b39280245285b97edb987cd7ed2c584c644149201`
+SHA256: `cbc42c6e8097264a8087d39760431d6c9562af26a046a2f5c7cf8dec69cd5eed`
 
 Read-only financial views of synthetic closed-pair replay.
 
-- `report(state)` — L9–35
-- `export_csv(state)` — L38–49
+- `report(state)` — L9–38
+- `export_csv(state)` — L41–55
 
 ### `src/linux_mt5/units/simulation_store.py`
 
@@ -1681,6 +1702,30 @@ Read-only manual trade workflows with a fake terminal and real SQLite.
 - `ManualTests.test_concurrent_observer_cannot_overwrite_closure(self)` — L206–214
 - `ManualTests.test_read_only_quote_does_not_need_algo_permission(self)` — L216–225
 
+### `tests/test_market_simulation.py`
+
+SHA256: `8262f53736830ef31e37f6ebfc6788870e301792a206d7153636c1509d236400`
+
+Price-driven three-phase simulation, execution faults and recovery regression.
+
+- `config(phase=1)` — L15–21
+- `approve(phase=1)` — L24–27
+- `pair(pair_id='pair-1', **changes)` — L30–36
+- `scenario(events)` — L39–40
+- `PriceSimulationTests` — L43–185
+- `PriceSimulationTests.run_scenario(self, events)` — L44–48
+- `PriceSimulationTests.test_three_phase_price_replay_and_exports(self)` — L50–65
+- `PriceSimulationTests.test_all_four_independent_dry_run_modes(self)` — L67–79
+- `PriceSimulationTests.test_stop_first_and_adverse_slippage(self)` — L81–89
+- `PriceSimulationTests.test_partial_fill_is_accounted_without_resubmission(self)` — L91–103
+- `PriceSimulationTests.test_unknown_execution_recovers_only_from_receipt(self)` — L105–113
+- `PriceSimulationTests.test_unknown_without_receipt_latches_review_and_never_replays(self)` — L115–123
+- `PriceSimulationTests.test_asymmetric_rejection_latches_review(self)` — L125–131
+- `PriceSimulationTests.test_both_rejected_do_not_change_balances_or_count(self)` — L133–140
+- `PriceSimulationTests.test_step_restart_equivalence(self)` — L142–150
+- `PriceSimulationTests.test_commission_swap_and_end_of_data_mark(self)` — L153–169
+- `PriceSimulationTests.test_unknown_at_end_remains_review_not_exhausted(self)` — L171–176
+- `PriceSimulationTests.test_requires_explicit_approval_and_valid_mode_matrix(self)` — L178–185
 ### `tests/test_module_boundaries.py`
 
 SHA256: `a5b86aee6a04f71902f445edb4eeb1d05ce511d6dd885eebda6ff173f5908604`
@@ -2148,6 +2193,16 @@ Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection
 
 - `report(home, run_id=None)` — L12–28
 
+### `benchmarks/pair_concurrency.py`
+
+SHA256: `7defdf029279e7c4f2ab4bd0d375a092bea18a1b8706358410d360faf1935764`
+
+Concurrent simulator Pair V2 stress. No broker, credentials or network access.
+
+- `summary(values)` — L20–23
+- `prepare(home, slots)` — L25–43
+- `run(count, concurrency)` — L45–121
+- `main()` — L123–128
 ### `benchmarks/pair_latency.py`
 
 SHA256: `06c75cbd8742412c1aac560882e91487d0e7f19cd31fd6ea288b7be0d9512451`
