@@ -1,6 +1,6 @@
 # مدیریت فرایندهای Terminal
 
-**A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام در توسعه انجام شد و استقرار مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست. ExecStart/ExecStop به helperهای system manager ارجاع می‌دهند؛ START helper پس از readiness، START صریح managed را اجرا می‌کند و دیگر --autostart را به START صریح تحمیل نمی‌کند. STOP helper از --shutdown برای hold همان boot استفاده می‌کند. enablement systemd مستقل است؛ مهاجرت fail-closed و resume صریح لازم است. راهنمای جدید بر دستورهای تاریخی start/stop مقدم است.
+**A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام در توسعه انجام شد و استقرار مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست. ExecStart/ExecStop به helperهای system manager ارجاع می‌دهند؛ START helper پس از readiness، START صریح managed را با --require-managed و --systemd-restart اجرا می‌کند و دیگر --autostart را به START صریح تحمیل نمی‌کند. STOP helper از --shutdown برای hold همان boot استفاده می‌کند. enablement systemd مستقل است؛ مهاجرت fail-closed و resume صریح لازم است. راهنمای جدید بر دستورهای تاریخی start/stop مقدم است.
 
 
 **A2-0004 / 10.1.2-C:** کنترل PID گرم بدون enumeration کامل، احراز دوباره در نسل اتصال جدید، و حفظ receipt نامعلوم. تأیید CI و آزمون زنده A3 مستقل‌اند.
