@@ -71,3 +71,86 @@ sudo mt5-account autostart personal show
 ## A2-0012 — مسیر credential-backed ترمینال
 
 واحد user دیگر برای start/stop به password environment در user manager متکی نیست. ExecStart و ExecStop چهار helper ثابت systemd در system manager را درخواست می‌کنند. polkit فقط شروع همین unitهای PROP/PERSONAL را به کاربر سرویس مجاز می‌کند. هر helper یک credential رمزگذاری‌شده با کلید میزبان را از مسیر systemd به process غیر-root می‌دهد و CLI موجود را با همان سیاست managed lifecycle فراخوانی می‌کند. هیچ رمز در argv، log یا فایل محیط plaintext ذخیره نمی‌شود. آزمون واقعی restart/shutdown، نصب root adapter و تطبیق exposure روی VPS همچنان الزامی است؛ نصب این شاخه مجاز نیست.
+
+
+## A2-0013 — تحویل عملیاتی A3
+
+این بخش چک‌لیست اجرای کنترل‌شده است، نه مجوز استقرار. A3 فقط پس از مجوز صریح A1 و روی میزبان آزمایشی Ubuntu با حساب‌های Demo ادامه دهد. هیچ سفارش Broker ارسال نشود؛ `order_execution_authorized=false` و `dry_run=true` باید حفظ شوند. Credential واقعی حساب زنده وارد نشود.
+
+### پیش‌نیاز و بررسی بدون تغییر
+
+از checkout دقیق SHA ادغام‌شده استفاده کنید و ابتدا وضعیت واحدها و نصب موجود را ثبت کنید. اگر helper قبلاً نصب شده، پیش از هر تغییر از فایل‌های root-owned، unitها، policy و credentialهای رمزگذاری‌شده نسخهٔ پشتیبان محافظت‌شده بگیرید؛ کلید میزبان systemd را جداگانه و امن نگه دارید.
+
+```bash
+clear
+git rev-parse HEAD
+git status --short
+systemctl --user list-units --all 'linux-mt5-*'
+sudo systemctl list-units --all 'linux-mt5-*'
+sudo /usr/bin/python3 -I deploy/accounts/install.py check --user linux-mt5 --display :97
+```
+
+خروجی `all_matched=false` یا هر وضعیت غیرمنتظره، symlink، مالکیت/permission نامعتبر، سرویس فعال ناشناخته یا عملیات معلق، gate توقف است. قبل از ادامه وضعیت را ثبت و بررسی کنید.
+
+### نصب و آماده‌سازی Demo
+
+فقط پس از ثبت backup و تأیید A1:
+
+```bash
+clear
+sudo /usr/bin/python3 -I deploy/accounts/install.py install --user linux-mt5 --display :97
+sudo mt5-account create personal
+sudo mt5-account create prop
+sudo mt5-account list
+sudo mt5-account passwords all
+sudo mt5-account list
+```
+
+رمزها فقط در prompt تعاملی وارد شوند؛ هرگز در argv، shell history، log یا فایل plaintext قرار نگیرند. در policy فقط هویت دقیق حساب‌های Demo مجاز باشد و مقدار `order_execution_authorized` حتماً `false` بماند. برای هر دو پروفایل، `enabled=true` و `dry_run=true` و `authentication=MASTER` را بررسی کنید. تغییر login/server نیازمند مجوز Demo identity تازه و ورود دوبارهٔ credential است.
+
+### اعتبارسنجی credential و سرویس
+
+ابتدا مسیر credential رمزگذاری‌شده و دسترسی systemd را بررسی کنید؛ سپس هر نقش را جداگانه بررسی کنید. فرمان‌های زیر فقط مشاهده و preflight هستند:
+
+```bash
+clear
+sudo /usr/bin/python3 -I /usr/local/libexec/linux-mt5-accounts/check_systemd_credentials.py
+sudo mt5-account diagnose personal
+sudo mt5-account status personal
+sudo mt5-account diagnose prop
+sudo mt5-account status prop
+sudo mt5-account preflight --prop-volume 0.01 --personal-volume 0.01
+```
+
+پس از تأیید هویت Demo و master access، ناظرها را جداگانه start کنید:
+
+```bash
+clear
+sudo mt5-account start personal
+sudo mt5-account start prop
+sudo mt5-account list
+```
+
+### آزمون واقعی Start/Stop ترمینال
+
+این تنها بخش عملیاتی این چک‌لیست است. با کاربر `linux-mt5` و در نشست دارای user systemd manager اجرا شود؛ آن را با `sudo` اجرا نکنید. ابتدا فقط یک نقش را آزمایش کنید، وضعیت process/receipt و exposure را قبل و بعد ثبت کنید و هیچ سفارش جدیدی نفرستید.
+
+```bash
+clear
+systemctl --user start linux-mt5-terminal@PROP.service
+systemctl --user status linux-mt5-terminal@PROP.service
+systemctl --user stop linux-mt5-terminal@PROP.service
+systemctl --user status linux-mt5-terminal@PROP.service
+sudo systemctl status linux-mt5-terminal-start-PROP.service linux-mt5-terminal-stop-PROP.service
+```
+
+پس از موفقیت و بررسی عدم اثر روی نقش دیگر، همین آزمون را برای `PERSONAL` تکرار کنید. سپس هر دو نقش را در وضعیت مورد انتظار نگه دارید. اگر start/stop نامعلوم، timeout، identity mismatch یا exposure نامعتبر بود، آزمون را متوقف کنید؛ فرمان را خودکار تکرار نکنید.
+
+### UTC، Recovery و معیار تحویل
+
+- `timedatectl show -p NTPSynchronized -p TimeUSec -p Timezone` را ثبت کنید و زمان را با یک منبع مستقل UTC و timestamp تازه مقایسه کنید؛ صرفاً موفقیت NTP یا ساعت سیستم کافی نیست.
+- برای هر نقش، وضعیت ناظر، ترمینال، boot enablement، credential presence، process identity، Bridge identity و exposure را جداگانه ثبت کنید.
+- در شکست، ابتدا user terminal unit را متوقف کنید، وضعیت helperها را با `systemctl --system status` و `journalctl` بررسی کنید، و فقط کدهای خطای پاک‌سازی‌شده را در گزارش بیاورید. رمز، credential payload، account login و محتوای خصوصی را در log یا گزارش کپی نکنید.
+- برای Recovery، وضعیت قبل از تغییر و backup را حفظ کنید؛ اگر نتیجهٔ عملیات نامعلوم است، هیچ start مجدد، credential rotation یا حذف receipt انجام ندهید. ابتدا وضعیت واقعی process و exposure را reconcile کنید. Rollback فقط با توقف کنترل‌شدهٔ observerها، بازگرداندن backup و `systemctl daemon-reload` طبق پنجرهٔ نگهداری انجام شود.
+- تحویل A3 باید شامل SHA دقیق، خروجی دستورات، UTC evidence مستقل، تأیید چهار حالت start/stop دو نقش، عدم ارسال سفارش، نتیجهٔ recovery و تأیید حفظ استقلال PROP/PERSONAL باشد.
+- Stable tag، VPS production deployment و فعال‌سازی order execution تا تأیید عملیاتی A3 و مجوز جداگانهٔ A1 ممنوع است.
