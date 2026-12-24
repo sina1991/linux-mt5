@@ -1,11 +1,25 @@
 polkit.addRule(function(action, subject) {
+    var units = [
+        "linux-mt5-terminal-start-PROP.service",
+        "linux-mt5-terminal-start-PERSONAL.service",
+        "linux-mt5-terminal-stop-PROP.service",
+        "linux-mt5-terminal-stop-PERSONAL.service"
+    ];
+    var unit = action.lookup("unit");
     if (subject.user == "linux-mt5" &&
         action.id == "org.freedesktop.systemd1.manage-units" &&
         action.lookup("verb") == "start" &&
-        ["linux-mt5-terminal-start-PROP.service",
-         "linux-mt5-terminal-start-PERSONAL.service",
-         "linux-mt5-terminal-stop-PROP.service",
-         "linux-mt5-terminal-stop-PERSONAL.service"].indexOf(action.lookup("unit")) >= 0) {
+        units.indexOf(unit) >= 0) {
+        return polkit.Result.YES;
+    }
+    var startUnits = [
+        "linux-mt5-terminal-start-PROP.service",
+        "linux-mt5-terminal-start-PERSONAL.service"
+    ];
+    if (subject.user == "linux-mt5" &&
+        action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("verb") == "stop" &&
+        startUnits.indexOf(unit) >= 0) {
         return polkit.Result.YES;
     }
 });
