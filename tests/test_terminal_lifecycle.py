@@ -94,7 +94,7 @@ class LifecycleTests(unittest.TestCase):
         stopped = self.terminals.stop('T01', mode='shutdown')
         self.assertEqual('stopped', stopped['status'])
         self.assertEqual('shutdown', stopped['desired']['hold_reason'])
-        restarted = self.terminals.start('T01', require_managed=True)
+        restarted = self.terminals.start('T01', require_managed=True, systemd_restart=True)
         self.assertEqual('running', restarted['status'])
         self.assertTrue(restarted['managed'])
         self.assertIsNone(restarted['desired']['hold_reason'])
@@ -106,7 +106,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual('stopped', stopped['status'])
         self.assertFalse(stopped['desired']['desired_running'])
         self.assert_code('TERMINAL_STOPPED',
-                         lambda: self.terminals.start('T01', require_managed=True))
+                         lambda: self.terminals.start('T01', require_managed=True, systemd_restart=True))
         self.assertEqual(1, self.api.starts)
 
     def test_ownership_survives_cli_process_restart(self):
