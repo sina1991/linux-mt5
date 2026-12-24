@@ -1,6 +1,6 @@
 # مدیریت فرایندهای Terminal
 
-**A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام در توسعه انجام شد و استقرار مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست. ExecStart از `--autostart` و ExecStop از `--shutdown` استفاده می‌کند. enablement systemd مستقل است؛ مهاجرت fail-closed و resume صریح لازم است. راهنمای جدید بر دستورهای تاریخی start/stop مقدم است.
+**A2-0006:** [Terminal Desired State](TERMINAL-DESIRED-STATE.md) در شاخهٔ مستقل توسعه یافته؛ ادغام در توسعه انجام شد و استقرار مجاز نیست. وضعیت مطلوب و policy هر مسیر از ownership و وضعیت واقعی جداست. ExecStart/ExecStop به helperهای system manager ارجاع می‌دهند؛ START helper پس از readiness، START صریح managed را اجرا می‌کند و دیگر --autostart را به START صریح تحمیل نمی‌کند. STOP helper از --shutdown برای hold همان boot استفاده می‌کند. enablement systemd مستقل است؛ مهاجرت fail-closed و resume صریح لازم است. راهنمای جدید بر دستورهای تاریخی start/stop مقدم است.
 
 
 **A2-0004 / 10.1.2-C:** کنترل PID گرم بدون enumeration کامل، احراز دوباره در نسل اتصال جدید، و حفظ receipt نامعلوم. تأیید CI و آزمون زنده A3 مستقل‌اند.
@@ -121,3 +121,14 @@ systemctl --user status linux-mt5-watchdog@PROP.service --no-pager
 ### مسیر تصمیم
 
 check_terminal قفل executor و مسیر را بدون انتظار می‌گیرد. فقط در نبود قطعی فرایند با سابقهٔ running معتبر و گزینهٔ --recover، ناظر پس از ثبت تلاش در states با کلید watchdog و مسیر نرمال‌شده، start_locked را اجرا می‌کند. این مسیر دو بار موجودی را کنترل می‌کند. حد هر مسیر سه تلاش در ۳۰۰ ثانیه و حداقل فاصلهٔ ۳۰ ثانیه است. خطای ساعت رو به عقب می‌تواند زمان انتظار را بیشتر کند. بودجه فقط مربوط به این ناظر است. رویدادهای terminal.recovery_attempt و terminal.recovered در دفتر محلی باقی می‌مانند. حساب‌ها و وضعیت سفارش‌ها تغییر نمی‌کنند. قفل مشترک ممکن است باعث TERMINAL_BUSY شود. پیش از استفاده در محیط حساس، تداخل زمانی را روی میزبان آزمایشی اندازه‌گیری کنید.
+
+
+## A2-0014 — مالکیت cgroup و restart هم‌boot
+
+START helperهای PROP و PERSONAL از Type=notify همراه ExitType=cgroup استفاده می‌کنند. helper پس از اجرای START صریح، خروجی managed lifecycle و سپس terminal status مستقل را بررسی می‌کند؛ فقط وقتی دقیقاً یک Process با status=running، managed=true و lifecycle_status=running_managed دیده شد، READY=1 می‌فرستد و خارج می‌شود. با ExitType=cgroup، خروج helper باعث پایان Unit نمی‌شود: Unit تا وقتی child در cgroup همان نقش وجود دارد active می‌ماند. KillMode=control-group حفظ شده است؛ STOP ابتدا lifecycle و exposure را از مسیر CLI بررسی می‌کند و سپس فقط START Unit همان نقش را متوقف می‌کند. هیچ KillMode=process، KillMode=none یا cleanup سراسری استفاده نمی‌شود.
+
+این رفتار به systemd نسخهٔ 250 یا بالاتر نیاز دارد. NotifyAccess=main فقط اجازهٔ READY به process اصلی helper می‌دهد. Polkit برای start فقط چهار Unit ثابت START/STOP و برای stop فقط دو START Unit همان نقش را مجاز می‌کند؛ هیچ اجازهٔ عمومی مدیریت Unit اضافه نشده است.
+
+در Restart هم‌boot، STOP با action=shutdown یک hold موقت همان boot ثبت می‌کند. START بعدی به‌صورت صریح managed اجرا می‌شود، hold موقت را از مسیر resume پاک می‌کند و تا تأیید Process identity موفق محسوب نمی‌شود. نتیجهٔ skipped یا هر پاسخ غیر-managed خطاست، نه موفقیت. اگر receipt نشان دهد آخرین تصمیم اپراتور persistent stop بوده (phase=stopped, action=stop, desired_running=false)، START/Restart خودکار رد می‌شود؛ برای تغییر آن ابتدا باید از مسیر کنترل‌شدهٔ ownership reset استفاده شود. Exposure و unresolved operation checks در مسیر CLI دور زده نمی‌شوند.
+
+آزمون Linux واقعی cgroup در tests/test_systemd_cgroup_ownership.py روی میزبان دارای systemd و دسترسی root اجرا می‌شود؛ در runner فاقد systemd مناسب، فقط همان آزمون با دلیل مشخص skip می‌شود. آزمون ثابت می‌کند child پس از خروج helper زنده می‌ماند و با توقف همان Unit از cgroup خارج می‌شود.
