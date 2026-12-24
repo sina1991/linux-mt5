@@ -107,6 +107,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(stopped['desired']['desired_running'])
         self.assert_code('TERMINAL_STOPPED',
                          lambda: self.terminals.start('T01', require_managed=True, systemd_restart=True))
+        self.assert_code('TERMINAL_STOPPED', lambda: self.terminals.restart('T01'))
         self.assertEqual(1, self.api.starts)
 
     def test_ownership_survives_cli_process_restart(self):
