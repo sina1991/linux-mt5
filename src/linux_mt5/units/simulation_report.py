@@ -7,6 +7,9 @@ from .simulation_policy import snapshot
 
 
 def report(state):
+    if state.get('model') == 'price-driven-v2':
+        from .market_simulation import report as price_report
+        return price_report(state)
     result = []
     for phase in state['phases']:
         config = phase['config']
@@ -36,6 +39,9 @@ def report(state):
 
 
 def export_csv(state):
+    if state.get('model') == 'price-driven-v2':
+        from .market_simulation import export_csv as price_export
+        return price_export(state)
     stream = io.StringIO(newline='')
     fields = ('simulation_id','phase_id','chain_id','pair_id','day','trade_number','daily_trade_number',
               'account_role','account_id','volume','sl','tp','gross_pnl','commission','swap','net_pnl',
