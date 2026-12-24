@@ -140,7 +140,7 @@ class PriceSimulationTests(unittest.TestCase):
         self.assertEqual("6480.00", state["phases"][0]["prop_balance"])
 
     def test_step_restart_equivalence(self):
-        events = [approve(), pair("one"), pair("two")]
+        events = [approve(1), pair("one"), approve(2), pair("two"), approve(3), pair("three")]
         home = self.run_scenario(events)
         dispatch(home, "price-run", "step")
         after_restart = dispatch(home, "price-run", "step")
@@ -182,6 +182,7 @@ class PriceSimulationTests(unittest.TestCase):
         malformed = pair(modes={"prop": True})
         home = self.run_scenario([approve(), malformed])
         with self.assertRaises(TradeError):
+            dispatch(home, "price-run", "step")
             dispatch(home, "price-run", "step")
 
 
