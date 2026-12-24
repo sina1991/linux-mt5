@@ -708,7 +708,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `f5348626df74ad85be63f73d246a75ab4f2f4409e3f84818446daacdb7013dc9`
+SHA256: `f7e08ffb0f3421965eaf0108e24886c69a147313237fa0cb895f7784ccccf80f`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -717,7 +717,7 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `backup_database(src, dst)` — L59–71
 - `safe_copy(src, dst)` — L74–80
 - `render_isolated(source, destination, uid, group, home, display)` — L83–105 — Use actual account adapter renderer and user-unit templates, but never live paths.
-- `Coordinator` — L108–769 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator` — L108–771 — One maintenance stage per invocation; interrupted stages never auto-replay.
 - `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L110–123
 - `Coordinator.ledgers(self)` — L125–126
 - `Coordinator.plan(self)` — L128–145 — Read-only; reports unknown independent broker status as unknown.
@@ -729,18 +729,18 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `Coordinator.seal_maintenance_evidence(self)` — L193–215 — Validate broker observation under the deployment lock, before quiescing.
 - `Coordinator.check_maintenance_evidence(self)` — L217–237 — Require one boot and a sealed quiesce stage in the same journal.
 - `Coordinator.systemd_enablement_target(item, base)` — L240–262 — Resolve only matching project unit/template links within the same unit folder.
-- `Coordinator.backup_preflight(self)` — L264–319 — Read-only backup feasibility checks before any observers are stopped.
-- `Coordinator.watchdog_state(self, role)` — L321–324
-- `Coordinator.safety(self)` — L326–361
-- `Coordinator.stage(self)` — L363–375
-- `Coordinator.snapshot(self)` — L377–429 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
-- `Coordinator.command(self, *args)` — L431–435
-- `Coordinator.health(self)` — L437–482 — Compare installed executables, account adapter and unit files against source.
-- `Coordinator.advance(self, authorized=False)` — L484–549
-- `Coordinator.rollback(self, authorized=False)` — L551–647 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
-- `Coordinator._verify_interrupted(self, step)` — L649–753 — Check evidence of a finished interrupted stage, never execute it again.
-- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L755–769
-- `main(argv=None)` — L772–794
+- `Coordinator.backup_preflight(self)` — L264–320 — Read-only backup feasibility checks before any observers are stopped.
+- `Coordinator.watchdog_state(self, role)` — L322–325
+- `Coordinator.safety(self)` — L327–362
+- `Coordinator.stage(self)` — L364–376
+- `Coordinator.snapshot(self)` — L378–431 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
+- `Coordinator.command(self, *args)` — L433–437
+- `Coordinator.health(self)` — L439–484 — Compare installed executables, account adapter and unit files against source.
+- `Coordinator.advance(self, authorized=False)` — L486–551
+- `Coordinator.rollback(self, authorized=False)` — L553–649 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator._verify_interrupted(self, step)` — L651–755 — Check evidence of a finished interrupted stage, never execute it again.
+- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L757–771
+- `main(argv=None)` — L774–796
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
