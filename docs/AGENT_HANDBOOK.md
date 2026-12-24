@@ -262,15 +262,18 @@ SHA256: `d8a6b35b2e9068f42f65ed46a66014ea35a18a8e3d3d98c05f9d630e38dcd104`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
+
 ### `src/linux_mt5/__main__.py`
 
 SHA256: `935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d`
+
 
 ### `src/linux_mt5/bridge/__init__.py`
 
 SHA256: `bdfca9995d05834d6009acbe9699a4efcb853d8d49cca8d99a6341a56e324813`
 
 MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
+
 
 ### `src/linux_mt5/bridge/accounts.py`
 
@@ -694,6 +697,7 @@ SHA256: `87804ad620f4fdb27a4f10bc5f620d50f19418f97378291e89a9cef3615c6282`
 
 Deployment tools independent of broker execution.
 
+
 ### `src/linux_mt5/ops/admin.py`
 
 SHA256: `2e4608f852e719525ac78670c9ac82bbe05dba61d82e92b1d0c014ffa288d0cf`
@@ -704,7 +708,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `a89295e56d5dd39d7da080b45c4dbeacb6bf321858db51968610ac136cf414f7`
+SHA256: `5954460e3a9cfc1fb4ba29dee4eccf4f84b928065a6690e61424cfb2c1117128`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -806,6 +810,7 @@ Offline recovery bundles. Always restore to a fresh staging directory.
 SHA256: `b7283fc619e1f09bc24c80a6b664ba3bb51684d72d011d4f3ef428f0cb69c8fa`
 
 Independently callable domain units sharing typed contracts.
+
 
 ### `src/linux_mt5/units/accounts.py`
 
@@ -1439,7 +1444,7 @@ SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `d639c849637820e49d78bfd8c547ba56c2528daa57afcb093663862772545e2d`
+SHA256: `41fd81f2706479dd6d9c711b394cbe1d7b0c5c92ecaee63ba5c1cf7d1a0e6794`
 
 Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 
@@ -2052,7 +2057,7 @@ SHA256: `f48a84ea7d93dbe84da60d2b7b1f3cfe6d1ede73da38c8affb551f271f0d8206`
 
 ### `tests/test_systemd_cgroup_ownership.py`
 
-SHA256: `09ed4e92b788d86db6dd7f34fb62987806300db5e22a89f4e7beb0370a0e35ec`
+SHA256: `1e78317a6960de1f3f3fdf4f1917248ff059b034bbde846ea2fe95529ba0acfa`
 
 Real systemd cgroup ownership regression; skipped when no suitable manager exists.
 
@@ -2297,6 +2302,7 @@ Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 ### `deploy/accounts/check_systemd_credentials.py`
 
 SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
+
 
 ### `deploy/accounts/credential_run.py`
 
