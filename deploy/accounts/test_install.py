@@ -1,5 +1,5 @@
 import unittest
-from install import render, LIB, UNITS, POLKIT
+from install import render, LIB, UNITS, POLKIT, ensure_library_directory
 
 
 class Installer(unittest.TestCase):
@@ -46,7 +46,7 @@ class Installer(unittest.TestCase):
         from pathlib import Path
         with tempfile.TemporaryDirectory() as home:
             target = Path(home)/'usr/local/libexec/linux-mt5-accounts'
-            install.ensure_library_directory(target)
+            ensure_library_directory(target)
             self.assertTrue(target.is_dir())
             self.assertEqual(0o755, target.stat().st_mode & 0o777)
 
