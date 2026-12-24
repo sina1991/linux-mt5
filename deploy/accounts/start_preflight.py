@@ -27,20 +27,39 @@ def check_owned(role, run=subprocess.run, sleep=time.sleep, clock=time.monotonic
     if unit is None:
         return False
     deadline = clock() + 5
+    valid_active_states = {
+        "active", "activating", "deactivating", "inactive",
+        "failed", "reloading", "maintenance",
+    }
     while clock() < deadline:
         result = run(["systemctl", "--system", "show",
-                      "--property=ActiveState,MainPID", "--value", unit],
+                      "--property=ActiveState,MainPID", unit],
                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                      stderr=subprocess.DEVNULL, text=True, timeout=10, check=False)
         if result.returncode != 0:
             return False
-        values = result.stdout.splitlines()
-        if len(values) != 2:
+
+        properties = {}
+        for line in result.stdout.splitlines():
+            key, separator, value = line.partition("=")
+            if not separator or not key:
+                return False
+            if key in ("ActiveState", "MainPID"):
+                if key in properties:
+                    return False
+                properties[key] = value
+
+        if set(properties) != {"ActiveState", "MainPID"}:
             return False
-        active, main_pid = values
+        active = properties["ActiveState"]
+        main_pid = properties["MainPID"]
+        if active not in valid_active_states or not main_pid.isascii() or not main_pid.isdigit():
+            return False
+        main_pid = int(main_pid)
+
         # ExitType=cgroup keeps ActiveState=active after the notify helper exits;
         # MainPID=0 proves the child, not the helper, owns the remaining cgroup.
-        if active == "active" and main_pid == "0":
+        if active == "active" and main_pid == 0:
             return True
         if active not in ("activating", "active"):
             return False

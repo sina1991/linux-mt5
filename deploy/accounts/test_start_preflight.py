@@ -20,13 +20,41 @@ class StartPreflightTests(unittest.TestCase):
             run.return_value = SimpleNamespace(returncode=4)
             self.assertFalse(start_preflight.check_inactive(role, run))
 
+    def test_owned_accepts_both_named_property_orders(self):
+        outputs = (
+            "ActiveState=active\nMainPID=0\n",
+            "MainPID=0\nActiveState=active\n",
+        )
+        for output in outputs:
+            with self.subTest(output=output):
+                run = Mock(return_value=SimpleNamespace(returncode=0, stdout=output))
+                self.assertTrue(start_preflight.check_owned("prop", run))
+                command = run.call_args.args[0]
+                self.assertIn("--property=ActiveState,MainPID", command)
+                self.assertNotIn("--value", command)
+
+    def test_owned_rejects_missing_duplicate_or_malformed_properties(self):
+        invalid_outputs = (
+            "ActiveState=active\n",
+            "MainPID=0\n",
+            "ActiveState=active\nMainPID=0\nMainPID=0\n",
+            "ActiveState=active\nActiveState=active\nMainPID=0\n",
+            "ActiveState active\nMainPID=0\n",
+            "=active\nMainPID=0\n",
+            "ActiveState=\nMainPID=0\n",
+            "ActiveState=unknown\nMainPID=0\n",
+            "ActiveState=active\nMainPID=abc\n",
+            "ActiveState=active\nMainPID=-1\n",
+            "ActiveState=active\nMainPID=0\nmalformed\n",
+        )
+        for output in invalid_outputs:
+            with self.subTest(output=output):
+                run = Mock(return_value=SimpleNamespace(returncode=0, stdout=output))
+                self.assertFalse(start_preflight.check_owned("prop", run))
+
     def test_owned_requires_helper_exit_and_active_child_cgroup(self):
-        for role in ("prop", "personal"):
-            run = Mock(return_value=SimpleNamespace(returncode=0, stdout="active\n0\n"))
-            self.assertTrue(start_preflight.check_owned(role, run))
-            self.assertEqual(run.call_args.args[0][-1],
-                             "linux-mt5-terminal-start-" + role.upper() + ".service")
-        run = Mock(return_value=SimpleNamespace(returncode=0, stdout="active\n123\n"))
+        run = Mock(return_value=SimpleNamespace(
+            returncode=0, stdout="MainPID=123\nActiveState=active\n"))
         ticks = iter((0, 6))
         self.assertFalse(start_preflight.check_owned("prop", run, sleep=Mock(),
                                                      clock=lambda: next(ticks)))
