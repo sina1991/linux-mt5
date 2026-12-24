@@ -262,7 +262,13 @@ class Terminals:
     def restart(self, terminal_id, *, force=False, skip_exposure=False):
         path = self.path(terminal_id)
         with self.bridge.terminal_lock('executor:' + path), self.bridge.terminal_lock(path):
-            reason = denied(self.desired(path), self.boot, 'explicit')
+            record = self.record(path)
+            desired = self.desired(path)
+            if (record.get('phase') == 'stopped' and record.get('action') == 'stop'
+                    and not desired['desired_running'] and desired.get('hold_reason') is None):
+                require(False, 'TERMINAL_STOPPED',
+                        'A persistent manual stop blocks restart until an explicit ownership reset.')
+            reason = denied(desired, self.boot, 'explicit')
             require(reason is None, reason or 'TERMINAL_POLICY_INVALID', 'Desired state does not authorize restart.')
             stopped = self.stop_locked(terminal_id, path, force, skip_exposure, 'restart')
             require(stopped['status'] == 'stopped', 'TERMINAL_STOP_PENDING', 'Restart waits for confirmed process exit.')
