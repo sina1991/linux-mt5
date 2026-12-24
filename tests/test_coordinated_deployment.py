@@ -347,7 +347,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertEqual(sealed["schema"], 2)
         self.assertEqual(sealed["maintenance_started_at"], 120)
         from linux_mt5.ops.deployment_journal import write
-        write(self.deploy.workspace/"maintenance-evidence.json", sealed)
+        write(self.deploy.run_workspace/"maintenance-evidence.json", sealed)
         with self.deploy.journal.lock():
             for step in ("staged", "quiesced"):
                 self.deploy.journal.begin(step)
