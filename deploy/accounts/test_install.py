@@ -59,7 +59,7 @@ class Installer(unittest.TestCase):
             actual.mkdir()
             target.symlink_to(actual)
             with self.assertRaisesRegex(SystemExit, 'Untrusted destination'):
-                install.ensure_library_directory(target)
+                ensure_library_directory(target)
 
     def test_root_rejected(self):
         with self.assertRaises(ValueError):
