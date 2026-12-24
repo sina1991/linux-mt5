@@ -51,6 +51,8 @@ class Journal:
 
     @contextmanager
     def lock(self):
+        if self.path.parent.is_symlink() or self.path.parent.parent.is_symlink():
+            raise ValueError("JOURNAL_DIRECTORY_SYMLINK")
         self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         if self.path.parent.is_symlink() or self.path.parent.parent.is_symlink():
             raise ValueError("JOURNAL_DIRECTORY_SYMLINK")
