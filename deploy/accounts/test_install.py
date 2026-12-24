@@ -41,6 +41,26 @@ class Installer(unittest.TestCase):
         self.assertIn('subject.user == "observer"',rule)
         self.assertIn('action.lookup("verb") == "start"',rule)
 
+    def test_library_directory_created_on_fresh_install(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as home:
+            target = Path(home)/'usr/local/libexec/linux-mt5-accounts'
+            install.ensure_library_directory(target)
+            self.assertTrue(target.is_dir())
+            self.assertEqual(0o755, target.stat().st_mode & 0o777)
+
+    def test_library_directory_symlink_rejected(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as home:
+            target = Path(home)/'helper'
+            actual = Path(home)/'actual'
+            actual.mkdir()
+            target.symlink_to(actual)
+            with self.assertRaisesRegex(SystemExit, 'Untrusted destination'):
+                install.ensure_library_directory(target)
+
     def test_root_rejected(self):
         with self.assertRaises(ValueError):
             dict(render('root','root',0,'/root',':97'))
