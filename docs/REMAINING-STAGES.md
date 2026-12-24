@@ -1,4 +1,4 @@
-**A2-0012 / feat/final-validation:** مسیر credential-backed systemd برای start/stop ترمینال اضافه شده؛ نتیجهٔ CI و آزمون‌های offline باید از همان SHA گزارش شود. A3 باید helper unitها، polkit و restart/shutdown واقعی را روی VPS بررسی کند. Stage 6 قیمت‌محور و stress 1k/10k هنوز کامل نشده‌اند؛ شواهد UTC همچنان مستقل و boot-scoped است.
+**A2-0012 / feat/final-validation:** مسیر credential-backed start/stop، polkit محدود و backup ruleها اضافه شد. CI موفق در SHA 8976b5ac (474 تست اصلی در Python 3.11–3.13، 45 تست adapter در هر نسخه، Ubuntu unit verification و Windows process checks). A3 باید restart/shutdown واقعی و credential delivery را روی VPS بررسی کند. Stage 6 قیمت‌محور و stress 1k/10k هنوز کامل نشده‌اند؛ شواهد UTC همچنان مستقل و boot-scoped است.
 
 # ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
 

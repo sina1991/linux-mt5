@@ -1,8 +1,8 @@
 # Unreleased — RC9.2
 
-## A2-0012 (development branch; CI pending)
+## A2-0012 (development branch; CI passed on 8976b5ac)
 
-- Replace terminal user-unit password environment dependency with fixed PROP/PERSONAL system helper units. Deliver host-encrypted systemd credentials only through LoadCredentialEncrypted; polkit permits the service user to start only the four fixed helper units. Both helpers invoke the existing CLI lifecycle path, preserving exposure checks, managed identity, desired state and boot-scoped shutdown. No VPS installation or broker orders.
+- Replace terminal user-unit password environment dependency with fixed PROP/PERSONAL system helper units. Deliver host-encrypted systemd credentials only through LoadCredentialEncrypted; polkit permits the service user to start only the four fixed helper units. Both helpers invoke the existing CLI lifecycle path, preserving exposure checks, managed identity, desired state and boot-scoped shutdown. CI: 474 tests on Python 3.11–3.13, 45 account-adapter tests per version, Ubuntu unit verification and Windows process checks passed. No VPS installation or broker orders.
 
 
 ## A2-0008 (unreleased, development branch only)
