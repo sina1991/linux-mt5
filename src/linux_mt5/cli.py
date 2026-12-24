@@ -156,6 +156,7 @@ def parser():
         if name == 'start':
             command.add_argument('--require-managed', action='store_true')
             command.add_argument('--autostart', action='store_true')
+            command.add_argument('--systemd-restart', action='store_true')
         if name == 'stop':
             mode = command.add_mutually_exclusive_group()
             mode.add_argument('--temporary', action='store_const', const='temporary', dest='stop_mode')
@@ -570,7 +571,9 @@ def broker_dispatch(args, bridge):
             from .bridge.startup import diagnose_terminal
             return diagnose_terminal(terminals, args.terminal)
         if args.terminal_action == 'start':
-            return terminals.start(args.terminal, require_managed=args.require_managed, autostart=args.autostart)
+            require(not args.systemd_restart or args.require_managed, 'CLI_USAGE', 'Systemd restart requires managed startup.')
+            return terminals.start(args.terminal, require_managed=args.require_managed, autostart=args.autostart,
+                                   systemd_restart=args.systemd_restart)
         if args.terminal_action == 'resume':
             return terminals.start(args.terminal, require_managed=True)
         if args.terminal_action in ('enabled','autostart','recovery'):
