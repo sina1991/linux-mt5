@@ -67,7 +67,7 @@ def verify(b,p):
 
 def run_terminal(role, action):
     command=[str(HOME/'.local/bin/trade'),'--backend','mt5','mt5','terminal',action,role.upper()]
-    if action=='start':command.append('--require-managed')
+    if action=='start':command.extend(['--require-managed','--systemd-restart'])
     if action=='stop':command.append('--shutdown')
     result=subprocess.run(command,env=os.environ.copy(),stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
