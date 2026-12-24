@@ -57,7 +57,7 @@
 - [docs/TASKS.md](TASKS.md) — کارهای پروژه
 - [docs/TERMINAL-DESIRED-STATE.md](TERMINAL-DESIRED-STATE.md) — مدیریت مستقل وضعیت مطلوب ترمینال — A2-0006
 - [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
-- [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay آفلاین سه فاز (تحویل جزئی)
+- [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay سه‌فاز آفلاین (schema 1.0 و مدل قیمت‌محور 2.0)
 - [docs/TIME-MANAGER.md](TIME-MANAGER.md) — مدیریت زمان مستقل حساب‌ها — 10.1.11
 - [docs/account-dry-run.md](account-dry-run.md) — تمرین روی یک حساب و مقایسه با معامله دستی
 - [docs/account-monitor.md](account-monitor.md) — پایش دوره‌ای حساب‌ها
