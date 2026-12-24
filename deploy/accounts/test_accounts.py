@@ -93,13 +93,13 @@ class Contracts(unittest.TestCase):
     with patch.object(credential_run,'environment'), \
          patch.object(credential_run,'profile',return_value=p), \
          patch.object(credential_run,'load',side_effect=load), \
-         patch.object(credential_run,'run_terminal',side_effect=[ready,ready] if action=='terminal-start' else [stopped]) as run, \
+         patch.object(credential_run,'run_terminal',side_effect=[stopped,ready,ready] if action=='terminal-start' else [stopped]) as run, \
          patch.object(credential_run,'notify_ready') as notify, \
          patch.object(credential_run,'stop_start_unit') as stop_unit, \
          patch.object(sys,'argv',['credential_run.py',role,action]):
-     self.assertEqual(0,credential_run.main())
+     self.assertEqual(0,credential_run.dispatch(role,action))
     if action=='terminal-start':
-     self.assertEqual(run.call_count,2)
+     self.assertEqual(run.call_count,3)
      notify.assert_called_once_with(role)
      stop_unit.assert_not_called()
     else:
@@ -130,7 +130,7 @@ class Contracts(unittest.TestCase):
         patch.object(credential_run,'notify_ready') as notify, \
         patch.object(sys,'argv',['credential_run.py',role,'terminal-start']):
     with self.assertRaisesRegex(profiles.AdminError,'TERMINAL_START_UNCONFIRMED'):
-     credential_run.main()
+     credential_run.dispatch(role,'terminal-start')
    notify.assert_not_called()
 
  def test_stop_start_unit_is_role_scoped(self):

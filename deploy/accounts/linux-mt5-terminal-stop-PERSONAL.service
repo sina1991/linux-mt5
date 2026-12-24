@@ -12,4 +12,4 @@ Environment=HOME=/home/linux-mt5
 LoadCredentialEncrypted=mt5-personal-password:/etc/linux-mt5/credentials/personal.cred
 ExecStart=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/credential_run.py personal terminal-stop
 TimeoutStartSec=90
-RuntimeMaxSec=90
+TimeoutStopSec=30

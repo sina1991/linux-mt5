@@ -8,7 +8,7 @@ class AccountService:
     def __init__(self,role):
         self.role=role;self.workers={};self.snapshot=None;self.bound_identity=identity(profile(role));self.started=False
     def query(self,action):
-        require(action in ('status','audit','snapshot','health'),'READ_ONLY_OPERATION_REQUIRED')
+        require(action in ('status','audit','exposure','snapshot','health'),'READ_ONLY_OPERATION_REQUIRED')
         p=profile(self.role);permitted(p);require(p['enabled'],'ACCOUNT_DISABLED')
         require(identity(p)==self.bound_identity and p.get('credential_binding')==self.bound_identity,'PASSWORD_ENTRY_REQUIRED')
         if action=='health':
@@ -28,6 +28,11 @@ class AccountService:
             result={'ok':True,'profile':{k:p[k] for k in ('alias','login','server','dry_run','enabled','authentication')},
                     'observed':observed,'master_permission_observed':True,'trading_authorized':False,
                     'source':'persistent_worker_live','observed_unix':time.time(),'stale':False}
+            if action=='exposure':
+                exposure=b.request(p['alias'],'exposure')
+                require(exposure.get('state')=='exposure' and type(exposure.get('positions')) is int
+                        and type(exposure.get('orders')) is int,'EXPOSURE_UNVERIFIED')
+                result.update(identity=observed,exposure=exposure)
             if action=='audit':
                 spec=b.request(p['alias'],'configuration',{'symbol':'XAUUSD','volume':.01,'rc91_fast_snapshot':True,'tick_offset_minutes':b.config['accounts'][p['alias']].get('tick_offset_minutes',0)})
                 result.update(identity=observed,symbol=spec,exposure=b.request(p['alias'],'exposure'),dry_run=True)

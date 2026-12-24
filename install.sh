@@ -1,6 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# A downloaded script has no checkout next to it. Keep the existing local CLI
+# install/update/rollback interface for development and coordinated upgrades.
+if [[ "${1:-}" == --fresh || ! -f "$root/scripts/deploy.py" ]]; then
+  [[ ${EUID} -eq 0 ]] || { echo "Run the fresh installer with sudo." >&2; exit 2; }
+  [[ $# -le 2 && "${1:---fresh}" == --fresh ]] || exit 2
+  ref="${2:-v1.0.1}"
+  [[ "$ref" =~ ^([a-f0-9]{40}|v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "Expected a release tag or exact commit SHA." >&2; exit 2; }
+  . /etc/os-release
+  [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && "$(uname -m)" == x86_64 ]] || { echo "Expected Ubuntu 24.04 amd64" >&2; exit 2; }
+  export DEBIAN_FRONTEND=noninteractive
+  umask 022
+  apt-get update
+  apt-get install -y --no-install-recommends git ca-certificates curl
+  install -d -m 0755 /opt/linux-mt5
+  work="$(mktemp -d /opt/linux-mt5/.checkout.XXXXXXXX)"
+  trap 'rm -rf -- "$work"' EXIT
+  git -C "$work" init -q
+  git -C "$work" remote add origin https://github.com/sina1991/linux-mt5.git
+  git -C "$work" fetch --depth 1 origin "$ref"
+  git -C "$work" checkout -q --detach FETCH_HEAD
+  sha="$(git -C "$work" rev-parse HEAD)"
+  [[ ! "$ref" =~ ^[a-f0-9]{40}$ || "$sha" == "$ref" ]] || exit 2
+  target="/opt/linux-mt5/$sha"
+  if [[ -e "$target" ]]; then
+    [[ ! -L "$target" && "$(git -C "$target" rev-parse HEAD)" == "$sha" && -z "$(git -C "$target" status --porcelain)" ]] || exit 2
+  else
+    chmod 0755 "$work"
+    mv "$work" "$target"
+  fi
+  bash "$target/scripts/fresh_install.sh"
+  exit
+fi
 case "${1:-install}" in
   --ubuntu)
     shift
@@ -10,7 +42,8 @@ case "${1:-install}" in
     # The amd64 Python installer uses a 32-bit bootstrapper under Wine 9.
     sudo dpkg --add-architecture i386
     sudo apt-get update
-    sudo apt-get install -y python3 python3-venv wine wine64 wine32:i386 xvfb xauth x11-utils ca-certificates dbus-user-session
+    sudo apt-get install -y python3 python3-venv xvfb xauth x11-utils ca-certificates dbus-user-session
+    [[ "$(wine --version)" == wine-11.0 ]] || { echo "WineHQ 11.0 required; use --fresh for automated dependencies." >&2; exit 2; }
     python3 "$root/scripts/deploy.py" install
     "$HOME/.local/bin/mt5-admin" units
     if [[ " $* " != *" --interactive "* ]]; then

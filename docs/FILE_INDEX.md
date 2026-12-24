@@ -7,13 +7,14 @@
 - [.gitignore](../.gitignore) — موارد خارج از Git
 - [AGENTS.md](../AGENTS.md) — Linux MT5 — استاندارد توسعه
 - [CHANGELOG.md](../CHANGELOG.md) — Unreleased — RC9.2
-- [README.md](../README.md) — Linux MT5 — 1.0.0rc9
+- [README.md](../README.md) — Linux MT5 — 1.0.1 candidate
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
 - [benchmarks/pair_concurrency.py](../benchmarks/pair_concurrency.py) — Concurrent simulator Pair V2 stress. No broker, credentials or network access.
 - [benchmarks/pair_latency.py](../benchmarks/pair_latency.py) — Reproducible simulator measurements. Never instantiate a broker client.
 - [benchmarks/worker_roundtrip.py](../benchmarks/worker_roundtrip.py) — Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
 - [checks/windows_process_check.py](../checks/windows_process_check.py) — Exercise actual Win32 handles against an executable compiled solely for CI.
+- [deploy/accounts/account_book.py](../deploy/accounts/account_book.py) — Private editable account catalogue and explicit DEMO role selection.
 - [deploy/accounts/audit_adapter.py](../deploy/accounts/audit_adapter.py) — Read-only deployment adapter using Bridge's existing worker_factory contract.
 - [deploy/accounts/bridge_admin.py](../deploy/accounts/bridge_admin.py) — Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 - [deploy/accounts/check_systemd_credentials.py](../deploy/accounts/check_systemd_credentials.py) — تعریف accounts
@@ -34,11 +35,14 @@
 - [deploy/accounts/rpc_client.py](../deploy/accounts/rpc_client.py) — Local read-only per-account RPC. No credentials in protocol.
 - [deploy/accounts/start_preflight.py](../deploy/accounts/start_preflight.py) — Fail closed unless the role's START cgroup is ready for a new lifecycle.
 - [deploy/accounts/switches.py](../deploy/accounts/switches.py) — Per-role monitor switches. No authority over trading, credentials or terminals.
+- [deploy/accounts/test_account_book.py](../deploy/accounts/test_account_book.py) — Offline account catalogue contract and protected credential routing.
 - [deploy/accounts/test_accounts.py](../deploy/accounts/test_accounts.py) — آزمون fixture, Contracts, ReadOnlyAuditTests, LifecycleGuard
 - [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
 - [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
 - [deploy/accounts/test_start_preflight.py](../deploy/accounts/test_start_preflight.py) — آزمون StartPreflightTests
 - [deploy/accounts/test_switches.py](../deploy/accounts/test_switches.py) — No host services or credentials are accessed.
+- [deploy/accounts/test_watchdog_systemd.py](../deploy/accounts/test_watchdog_systemd.py) — Recovery routing remains credential-backed and honours persisted intent.
+- [deploy/accounts/watchdog_systemd.py](../deploy/accounts/watchdog_systemd.py) — Route bounded watchdog recovery through the fixed credential-backed START unit.
 - [docs/AGENT-HANDBOOK.md](AGENT-HANDBOOK.md) — مرجع AGENT-HANDBOOK
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
@@ -46,6 +50,7 @@
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
+- [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v1.0.1
 - [docs/MODULES.md](MODULES.md) — نقشهٔ مسئولیت ماژول‌ها
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — دستور شروع ایجنت بعدی Linux MT5
 - [docs/PROJECT_STATE.md](PROJECT_STATE.md) — وضعیت توسعه
@@ -83,6 +88,7 @@
 - [pyproject.toml](../pyproject.toml) — مشخصات بسته
 - [scripts/deploy.py](../scripts/deploy.py) — Versioned, offline, user-scoped CLI deployment. No access to trading state.
 - [scripts/file_index.py](../scripts/file_index.py) — Generate the tracked file map and check standard documentation.
+- [scripts/fresh_install.sh](../scripts/fresh_install.sh) — fresh_install
 - [scripts/rc9_preflight.py](../scripts/rc9_preflight.py) — One-shot observation for two authorized demo terminals. No order operations.
 - [scripts/update_handbook.py](../scripts/update_handbook.py) — Refresh and verify the source API inventory in the agent handbook.
 - [src/linux_mt5/__init__.py](../src/linux_mt5/__init__.py) — Linux MT5 modular CLI with simulator and configured MT5 worker transport.
@@ -167,6 +173,7 @@
 - [systemd/linux-mt5-terminal@.service](../systemd/linux-mt5-terminal@.service) — Linux MT5 terminal@
 - [systemd/linux-mt5-watchdog@.service](../systemd/linux-mt5-watchdog@.service) — Check managed MT5 process %i
 - [systemd/linux-mt5-watchdog@.timer](../systemd/linux-mt5-watchdog@.timer) — linux-mt5-watchdog@
+- [systemd/linux-mt5-wine-runtime.service](../systemd/linux-mt5-wine-runtime.service) — Linux MT5 persistent shared Wine runtime
 - [systemd/linux-mt5-xvfb.service](../systemd/linux-mt5-xvfb.service) — Linux MT5 xvfb
 - [tests/fixtures/legacy/account_phase.py](../tests/fixtures/legacy/account_phase.py) — Paired execution using identities selected from the account dashboard.
 - [tests/fixtures/legacy/broker.py](../tests/fixtures/legacy/broker.py) — تعریف call, ProbeFailure, run_snapshot, probe_error
@@ -188,6 +195,7 @@
 - [tests/test_coordinator.py](../tests/test_coordinator.py) — آزمون CoordinatorTests, BrokerCoordinatorTests
 - [tests/test_crash_windows.py](../tests/test_crash_windows.py) — Hard process exits against temporary SQLite and an in-memory fake broker.
 - [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
+- [tests/test_fresh_install.py](../tests/test_fresh_install.py) — Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 - [tests/test_guard.py](../tests/test_guard.py) — آزمون GuardTests, WorkerGuardTests
 - [tests/test_host_accounts.py](../tests/test_host_accounts.py) — Run observer tests in isolation from the trading package.
 - [tests/test_latency.py](../tests/test_latency.py) — Hot-path invariants. No absolute timing thresholds on shared CI runners.

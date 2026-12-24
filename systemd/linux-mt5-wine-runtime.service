@@ -1,0 +1,23 @@
+# Managed by linux-mt5
+[Unit]
+Description=Linux MT5 persistent shared Wine runtime
+Requires=linux-mt5-xvfb.service
+After=linux-mt5-xvfb.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+UMask=0077
+NoNewPrivileges=true
+Environment=DISPLAY=:97
+Environment="XAUTHORITY=%h/.config/linux-mt5/Xauthority"
+Environment="WINEPREFIX=%h/.local/share/linux-mt5/wine"
+Environment=WINEDLLOVERRIDES=mscoree,mshtml=
+ExecStart=/usr/bin/env wineserver -p
+ExecStart=/usr/bin/timeout 90 /usr/bin/wine cmd /c echo WINDOWS_OK
+ExecStart=/usr/bin/timeout 60 /usr/bin/wine C:\\LinuxMT5Python\\python.exe -c "import MetaTrader5; print(MetaTrader5.__version__)"
+TimeoutStartSec=180
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

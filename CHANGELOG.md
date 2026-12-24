@@ -1,5 +1,13 @@
 # Unreleased — RC9.2
 
+## 1.0.1 (candidate)
+
+- نصب کامل headless روی Ubuntu 24.04 با WineHQ 11 و پین Python packages.
+- Account Book شماره‌دار، credential رمزگذاری‌شده مستقل، انتخاب DEMO و موجودی احرازشده.
+- اصلاح umask libexec، warm runtime، هماهنگی cold start، watchdog credential-backed و exposure مستقل از quote.
+- نصب و reboot واقعی نامزد هنوز نیازمند شاهد مالک است.
+
+
 ## A2-0012 (development branch; offline simulation and stress CI passed)
 
 - Replace terminal user-unit password environment dependency with fixed PROP/PERSONAL system helper units using host-encrypted `LoadCredentialEncrypted` and a four-unit polkit allowlist. Add schema 2.0 OHLC price-driven three-phase replay with tick/contract sizing, Bid/Ask spread, adverse slippage, commissions, swap, four account-mode combinations, partial/unknown/recovery handling, and JSON/CSV reports while preserving schema 1.0. Add 1k/10k sequential and concurrent Pair Simulator stress harnesses and CI jobs. Final CI on source SHA `4145e356934b676d0d3a69d7329f7ffda55aaa18` passed: 486 tests per Python 3.11–3.13, 45 adapter tests per version, Ubuntu deployment/systemd verification, Windows process checks, documentation generation and all four 1k/10k latency/concurrency stress jobs (run `51604396773`, docs run `51604396880`). VPS credential delivery, live shutdown/start, independent UTC evidence and A1/A3 release approval remain open. No VPS installation or broker orders.

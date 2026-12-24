@@ -109,11 +109,17 @@ def main():
     parser=argparse.ArgumentParser(description='RC9.1 demo administration; no order-execution commands.')
     sub=parser.add_subparsers(dest='operation',required=True)
     sub.add_parser('list')
+    book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
+    for action in ('setup','list','add'):
+        book.add_parser(action)
+    book.add_parser('password').add_argument('number')
+    select=book.add_parser('select');select.add_argument('number');select.add_argument('role',choices=ROLES)
+
     for switch in ('monitor','autostart'):
         q=sub.add_parser(switch)
         q.add_argument('role',choices=ROLES)
         q.add_argument('mode',choices=('show','on','off'),nargs='?',default='show')
-    for name in ('create','status','enable','disable','start','stop','diagnose','benchmark','snapshot','health'):
+    for name in ('create','status','enable','disable','start','stop','diagnose','benchmark','snapshot','health','exposure'):
         q=sub.add_parser(name);q.add_argument('role',choices=ROLES)
     q=sub.add_parser('audit');q.add_argument('role',choices=ROLES);q.add_argument('--volume',default='0.01')
     q=sub.add_parser('passwords');q.add_argument('role',choices=(*ROLES,'all'),nargs='?',default='all')
@@ -126,7 +132,10 @@ def main():
     if op in ('monitor','autostart'):
         from switches import control
         return control(args.role,op,args.mode,sys.modules[__name__])
-    if op=='list':return {'accounts':[summary(r) for r in ROLES]}
+    if op=='book':
+        from account_book import run
+        with config_lock():return run(args,sys.modules[__name__])
+    if op=='list':return {'accounts':[summary(r) for r in ROLES if (BASE/'accounts'/f'{r}.json').exists()]}
     if op=='status':
         p=profile(args.role)
         if not p['enabled']:return {'account':args.role,'enabled':False,'connected':False,'trading_authorized':False}
@@ -134,6 +143,11 @@ def main():
             from rpc_client import call
             return call(args.role,'status')
         return credential_operation(args.role,'status')
+    if op=='exposure':
+        if active(args.role):
+            from rpc_client import call
+            return call(args.role,'exposure')
+        return credential_operation(args.role,'exposure')
     if op in ('snapshot','health'):
         from rpc_client import call
         return call(args.role,op)

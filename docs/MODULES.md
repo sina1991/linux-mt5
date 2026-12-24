@@ -1,5 +1,10 @@
 ## A2-0012 — مرز ماژول‌های Simulation و Stress
 
+**A2-0020 / v1.0.1 — Fresh Installation:** مرجع پایدار مدیریت v1.0.0 در SHA `f63751e78f150879a6e5803e00bc8ba016f66a47` ثابت است. شاخه توسعه `develop/v1.0.1` برای نصب تک‌فرمانی، WineHQ 11، حساب‌های متنی با رمزگذاری و هماهنگی cold boot است. A2 مسئول توسعه، CI و انتشار؛ مالک پروژه مسئول اجرای نصب روی VPS و ارسال شواهد است. هیچ Tag پایدار قبل از تأیید VPS/reboot ساخته نمی‌شود. [راهنمای نصب](FRESH-INSTALL.md). مطالب مأموریت‌های قبلی شواهد تاریخی هستند.
+
+مسیر bootstrap در install.sh و scripts/fresh_install.sh از runtime.provision مستقل است. account_book.py فقط control plane ادمین را صدا می‌زند؛ watchdog_systemd.py فقط read-only CLI و systemctl ثابت را صدا می‌زند. Wine daemon مشترک در سرویس user مستقل است.
+
+
 `units/simulation.py` مسیر فرمان؛ `units/simulation_policy.py` انتخاب schema و dispatch سیاست؛ `units/market_simulation.py` مدل خالص قیمت/کندل، spread، slippage، fill/recovery و PnL فرضی؛ `units/simulation_store.py` SQLite مستقل؛ `units/simulation_report.py` گزارش فقط‌خواندنی است. مسیر قیمت‌محور پیش از ساخت Trading Store و Bridge فراخوانی می‌شود و هیچ دستور سفارش/Terminal ندارد.
 
 `benchmarks/pair_latency.py` تأخیر اجرای ترتیبی جفت با دو leg موازی را می‌سنجد؛ `benchmarks/pair_concurrency.py` چند Pair مستقل را با حساب‌های موقت SIM هم‌زمان dispatch و بسته می‌کند. این دو ابزار هیچ وابستگی یا ارتباطی با broker runtime ندارند.
