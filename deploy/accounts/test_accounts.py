@@ -136,7 +136,7 @@ class Contracts(unittest.TestCase):
  def test_stop_start_unit_is_role_scoped(self):
   for role in ('prop','personal'):
    with patch.object(credential_run.subprocess,'run',
-                     side_effect=[SimpleNamespace(returncode=0),SimpleNamespace(returncode=0)]) as run:
+                     side_effect=[SimpleNamespace(returncode=0),SimpleNamespace(returncode=0),SimpleNamespace(returncode=3)]) as run:
     credential_run.stop_start_unit(role)
    self.assertEqual(run.call_args_list[0].args[0][-1],
                     'linux-mt5-terminal-start-'+role.upper()+'.service')
