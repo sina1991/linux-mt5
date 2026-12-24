@@ -48,7 +48,7 @@ def run(count, concurrency):
             "STRESS_INPUT", "concurrency must be from 1 to 64.")
     durations, dispatches = [], []
     failures = []
-    peak_threads = 1
+    peak_threads = [1]
     metrics_lock = threading.Lock()
     slot_locks = [threading.Lock() for _ in range(concurrency)]
     with tempfile.TemporaryDirectory(prefix="linux-mt5-pair-stress-") as directory:
@@ -73,7 +73,7 @@ def run(count, concurrency):
                     before = time.monotonic_ns()
                     nonlocal_peak = threading.active_count()
                     with metrics_lock:
-                        peak_threads = max(peak_threads, nonlocal_peak)
+                        peak_threads[0] = max(peak_threads[0], nonlocal_peak)
                     opened = coordinator.run(key, orders)
                     require(opened.get("status") == "paired", "STRESS_ENTRY", "Simulator Pair did not confirm both legs.")
                     dispatch_ms = float(opened.get("dispatch_ms", 0))
@@ -112,7 +112,7 @@ def run(count, concurrency):
             "legs": count*2, "wall_seconds": round(wall, 6), "cpu_seconds": round(cpu, 6),
             "pairs_per_second": round(count/wall, 3), "cpu_percent": round(100*cpu/wall, 2),
             "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-            "threads_end": threading.active_count(), "threads_peak": peak_threads,
+            "threads_end": threading.active_count(), "threads_peak": peak_threads[0],
             "processes_observed": 1,
             "database_bytes": db.stat().st_size,
             "wal_bytes": wal.stat().st_size if wal.exists() else 0,
