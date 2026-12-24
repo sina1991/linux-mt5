@@ -70,7 +70,7 @@ sudo mt5-account autostart personal show
 
 ## A2-0012 — مسیر credential-backed ترمینال
 
-واحد user دیگر برای start/stop به password environment در user manager متکی نیست. ExecStart و ExecStop چهار helper ثابت systemd در system manager را درخواست می‌کنند. polkit فقط شروع همین unitهای PROP/PERSONAL را به کاربر سرویس مجاز می‌کند. هر helper یک credential رمزگذاری‌شده با کلید میزبان را از مسیر systemd به process غیر-root می‌دهد و CLI موجود را با همان سیاست managed lifecycle فراخوانی می‌کند. هیچ رمز در argv، log یا فایل محیط plaintext ذخیره نمی‌شود. آزمون واقعی restart/shutdown، نصب root adapter و تطبیق exposure روی VPS همچنان الزامی است؛ نصب این شاخه مجاز نیست.
+واحد user دیگر برای start/stop به password environment در user manager متکی نیست. ExecStart و ExecStop چهار helper ثابت systemd در system manager را درخواست می‌کنند. START helperها Type=notify و ExitType=cgroup دارند: helper پس از بررسی managed readiness، READY=1 می‌فرستد و خارج می‌شود؛ systemd همان Unit را تا پایان childهای cgroup فعال نگه می‌دارد. KillMode=control-group حفظ شده و STOP پس از lifecycle/exposure validation فقط cgroup همان نقش را متوقف می‌کند. systemd باید حداقل نسخه 250 باشد. polkit فقط start چهار helper ثابت و stop دو START helper مشخص را برای linux-mt5 مجاز می‌کند. هر helper credential رمزگذاری‌شده با کلید میزبان را از مسیر systemd دریافت می‌کند. هیچ رمز در argv، log یا فایل محیط plaintext ذخیره نمی‌شود.
 
 
 ## A2-0013 — تحویل عملیاتی A3
@@ -155,3 +155,36 @@ sudo systemctl status linux-mt5-terminal-start-PROP.service linux-mt5-terminal-s
 - برای Recovery، وضعیت قبل از تغییر و backup را حفظ کنید؛ اگر نتیجهٔ عملیات نامعلوم است، هیچ start مجدد، credential rotation یا حذف receipt انجام ندهید. ابتدا وضعیت واقعی process و exposure را reconcile کنید. Rollback فقط با توقف کنترل‌شدهٔ observerها، بازگرداندن backup و `systemctl daemon-reload` طبق پنجرهٔ نگهداری انجام شود.
 - تحویل A3 باید شامل SHA دقیق، خروجی دستورات، UTC evidence مستقل، تأیید چهار حالت start/stop دو نقش، عدم ارسال سفارش، نتیجهٔ recovery و تأیید حفظ استقلال PROP/PERSONAL باشد.
 - Stable tag، VPS production deployment و فعال‌سازی order execution تا تأیید عملیاتی A3 و مجوز جداگانهٔ A1 ممنوع است.
+
+
+## A2-0014 — START ownership، Restart و upgrade متوالی
+
+### START و managed readiness
+
+روی systemd 250+، پس از install باید تمام چهار helper unit با systemd-analyze verify بررسی شوند. START helper فقط زمانی READY اعلام می‌کند که CLI نتیجهٔ START صریح را به‌صورت running و managed تأیید کند و یک فراخوانی مستقل status نیز همان process identity را با lifecycle_status=running_managed ببیند. پاسخ skipped، process inventory نامعلوم یا بیش از یک process، شکست است. پس از خروج helper، START Unit باید همچنان active باشد تا زمانی که child در cgroup همان نقش وجود دارد.
+
+### Restart در همان boot
+
+systemctl --user restart linux-mt5-terminal@PROP.service
+systemctl --user status linux-mt5-terminal@PROP.service
+systemctl --system is-active linux-mt5-terminal-start-PROP.service
+trade --backend mt5 mt5 terminal status PROP
+
+برای PERSONAL نیز همین چهار فرمان با نام PERSONAL اجرا شوند. STOP helper ابتدا stop کنترل‌شده با exposure check را اجرا می‌کند، سپس START Unit همان نقش را متوقف می‌کند. ExecStart بعدی یک START صریح managed است و hold موقت shutdown همان boot را resume می‌کند. خروجی status باید running و managed باشد و systemd START Unit باید active بماند.
+
+توقف دائمی اپراتور (receipt با phase=stopped و action=stop و desired_running=false) با systemd restart پاک نمی‌شود. در این حالت START/Restart باید fail-closed متوقف شود؛ برای تغییر تصمیم دائمی، ابتدا receipt و وضعیت process/exposure را با مسیر رسمی ownership reset بررسی کنید. از حذف دستی receipt یا تغییر مستقیم SQLite استفاده نکنید.
+
+### Sequential upgrade و حفظ Recovery evidence
+
+از A2-0014 به بعد، هر SHA مسیر مستقل زیر را دارد:
+
+/var/lib/linux-mt5-deployment/runs/<SOURCE_SHA>/
+    journal.json
+    staging/
+    backup/
+    installed-manifest.json
+    maintenance-evidence.json
+
+اگر نصب قدیمی journal تک‌مسیره در ریشهٔ /var/lib/linux-mt5-deployment داشته باشد، journal کامل‌شده و متعلق به SHA قبلی فقط خوانده و حفظ می‌شود؛ اجرای SHA جدید در runs/<NEW_SHA> آغاز می‌شود. journal قدیمی، backup، manifest و evidence حذف یا overwrite نمی‌شوند. اگر journal قدیمی ناقص، inflight یا نامعتبر باشد، اجرای SHA جدید با LEGACY_DEPLOYMENT_REVIEW_REQUIRED یا خطای اعتبارسنجی متوقف می‌شود. ابتدا recovery همان اجرای قبلی باید با A1/A3 بررسی شود؛ journal را دستی تغییر ندهید.
+
+پس از checkout SHA جدید و تأیید working tree پاک، plan و recover را فقط برای همان SHA اجرا کنید؛ سپس advance طبق پنجرهٔ نگهداری و مجوز جداگانه ادامه می‌یابد. مسیر run جدید فقط متعلق به SHA جدید است و backup قبلی همچنان immutable باقی می‌ماند.
