@@ -21,7 +21,7 @@ import tempfile
 import time
 import tomllib
 from .deployment_policy import ROLES, read_ledger, validate_exposure, safe_migration, legacy_receipt_inventory
-from .deployment_journal import Journal, write
+from .deployment_journal import Journal, STEPS, write
 
 CHECKED_CODE = ("src/linux_mt5/bridge/time_manager.py",
                 "src/linux_mt5/bridge/terminal_policy.py",
@@ -118,9 +118,27 @@ class Coordinator:
         self.config = self.home/".config/linux-mt5"
         self.admin = self.root/"etc/linux-mt5"
         self.workspace = self.root/"var/lib/linux-mt5-deployment"
-        # Every source SHA owns an immutable run namespace. Legacy root-level
-        # journal/backup/manifest files remain untouched for recovery and audit.
-        self.run_workspace = self.workspace/"runs"/sha
+        # A legacy single-run journal may be reused only for the same SHA. A
+        # different SHA may proceed only after that journal is complete; its
+        # evidence remains immutable at the legacy paths.
+        legacy = self.workspace/"journal.json"
+        if legacy.is_symlink():
+            raise ValueError("LEGACY_JOURNAL_UNTRUSTED")
+        if legacy.is_file():
+            previous = json.loads(legacy.read_text())
+            steps = previous.get("steps")
+            if (previous.get("schema") != 1 or not isinstance(previous.get("source_sha"), str)
+                    or len(previous["source_sha"]) != 40 or not isinstance(steps, list)
+                    or steps != list(STEPS[:len(steps)])):
+                raise ValueError("LEGACY_JOURNAL_UNTRUSTED")
+            if previous["source_sha"] == sha:
+                self.run_workspace = self.workspace
+            elif steps == list(STEPS) and previous.get("inflight") is None:
+                self.run_workspace = self.workspace/"runs"/sha
+            else:
+                raise ValueError("LEGACY_DEPLOYMENT_REVIEW_REQUIRED")
+        else:
+            self.run_workspace = self.workspace/"runs"/sha
         self.staging = self.run_workspace/"staging"
         self.backup = self.run_workspace/"backup"
         self.journal = Journal(self.run_workspace/"journal.json", sha)
