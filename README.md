@@ -9,22 +9,22 @@
 دستور زیر را مستقیماً در ترمینال root اجرا کنید:
 
 ```bash
-clear; (set -e; command -v curl >/dev/null || { apt-get update; apt-get install -y curl ca-certificates; }; p=$(mktemp); trap 'rm -f -- "$p"' EXIT; curl -fsSL --retry 4 -o "$p" https://raw.githubusercontent.com/sina1991/linux-mt5/a69964d73dd84e57884775b1b6b1694a8464535c/install.sh; bash "$p" --fresh a69964d73dd84e57884775b1b6b1694a8464535c)
+clear; (set -e; command -v curl >/dev/null || { apt-get update; apt-get install -y curl ca-certificates; }; p=$(mktemp); trap 'rm -f -- "$p"' EXIT; curl -fsSL --retry 4 -o "$p" https://raw.githubusercontent.com/sina1991/linux-mt5/824f666e75a35d40d639c33755c9c741c1443b09/install.sh; bash "$p" --fresh 824f666e75a35d40d639c33755c9c741c1443b09)
 ```
 
 در طول نصب فقط رمز کاربر linux-mt5 و اطلاعات حساب‌های DEMO درخواست می‌شود. در انتها گزارش نصب و وضعیت واقعی حساب‌ها نمایش داده می‌شود. رمزهای حساب به‌صورت رمزگذاری‌شده نگهداری می‌شوند. ورود معاملات واقعی فعال نمی‌شود.
 
-**توجه:** این دستور برای نصب آزمایشی روی سرور خام است؛ روی VPS دارای نصب قبلی اجرا نشود. نامزد v1.0.1 تمام CI را گذرانده، اما نصب واقعی و Reboot هنوز باید توسط مالک تأیید شوند.
+**توجه:** این دستور برای نصب آزمایشی روی سرور خام است؛ روی VPS دارای نصب قبلی اجرا نشود. نامزد اصلاح‌شده v1.0.1 مسیر Wine9 برای استخراج و Wine11 برای اجرا را تفکیک می‌کند. آزمون محلی موفق است؛ CI این SHA و نصب واقعی و Reboot هنوز باید تأیید شوند. روی سرور نیمه‌تمام SHA قبلی فقط پیش از ایجاد config و حساب‌ها ادامه نصب مجاز است.
 
 ## نسخه‌ها و مستندات
 
 | نسخه | وضعیت | مرجع |
 | --- | --- | --- |
 | v1.0.0 | نسخه پایدار مدیریت؛ CLI داخلی 1.0.0rc9 | [Release](https://github.com/sina1991/linux-mt5/releases/tag/v1.0.0) |
-| v1.0.1 | نامزد نصب تک‌فرمانی؛ CI موفق | [develop/v1.0.1](https://github.com/sina1991/linux-mt5/tree/develop/v1.0.1) |
+| v1.0.1 | نامزد اصلاح‌شده نصب تک‌فرمانی؛ CI در حال بررسی | [develop/v1.0.1](https://github.com/sina1991/linux-mt5/tree/develop/v1.0.1) |
 
-- [راهنمای نصب کامل و مدیریت حساب‌ها](https://github.com/sina1991/linux-mt5/blob/a69964d73dd84e57884775b1b6b1694a8464535c/docs/FRESH-INSTALL.md)
-- [CI نامزد v1.0.1](https://github.com/sina1991/linux-mt5/actions/runs/51682625308)
+- [راهنمای نصب کامل و مدیریت حساب‌ها](https://github.com/sina1991/linux-mt5/blob/824f666e75a35d40d639c33755c9c741c1443b09/docs/FRESH-INSTALL.md)
+- [CI نامزد v1.0.1](https://github.com/sina1991/linux-mt5/actions/runs/51690284116)
 - [راهنمای استقرار و ارتقای نسخه پایدار](docs/DEPLOYMENT.md)
 - [دفترچه فنی](docs/AGENT_HANDBOOK.md)
 
