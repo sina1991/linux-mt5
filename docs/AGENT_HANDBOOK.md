@@ -1053,6 +1053,7 @@ Deterministic candle-driven three-phase simulation; no broker or order I/O.
 - `advance(state, event)` — L335–362
 - `report(state)` — L365–396
 - `export_csv(state)` — L399–413
+
 ### `src/linux_mt5/units/mt5.py`
 
 SHA256: `4c390fa66f49ca90b7245dd7a505c31c9d5baeef533889d09901364a7d4bd629`
@@ -1726,6 +1727,7 @@ Price-driven three-phase simulation, execution faults and recovery regression.
 - `PriceSimulationTests.test_commission_swap_and_end_of_data_mark(self)` — L153–169
 - `PriceSimulationTests.test_unknown_at_end_remains_review_not_exhausted(self)` — L171–176
 - `PriceSimulationTests.test_requires_explicit_approval_and_valid_mode_matrix(self)` — L178–186
+
 ### `tests/test_module_boundaries.py`
 
 SHA256: `168803a341f9eb77a689dd61936797335fa46372713aaf8e153d3e2b48ac1d2c`
@@ -2203,6 +2205,7 @@ Concurrent simulator Pair V2 stress. No broker, credentials or network access.
 - `prepare(home, slots)` — L25–43
 - `run(count, concurrency)` — L45–121
 - `main()` — L123–128
+
 ### `benchmarks/pair_latency.py`
 
 SHA256: `06c75cbd8742412c1aac560882e91487d0e7f19cd31fd6ea288b7be0d9512451`
