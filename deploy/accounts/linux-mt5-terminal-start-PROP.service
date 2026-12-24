@@ -1,7 +1,10 @@
 [Unit]
 Description=Linux MT5 credential-backed prop terminal start
 [Service]
-Type=oneshot
+Type=notify
+ExitType=cgroup
+NotifyAccess=main
+KillMode=control-group
 User=linux-mt5
 Group=linux-mt5
 WorkingDirectory=/home/linux-mt5
@@ -12,4 +15,4 @@ Environment=HOME=/home/linux-mt5
 LoadCredentialEncrypted=mt5-prop-password:/etc/linux-mt5/credentials/prop.cred
 ExecStart=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/credential_run.py prop terminal-start
 TimeoutStartSec=90
-RuntimeMaxSec=90
+TimeoutStopSec=30
