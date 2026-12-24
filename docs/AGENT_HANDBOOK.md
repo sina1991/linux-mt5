@@ -709,7 +709,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `aa48dd621b1ea78804ab88599e925b9c6469b7c71855e8d69ef8d760eb2ef82e`
+SHA256: `a89295e56d5dd39d7da080b45c4dbeacb6bf321858db51968610ac136cf414f7`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -743,6 +743,7 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `Coordinator._verify_interrupted(self, step)` — L693–797 — Check evidence of a finished interrupted stage, never execute it again.
 - `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L799–813
 - `main(argv=None)` — L816–838
+
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
@@ -1445,11 +1446,11 @@ SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `cfc94d7be75b4b351ec8ecde1c978cf70f1f163c51adf549ba9810f5dc4f4e99`
+SHA256: `d639c849637820e49d78bfd8c547ba56c2528daa57afcb093663862772545e2d`
 
 Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 
-- `CoordinatedDeploymentTests` — L18–622
+- `CoordinatedDeploymentTests` — L18–700
 - `CoordinatedDeploymentTests.setUp(self)` — L19–43
 - `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L45–53
 - `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L55–73
@@ -1483,6 +1484,8 @@ Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 - `CoordinatedDeploymentTests.test_legacy_rc9_receipt_inventory_and_migration_never_adopt(self)` — L564–588
 - `CoordinatedDeploymentTests.test_interrupted_migration_confirms_only_with_original_receipts(self)` — L590–616
 - `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L618–622
+- `CoordinatedDeploymentTests.test_sequential_deployment_seals_run_evidence_recovers_and_preserves_legacy_bytes(self)` — L624–700
+
 
 ### `tests/test_coordinator.py`
 
@@ -2057,12 +2060,16 @@ SHA256: `f48a84ea7d93dbe84da60d2b7b1f3cfe6d1ede73da38c8affb551f271f0d8206`
 
 ### `tests/test_systemd_cgroup_ownership.py`
 
-SHA256: `01d23cca250be807f6fc220a391c6d8d1c948a93a25b8e52e703bc5569b803da`
+SHA256: `09ed4e92b788d86db6dd7f34fb62987806300db5e22a89f4e7beb0370a0e35ec`
 
 Real systemd cgroup ownership regression; skipped when no suitable manager exists.
 
-- `SystemdCgroupOwnershipTests` — L16–71
-- `SystemdCgroupOwnershipTests.test_detached_child_survives_helper_exit_and_is_stopped_with_its_unit(self)` — L17–71
+- `systemd_run_command(unit, child)` — L13–20 — Build the exact systemd-run argv used by the real cgroup integration test.
+- `SystemdCommandConstructionTests` — L23–28
+- `SystemdCommandConstructionTests.test_generated_systemd_command_has_executable_and_nul_free_arguments(self)` — L24–28
+- `SystemdCgroupOwnershipTests` — L34–88
+- `SystemdCgroupOwnershipTests.test_detached_child_survives_helper_exit_and_is_stopped_with_its_unit(self)` — L35–88
+
 
 ### `tests/test_terminal_desired_state.py`
 
