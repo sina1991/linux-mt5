@@ -544,7 +544,7 @@ class Coordinator:
             elif step == "quiesced":
                 # Seal independent exposure evidence before stopping observers.
                 if sealed is not None:
-                    write(self.workspace/"maintenance-evidence.json", sealed)
+                    write(self.run_workspace/"maintenance-evidence.json", sealed)
                 # Inspect every timer before any observer is stopped.
                 watchdog = {role: self.watchdog_state(role) if self.live else "inactive"
                             for role in ROLES}
@@ -790,7 +790,7 @@ class Coordinator:
             if self.live and not self.health()["local_checks_passed"]:
                 raise ValueError("INSTALLED_CONTENT_MISMATCH")
         elif step == "complete":
-            manifest = json.loads((self.workspace/"installed-manifest.json").read_text())
+            manifest = json.loads((self.run_workspace/"installed-manifest.json").read_text())
             if manifest.get("source_sha") != self.sha or manifest.get("schema") != 1:
                 raise ValueError("INSTALLED_MANIFEST_MISMATCH")
         else:

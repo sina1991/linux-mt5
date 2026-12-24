@@ -684,7 +684,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
 
         self.assertEqual(sealed, json.loads(
             (deploy.run_workspace/"maintenance-evidence.json").read_text()))
-        self.assertEqual(sealed, deploy.check_maintenance_evidence())
+        with patch("linux_mt5.ops.coordinated.time.time", return_value=130):\n            self.assertEqual(sealed, deploy.check_maintenance_evidence())
         self.assertTrue((deploy.run_workspace/"installed-manifest.json").is_file())
         self.assertEqual(new_sha, json.loads(
             (deploy.run_workspace/"installed-manifest.json").read_text())["source_sha"])
