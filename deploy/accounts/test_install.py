@@ -11,6 +11,7 @@ class Installer(unittest.TestCase):
         self.assertIn("DISPLAY=':101'", files[LIB/'credential_run.py'])
         self.assertIn(LIB/'rc9_preflight.py', files)
         self.assertIn(LIB/'switches.py', files)
+        self.assertIn(LIB/'start_preflight.py', files)
 
     def test_startup_settings(self):
         files = dict(render('observer','demo',2345,'/srv/observer',':101'))
@@ -27,6 +28,7 @@ class Installer(unittest.TestCase):
         self.assertIn('ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service',user_unit)
         self.assertIn('ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service',user_unit)
         self.assertIn('ExecStartPost=/usr/bin/systemctl --system is-active --quiet linux-mt5-terminal-start-%i.service',user_unit)
+        self.assertIn('ExecStartPre=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/start_preflight.py %i',user_unit)
         self.assertNotIn('PassEnvironment=MT5_PROP_PASSWORD MT5_PERSONAL_PASSWORD',user_unit)
         files = dict(render('observer','demo',2345,'/srv/observer',':101'))
         for action in ('start','stop'):
