@@ -103,6 +103,12 @@ class Terminals:
                         desired=self.desired(path), broker_connection_checked=False)
         require(reason is None, reason or 'TERMINAL_POLICY_INVALID', 'Desired state does not authorize startup.')
         record = self.record(path)
+        desired = self.desired(path)
+        if (purpose == 'explicit' and record.get('phase') == 'stopped'
+                and record.get('action') == 'stop' and not desired['desired_running']
+                and desired.get('hold_reason') is None):
+            require(False, 'TERMINAL_STOPPED',
+                    'A persistent manual stop requires an explicit ownership reset before restart.')
         if purpose != 'explicit':
             require(record.get('runtime') == self.runtime and record.get('runtime_uid') == self.uid,
                     'TERMINAL_IDENTITY_UNVERIFIED', 'Automatic start requires a known lifecycle runtime.')
