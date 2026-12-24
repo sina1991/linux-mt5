@@ -2,7 +2,6 @@
 import argparse
 import ast
 import hashlib
-import difflib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,8 +53,6 @@ def main():
     expected = original.split(MARKER)[0]+MARKER+'\n'+index()
     if args.check:
         if original != expected:
-            print(''.join(difflib.unified_diff(original.splitlines(True), expected.splitlines(True),
-                                              fromfile='current', tofile='expected')))
             raise SystemExit('Handbook index is stale; update narrative and regenerate.')
     else:
         GUIDE.write_text(expected)
