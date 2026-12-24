@@ -25,7 +25,7 @@ class SystemdCommandConstructionTests(unittest.TestCase):
         command = systemd_run_command("a2-0015-regression.service", "pass")
         self.assertEqual("systemd-run", command[0])
         self.assertEqual(["-c", "pass"], command[-2:])
-        self.assertTrue(all("\\x00" not in argument for argument in command))
+        self.assertTrue(all("\x00" not in argument for argument in command))
 
 
 @unittest.skipUnless(os.geteuid() == 0 and Path("/run/systemd/system").exists()
@@ -59,7 +59,7 @@ class SystemdCgroupOwnershipTests(unittest.TestCase):
             try:
                 command = systemd_run_command(unit, child)
                 self.assertIsNotNone(shutil.which(command[0]), "systemd-run executable is unavailable")
-                self.assertTrue(all("\\x00" not in argument for argument in command),
+                self.assertTrue(all("\x00" not in argument for argument in command),
                                 "subprocess argv must never contain embedded NUL")
                 result = subprocess.run(command, capture_output=True, text=True, timeout=20)
                 self.assertEqual(0, result.returncode, result.stderr)
