@@ -148,6 +148,10 @@ def _bars(value):
     return result
 
 
+def _format_decimal(value):
+    return format(value.normalize(), "f")
+
+
 def _ticks(distance, volume, market, rounding):
     tick = Decimal(market["tick_size"])
     units = (distance / (volume * Decimal(market["contract_size"]) * tick)).to_integral_value(rounding=rounding)
@@ -212,10 +216,10 @@ def _leg(role, phase, quote, market, event, fill):
             "mode": "dry-run" if event["modes"][role] else "simulated-submit",
             "submitted": False, "execution_status": fill["status"], "recovered": fill["recovered"],
             "attempts": fill["attempts"], "requested_volume": str(requested),
-            "filled_volume": str(volume), "unfilled_volume": str(policy.cash(requested-volume)),
-            "entry_price": str(policy.cash(entry)), "stop_price": str(policy.cash(stop)),
-            "target_price": str(policy.cash(target)),
-            "exit_price": str(policy.cash(exit_price)) if exit_price is not None else None,
+            "filled_volume": _format_decimal(volume), "unfilled_volume": _format_decimal(requested-volume),
+            "entry_price": _format_decimal(entry), "stop_price": _format_decimal(stop),
+            "target_price": _format_decimal(target),
+            "exit_price": _format_decimal(exit_price) if exit_price is not None else None,
             "exit_reason": reason, "gross_pnl": str(gross), "commission": str(commission),
             "swap": str(swap), "net_pnl": str(net)}
 
@@ -383,7 +387,7 @@ def export_csv(state):
     fields = ("simulation_id", "phase_id", "chain_id", "pair_id", "day", "trade_number",
               "daily_trade_number", "entry_price", "side", "account_role", "account_id", "mode",
               "submitted", "execution_status", "recovered", "attempts", "requested_volume",
-              "filled_volume", "unfilled_volume", "entry_price", "stop_price", "target_price",
+              "filled_volume", "unfilled_volume", "stop_price", "target_price",
               "exit_price", "exit_reason", "gross_pnl", "commission", "swap", "net_pnl",
               "balance", "equity", "drawdown", "remaining_target", "phase_status", "stop_reason")
     writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
