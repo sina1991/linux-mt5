@@ -20,7 +20,7 @@ ExecStartPre=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/start_prefli
 ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service
 ExecStartPost=/usr/bin/systemctl --system is-active --quiet linux-mt5-terminal-start-%i.service
 ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service
-KillMode=process
+KillMode=control-group
 TimeoutStartSec=180
 TimeoutStopSec=120
 
