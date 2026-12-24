@@ -24,7 +24,7 @@ def dispatch(home, simulation_id, action, scenario=None):
     while True:
         with database(home,simulation_id,write=True) as db:
             scenario,state = read_run(db)
-            terminal = state['status'] in ('failed','ended','exhausted','completed','stopped','scenario_exhausted')
+            terminal = state['status'] in ('failed','ended','exhausted','completed','stopped','scenario_exhausted','review')
             if action in ('pause','resume'):
                 require(not terminal,'SIMULATION_TRANSITION','Simulation is terminal.')
                 state['paused'] = action=='pause'
