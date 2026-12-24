@@ -521,11 +521,11 @@ Pure desired-state policy, independent of process ownership and broker I/O.
 
 ### `src/linux_mt5/bridge/terminals.py`
 
-SHA256: `57b9f3763161ae318cffd1f26a16b8591a2106a527ffe0656ba6a323648c63aa`
+SHA256: `9137081f32dc34502bbd2fa04cb66852de755c59b05243e39dcb7367868aa69f`
 
 Terminal lifecycle coordinated with execution locks and persisted Windows identity.
 
-- `Terminals` — L16–262
+- `Terminals` — L16–275
 - `Terminals.__init__(self, bridge)` — L17–23
 - `Terminals.path(self, terminal_id)` — L25–28
 - `Terminals.record(self, path)` — L30–32
@@ -537,16 +537,16 @@ Terminal lifecycle coordinated with execution locks and persisted Windows identi
 - `Terminals.inspect(self, terminal_id, path)` — L67–87
 - `Terminals.status(self, terminal_id)` — L89–92
 - `Terminals.event(self, operation, terminal_id)` — L94–96
-- `Terminals.start_locked(self, terminal_id, path, *, require_managed=False, purpose='explicit')` — L98–149
-- `Terminals.start(self, terminal_id, *, require_managed=False, autostart=False)` — L151–155
-- `Terminals.adopt(self, terminal_id)` — L157–166
-- `Terminals.reset(self, terminal_id)` — L168–177
-- `Terminals.assigned(self, path)` — L179–181
-- `Terminals.local_idle(self, path)` — L183–195
-- `Terminals.idle(self, path, skip_exposure)` — L197–208
-- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure, mode='persistent')` — L210–248
-- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False, mode='persistent')` — L250–253
-- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L255–262
+- `Terminals.start_locked(self, terminal_id, path, *, require_managed=False, purpose='explicit', systemd_restart=False)` — L98–155
+- `Terminals.start(self, terminal_id, *, require_managed=False, autostart=False, systemd_restart=False)` — L157–162
+- `Terminals.adopt(self, terminal_id)` — L164–173
+- `Terminals.reset(self, terminal_id)` — L175–184
+- `Terminals.assigned(self, path)` — L186–188
+- `Terminals.local_idle(self, path)` — L190–202
+- `Terminals.idle(self, path, skip_exposure)` — L204–215
+- `Terminals.stop_locked(self, terminal_id, path, force, skip_exposure, mode='persistent')` — L217–255
+- `Terminals.stop(self, terminal_id, *, force=False, skip_exposure=False, mode='persistent')` — L257–260
+- `Terminals.restart(self, terminal_id, *, force=False, skip_exposure=False)` — L262–275
 
 ### `src/linux_mt5/bridge/time_manager.py`
 
@@ -659,7 +659,7 @@ One isolated MT5 request. All data, including credentials, travels on stdin.
 
 ### `src/linux_mt5/cli.py`
 
-SHA256: `78ddcaebeb3d54a477a131a9a0edf97f0c76621c7e851a62b81980b4e2beb3cc`
+SHA256: `840bfa0faacd795bfe440fc45f4e21c2a0c4b18bcf5ac8ddcf6f3c2269908f1e`
 
 One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 
@@ -667,15 +667,15 @@ One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - `Parser.error(self, message)` — L24–25
 - `normalize(argv)` — L28–75 — Accept the originally discussed single-dash CLI as a compatibility adapter.
 - `order_args(p)` — L78–88
-- `parser()` — L91–299
-- `intent_from(args, store)` — L302–313
-- `strategy_dispatch(args, store, bridge=None)` — L316–327
-- `phase_dispatch(args, store)` — L330–340
-- `dispatch(args, store)` — L343–394
-- `pair_v2_dispatch(args, store, bridge=None)` — L397–438
-- `broker_dispatch(args, bridge)` — L441–613
-- `signal_only(args, options)` — L616–643
-- `main(argv=None)` — L646–767
+- `parser()` — L91–300
+- `intent_from(args, store)` — L303–314
+- `strategy_dispatch(args, store, bridge=None)` — L317–328
+- `phase_dispatch(args, store)` — L331–341
+- `dispatch(args, store)` — L344–395
+- `pair_v2_dispatch(args, store, bridge=None)` — L398–439
+- `broker_dispatch(args, bridge)` — L442–616
+- `signal_only(args, options)` — L619–646
+- `main(argv=None)` — L649–770
 
 ### `src/linux_mt5/contracts.py`
 
@@ -709,7 +709,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `f7e08ffb0f3421965eaf0108e24886c69a147313237fa0cb895f7784ccccf80f`
+SHA256: `aa48dd621b1ea78804ab88599e925b9c6469b7c71855e8d69ef8d760eb2ef82e`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -718,47 +718,48 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `backup_database(src, dst)` — L59–71
 - `safe_copy(src, dst)` — L74–80
 - `render_isolated(source, destination, uid, group, home, display)` — L83–105 — Use actual account adapter renderer and user-unit templates, but never live paths.
-- `Coordinator` — L108–771 — One maintenance stage per invocation; interrupted stages never auto-replay.
-- `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L110–123
-- `Coordinator.ledgers(self)` — L125–126
-- `Coordinator.plan(self)` — L128–145 — Read-only; reports unknown independent broker status as unknown.
-- `Coordinator.user_exec(self, *args)` — L147–152 — Run as the runtime user with an explicit, independently addressable systemd bus.
-- `Coordinator.user_systemctl(self, *args)` — L154–156 — Use the runtime user's own systemd bus, not root's sudo environment.
-- `Coordinator.unit_status(*command, optional_timer=False)` — L159–179 — Inspect LoadState AND ActiveState; transport failures are never absence.
-- `Coordinator.service_state(*command)` — L182–183
-- `Coordinator.boot_id()` — L186–191 — Kernel boot identity; never substitute a host wall-clock timestamp.
-- `Coordinator.seal_maintenance_evidence(self)` — L193–215 — Validate broker observation under the deployment lock, before quiescing.
-- `Coordinator.check_maintenance_evidence(self)` — L217–237 — Require one boot and a sealed quiesce stage in the same journal.
-- `Coordinator.systemd_enablement_target(item, base)` — L240–262 — Resolve only matching project unit/template links within the same unit folder.
-- `Coordinator.backup_preflight(self)` — L264–320 — Read-only backup feasibility checks before any observers are stopped.
-- `Coordinator.watchdog_state(self, role)` — L322–325
-- `Coordinator.safety(self)` — L327–362
-- `Coordinator.stage(self)` — L364–376
-- `Coordinator.snapshot(self)` — L378–431 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
-- `Coordinator.command(self, *args)` — L433–437
-- `Coordinator.health(self)` — L439–484 — Compare installed executables, account adapter and unit files against source.
-- `Coordinator.advance(self, authorized=False)` — L486–551
-- `Coordinator.rollback(self, authorized=False)` — L553–649 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
-- `Coordinator._verify_interrupted(self, step)` — L651–755 — Check evidence of a finished interrupted stage, never execute it again.
-- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L757–771
-- `main(argv=None)` — L774–796
+- `Coordinator` — L108–813 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L110–146
+- `Coordinator.ensure_run_workspace(self)` — L148–161
+- `Coordinator.ledgers(self)` — L163–164
+- `Coordinator.plan(self)` — L166–183 — Read-only; reports unknown independent broker status as unknown.
+- `Coordinator.user_exec(self, *args)` — L185–190 — Run as the runtime user with an explicit, independently addressable systemd bus.
+- `Coordinator.user_systemctl(self, *args)` — L192–194 — Use the runtime user's own systemd bus, not root's sudo environment.
+- `Coordinator.unit_status(*command, optional_timer=False)` — L197–217 — Inspect LoadState AND ActiveState; transport failures are never absence.
+- `Coordinator.service_state(*command)` — L220–221
+- `Coordinator.boot_id()` — L224–229 — Kernel boot identity; never substitute a host wall-clock timestamp.
+- `Coordinator.seal_maintenance_evidence(self)` — L231–253 — Validate broker observation under the deployment lock, before quiescing.
+- `Coordinator.check_maintenance_evidence(self)` — L255–275 — Require one boot and a sealed quiesce stage in the same journal.
+- `Coordinator.systemd_enablement_target(item, base)` — L278–300 — Resolve only matching project unit/template links within the same unit folder.
+- `Coordinator.backup_preflight(self)` — L302–361 — Read-only backup feasibility checks before any observers are stopped.
+- `Coordinator.watchdog_state(self, role)` — L363–366
+- `Coordinator.safety(self)` — L368–403
+- `Coordinator.stage(self)` — L405–418
+- `Coordinator.snapshot(self)` — L420–473 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
+- `Coordinator.command(self, *args)` — L475–479
+- `Coordinator.health(self)` — L481–526 — Compare installed executables, account adapter and unit files against source.
+- `Coordinator.advance(self, authorized=False)` — L528–593
+- `Coordinator.rollback(self, authorized=False)` — L595–691 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator._verify_interrupted(self, step)` — L693–797 — Check evidence of a finished interrupted stage, never execute it again.
+- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L799–813
+- `main(argv=None)` — L816–838
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
-SHA256: `3d07b4dd447e4fa04b827da9c7733d1952be4e21357a2b4ce5f94b42d40158af`
+SHA256: `473afa34f37d776f040a862226bf16b50c62178aecbdda52ddbdcc088cdc62b6`
 
 Durable, fsynced multi-step deployment journal; never describes upgrades as atomic.
 
 - `write(path, document)` — L13–32
-- `Journal` — L35–94
+- `Journal` — L35–97
 - `Journal.__init__(self, path, sha)` — L36–37
-- `Journal.read(self)` — L39–49
-- `Journal.lock(self)` — L52–59
-- `Journal.next(self)` — L61–67
-- `Journal.begin(self, step)` — L69–74
-- `Journal.complete(self, step)` — L76–82
-- `Journal.next_unchecked(value)` — L85–86
-- `Journal.recovery(self)` — L88–94
+- `Journal.read(self)` — L39–50
+- `Journal.lock(self)` — L53–62
+- `Journal.next(self)` — L64–70
+- `Journal.begin(self, step)` — L72–77
+- `Journal.complete(self, step)` — L79–85
+- `Journal.next_unchecked(value)` — L88–89
+- `Journal.recovery(self)` — L91–97
 
 ### `src/linux_mt5/ops/deployment_policy.py`
 
@@ -1444,42 +1445,44 @@ SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `57e9d884c972c003e2babae8348d2f8818646ecb890ad393c5d594de8b14687e`
+SHA256: `cfc94d7be75b4b351ec8ecde1c978cf70f1f163c51adf549ba9810f5dc4f4e99`
 
 Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 
-- `CoordinatedDeploymentTests` — L18–573
+- `CoordinatedDeploymentTests` — L18–622
 - `CoordinatedDeploymentTests.setUp(self)` — L19–43
 - `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L45–53
 - `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L55–73
-- `CoordinatedDeploymentTests.test_interrupted_step_is_not_replayed(self)` — L75–81
-- `CoordinatedDeploymentTests.test_explicit_migration_never_adopts_legacy_pid(self)` — L83–99
-- `CoordinatedDeploymentTests.test_unknown_receipt_blocks_plan_and_rollback(self)` — L101–108
-- `CoordinatedDeploymentTests.test_evidence_ttl_and_two_roles(self)` — L110–120
-- `CoordinatedDeploymentTests.test_interrupted_staging_requires_explicit_verified_recovery(self)` — L123–132
-- `CoordinatedDeploymentTests.test_fresh_install_read_only_plan(self)` — L134–140
-- `CoordinatedDeploymentTests.test_unknown_legacy_receipt_prevents_migration(self)` — L142–151
-- `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L153–193
-- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L195–211
-- `CoordinatedDeploymentTests.test_systemd_template_instances_preserved_for_prop_personal_and_watchdogs(self)` — L213–238
-- `CoordinatedDeploymentTests.test_template_link_rejects_mismatched_target_escape_and_chain(self)` — L240–263
-- `CoordinatedDeploymentTests.test_live_quiesce_seal_rejects_stale_evidence_under_journal_lock(self)` — L265–285
-- `CoordinatedDeploymentTests.test_maintenance_evidence_bound_to_boot_window_and_journal(self)` — L287–316
-- `CoordinatedDeploymentTests.test_seal_rejects_invalid_exposure_and_preserves_journal(self)` — L318–328
-- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L330–336
-- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L338–342
-- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L344–374
-- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L376–388
-- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L390–396
-- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L398–411
-- `CoordinatedDeploymentTests.test_watchdog_not_found_requires_successful_systemd_query(self)` — L413–430
-- `CoordinatedDeploymentTests.test_quiesce_skips_verified_absent_watchdog_but_stops_loaded_active(self)` — L432–452
-- `CoordinatedDeploymentTests.test_bad_preflight_blocks_quiesce_before_journal_and_service_stop(self)` — L454–468
-- `CoordinatedDeploymentTests.test_absolute_systemd_template_and_unit_targets_trusted_only_inside_unit_root(self)` — L470–493
-- `CoordinatedDeploymentTests.test_absolute_systemd_target_outside_root_or_chained_is_rejected(self)` — L495–513
-- `CoordinatedDeploymentTests.test_legacy_rc9_receipt_inventory_and_migration_never_adopt(self)` — L515–539
-- `CoordinatedDeploymentTests.test_interrupted_migration_confirms_only_with_original_receipts(self)` — L541–567
-- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L569–573
+- `CoordinatedDeploymentTests.test_sequential_upgrade_preserves_previous_journal_manifest_and_backup(self)` — L75–109
+- `CoordinatedDeploymentTests.test_incomplete_legacy_journal_blocks_new_SHA_without_mutation(self)` — L111–122
+- `CoordinatedDeploymentTests.test_interrupted_step_is_not_replayed(self)` — L124–130
+- `CoordinatedDeploymentTests.test_explicit_migration_never_adopts_legacy_pid(self)` — L132–148
+- `CoordinatedDeploymentTests.test_unknown_receipt_blocks_plan_and_rollback(self)` — L150–157
+- `CoordinatedDeploymentTests.test_evidence_ttl_and_two_roles(self)` — L159–169
+- `CoordinatedDeploymentTests.test_interrupted_staging_requires_explicit_verified_recovery(self)` — L172–181
+- `CoordinatedDeploymentTests.test_fresh_install_read_only_plan(self)` — L183–189
+- `CoordinatedDeploymentTests.test_unknown_legacy_receipt_prevents_migration(self)` — L191–200
+- `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L202–242
+- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L244–260
+- `CoordinatedDeploymentTests.test_systemd_template_instances_preserved_for_prop_personal_and_watchdogs(self)` — L262–287
+- `CoordinatedDeploymentTests.test_template_link_rejects_mismatched_target_escape_and_chain(self)` — L289–312
+- `CoordinatedDeploymentTests.test_live_quiesce_seal_rejects_stale_evidence_under_journal_lock(self)` — L314–334
+- `CoordinatedDeploymentTests.test_maintenance_evidence_bound_to_boot_window_and_journal(self)` — L336–365
+- `CoordinatedDeploymentTests.test_seal_rejects_invalid_exposure_and_preserves_journal(self)` — L367–377
+- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L379–385
+- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L387–391
+- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L393–423
+- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L425–437
+- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L439–445
+- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L447–460
+- `CoordinatedDeploymentTests.test_watchdog_not_found_requires_successful_systemd_query(self)` — L462–479
+- `CoordinatedDeploymentTests.test_quiesce_skips_verified_absent_watchdog_but_stops_loaded_active(self)` — L481–501
+- `CoordinatedDeploymentTests.test_bad_preflight_blocks_quiesce_before_journal_and_service_stop(self)` — L503–517
+- `CoordinatedDeploymentTests.test_absolute_systemd_template_and_unit_targets_trusted_only_inside_unit_root(self)` — L519–542
+- `CoordinatedDeploymentTests.test_absolute_systemd_target_outside_root_or_chained_is_rejected(self)` — L544–562
+- `CoordinatedDeploymentTests.test_legacy_rc9_receipt_inventory_and_migration_never_adopt(self)` — L564–588
+- `CoordinatedDeploymentTests.test_interrupted_migration_confirms_only_with_original_receipts(self)` — L590–616
+- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L618–622
 
 ### `tests/test_coordinator.py`
 
@@ -2052,6 +2055,15 @@ SHA256: `f48a84ea7d93dbe84da60d2b7b1f3cfe6d1ede73da38c8affb551f271f0d8206`
 - `BrokerRunnerTests.test_native_dry_run_has_no_strategy_or_broker_receipts(self)` — L290–293
 - `BrokerRunnerTests.test_cli_native_strategy_routes_to_bridge(self)` — L295–302
 
+### `tests/test_systemd_cgroup_ownership.py`
+
+SHA256: `01d23cca250be807f6fc220a391c6d8d1c948a93a25b8e52e703bc5569b803da`
+
+Real systemd cgroup ownership regression; skipped when no suitable manager exists.
+
+- `SystemdCgroupOwnershipTests` — L16–71
+- `SystemdCgroupOwnershipTests.test_detached_child_survives_helper_exit_and_is_stopped_with_its_unit(self)` — L17–71
+
 ### `tests/test_terminal_desired_state.py`
 
 SHA256: `ecedccbeb067e6ce7f73620d8085f2a37869aec2071380c54afe7fb8f54fe443`
@@ -2082,34 +2094,36 @@ Persistent desired state, boot-scoped holds and independent lifecycle concurrenc
 
 ### `tests/test_terminal_lifecycle.py`
 
-SHA256: `b069de03d3a6713e8cafaa4383ca61d74944529dec0d2850b8983e4cbb6d57f3`
+SHA256: `50607aeef292781df0bb68fe6d7be76abec9d1ddd99196b5c0e7bb50fa82a043`
 
 - `FakeProcesses` — L18–41
 - `FakeProcesses.__init__(self)` — L19–23
 - `FakeProcesses.find(self, path)` — L25–26
 - `FakeProcesses.start(self, path)` — L28–32
 - `FakeProcesses.stop(self, expected, force, timeout)` — L34–41
-- `LifecycleTests` — L44–226
+- `LifecycleTests` — L44–247
 - `LifecycleTests.setUp(self)` — L45–72
 - `LifecycleTests.tearDown(self)` — L74–76
 - `LifecycleTests.assert_code(self, code, function)` — L78–81
 - `LifecycleTests.test_start_is_idempotent_and_status_tracks_owned_windows_identity(self)` — L83–90
-- `LifecycleTests.test_ownership_survives_cli_process_restart(self)` — L92–98
-- `LifecycleTests.test_existing_process_requires_explicit_adoption(self)` — L100–107
-- `LifecycleTests.test_reused_pid_or_changed_executable_is_never_stopped(self)` — L109–117
-- `LifecycleTests.test_pending_stop_prevents_restart_and_force_is_explicit(self)` — L119–127
-- `LifecycleTests.test_positions_or_orders_block_default_stop(self)` — L129–134
-- `LifecycleTests.test_explicit_exposure_override_does_not_close_positions(self)` — L136–143
-- `LifecycleTests.test_unknown_trade_operation_still_blocks_exposure_override(self)` — L145–150
-- `LifecycleTests.test_unknown_start_is_not_replayed_and_can_be_explicitly_adopted(self)` — L152–159
-- `LifecycleTests.test_unknown_empty_start_requires_explicit_reset(self)` — L161–169
-- `LifecycleTests.test_unassigned_terminal_uses_existing_session_exposure_query(self)` — L171–175
-- `LifecycleTests.test_runtime_changes_require_explicit_re_adoption(self)` — L177–182
-- `LifecycleTests.test_execution_lock_prevents_concurrent_lifecycle_operation(self)` — L184–191
-- `LifecycleTests.test_duplicate_matching_processes_are_not_implicitly_selected(self)` — L193–198
-- `LifecycleTests.test_cli_routes_start_status_restart_stop(self)` — L200–210
-- `LifecycleTests.test_worker_process_operations_do_not_import_or_initialize_mt5(self)` — L212–219
-- `LifecycleTests.test_running_managed_terminal_cannot_be_unregistered(self)` — L221–226
+- `LifecycleTests.test_systemd_restart_resumes_boot_scoped_shutdown_hold(self)` — L92–101
+- `LifecycleTests.test_systemd_restart_cannot_override_persistent_manual_stop(self)` — L103–111
+- `LifecycleTests.test_ownership_survives_cli_process_restart(self)` — L113–119
+- `LifecycleTests.test_existing_process_requires_explicit_adoption(self)` — L121–128
+- `LifecycleTests.test_reused_pid_or_changed_executable_is_never_stopped(self)` — L130–138
+- `LifecycleTests.test_pending_stop_prevents_restart_and_force_is_explicit(self)` — L140–148
+- `LifecycleTests.test_positions_or_orders_block_default_stop(self)` — L150–155
+- `LifecycleTests.test_explicit_exposure_override_does_not_close_positions(self)` — L157–164
+- `LifecycleTests.test_unknown_trade_operation_still_blocks_exposure_override(self)` — L166–171
+- `LifecycleTests.test_unknown_start_is_not_replayed_and_can_be_explicitly_adopted(self)` — L173–180
+- `LifecycleTests.test_unknown_empty_start_requires_explicit_reset(self)` — L182–190
+- `LifecycleTests.test_unassigned_terminal_uses_existing_session_exposure_query(self)` — L192–196
+- `LifecycleTests.test_runtime_changes_require_explicit_re_adoption(self)` — L198–203
+- `LifecycleTests.test_execution_lock_prevents_concurrent_lifecycle_operation(self)` — L205–212
+- `LifecycleTests.test_duplicate_matching_processes_are_not_implicitly_selected(self)` — L214–219
+- `LifecycleTests.test_cli_routes_start_status_restart_stop(self)` — L221–231
+- `LifecycleTests.test_worker_process_operations_do_not_import_or_initialize_mt5(self)` — L233–240
+- `LifecycleTests.test_running_managed_terminal_cannot_be_unregistered(self)` — L242–247
 
 ### `tests/test_time_manager.py`
 
@@ -2289,7 +2303,7 @@ SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
 
 ### `deploy/accounts/credential_run.py`
 
-SHA256: `dc24631aeb67f5052c87a13c743f841c10d419924d9ba659bdf6488144ce033c`
+SHA256: `03645d8bcfe10b66931719915986667cbff9753b906f3e4eeb49c4732fcada47`
 
 Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 
@@ -2300,11 +2314,14 @@ Credential-to-environment adapter. All broker work remains unprivileged/read-onl
 - `environment(wait=0)` — L30–47
 - `load(p)` — L49–57
 - `verify(b, p)` — L59–66
-- `main()` — L68–139
+- `run_terminal(role, action)` — L68–82
+- `notify_ready(role)` — L85–91
+- `stop_start_unit(role)` — L94–108
+- `main()` — L111–184
 
 ### `deploy/accounts/install.py`
 
-SHA256: `7e0e90b392caa9ef5741cff13eb1e144479ca943f5f9f712a7f7eb333d89caf7`
+SHA256: `ec387cde669dadb4f5a4169638fe46245c72e328ae11b77dcef6ecd613f2ef11`
 
 Install the optional root-managed observers from a trusted checkout.
 
@@ -2379,6 +2396,17 @@ Local read-only per-account RPC. No credentials in protocol.
 
 - `call(role, action)` — L7–20
 
+### `deploy/accounts/start_preflight.py`
+
+SHA256: `3508f5914c6cd816a2e55c66c904515d0aa6a882215d31be9a2c51cc5214cf05`
+
+Fail closed unless the role's START cgroup is ready for a new lifecycle.
+
+- `unit_for(role)` — L7–11
+- `check_inactive(role, run=subprocess.run)` — L14–22
+- `check_owned(role, run=subprocess.run, sleep=time.sleep, clock=time.monotonic)` — L25–48
+- `main(argv=None)` — L51–57
+
 ### `deploy/accounts/switches.py`
 
 SHA256: `b9ea342aaad501a0345d410a3233541f2643f220ff57bd3b25cf3f0264e0bb55`
@@ -2390,10 +2418,10 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_accounts.py`
 
-SHA256: `b4fc431738db5ff62b821df2d3ba73d3bcfc814a2d2330a79357daa94e4f6af8`
+SHA256: `75a47a25d5aa532863303acf72a53296a0db2697dc56f1e7de013c1a736845ed`
 
 - `fixture(role='prop', login='1')` — L8–9
-- `Contracts` — L11–103
+- `Contracts` — L11–145
 - `Contracts.test_validated_profile_and_projection(self)` — L12–14
 - `Contracts.test_disabled_profile_removes_terminal_assignment(self)` — L15–16
 - `Contracts.test_profile_rejects_unprotected_or_investor(self)` — L17–20
@@ -2410,35 +2438,38 @@ SHA256: `b4fc431738db5ff62b821df2d3ba73d3bcfc814a2d2330a79357daa94e4f6af8`
 - `Contracts.test_unloaded_unit_does_not_block_initial_start(self)` — L67–71
 - `Contracts.test_native_error_code_is_reported_without_message(self)` — L72–77
 - `Contracts.test_os_error_message_is_not_exported(self)` — L78–79
-- `Contracts.test_terminal_lifecycle_uses_credential_backed_cli_without_secret_arguments(self)` — L82–103
-- `ReadOnlyAuditTests` — L110–167
-- `ReadOnlyAuditTests.harness(self, master=True)` — L111–118
-- `ReadOnlyAuditTests.test_probe_forces_explicit_login_and_adds_margin_fields(self)` — L119–122
-- `ReadOnlyAuditTests.test_persistent_worker_reuses_authenticated_identity(self)` — L123–126
-- `ReadOnlyAuditTests.test_reconnect_generation_requires_explicit_login(self)` — L127–132
-- `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L133–135
-- `ReadOnlyAuditTests.test_investor_permission_is_rejected(self)` — L136–138
-- `ReadOnlyAuditTests.test_login_failure_is_not_cached(self)` — L139–142
-- `ReadOnlyAuditTests.test_configuration_adds_tick_and_spread_without_claiming_offset(self)` — L143–145
-- `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L146–157
-- `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L158–162
-- `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L163–167
-- `LifecycleGuard` — L172–199
-- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L173–185
-- `LifecycleGuard.test_expected_identity_forwarded(self)` — L186–199
+- `Contracts.test_terminal_lifecycle_uses_credential_backed_cli_without_secret_arguments(self)` — L82–109
+- `Contracts.test_run_terminal_uses_explicit_managed_start_not_autostart(self)` — L111–121
+- `Contracts.test_start_intentional_skip_is_reported_as_failure_not_success(self)` — L123–134
+- `Contracts.test_stop_start_unit_is_role_scoped(self)` — L136–145
+- `ReadOnlyAuditTests` — L152–209
+- `ReadOnlyAuditTests.harness(self, master=True)` — L153–160
+- `ReadOnlyAuditTests.test_probe_forces_explicit_login_and_adds_margin_fields(self)` — L161–164
+- `ReadOnlyAuditTests.test_persistent_worker_reuses_authenticated_identity(self)` — L165–168
+- `ReadOnlyAuditTests.test_reconnect_generation_requires_explicit_login(self)` — L169–174
+- `ReadOnlyAuditTests.test_new_password_forces_new_explicit_login(self)` — L175–177
+- `ReadOnlyAuditTests.test_investor_permission_is_rejected(self)` — L178–180
+- `ReadOnlyAuditTests.test_login_failure_is_not_cached(self)` — L181–184
+- `ReadOnlyAuditTests.test_configuration_adds_tick_and_spread_without_claiming_offset(self)` — L185–187
+- `ReadOnlyAuditTests.test_fast_snapshot_avoids_symbol_inventory(self)` — L188–199
+- `ReadOnlyAuditTests.test_windows_adapter_rejects_order_operations(self)` — L200–204
+- `ReadOnlyAuditTests.test_transport_rejects_orders_before_spawning_worker(self)` — L205–209
+- `LifecycleGuard` — L214–241
+- `LifecycleGuard.test_observer_respects_manual_stop(self)` — L215–227
+- `LifecycleGuard.test_expected_identity_forwarded(self)` — L228–241
 
 ### `deploy/accounts/test_install.py`
 
-SHA256: `52b5d8756b0e7a60e644c9b3a9b5bbb75bf37ef8b6867ce30200fad2b9cf43db`
+SHA256: `f30a201b31ad0941ed2deeea03dbe70c98a833274d4247a53c17e38ab0a5c412`
 
-- `Installer` — L5–80
-- `Installer.test_render(self)` — L6–13
-- `Installer.test_startup_settings(self)` — L15–21
-- `Installer.test_terminal_lifecycle_uses_fixed_credential_backed_system_units(self)` — L23–42
-- `Installer.test_library_directory_created_on_fresh_install(self)` — L44–51
-- `Installer.test_library_directory_symlink_rejected(self)` — L53–62
-- `Installer.test_root_rejected(self)` — L64–66
-- `Installer.test_inventory_read_only(self)` — L68–80
+- `Installer` — L5–93
+- `Installer.test_render(self)` — L6–14
+- `Installer.test_startup_settings(self)` — L16–22
+- `Installer.test_terminal_lifecycle_uses_fixed_credential_backed_system_units(self)` — L24–55
+- `Installer.test_library_directory_created_on_fresh_install(self)` — L57–64
+- `Installer.test_library_directory_symlink_rejected(self)` — L66–75
+- `Installer.test_root_rejected(self)` — L77–79
+- `Installer.test_inventory_read_only(self)` — L81–93
 
 ### `deploy/accounts/test_persistent_service.py`
 
@@ -2452,6 +2483,16 @@ SHA256: `5f0c6183922185f107ae12964ce110084b6ed649ab17226b30449bf4ef327146`
 - `ServiceTests.test_stale_snapshot_fails_explicitly(self)` — L28–31
 - `ServiceTests.test_live_query_reuses_worker_and_releases_config(self)` — L32–40
 - `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L41–42
+
+### `deploy/accounts/test_start_preflight.py`
+
+SHA256: `1e7cd56df6d027bcd1606a034d3c1ddcceacb4817fcde64de91b535dde5baeeb`
+
+- `StartPreflightTests` — L11–44
+- `StartPreflightTests.test_only_known_inactive_role_unit_allows_restart(self)` — L12–21
+- `StartPreflightTests.test_owned_requires_helper_exit_and_active_child_cgroup(self)` — L23–32
+- `StartPreflightTests.test_invalid_role_fails_without_systemctl(self)` — L34–37
+- `StartPreflightTests.test_main_requires_exactly_one_inactive_role(self)` — L39–44
 
 ### `deploy/accounts/test_switches.py`
 
