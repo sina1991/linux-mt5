@@ -26,6 +26,7 @@ class Installer(unittest.TestCase):
         user_unit = (root.parents[1]/'systemd/linux-mt5-terminal@.service').read_text()
         self.assertIn('ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service',user_unit)
         self.assertIn('ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service',user_unit)
+        self.assertIn('ExecStartPost=/usr/bin/systemctl --system is-active --quiet linux-mt5-terminal-start-%i.service',user_unit)
         self.assertNotIn('PassEnvironment=MT5_PROP_PASSWORD MT5_PERSONAL_PASSWORD',user_unit)
         files = dict(render('observer','demo',2345,'/srv/observer',':101'))
         for action in ('start','stop'):
