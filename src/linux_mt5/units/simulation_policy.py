@@ -11,6 +11,9 @@ def snapshot(phase):
 
 
 def initial(scenario):
+    if isinstance(scenario, dict) and scenario.get('schema_version') == '2.0':
+        from .market_simulation import initial as price_initial
+        return price_initial(scenario)
     require(isinstance(scenario, dict) and set(scenario) == {'schema_version', 'events'}
             and scenario['schema_version'] == '1.0' and isinstance(scenario['events'], list)
             and scenario['events'], 'SIMULATION_INPUT', 'Provide versioned nonempty events.')
@@ -21,6 +24,9 @@ def initial(scenario):
 
 
 def advance(state, event):
+    if state.get('model') == 'price-driven-v2':
+        from .market_simulation import advance as price_advance
+        return price_advance(state, event)
     state = deepcopy(state)
     kind = event['type']
     phases = state['phases']
