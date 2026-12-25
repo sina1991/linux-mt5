@@ -14,6 +14,7 @@
 - [benchmarks/monitoring_read.py](../benchmarks/monitoring_read.py) — Reproducible bounded history/report benchmark on temporary fixture journals.
 - [benchmarks/pair_concurrency.py](../benchmarks/pair_concurrency.py) — Concurrent simulator Pair V2 stress. No broker, credentials or network access.
 - [benchmarks/pair_latency.py](../benchmarks/pair_latency.py) — Reproducible simulator measurements. Never instantiate a broker client.
+- [benchmarks/profile_broker_hold.py](../benchmarks/profile_broker_hold.py) — Measure warm read-only broker account ownership checks on a temporary ledger.
 - [benchmarks/worker_roundtrip.py](../benchmarks/worker_roundtrip.py) — Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
 - [checks/windows_process_check.py](../checks/windows_process_check.py) — Exercise actual Win32 handles against an executable compiled solely for CI.
 - [deploy/accounts/account_book.py](../deploy/accounts/account_book.py) — Private editable account catalogue and explicit DEMO role selection.
@@ -68,7 +69,7 @@
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/MONITORING.md](MONITORING.md) — Mission 05 — management and monitoring
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.2 dashboard
-- [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Profile execution — Mission 04 (a9, partial)
+- [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Profile execution — Mission 04 (a10, partial)
 - [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state — v2.2 dashboard development
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
@@ -152,6 +153,7 @@
 - [src/linux_mt5/dashboard/view.py](../src/linux_mt5/dashboard/view.py) — Packaged V39 presentation assets; no executable prototype or broker calls.
 - [src/linux_mt5/management/__init__.py](../src/linux_mt5/management/__init__.py) — Shared management API. No dependency from the trading execution path.
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.
+- [src/linux_mt5/management/broker_profile_run.py](../src/linux_mt5/management/broker_profile_run.py) — Private broker-only run contract. No launcher, credentials or permission changes.
 - [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
 - [src/linux_mt5/management/models.py](../src/linux_mt5/management/models.py) — Model-bound offline replays/preview; no credentials, broker or order client.
 - [src/linux_mt5/management/monitoring.py](../src/linux_mt5/management/monitoring.py) — On-demand management telemetry and bounded ledger projections, never dispatch.

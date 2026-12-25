@@ -16,8 +16,11 @@ class LegController:
         require(self.mode in ('broker','local'), 'LEG_PROTECTED', 'Protected leg cannot access an execution lane.')
         return self._lane.call(operation, self.order, *args)
 
-    def entry(self, preview, fault='none'):
-        return self._submit('entry', self.key, preview, fault)
+    def entry(self, preview, fault='none', *, owner_run=None):
+        require(owner_run is None or (preview and self.mode=='broker'),
+                'PROFILE_BINDING_CHANGED','Ownership hint is preview-only.')
+        args = (self.key, preview, fault)
+        return self._submit('entry', *args, *((owner_run,) if owner_run else ()))
 
     def observe(self):
         return self._submit('observe')

@@ -44,6 +44,8 @@ def read_ledger(path):
         legacy = {}
         for r in db.execute("SELECT key,value FROM states"):
             key, raw = r
+            if key.startswith("profile-broker-owner:") and json.loads(raw) is not None:
+                raise ValueError("PROFILE_BROKER_RESERVED")
             if key.startswith(("local-account:", "local-order:")):
                 value=json.loads(raw)
                 if (key.startswith("local-account:") and value.get("open_request") is not None

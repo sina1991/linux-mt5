@@ -82,6 +82,79 @@ class ChainTests(unittest.TestCase):
     def step(self):
         return self.chain.step(self.lanes,execute=True)
 
+    def test_pinned_broker_profile_ownership_and_settlement(self):
+        from linux_mt5.management.broker_profile_run import BrokerProfileRun
+        from linux_mt5.units.reservations import check_reservation
+        from linux_mt5.ops.deployment_policy import read_ledger
+        from linux_mt5.bridge.accounts import BrokerAccounts
+        for entry in self.bridge.config['accounts'].values():
+            entry['dry_run'] = False
+        # The fixture's original on-disk settings have the same false default.
+        accounts = {str(i+1):dict(alias=a,**self.chain.unit.identity(a))
+                    for i,a in enumerate(('P','S'))}
+        ticket = dict(backend='broker',mode='full_automatic',risk_percent='2',run_id='broker-profile-fixture',
+                      context=dict(chain_id='profile-chain',profile='blue',phase=1,
+                                   accounts=dict(prop='1',personal='2')),
+                      accounts=accounts,spec=dict(self.spec,prop='1',personal='2',
+                          config=dict(self.spec['config'],run_id='broker-profile-fixture')))
+        permitted = [False]
+        def exposure(aliases):
+            return [dict(ok=True,stale=False,source='persistent_worker_live',
+                         terminal_ownership_verified=True,observed_unix=self.now,
+                         identity=dict(self.chain.unit.identity(a),connected=True,verified=True,
+                                       dry_run=False,currency='USD',balance=self.balances[i],
+                                       equity=self.balances[i]),exposure=dict(positions=0,orders=0))
+                    for i,a in enumerate(aliases)]
+        def runner():
+            return BrokerProfileRun(self.bridge,ticket,entry_authorized=lambda:permitted[0],exposures=exposure)
+        with self.assertRaisesRegex(TradeError,'not authorized'):
+            runner()
+        permitted[0] = True
+        run = runner()
+        for alias in ('P','S'):
+            with self.assertRaisesRegex(TradeError,'held by a pinned'):
+                check_reservation(self.bridge.store,alias,None)
+        with self.assertRaisesRegex(ValueError,'PROFILE_BROKER_RESERVED'):
+            read_ledger(self.bridge.store.home/'simulator.sqlite')
+        with self.assertRaises(TradeError):
+            BrokerAccounts(self.bridge).dry_run('P','on')
+        with self.assertRaisesRegex(TradeError,'Pinned profile requires reserved executor job'):
+            self.bridge.request('P','open',{'symbol':'XAUUSD'},request_id='direct-test')
+        altered = dict(ticket, spec=dict(ticket['spec'],daily_pairs=1))
+        with self.assertRaisesRegex(TradeError,'ownership missing or changed'):
+            BrokerProfileRun(self.bridge,altered,entry_authorized=lambda:True,exposures=exposure)
+        permitted[0] = False
+        self.assertEqual(run.step(self.lanes)['reason'],'ENTRY_NOT_AUTHORIZED')
+        self.assertEqual(self.sent,[])
+        permitted[0] = True
+        self.assertEqual(run.step(self.lanes)['status'],'paired')
+        permitted[0] = False
+        self.closed.update({0:480,1:-65})
+        self.balances[:]=[6480,9935]
+        run = runner()
+        self.assertEqual(run.step(self.lanes)['status'],'passed')
+        self.assertEqual(len(self.sent),2)
+        receipt = run.proof()
+        self.assertEqual(receipt['status'],'passed')
+        self.assertEqual(receipt['accounts'],ticket['context']['accounts'])
+        self.assertEqual(run.proof(),receipt)
+        original = run.exposures
+        run.exposures = lambda aliases:[dict(e,observed_unix=self.now-6) for e in original(aliases)]
+        with self.assertRaisesRegex(TradeError,'Fresh empty owned'):
+            run.proof()
+        run.exposures = original
+        with self.assertRaises(TradeError):
+            check_reservation(self.bridge.store,'P',None)
+        with self.assertRaisesRegex(TradeError,'Exact durable acknowledgment'):
+            run.publish(lambda proof:None)
+        with self.assertRaises(TradeError):
+            check_reservation(self.bridge.store,'P',None)
+        self.assertEqual(run.publish(lambda proof:proof['settlement_id']),receipt)
+        check_reservation(self.bridge.store,'P',None)
+        check_reservation(self.bridge.store,'S',None)
+        with self.assertRaises(TradeError):
+            runner()
+
     def test_slippage_recovery_and_next_target(self):
         self.assertEqual(self.chain.step(self.lanes)['status'],'validated')
         self.assertFalse(self.sent)

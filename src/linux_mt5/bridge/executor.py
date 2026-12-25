@@ -59,7 +59,8 @@ class BrokerExecutor:
                                   (encode(response), status, encode(execution), request_id))
         return response
 
-    def entry(self, intent, *, dry_run=False, pair_id=None):
+    def entry(self, intent, *, dry_run=False, pair_id=None, owner_run=None):
+        require(owner_run is None or dry_run, 'PROFILE_BINDING_CHANGED', 'Ownership hint is preview-only.')
         identity = self.identity(intent.account_id)
         protected = self.bridge.config['accounts'][intent.account_id].get('dry_run',False)
         require(not (protected and pair_id and not dry_run), 'ACCOUNT_DRY_RUN', 'Pair requires preview.')
@@ -77,7 +78,7 @@ class BrokerExecutor:
             intent.validate()
             from .lifecycle import terminal_control
             from ..units.reservations import check_reservation
-            check_reservation(self.store, intent.account_id, pair_id)
+            check_reservation(self.store, intent.account_id, pair_id, owner_run=owner_run)
             require(terminal_control(self.store, self.bridge.settings, self.bridge.config['accounts'][intent.account_id]).get('phase')
                     not in ('stopped', 'stopping', 'stop_pending', 'starting', 'unknown'),
                     'TERMINAL_STOPPED', 'Terminal lifecycle requires explicit operator action.')

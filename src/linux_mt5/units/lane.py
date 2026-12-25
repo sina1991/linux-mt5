@@ -56,12 +56,12 @@ class Lane:
                     'TERMINAL_STOPPED', 'Check the terminal lifecycle before reading.')
             return self.bridge.request(account, operation, payload)
 
-    def entry(self, order, pair_id, dry_run, fault):
+    def entry(self, order, pair_id, dry_run, fault, owner_run=None):
         kwargs = dict(pair_id=pair_id, dry_run=dry_run)
         if not self.bridge:
             kwargs['fault'] = fault
             return self.executor.execute(order, **kwargs)
-        return self.executor.entry(order, **kwargs)
+        return self.executor.entry(order, **kwargs, owner_run=owner_run)
 
     def observe(self, order):
         if self.bridge:

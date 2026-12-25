@@ -91,8 +91,12 @@ class Coordinator:
         return results
 
     def run(self, key, orders, *, dry_run=False, faults=('none', 'none'),
-            lanes=None, on_reserve=None, routing=None, exit_policy=None):
+            lanes=None, on_reserve=None, routing=None, exit_policy=None,
+            owner_run=None, entry_authorized=None):
         identifier(key)
+        require(owner_run is None or (self.bridge is not None and on_reserve is not None
+                and callable(entry_authorized) and routing is None),
+                'PROFILE_BINDING_CHANGED','Pinned broker chain required.')
         require(len(key) <= 80 and len(orders) == 2, 'PAIR_INPUT', 'Two orders and a bounded pair ID required.')
         prop, personal = orders
         require(prop.request_id == key+':prop' and personal.request_id == key+':personal'
@@ -135,7 +139,8 @@ class Coordinator:
                 controllers = (PropController(lanes[0],prop,key,route[0]),
                                PersonalController(lanes[1],personal,key,route[1]))
                 def dispatch(preview):
-                    jobs = [controllers[i].entry(preview, faults[i]) for i in live]
+                    jobs = [controllers[i].entry(preview, faults[i], owner_run=owner_run if preview else None)
+                            for i in live]
                     values = self.collect(jobs)
                     results = [None,None]
                     for i,value in zip(live,values):
@@ -170,10 +175,12 @@ class Coordinator:
                 reserving = time.monotonic_ns()
                 with self.store.transaction():
                     emergency.allow_entry(self.store)
+                    require(entry_authorized is None or entry_authorized(),
+                            'ENTRY_NOT_AUTHORIZED', 'Profile entry authorization withdrawn.')
                     recovery.start(state)
                     require(self.store.state('pair:' + key) is None, 'PAIR_EXISTS', 'Pair already exists.')
                     for order in orders:
-                        check_reservation(self.store, order.account_id, key)
+                        check_reservation(self.store, order.account_id, key, owner_run=owner_run)
                         if self.execution:
                             self.execution.idle(order.account_id)
                         elif self.bridge:
@@ -183,8 +190,12 @@ class Coordinator:
                             Accounts(self.store).idle(order.account_id)
                     if on_reserve:
                         on_reserve(state)
+                    require(owner_run is None or state.get('chain',{}).get('run_id')==owner_run,
+                            'PROFILE_BINDING_CHANGED','Reserved pair must belong to pinned run.')
                     self.journal(state)
                     self.store.set_state('pair:' + key, state)
+                require(entry_authorized is None or entry_authorized(),
+                        'ENTRY_NOT_AUTHORIZED', 'Reserved pair requires reconciliation; never replay.')
                 started = time.monotonic_ns()
                 state['results'] = dispatch(False)
                 state['dispatch_ms'] = (time.monotonic_ns()-started)/1e6

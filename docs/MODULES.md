@@ -41,3 +41,5 @@ Mission 04 a7: profile_engine owns root per-session pause control markers; profi
 Mission 04 a8: profile_engine submits fixed transient per-profile systemd units with one-shot claim; catalogue_v2 exposes revision-bound pause only; management/accounts projects authenticated observer readiness; monitoring includes fixed unit names. No hot-path process or dashboard launch.
 
 Mission 04 a9: profile_engine owns root-armed local web launch CAS and credential-bound host mapping; management/accounts provides on-demand parallel read-only exposure preflight; dashboard accepts only pinned launch revision. No execution-layer imports or broker mutation.
+
+Mission 04 a10: management/broker_profile_run.py pins broker-only context/identity/risk, uses existing units/chain.py and coordinator.py, and verifies transport receipts with phase_progress.py. units/reservations.py, bridge/client.py and ops/deployment_policy.py enforce durable account ownership. tests/test_chain.py and benchmarks/profile_broker_hold.py cover the isolated runtime contract. No public/root launch wiring.

@@ -118,6 +118,9 @@ class BrokerAccounts:
             self.get(alias)
             if login is not None or server is not None:
                 self.idle(alias)
+            else:
+                from ..units.reservations import check_reservation
+                check_reservation(self.bridge.store,alias,None)
             if login is not None:
                 require(login.isdigit(), 'INVALID_LOGIN', 'Login must contain digits.')
                 data['accounts'][alias]['login'] = str(int(login))

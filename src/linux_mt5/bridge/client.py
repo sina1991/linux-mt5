@@ -129,6 +129,17 @@ class Bridge:
                     if operation == 'open':
                         from ..units.emergency import allow_entry
                         allow_entry(self.store)
+                        # Direct transport callers must not bypass a profile hold.
+                        if self.store.state('profile-broker-owner:' + account_id) is not None:
+                            from ..units.reservations import check_reservation
+                            job_id = request_id.removeprefix('entry:')
+                            job = self.store.db.execute(
+                                "SELECT payload,execution FROM broker_jobs WHERE id=? AND account=? AND state='unknown'",
+                                (job_id, account_id)).fetchone()
+                            require(request_id == 'entry:' + job_id and job is not None
+                                    and job['execution'] == encode(data),
+                                    'ACCOUNT_RESERVED', 'Pinned profile requires reserved executor job.')
+                            check_reservation(self.store, account_id, json.loads(job['payload']).get('pair_id'))
                     self.store.db.execute("INSERT INTO broker_requests VALUES(?,?,?)", (request_id, canonical,
                         encode({"status": "unknown", "reason": "reserved_before_send", "retry_allowed": False})))
             try:

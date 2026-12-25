@@ -126,6 +126,24 @@ class ManagementBoundary(unittest.TestCase):
                     elif isinstance(node,ast.Import):
                         self.assertTrue(all('management' not in alias.name and 'dashboard' not in alias.name for alias in node.names),path.name)
 
+    def test_private_broker_profile_port_boundary(self):
+        src=Path(__file__).resolve().parents[1]/'src/linux_mt5'
+        path=src/'management/broker_profile_run.py'
+        allowed={'contracts','units.chain','units.data','units.reservations',
+                 'phase_progress','bridge.evidence'}
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node,ast.ImportFrom) and node.level:
+                self.assertIn(node.module,allowed)
+            if isinstance(node,ast.Import):
+                self.assertTrue(all(a.name in ('hashlib','json','math','time') for a in node.names))
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
+                self.assertNotIn(node.func.attr,('request','terminal_request','send','order_send',
+                    'systemctl','credential_operation','Popen','run'))
+        # Public management routes must not import or expose the private port.
+        for other in (src/'management').glob('*.py'):
+            if other!=path:
+                self.assertNotIn('broker_profile_run',other.read_text(),other.name)
+
     def test_model_replay_direct_dependencies_are_offline(self):
         path=Path(__file__).resolve().parents[1]/'src/linux_mt5/management/models.py'
         allowed={'errors','contracts','units.legacy_signals','units.strategy_engine',

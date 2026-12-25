@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a10 — Durable broker profile ownership (Mission 04, partial)
+
+- Private broker/broker Chain integration; immutable identity/risk pin, ownership across pair gaps, read-only preflight, existing risk/time gates, pending reconciliation and exact transport/settlement proof. Private publisher acknowledgment releases the holds; missing/mismatched acknowledgment retains them. Direct entry, account mutation and coordinated maintenance respect ownership. No credential-backed launcher, mixed route or permission activation.
+
 ## 2.2.0a9 — Owner-armed dashboard launch and external exposure preflight (Mission 04, partial)
 
 - Root arms the exact local run; authenticated dashboard Start/Resume consumes a durable one-shot revision and never accepts execution configuration. Fixed credential-bound external host mapping and paired live read-only exposure preflight; current broker order gate unchanged.

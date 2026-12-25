@@ -13,7 +13,7 @@ from .legacy_signals import generate, validate_source
 
 
 class Chain:
-    def __init__(self, bridge, spec, *, account_modes=False, execution=None):
+    def __init__(self, bridge, spec, *, account_modes=False, execution=None, owner_run=None, entry_authorized=None):
         fields = {'phase', 'config', 'prop', 'personal', 'strategy', 'armed_at',
                   'daily_pairs', 'news_utc', 'news_valid_until'}
         require(isinstance(spec, dict) and fields <= set(spec) <= fields | {'personal_brackets','exit_policy'}, 'CHAIN_INPUT', 'Invalid chain specification.')
@@ -40,6 +40,10 @@ class Chain:
         if self.routing:
             spec = dict(spec, routing=list(self.routing))
         self.spec = spec
+        require(owner_run is None or (bridge is not None and not account_modes
+                and owner_run == self.config['run_id'] and callable(entry_authorized)),
+                'PROFILE_BINDING_CHANGED', 'Broker ownership requires a pinned run.')
+        self.owner_run, self.entry_authorized = owner_run, entry_authorized
         self.unit = Coordinator(execution.store if execution else bridge.store, bridge, execution=execution)
         self.binding = [self.unit.identity(a) for a in self.accounts]
         self.ledger = ChainLedger(self.unit.store, spec, self.config, self.accounts, self.binding)
@@ -84,6 +88,8 @@ class Chain:
             if self.personal_display:
                 result = dict(result,personal_notice=pair['observed'][1])
             return result
+        if self.owner_run is not None and not self.entry_authorized():
+            return dict(status='hold',reason='ENTRY_NOT_AUTHORIZED')
         if not allow_entry:
             return dict(status='paused',reason='ENTRY_PAUSED')
         if execute:
@@ -162,7 +168,8 @@ class Chain:
             pair['latency_ms'] = metrics
             self.ledger.reserve(pair, state, request)
         result = self.unit.run(key, orders, dry_run=not execute, lanes=lanes, on_reserve=reserve,
-                               routing=self.routing, exit_policy=exit_policy)
+                               routing=self.routing, exit_policy=exit_policy,
+                               owner_run=self.owner_run, entry_authorized=self.entry_authorized)
         if result.get('dry_run'):
             result['latency_ms'] = {**metrics, **result.get('latency_ms',{})}
         return result

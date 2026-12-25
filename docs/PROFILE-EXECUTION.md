@@ -1,6 +1,6 @@
-# Profile execution — Mission 04 (a9, partial)
+# Profile execution — Mission 04 (a10, partial)
 
-This is an isolated **local cash-account** execution implementation, not broker order activation. The existing stable RC9.1 root profiles still require dry_run=true, and policy requires order_execution_authorized=false. The original broker execution engine, Time Manager, risk policy, credentials, and stable installer remain unchanged. Current launcher explicitly rejects external and mixed slots; it does not switch accounts or attempt to place any broker order.
+This is an isolated **local cash-account** execution implementation, not broker order activation. The existing stable RC9.1 root profiles still require dry_run=true, and policy requires order_execution_authorized=false. The original broker execution policy, Time Manager, risk policy, credentials, and stable installer remain unchanged; a10 extends broker account ownership checks. Current launcher explicitly rejects external and mixed slots; it does not switch accounts or attempt to place any broker order.
 
 ## Ownership and execution
 
@@ -93,3 +93,13 @@ Still open: external and mixed operational lane identity binding to credential-b
 | Local dispatch skew | 0.457 | 1.533 | 2.614 | 2.784 |
 
 Wall 1.367s, process CPU 1.363s (~99.76% of one core under saturated fixture benchmark), peak RSS 27556 KiB, throughput 109.74 fixture runs/s including setup and cleanup. Not a connected or idle-resource measurement. Adapter tests exercise root execution fence, rejected external path, genuine local end-to-end pass and interrupted publisher replay; core tests cover independent exit, restart, stale/time gates, finite receipt and rejected-pair resolution. Existing broker fixtures run as regression. See exact commit CI separately.
+
+### a10 — durable broker-only ownership and settlement port
+
+Private `management/broker_profile_run.py` consumes a pinned broker/broker ticket with distinct catalogue IDs and aliases, exact configured login/server/terminal, existing configured risk percentage and explicit non-dry-run status. Requires a trusted entry gate and authenticated owned fresh exposure reader; no default allow. The existing root launcher still rejects external/mixed tickets and its credential-backed observer is read-only. This is not a new order API or changed permission.
+
+The existing broker Store atomically pins the run and both account holds before entry. Holds persist between pairs, across process restart, and after phase settlement until private durable publication acknowledgment. Direct transport entry requires the exact reserved executor job; legacy account assignment/removal/mode or credential-reference edits, other entries, and coordinated deployment/rollback cannot proceed while held. Existing locks and reservation checks remain. No additional workers or processes per entry. Gate checked before new pair and immediately before dispatch; an already dispatching pair is not cancelled by pause. Pending pair reconciliation continues when authorization is withdrawn. A reserved but not dispatched uncertain pair stays held for review, never auto-replayed.
+
+Final proof re-reads both closed broker jobs and exact transport acknowledgments, chain accounting, authenticated owned empty fresh exposure and matching actual balances and equity. It uses existing phase_progress verifier. Only a trusted, idempotent private publisher may acknowledge that exact settlement ID and release both holds atomically. Missing/mismatched acknowledgment leaves ownership intact. The root publisher/credential runner handshake, rejected/failed run release, recovery of partial acknowledgment, mixed backend, and connected acceptance are not wired; do not activate the port. No actual broker request was sent during development tests.
+
+Offline benchmark: `PYTHONPATH=src python3 benchmarks/profile_broker_hold.py`, 5,000 warm SQLite checks per mode on one temporary ledger, with and without hold (same new code). P50/P95/P99/max 0.011/0.027/0.290/2.273 ms without hold; 0.016/0.041/0.368/2.350 ms with hold. CPU 0.116/0.152 s; peak RSS 12,544/12,672 KiB; saturated ~100% one core, throughput 43,105/32,992 checks/s. Not legacy baseline or order/worker/network latency or VPS idle consumption.

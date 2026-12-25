@@ -52,3 +52,5 @@ Mission 04 a7: root-only `mt5-account --machine engine pause --profile blue|yell
 Mission 04 a8: root-only `mt5-account --machine engine background-start PROFILE --market-role ROLE` (same pinned JSON stdin) and `background-resume --profile PROFILE` request fixed transient services. No autorestart. `mt5 profile readiness --json` adds observed binding evidence, not execution permission. Authenticated dashboard can request pause only.
 
 Mission 04 a9: root-only `mt5-account --machine engine arm-web PROFILE --market-role ROLE` reads the pinned local spec on stdin without launch; authenticated management dashboard can consume the one-shot Start/Resume revision. `mt5 profile preflight PROFILE --json` verifies external mapped identities and current exposure read-only. No broker order authorization.
+
+Mission 04 a10: no new public CLI or dashboard command; the private broker-only ownership and publication port is tested offline. External/mixed launch and existing permission gates remain unchanged.
