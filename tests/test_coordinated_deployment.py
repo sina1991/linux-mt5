@@ -442,7 +442,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         (release/".managed").touch()
         sources = list((SOURCE/"src/linux_mt5").rglob("*.py"))
         sources += [SOURCE/"src/linux_mt5/dashboard/assets"/name for name in ("index.html","app.css","app.js")]
-        sources += [SOURCE/x for x in ("trade", "mt5-admin", "mt5")]
+        sources += [SOURCE/x for x in ("trade", "mt5-admin", "mt5", "mt5-dashboard")]
         sources += [p for p in (SOURCE/"systemd").glob("linux-mt5-*") if p.suffix in (".service", ".timer")]
         for item in sources:
             dest = release/item.relative_to(SOURCE)

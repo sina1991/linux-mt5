@@ -1,4 +1,7 @@
-# Linux-MT5 — v2.1.0 stable / v2.2 dashboard preview
+# Linux-MT5 v2.2.0
+
+[v2.2.0 software distribution](docs/RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
+
 
 [Mission 03 · owner VPS acceptance](docs/VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
 
@@ -13,10 +16,17 @@
 Ubuntu 24.04 LTS (amd64)، systemd و SSH تعاملی با root. تنها دستور نصب (curl باید برای دریافت اولیه موجود باشد):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/main/install.sh)
+(
+  set -euo pipefail
+  f=$(mktemp)
+  trap 'rm -f -- "$f"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/v2.2.0/install.sh -o "$f"
+  printf '%s  %s\n' 300d2e7417e8fd5f3841a8363834dce042fa546d75730e797f99489fbe2156bb "$f" | sha256sum -c -
+  bash "$f" --fresh v2.2.0
+)
 ```
 
-نسخه پایدار `v2.1.0` منتشر شده و launcher عمومی همین نسخه را نصب می‌کند. ابتدا رمز کاربر `linux-mt5`، سپس دو فرم Nano برای PROP و PERSONAL باز می‌شوند:
+دستور بالا نسخه `v2.2.0` را از تگ نصب می‌کند. ابتدا رمز کاربر `linux-mt5`، سپس دو فرم Nano برای PROP و PERSONAL باز می‌شوند:
 
 ```text
 Name     : ""
@@ -62,8 +72,12 @@ trade --backend mt5 mt5 terminal status PROP
 
 مسیرهای محدود `--resume-accounts` و `--repair-boot` فقط برای نامزد قدیمی نصب نیمه‌تمام هستند؛ برای نصب سالم یا ارتقا استفاده نشوند.
 
-## Dashboard development preview (2.2.0a10)
+## داشبورد و مجوزها
 
-See [DASHBOARD](docs/DASHBOARD.md). V39 shell, independent account catalogue, saved active phases and cross-profile planning chains. Mission 04 adds a root-owned execution fence and an isolated local cash-account engine using the existing chain policy. Root can explicitly start/resume transient per-profile services and request pause. The authenticated management dashboard can request pause and launch only an explicitly root-armed local ticket; broker dispatch remains blocked. The dashboard remains read-only by default; external/mixed execution is blocked by the existing order policy. Not part of stable installation.
+در نشست کاربر linux-mt5 اجرا کنید.
 
-The a10 private broker-only contract adds durable account ownership across pairs, pinned identity and risk, exact settlement receipts and an acknowledged publication fence. Offline fixture verified; no credential-backed launcher or external/mixed dispatch is enabled.
+```bash
+~/.local/bin/mt5-dashboard --port 8765
+```
+
+[راهنمای دسترسی محلی](docs/DASHBOARD.md) و [اجرای پروفایل](docs/PROFILE-EXECUTION.md) را بخوانید. توکن نشست را منتشر نکنید. فعال‌سازی معامله به حساب انتخاب‌شده و بوت جاری محدود است. قبل از استفاده، پذیرش میزبان را کامل کنید.

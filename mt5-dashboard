@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""Run the local dashboard from an installed release or checkout."""
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent/'src'))
+from linux_mt5.dashboard.__main__ import main
+raise SystemExit(main())

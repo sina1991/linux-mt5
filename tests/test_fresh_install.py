@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class FreshInstallerTests(unittest.TestCase):
     def test_public_shell_entrypoints_parse(self):
-        for name in ('install.sh','scripts/fresh_install.sh','scripts/repair_boot.sh'):
+        for name in ('install.sh','scripts/vps_acceptance.sh','scripts/fresh_install.sh','scripts/repair_boot.sh'):
             subprocess.run(['bash','-n',str(ROOT/name)],check=True)
 
     def test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self):
@@ -32,6 +32,18 @@ class FreshInstallerTests(unittest.TestCase):
         self.assertIn('Existing deployment: use coordinated upgrade',installer)
         self.assertIn('flock -n 9',installer)
         self.assertNotIn('4623',installer)
+
+    def test_repeat_install_guard(self):
+        text=(ROOT/'scripts/fresh_install.sh').read_text()
+        start=text.index('if [[ -e "$complete"')
+        guard=text[start:text.index('repair=false',start)]
+        with tempfile.TemporaryDirectory() as tmp:
+            result=subprocess.run(['bash','-c','complete="$1"\n'+guard,'bash',tmp],
+                                  capture_output=True,text=True)
+            self.assertEqual(result.returncode,2)
+            self.assertIn("Provisioned host",result.stderr)
+        self.assertLess(start,text.index('stage=runtime-user'))
+        self.assertLess(text.index('stage=final-verification'),text.index('> "$complete"'))
 
     def test_headless_installer_and_version_contract(self):
         installer=(ROOT/'scripts/fresh_install.sh').read_text()
@@ -202,3 +214,30 @@ fi
         self.assertNotIn('Requisite=linux-mt5-terminal',watchdog)
         self.assertNotIn('linux-mt5-terminal@%i.service',watchdog)
         self.assertIn('watchdog_systemd.py',watchdog)
+
+
+class InstalledDashboardTests(unittest.TestCase):
+    def test_isolated_install_update_rollback_and_uninstall(self):
+        import os
+        from linux_mt5 import __version__
+        with tempfile.TemporaryDirectory() as tmp:
+            env={'HOME':tmp,'PATH':os.environ['PATH'],'PYTHONDONTWRITEBYTECODE':'1'}
+            binary=Path(tmp)/'.local/bin'
+            def run(*cmd):
+                return subprocess.run(cmd,env=env,cwd=tmp,capture_output=True,
+                                      text=True,check=True,timeout=30).stdout
+            first=None
+            for operation in ('install','update','rollback'):
+                run('python3',ROOT/'scripts/deploy.py',operation)
+                self.assertEqual(run(binary/'mt5','--version').strip(),__version__)
+                self.assertIn('--port',run(binary/'mt5-dashboard','--help'))
+                current=(binary/'mt5-dashboard').resolve(strict=True)
+                self.assertTrue((current.parent/'src/linux_mt5/dashboard/assets/app.js').is_file())
+                if operation=='install':
+                    first=current
+                elif operation=='update':
+                    self.assertNotEqual(first,current)
+                else:
+                    self.assertEqual(first,current)
+            run('python3',ROOT/'scripts/deploy.py','uninstall')
+            self.assertFalse((binary/'mt5-dashboard').is_symlink())

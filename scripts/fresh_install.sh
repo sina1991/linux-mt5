@@ -25,6 +25,11 @@ flock -n 9
 # coordinated deployment path, not this script.
 install -d -m 0700 /var/lib/linux-mt5-fresh
 state=/var/lib/linux-mt5-fresh/sha
+complete=/var/lib/linux-mt5-fresh/complete
+if [[ -e "$complete" || -e /etc/linux-mt5/account-book || -e /var/lib/linux-mt5-deployment ]]; then
+  echo "Provisioned host: use coordinated review." >&2
+  exit 2
+fi
 repair=false
 if [[ -f "$state" ]]; then
   old_sha="$(cat "$state")"
@@ -147,8 +152,8 @@ progress 35 "Preparing CLI and headless display..."
 if [[ "$repair" == true || ! -e "$home/.local/opt/linux-mt5/current" ]]; then
   as_user python3 "$root/scripts/deploy.py" install
 fi
-[[ "$(as_user trade --version)" == 2.2.0a10 ]]
-[[ "$(as_user mt5 --version)" == 2.2.0a10 ]]
+[[ "$(as_user trade --version)" == 2.2.0 ]]
+[[ "$(as_user mt5 --version)" == 2.2.0 ]]
 if [[ "$repair" == true ]]; then
   printf '%s\n' "$sha" > "$state.next"
   mv "$state.next" "$state"
@@ -239,7 +244,7 @@ mt5-account book install-initial "$inputs"
 rm -rf -- "$inputs"
 stage=final-verification
 progress 95 "Verifying installation and startup services..."
-echo "Linux-MT5 v2.2.0a10 | SHA $sha"
+echo "Linux-MT5 v2.2.0 | SHA $sha"
 summary=()
 wine --version
 as_user trade --version
@@ -249,7 +254,6 @@ for role in PROP PERSONAL; do
   as_user trade --backend mt5 mt5 terminal status "$role" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not(d["ok"] and d["data"].get("lifecycle_status")=="running_managed"))'
   mt5-account exposure "${role,,}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not d.get("ok"))'
   account="$(mt5-account status "${role,,}")"
-  printf '%s\n' "$account"
   account_line="$(printf '%s\n' "$account" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("observed",{}); sys.exit(1) if not(d.get("ok") and o.get("verified") and o.get("connected") and type(o.get("trade_mode")) is int and o["trade_mode"] in (0,1,2) and o.get("dry_run") is True and d.get("stale") is False and d.get("trading_authorized") is False) else None; print("Connected | Login: {} | Balance: {} {}".format(o["login"],o["balance"],o["currency"]))')"
   summary+=("$role: $account_line")
   as_user systemctl --user is-enabled "linux-mt5-terminal@$role.service"
@@ -264,10 +268,11 @@ for role in PROP PERSONAL; do
   time_line="$(printf '%s\n' "$timing" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("data",{}); print("Clock: {} | Entry gate: {}".format(o.get("clock_health","unknown"),o.get("entry_blocking_reason") or "none"))')"
   summary+=("$role time: $time_line")
 done
-mt5-account list
+mt5-account list >/dev/null
 timedatectl status
+printf '%s\n' "$sha" > "$complete"
 progress 100 "Installation verified"
 clear >&3 || true
-printf 'Linux-MT5 v2.2.0a10 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
+printf 'Linux-MT5 v2.2.0 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
 printf '%s\n' "${summary[@]}" >&3
 printf 'Terminal, observer and Watchdog: active and enabled\nTrading authorization: OFF\nLog: %s\nReboot verification still required.\n' "$log" >&3

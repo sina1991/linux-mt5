@@ -1,5 +1,7 @@
 # Module map — read only the affected rows
 
+[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
+
 [Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
 
 Strategy changes start at [ADD-STRATEGY](ADD-STRATEGY.md). Mixed execution uses units/mixed_execution.py, local_execution.py, coordinator.py and resolution.py. Root grants and settlement use deploy/accounts/profile_engine.py, profiles.py, profile_runtime.py and management/broker_profile_run.py. Coverage lives in tests/test_chain.py, deploy/accounts/test_profile_engine.py and benchmarks/mixed_ownership.py.

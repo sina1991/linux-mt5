@@ -7,7 +7,7 @@
 - [.gitignore](../.gitignore) — موارد خارج از Git
 - [AGENTS.md](../AGENTS.md) — Linux-MT5 — agent rules
 - [CHANGELOG.md](../CHANGELOG.md) — Linux-MT5 changelog
-- [README.md](../README.md) — Linux-MT5 — v2.1.0 stable / v2.2 dashboard preview
+- [README.md](../README.md) — Linux-MT5 v2.2.0
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
 - [benchmarks/management_read.py](../benchmarks/management_read.py) — Measure in-process management adaptation separately from broker and subprocess.
@@ -64,7 +64,7 @@
 - [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0 — unified CLI management implementation
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
-- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0a3 / Missions 01–03
+- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
@@ -72,12 +72,13 @@
 - [docs/MONITORING.md](MONITORING.md) — Mission 05 — management and monitoring
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.2 dashboard
 - [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Profile execution — Mission 02, develop/v2.2
-- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state — v2.2 dashboard development
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state — v2.2.0
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
 - [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر
 - [docs/RC9-ACCOUNTS.md](RC9-ACCOUNTS.md) — RC9.2 — ناظر اختیاری حساب‌های دمو
 - [docs/RC9-DEMO.md](RC9-DEMO.md) — RC9 — پیش‌بررسی دو دموی مجاز
+- [docs/RELEASE-2.2.md](RELEASE-2.2.md) — Linux-MT5 v2.2.0
 - [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — Remaining stages and release gates
 - [docs/STARTUP-COORDINATION.md](STARTUP-COORDINATION.md) — Stage 10.1.2-B/C — هماهنگی شروع ترمینال
 - [docs/TASKS.md](TASKS.md) — Current work checklist
@@ -109,6 +110,7 @@
 - [install.sh](../install.sh) — نصب و بازگشت
 - [mt5](../mt5) — mt5
 - [mt5-admin](../mt5-admin) — مدیریت استقرار
+- [mt5-dashboard](../mt5-dashboard) — mt5-dashboard
 - [pyproject.toml](../pyproject.toml) — مشخصات بسته
 - [scripts/deploy.py](../scripts/deploy.py) — Versioned, offline, user-scoped CLI deployment. No access to trading state.
 - [scripts/file_index.py](../scripts/file_index.py) — Generate the tracked file map and check standard documentation.

@@ -1,5 +1,7 @@
 # پذیرش عملیاتی ۲٫۲ — اجرای مالک
 
+[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
+
 مبنای توسعه مأموریت ۰۲ روی 1ffab10ef27a32ea26bcbba7c3685ae4ba00bf5e با [CI](https://github.com/sina1991/linux-mt5/actions/runs/51858423207) و [اجرای دوم](https://github.com/sina1991/linux-mt5/actions/runs/51858423190) موفق بود. برای نامزد جدید SHA کامل گزارش تحویل و هر دو اجرای سبز همان SHA را کنترل کنید. تمام ردیف‌های VPS فعلاً بدون شاهد هستند. دستورات در Bash تعاملی root اجرا می‌شوند. در خطا متوقف شوید. از ارسال رمز، توکن، Login، IP، لاگ خام، اطلاعات حساب یا فایل‌های خصوصی خودداری کنید. هیچ مرحله‌ای نیاز به فعال‌سازی معامله ندارد.
 
 ## ۱. شناسایی میزبان
@@ -34,7 +36,7 @@ systemctl show linux-mt5-account-{prop,personal}.service -p Id -p LoadState -p A
   f=$(mktemp)
   trap 'rm -f -- "$f"' EXIT
   curl -fsSL "https://raw.githubusercontent.com/sina1991/linux-mt5/$sha/install.sh" -o "$f"
-  printf '%s  %s\n' d1c54d6c576020277d3f3c947caf274780113abb9ff3d941db7f72249c0b2361 "$f" | sha256sum -c -
+  printf '%s  %s\n' 300d2e7417e8fd5f3841a8363834dce042fa546d75730e797f99489fbe2156bb "$f" | sha256sum -c -
   bash "$f" --fresh "$sha"
 )
 ```

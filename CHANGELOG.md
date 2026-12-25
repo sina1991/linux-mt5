@@ -1,5 +1,11 @@
 # Linux-MT5 changelog
 
+## 2.2.0 — Management and profile execution
+
+[v2.2.0 software distribution](docs/RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
+
+Installed mt5-dashboard with managed rollback, checked packaged assets, guarded against repeated provisioning and reduced private installer logging. Includes the account, runtime and recovery changes below.
+
 [Mission 03 · owner VPS acceptance](docs/VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
 
 ## Mission 02 — registered account routing, 2.2.0a10 development

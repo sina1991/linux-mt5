@@ -19,7 +19,7 @@ if [[ "${1:-}" == --fresh || "${1:-}" == --resume-accounts || "${1:-}" == --repa
   if [[ "$mode" == --resume-accounts || "$mode" == --repair-boot ]]; then
     ref=307f41b444d21fe5f189ccdb297b4179bd75e906
   else
-    ref="${2:-v2.1.0}"
+    ref="${2:-v2.2.0}"
   fi
   [[ "$ref" =~ ^([a-f0-9]{40}|v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "Expected a release tag or exact commit SHA." >&2; exit 2; }
   . /etc/os-release

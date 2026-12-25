@@ -1,12 +1,14 @@
 # Remaining stages and release gates
 
+[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
+
 [Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
 
 Current Mission 02 supersedes earlier DEMO-only and mixed-route blockers in development. See [runtime gates](PROFILE-EXECUTION.md). No installed release, connected test or production latency claim.
 
 Version v2.1.0 is published and main promoted. develop/v2.2 starts from exact stable tag. Exact v2.1.0 fresh install and reboot on owner VPS verified. rc3 owner upgrade/startup/rollback verified. Open items and actual behavior are in [CLI implementation](CLI-V2-IMPLEMENTATION.md).
 
-Mission 01 stages 1–4 implemented as read-only V39 integration. Owner accepted Mission 01. Mission 02 account catalogue and durable planning slots implemented; Mission 03 persisted active phases and guarded planning-chain continuation/verified publisher implemented. Mission 04 a4 integrates the local-account engine and private local publisher with an execution fence; a5 adds independent per-profile runtime ownership and read-only readiness; a7 adds foreground pause and supervisor-exit entry gate; a8 adds explicit transient background sessions, authenticated pause and observed external route readiness; a9 adds root-armed local dashboard Start/Resume and external live exposure preflight; a10 adds the private broker-only durable ownership and settlement port (offline proof); credential-backed external/mixed dispatch and connected acceptance remain open. Exact candidate VPS acceptance remains open. See [Profile execution](PROFILE-EXECUTION.md). See [TASKS](TASKS.md) for active checklist and [NEXT-AGENT](NEXT-AGENT.md) for development sequence. Only current gates here; RC-era plan remains available at v2.0.0.
+Mission 01 stages 1–4 implemented as read-only V39 integration. Owner accepted Mission 01. Mission 02 account catalogue and durable planning slots implemented; Mission 03 persisted active phases and guarded planning-chain continuation/verified publisher implemented. Mission 04 a4 integrates the local-account engine and private local publisher with an execution fence; a5 adds independent per-profile runtime ownership and read-only readiness; a7 adds foreground pause and supervisor-exit entry gate; a8 adds explicit transient background sessions, authenticated pause and observed external route readiness; a9 adds root-armed local dashboard Start/Resume and external live exposure preflight; a10 adds the private broker-only durable ownership and settlement port (offline proof); later Missions 01–02 added credential-backed external/mixed dispatch, connected acceptance remains open. Exact candidate VPS acceptance remains open. See [Profile execution](PROFILE-EXECUTION.md). See [TASKS](TASKS.md) for active checklist and [NEXT-AGENT](NEXT-AGENT.md) for development sequence. Only current gates here; RC-era plan remains available at v2.0.0.
 
 | Gate | Required evidence |
 |---|---|
@@ -22,6 +24,6 @@ Mission 05 was moved ahead of finishing 04 by owner approval; a6 implements inde
 
 UTC and independent offset validation are separate from read-only management readiness. Keep `CLOCK_EVIDENCE_MISSING` entry gate closed; stale quote does not itself invalidate a fresh authenticated account balance. Protective exits/reconciliation remain independent of entry gate. Release labels describe management readiness, not authorized or verified live trading.
 
-If a gate fails, report exact SHA, reason, evidence and next action; fix the smallest relevant component and retest, do not reset user data or release flags. No new stable tag until approved evidence. Existing VPS uses [coordinated upgrade](COORDINATED-DEPLOYMENT.md), not fresh bootstrap.
+If a gate fails, report exact SHA, reason, evidence and next action; fix the smallest relevant component and retest, do not reset user data or release flags. Owner requested v2.2.0 software publication ahead of host acceptance. Main promotion still requires host evidence. Existing VPS uses [coordinated upgrade](COORDINATED-DEPLOYMENT.md), not fresh bootstrap.
 
 Broker Runtime Mission 01 adds offline credential-session and Core acknowledgment coverage. Connected approval, mixed routing and failed-pair review remain gated. See [runtime limits](PROFILE-EXECUTION.md).

@@ -1,5 +1,7 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
+
 [Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
 
 > مرجع تخصصی؛ برای شروع کار ابتدا [AGENTS.md](../AGENTS.md)، [وضعیت](PROJECT_STATE.md)، [دستور ایجنت](NEXT-AGENT.md) و [نقشه ماژول‌ها](MODULES.md) را بخوانید. این دفترچه را کامل بارگذاری نکنید: با فهرست فصل‌ها یا `rg -n` بخش مرتبط را بیابید. فصل ۱۲ فهرست خودکار API از سورس است؛ شماره خطوط و امضاها راهنما هستند، نه جایگزین خواندن تابع و تست هدف.
@@ -230,7 +232,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `4fb6e516219fa5415fdb0cf648a6a409a9a649b9220b763f8346d55bc6271b2b`
+SHA256: `32e04f85bf32cb898e78e6afcb84449eb112b7179db944c9b29a7c8e3982ac7d`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -891,7 +893,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `53d541b52eeb6e212ca57c3081650393a25e830121876a78ed67b2eb281825be`
+SHA256: `884a0c5a8892132b8f6b2a517d794f2e705e14225827b360eed3fcad93b18637`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -1691,7 +1693,7 @@ SHA256: `cb7a15df1917d89c73543a688172cdc5a4f4dd35aa0131d07495aa03f2876726`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `d76a49d26702e7cf9eddf91d850c22cc880c2df4a32f186c6608c76a60a15116`
+SHA256: `f3f3d8e2661b0facedac8ccb2f4a6029acd9c6dd10b6e68dc187409e126107ee`
 
 Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 
@@ -1836,23 +1838,26 @@ Read-only local HTTP and service-projection contracts.
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `22a068ed3033df45da74d44b57b3d0e35e14372967bb44e54a4b2a8b3e2061ad`
+SHA256: `885e98d5956d880c1fa804c88a7cf80ec1448675802e9ac6ecda58280ea41330`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–204
+- `FreshInstallerTests` — L10–216
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
 - `FreshInstallerTests.test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self)` — L15–25
 - `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L27–34
-- `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L36–43
-- `FreshInstallerTests.test_registered_accounts_use_one_final_status_gate(self)` — L45–54
-- `FreshInstallerTests.test_release_version_coherence(self)` — L56–68
-- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L70–81
-- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L83–103
-- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L105–122
-- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L124–172
-- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L174–192
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L194–204
+- `FreshInstallerTests.test_repeat_install_guard(self)` — L36–46
+- `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L48–55
+- `FreshInstallerTests.test_registered_accounts_use_one_final_status_gate(self)` — L57–66
+- `FreshInstallerTests.test_release_version_coherence(self)` — L68–80
+- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L82–93
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L95–115
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L117–134
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L136–184
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L186–204
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L206–216
+- `InstalledDashboardTests` — L219–243
+- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L220–243
 
 ### `tests/test_guard.py`
 
@@ -2662,13 +2667,13 @@ Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
 
 ### `scripts/deploy.py`
 
-SHA256: `057ca23d5d636618944a43e1b6387ab9481cf73d08aed45a556390350e361cd9`
+SHA256: `04e1af51d0ed49579c3e2d8dede07763a7aa3fb9beeb06cbf2eb74835ed29e11`
 
 Versioned, offline, user-scoped CLI deployment. No access to trading state.
 
 - `switch(link, target)` — L19–22
 - `owned(link)` — L25–31
-- `main()` — L34–90
+- `main()` — L34–92
 
 ### `scripts/file_index.py`
 

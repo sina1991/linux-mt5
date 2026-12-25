@@ -1,4 +1,6 @@
-# Current project state — v2.2 dashboard development
+# Current project state — v2.2.0
+
+[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
 
 [Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
 
@@ -9,7 +11,7 @@
 | Stable CLI | [v2.1.0](https://github.com/sina1991/linux-mt5/releases/tag/v2.1.0), `042c35494ca90f6589c9ea0465ab0731dc3f2a3f` |
 | Stable branch | main; public installation pinned to v2.1.0 |
 | Prior stable | v2.0.0 / `5ac410ad856276f009fa718f0bbc1c5836364fac`; v1.0.0 unchanged |
-| Active development | develop/v2.2, created from exact v2.1.0 tag; 2.2.0a10 dashboard preview |
+| Active development | develop/v2.2, created from exact v2.1.0 tag; 2.2.0 management distribution |
 
 - Owner approved v2.1.0 publication on 25 Dec 2026. Exact final [contracts CI](https://github.com/sina1991/linux-mt5/actions/runs/51746495565) and [documentation CI](https://github.com/sina1991/linux-mt5/actions/runs/51746495624): 7 jobs passed. Local 528 core (527 pass, 1 real-systemd skip); 86 adapter passed.
 - Owner exact-tag v2.1.0 fresh Ubuntu VPS install and reboot: PASS on 25 Dec 2026. Installed marker matched stable SHA; Wine 11.0, runtime_ready=true with documented environment. Both DEMO accounts authenticated before and after reboot; terminal/observer/watchdog active and terminal ownership_verified=true. Early post-boot snapshots were unavailable, then fresh verification succeeded without a service restart. Host NTP=yes and NTPSynchronized=yes; independent clock evidence remains missing, history/entry gates unchanged. No trading authorized. Previous VPS last observed rc2 after verified rc3 rollback.

@@ -1,5 +1,7 @@
 # Next agent — v2.2 dashboard
 
+[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
+
 [Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
 
 **Role: A2. Manager: A1. Repo: sina1991/linux-mt5.** Published stable v2.1.0 SHA `042c35494ca90f6589c9ea0465ab0731dc3f2a3f`. Continue on develop/v2.2; check remote HEAD. Owner alone runs VPS commands. Public installer remains pinned to v2.1.0.
