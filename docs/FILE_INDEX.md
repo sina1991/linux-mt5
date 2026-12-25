@@ -153,7 +153,7 @@
 - [src/linux_mt5/dashboard/view.py](../src/linux_mt5/dashboard/view.py) — Packaged V39 presentation assets; no executable prototype or broker calls.
 - [src/linux_mt5/management/__init__.py](../src/linux_mt5/management/__init__.py) — Shared management API. No dependency from the trading execution path.
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.
-- [src/linux_mt5/management/broker_profile_run.py](../src/linux_mt5/management/broker_profile_run.py) — Private broker-only run contract. No launcher, credentials or permission changes.
+- [src/linux_mt5/management/broker_profile_run.py](../src/linux_mt5/management/broker_profile_run.py) — Pinned broker session and durable Core publication outbox.
 - [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
 - [src/linux_mt5/management/models.py](../src/linux_mt5/management/models.py) — Model-bound offline replays/preview; no credentials, broker or order client.
 - [src/linux_mt5/management/monitoring.py](../src/linux_mt5/management/monitoring.py) — On-demand management telemetry and bounded ledger projections, never dispatch.

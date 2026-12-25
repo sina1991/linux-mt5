@@ -13,6 +13,7 @@ class Lane:
     def __init__(self, store, bridge):
         self.home = store.home
         self.config = bridge.settings.path if bridge else None
+        self.lane_factory = getattr(bridge, "lane_factory", None)
         self.factory = bridge.worker_factory if bridge else None
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.bridge = None
@@ -25,7 +26,7 @@ class Lane:
             if self.config:
                 from ..bridge.client import Bridge
                 from ..bridge.executor import BrokerExecutor
-                self.bridge = Bridge(self.home.parent, self.config, worker_factory=self.factory)
+                self.bridge = (self.lane_factory or Bridge)(self.home.parent, self.config, worker_factory=self.factory)
                 self.store = self.bridge.store
                 self.executor = BrokerExecutor(self.bridge)
             else:

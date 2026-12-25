@@ -1,9 +1,9 @@
 """Owner-only execution fence and trusted runtime publication.
 
 The fixed catalogue helper can read this journal, request pause or consume a
-root-armed local launch revision. No public request can publish a pass or
+root-armed launch revision. No public request can publish a pass or
 create a run specification. Root never imports trading
-runtime code; the fixed child runs as linux-mt5 with no credentials.
+runtime code. Only the broker child receives encrypted systemd credentials.
 """
 from contextlib import contextmanager
 import fcntl
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import account_book as book
 import profile_plan
-from profiles import AdminError, require
+from profiles import AdminError, require, broker_authorized
 
 LOCK_DIRECTORY=Path('/run/linux-mt5-account-admin')
 CONTROL_DIRECTORY=Path('/run/linux-mt5-profile-control')
@@ -97,14 +97,18 @@ def read_control(profile,run_id):
     return value if value['run_id']==run_id else None
 
 
-def open_control(admin,ticket,background=False):
-    profile=ticket['context']['profile']
+def ensure_control_directory():
     CONTROL_DIRECTORY.mkdir(mode=0o755,exist_ok=True)
     # The administrative process uses umask 077; explicitly set read-only
     # access for the unprivileged runtime on a newly created directory.
     require(not CONTROL_DIRECTORY.is_symlink() and CONTROL_DIRECTORY.stat().st_uid==CONTROL_OWNER
             and CONTROL_DIRECTORY.stat().st_mode & 0o777 in (0o700,0o755),'PROFILE_CONTROL_UNSAFE')
     CONTROL_DIRECTORY.chmod(0o755)
+
+
+def open_control(admin,ticket,background=False):
+    profile=ticket['context']['profile']
+    ensure_control_directory()
     value=dict(run_id=ticket['run_id'],token=uuid.uuid4().hex,intent='run')
     if background:value['launch']='queued'
     admin.atomic(control_path(profile),(json.dumps(value)+'\n').encode(),0o644,0)
@@ -237,6 +241,28 @@ def readiness(catalogue,plans,records,roles,admin):
     return result
 
 
+def broker_accounts(admin,binding,*,entry=True):
+    """Resolve both locked slots through the authoritative host selection."""
+    require(not entry or broker_authorized() is True,'BROKER_EXECUTION_NOT_AUTHORIZED')
+    items=book.records()
+    roles=book.active_roles(items,admin)
+    accounts={}
+    for side,number in binding.items():
+        require(side in ('prop','personal') and roles.get(number)==side,'BROKER_HOST_BINDING_REQUIRED')
+        host=admin.profile(side)
+        admin.permitted(host)
+        identity=book.metadata(items[number])
+        credential=book.BASE/'credentials'/f'{side}.cred'
+        require(host['enabled'] is True and host['dry_run'] is False
+                and host.get('credential_binding')==identity
+                and not credential.is_symlink() and credential.is_file()
+                and credential.stat().st_uid==0 and credential.stat().st_mode & 0o777==0o600
+                and credential.stat().st_size>0,'BROKER_HOST_CREDENTIAL_REVIEW_REQUIRED')
+        accounts[number]=dict(identity,alias=host['alias'],terminal=host['terminal'],role=side)
+    require(len(accounts)==2,'BROKER_HOST_BINDING_REQUIRED')
+    return accounts
+
+
 def prepare(admin,catalogue,profile,source,request,*,web_control=False):
     """Pin owner-supplied existing Chain config and exact current slot identities."""
     fields={'config','strategy','armed_at','daily_pairs','news_utc','news_valid_until','risk_percent'}
@@ -258,11 +284,11 @@ def prepare(admin,catalogue,profile,source,request,*,web_control=False):
     reserved={number for active in data['active'].values()
               for number in active['ticket']['context']['accounts'].values()}
     require(not reserved.intersection(c['binding'].values()),'ACCOUNT_RESERVED')
-    accounts={}
-    for number in c['binding'].values():
-        # All external and mixed routes stay closed under the currently
-        # installed RC9.1 order_execution_authorized=False contract.
-        require(number.startswith('local:'),'BROKER_EXECUTION_NOT_AUTHORIZED')
+    external=sum(not n.startswith('local:') for n in c['binding'].values())
+    require(external!=1,'BROKER_EXECUTION_NOT_AUTHORIZED')
+    backend='broker' if external else 'local'
+    accounts=broker_accounts(admin,c['binding']) if external else {}
+    for number in (() if external else c['binding'].values()):
         login=number.split(':',1)[1]
         entry=catalogue['internal'].get(login)
         require(entry and not entry['retired'] and entry['record'] and entry['currency']=='USD',
@@ -279,7 +305,7 @@ def prepare(admin,catalogue,profile,source,request,*,web_control=False):
     spec.update(phase=c['phase'],prop=c['binding']['prop'],personal=c['binding']['personal'],
                 exit_policy='independent',config=dict(request['config'],run_id=run_id))
     context=dict(chain_id=cid,profile=profile,phase=c['phase'],accounts=c['binding'])
-    ticket=dict(run_id=run_id,context=context,accounts=accounts,backend='local',mode='full_automatic',
+    ticket=dict(run_id=run_id,context=context,accounts=accounts,backend=backend,mode='full_automatic',
                 spec=spec,market_role=source,market_identity={k:market[k] for k in ('login','server','terminal')},
                 risk_percent=request['risk_percent'])
     if web_control:ticket['web_control']=True
@@ -297,13 +323,26 @@ def finish(admin,catalogue,data,profile=None):
     ticket=active['ticket'];result=active['result']
     require(result['run_id']==ticket['run_id'] and result['context']==ticket['context']
             and result['exposure_empty'] is True,'PROFILE_EXECUTION_REVIEW')
+    if ticket['backend']=='broker':
+        require(launch(admin,ticket,'read-result',0)==result,'PROFILE_PUBLICATION_UNVERIFIED')
     if result['settlement'] is not None:
         # Only the fixed child can produce this canonical proof. Root never
         # accepts it as stdin/CLI/HTTP data supplied by a caller.
         proof=result['settlement']
         require(all(proof.get(k)==v for k,v in ticket['context'].items()),'PROFILE_RUNTIME_RESPONSE')
         profile_plan.advance_verified(admin,catalogue['slots'],proof,lambda _:proof)
-    data['balances'].update(result['balances'])
+    if ticket['backend']=='broker':
+        digest=hashlib.sha256(json.dumps(result,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
+        ensure_control_directory()
+        path=CONTROL_DIRECTORY/(profile+'.ack')
+        admin.atomic(path,digest.encode(),0o644,0)
+        try:
+            reply=launch(admin,ticket,'ack',0,digest)
+        finally:
+            path.unlink(missing_ok=True)
+        require(reply.get('ok') is True and reply.get('ack')==digest,'PROFILE_PUBLICATION_UNVERIFIED')
+    else:
+        data['balances'].update(result['balances'])
     data['history'].append(dict(ticket=ticket,run_id=ticket['run_id'],context=ticket['context'],
                                 status=result['status'],count=result['count'],
                                 fingerprint=result['fingerprint'],settlement=result['settlement']))
@@ -362,6 +401,18 @@ def supervisor_lock(profile):
 def launch(admin,ticket,action,cycles,control=None):
     command=['/usr/sbin/runuser','-u','linux-mt5','--','/usr/bin/python3','-I',
              str(admin.LIB/'profile_runtime.py')]
+    if ticket['backend']=='broker' and action not in ('ack','read-result'):
+        require(action!='resolve','PROFILE_EXECUTION_REVIEW')
+        require(broker_accounts(admin,ticket['context']['accounts'],entry=action in ('start','resume'))==ticket['accounts'],
+                'PROFILE_BINDING_CHANGED')
+        command=['/usr/bin/systemd-run','--quiet','--wait','--pipe','--collect','--service-type=exec',
+                 '--property=User=linux-mt5','--property=Group=linux-mt5','--property=UMask=0077',
+                 '--property=LimitCORE=0','--property=NoNewPrivileges=yes',
+                 '--property=WorkingDirectory='+str(admin.HOME)]
+        for role in ('prop','personal'):
+            command.append('--property=LoadCredentialEncrypted=mt5-'+role+'-password:'+
+                           str(book.BASE/'credentials'/f'{role}.cred'))
+        command.extend(['/usr/bin/python3','-I',str(admin.LIB/'profile_runtime.py')])
     payload=json.dumps(dict(ticket=ticket,action=action,cycles=cycles,control=control,supervisor_pid=os.getpid()),allow_nan=False)
     return admin.decoded(subprocess.run(command,input=payload,capture_output=True,text=True,env=admin.SAFE_ENV))
 
@@ -415,14 +466,15 @@ def deployment_idle():
 def web_revision(active):
     result=active.get('result') or {}
     ticket=active['ticket']
-    if (active['state']=='held' and ticket.get('backend')=='local' and ticket.get('web_control') is True
+    if (active['state']=='held' and (ticket.get('backend')=='local' or
+            ticket.get('backend')=='broker' and broker_authorized() is True) and ticket.get('web_control') is True
             and result.get('reason') in ('OWNER_WEB_ARMED','OWNER_RESUME_REQUIRED')):
         return result.get('web_revision')
     return None
 
 
 def web_launch(request,admin):
-    """Only start an explicitly root-armed local ticket, once per revision.
+    """Only start an explicitly root-armed ticket, once per revision.
 
     Invoked by the fixed catalogue dispatcher outside its config lock; no
     user-provided spec, credentials, cycle count or executable is accepted.
@@ -464,6 +516,20 @@ def run(args,admin):
     if requested=='status':
         with admin.config_lock():
             return public()
+    if requested=='stop':
+        with admin.config_lock():
+            data=load()
+            profile=select_run(data,args.profile)
+            active=data['active'][profile]
+            ticket=active['ticket']
+            if active['state']=='held' and ticket['backend']=='broker':
+                active['result']=dict(reason='OWNER_STOP_REQUESTED')
+                persist(admin,data)
+                marker=read_control(profile,ticket['run_id'])
+                if marker and marker['intent']=='run':
+                    request_pause(admin,data,profile)
+                    return dict(profile=profile,stop_requested=True,exposure_verified=False,
+                                trading_authorized=False)
     if requested=='pause':
         with admin.config_lock():
             return request_pause(admin,load(),args.profile)
@@ -488,11 +554,17 @@ def run(args,admin):
             else:
                 select_run(data,profile)
                 if data['active'][profile]['state']=='finalizing':
-                    require(action=='finish','PROFILE_FINISH_REQUIRED')
+                    require(action in ('finish','recover','stop'),'PROFILE_FINISH_REQUIRED')
                     return finish(admin,catalogue,data,profile)
                 if background or requested=='service-run':
                     deployment_idle()
             ticket=data['active'][profile]['ticket']
+            if (data['active'][profile]['result'] or {}).get('reason')=='OWNER_STOP_REQUESTED':
+                require(action in ('stop','recover','finish'),'PROFILE_STOP_REQUIRED')
+                action='stop'
+            if ticket['backend']=='local' and action in ('stop','recover'):
+                action='finish'
+                require(requested!='recover','BROKER_PROFILE_REQUIRED')
             if web_revision(data['active'][profile]) is not None:
                 data['active'][profile]['result']=dict(reason='OWNER_LAUNCH_REQUESTED')
                 persist(admin,data)
@@ -507,12 +579,20 @@ def run(args,admin):
                 with admin.config_lock():
                     close_control(profile,marker)
                     data=load()
-                    data['active'][profile]['result']=dict(error=admin.safe_error(error))
+                    active=data['active'][profile]
+                    if (active['result'] or {}).get('reason')!='OWNER_STOP_REQUESTED':
+                        active['result']=dict(error=admin.safe_error(error))
                     persist(admin,data)
                 raise
             with admin.config_lock():
                 close_control(profile,marker)
                 data=load()
+                active=data['active'][profile]
+                if (active['result'] or {}).get('reason')=='OWNER_STOP_REQUESTED':
+                    if result.get('exposure_empty') is not True:
+                        return dict(status='review',active=True,trading_authorized=False)
+                    if result.get('status') in ('active','day_limit'):
+                        result=launch(admin,ticket,'stop',0)
                 return record_result(admin,catalogue_load(),data,result,action,profile)
     # Release the supervisor lock before systemd starts its fixed child.
     # A queued child must match the exact ticket and token, even after races.

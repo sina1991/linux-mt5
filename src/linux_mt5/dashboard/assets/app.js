@@ -216,7 +216,7 @@ function renderPhasePlanning(){
   if(execution.session_intent)info.append(el('span',execution.session_intent==='pause'?'Pause requested · awaiting settlement':'Session entry intent · run'));
   const controls=[];
   if(execution.web_launch_revision){
-   controls.push(button(execution.reason==='OWNER_WEB_ARMED'?'Start':'Resume',()=>{if(confirm('Launch the owner-approved local run?'))
+   controls.push(button(execution.reason==='OWNER_WEB_ARMED'?'Start':'Resume',()=>{if(confirm('Launch the owner-approved '+execution.backend+' run?'))
     accountAction('engine-launch',{profile:execution.context.profile,run_id:execution.run_id,launch_revision:execution.web_launch_revision});}));
   }
   if(execution.background_launch)info.append(el('span','Background launch · '+execution.background_launch));

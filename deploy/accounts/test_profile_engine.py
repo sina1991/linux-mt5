@@ -341,6 +341,112 @@ class EngineTests(unittest.TestCase):
                     with engine.supervisor_lock('yellow'):
                         self.fail('Maintenance must exclude runtime')
 
+    def test_credential_runtime_to_core_with_fixture_workers(self):
+        import sys
+        from contextlib import nullcontext
+        from unittest.mock import patch
+        self.enterContext(patch.object(sys,'path',[str(Path(__file__).resolve().parents[2]/'tests'),*sys.path]))
+        import test_chain
+        import profile_runtime as runtime
+        import profiles
+        import credential_run
+        from linux_mt5.bridge.client import Bridge
+        scenario=test_chain.ChainTests()
+        scenario.setUp()
+        self.addCleanup(scenario.doCleanups)
+        bridge=scenario.bridge
+        ticket=dict(backend='broker',mode='full_automatic',risk_percent='2',run_id='session',
+                    context=dict(chain_id='plan',profile='blue',phase=1,accounts=dict(prop='1',personal='2')),
+                    accounts={},spec=dict(scenario.spec,prop='1',personal='2',
+                    config=dict(scenario.spec['config'],run_id='session')))
+        hosts={}
+        for i,(role,alias) in enumerate(zip(('prop','personal'),('P','S'))):
+            host=dict(alias=alias,role=role,**scenario.chain.unit.identity(alias))
+            ticket['accounts'][str(i+1)]=host
+            hosts[role]=dict(host,password_env='CHAIN_TEST')
+        def observe(role,action):
+            self.assertEqual(action,'exposure')
+            i=0 if role=='prop' else 1
+            return dict(master_permission_observed=True,profile=hosts[role],ok=True,stale=False,
+                        source='persistent_worker_live',terminal_ownership_verified=True,
+                        observed_unix=scenario.now,identity=dict(hosts[role],trade_mode=0,
+                        connected=True,verified=True,dry_run=False,currency='USD',
+                        balance=scenario.balances[i],equity=scenario.balances[i]),exposure=dict(positions=0,orders=0))
+        class FixtureBridge(Bridge):
+            def __init__(self,home,config,**kwargs):
+                super().__init__(home,config,worker_factory=bridge.worker_factory)
+                for entry in self.config['accounts'].values():
+                    entry['dry_run']=False
+        self.enterContext(patch('linux_mt5.bridge.client.Bridge',FixtureBridge))
+        self.enterContext(patch('linux_mt5.bridge.startup.managed_attachment',side_effect=lambda *_:nullcontext({'pid':1})))
+        self.enterContext(patch.object(runtime,'STATE',bridge.store.home.parent))
+        self.enterContext(patch.object(runtime,'rpc',side_effect=observe))
+        self.enterContext(patch.object(profiles,'BRIDGE',bridge.settings.path))
+        self.enterContext(patch.object(profiles,'profile',side_effect=hosts.__getitem__))
+        self.enterContext(patch.object(profiles,'broker_authorized',return_value=True))
+        self.enterContext(patch.object(credential_run,'environment'))
+        load=self.enterContext(patch.object(credential_run,'load'))
+        req=dict(ticket=ticket,action='start',cycles=1)
+        self.assertFalse(runtime.broker_session(req,lambda:False)['exposure_empty'])
+        self.assertEqual(load.call_count,2)
+        scenario.closed.update({0:480,1:-65})
+        scenario.balances[:]=[6480,9935]
+        req['action']='recover'
+        result=runtime.broker_session(req,lambda:False)
+        self.assertEqual(result['status'],'passed')
+        req['action']='read-result'
+        self.assertEqual(runtime.broker_session(req,lambda:False),result)
+        self.assertEqual(load.call_count,4)
+        self.assertEqual(len(scenario.sent),2)
+
+    def test_broker_root_gate_and_exact_publication_recovery(self):
+        import os
+        import hashlib
+        import json
+        self.action('chain-archive')
+        binding={}
+        for i,side in enumerate(('prop','personal')):
+            self.f.slot('unlock',side=side)
+            self.f.slot('clear',side=side)
+            binding[side]=self.f.add(login=str(314+i))
+            self.f.slot('assign',binding[side],side=side)
+            self.f.slot('lock',side=side)
+        self.action('chain-prepare')
+        with self.assertRaisesRegex(AdminError,'BROKER_EXECUTION_NOT_AUTHORIZED'):
+            self.prepare()
+        self.assertFalse(engine.load()['active'])
+        directory=engine.book.BASE/'control'
+        self.enterContext(patch.object(engine,'CONTROL_DIRECTORY',directory))
+        self.enterContext(patch.object(engine,'CONTROL_OWNER',os.getuid()))
+        accounts={n:dict(alias=r.upper(),role=r,**engine.book.metadata(engine.book.records()[n]),
+                         terminal=r) for r,n in binding.items()}
+        with patch.object(engine,'broker_accounts',return_value=accounts):
+            state=self.prepare()
+        active=state['active']['blue']
+        t=active['ticket']
+        self.assertEqual(t['backend'],'broker')
+        self.assertIsNone(engine.web_revision(active))
+        proof=dict(t['context'],settlement_id='1'*64,status='passed',reason='TARGET_REACHED',exposure_empty=True)
+        result=dict(run_id=t['run_id'],context=t['context'],status='passed',count=1,
+                    balances=dict.fromkeys(binding.values(),'6480.00'),trading_authorized=False,
+                    settlement=proof,fingerprint='a'*64,exposure_empty=True)
+        digest=hashlib.sha256(json.dumps(result,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+        with patch.object(engine,'launch',side_effect=[dict(result,count=2),result,dict(ok=False),
+                                                      result,dict(ok=True,ack=digest)]):
+            with self.assertRaisesRegex(AdminError,'PROFILE_PUBLICATION_UNVERIFIED'):
+                engine.record_result(self.admin,v2.load(),state,result,'resume')
+            self.assertEqual(plan.load(v2.load()['slots'])['profiles']['blue']['active_phase'],1)
+            with self.assertRaisesRegex(AdminError,'PROFILE_PUBLICATION_UNVERIFIED'):
+                engine.finish(self.admin,v2.load(),engine.load())
+            self.assertEqual(engine.load()['active']['blue']['state'],'finalizing')
+            self.assertFalse((directory/'blue.ack').exists())
+            engine.finish(self.admin,v2.load(),engine.load())
+        plans=plan.load(v2.load()['slots'])
+        self.assertEqual(plans['profiles']['blue']['active_phase'],2)
+        self.assertEqual(sum(e['kind']=='verified_pass' for e in plans['events']),1)
+        self.assertEqual(engine.load()['balances'],{})
+        self.assertEqual(len(engine.load()['history']),1)
+
     def test_external_route_stays_blocked(self):
         self.action('chain-archive')
         self.f.slot('unlock');self.f.slot('clear')

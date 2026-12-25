@@ -32,6 +32,21 @@ class InterfaceTests(unittest.TestCase):
             self.assertEqual(self.invoke('profile','verified-pass','blue')[0],2)
             adapter.assert_not_called()
 
+    def test_profile_controls_pin_run_and_revision(self):
+        for action in ('start','resume','pause'):
+            run=dict(run_id='id',web_launch_revision='rev',session_revision='rev',
+                     reason='OWNER_WEB_ARMED' if action=='start' else 'OWNER_RESUME_REQUIRED')
+            value=dict(revision=3,profile_plan={},execution=dict(runs={'blue':run}))
+            args=['profile',action,'blue','--run-id','id','--confirm','--revision']
+            with patch.object(accounts,'catalogue_request',side_effect=[value,{'ok':True}]) as adapter:
+                self.assertEqual(self.invoke(*args,'rev')[0],0)
+                request=adapter.call_args_list[-1].args[0]
+                self.assertEqual(request['action'],'engine-pause' if action=='pause' else 'engine-launch')
+                self.assertEqual(request['session_revision' if action=='pause' else 'launch_revision'],'rev')
+            with patch.object(accounts,'catalogue_request',return_value=value) as adapter:
+                self.assertNotEqual(self.invoke(*args,'stale')[0],0)
+                adapter.assert_called_once()
+
     def test_profile_readiness_uses_authenticated_observation_not_authorization(self):
         record=dict(number='1',kind='broker',host_binding='prop',Login='123',Server='Example')
         binding=dict(number='1',kind='broker',host_role='prop')

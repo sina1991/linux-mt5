@@ -54,6 +54,8 @@ class ChainTests(unittest.TestCase):
                     return dict(state='ready',estimated_loss=data['bracket']['stop'])
                 if op == 'open':
                     outer.sent.append((i,data))
+                    if getattr(outer,'lost_ack',False):
+                        raise TimeoutError
                     outer.closed.pop(i,None)
                     return dict(state='filled',ticket=100+i,position=10+i,order_id=20+i,
                                 stop_price=100,target_price=200)
@@ -81,6 +83,72 @@ class ChainTests(unittest.TestCase):
 
     def step(self):
         return self.chain.step(self.lanes,execute=True)
+
+    def broker_fixture(self):
+        from linux_mt5.management.broker_profile_run import BrokerProfileRun
+        for entry in self.bridge.config['accounts'].values():
+            entry['dry_run']=False
+        ticket=dict(backend='broker',mode='full_automatic',risk_percent='2',run_id='session',
+                    context=dict(chain_id='plan',profile='blue',phase=1,accounts=dict(prop='1',personal='2')),
+                    accounts={str(i+1):dict(alias=a,**self.chain.unit.identity(a))
+                              for i,a in enumerate(('P','S'))},
+                    spec=dict(self.spec,prop='1',personal='2',config=dict(self.spec['config'],run_id='session')))
+        def exposures(aliases):
+            return [dict(ok=True,stale=False,source='persistent_worker_live',
+                         terminal_ownership_verified=True,observed_unix=self.now,
+                         identity=dict(self.chain.unit.identity(a),connected=True,verified=True,
+                                       dry_run=False,currency='USD',balance=self.balances[i],
+                                       equity=self.balances[i]),exposure=dict(positions=0,orders=0))
+                    for i,a in enumerate(aliases)]
+        return BrokerProfileRun(self.bridge,ticket,entry_authorized=lambda:True,exposures=exposures)
+
+    def test_broker_session_recover_outbox_and_replay(self):
+        import hashlib
+        from linux_mt5.management.broker_profile_run import publication
+        from linux_mt5.units.data import encode
+        run=self.broker_fixture()
+        self.assertEqual(run.session(stopping=lambda:True)['status'],'active')
+        self.assertFalse(run.session(action='start',cycles=1)['exposure_empty'])
+        self.assertEqual(len(self.sent),2)
+        self.bad_status=True
+        self.assertFalse(self.broker_fixture().session(action='recover',cycles=1)['exposure_empty'])
+        self.assertEqual(len(self.sent),2)
+        self.bad_status=False
+        self.closed.update({0:480,1:-65})
+        self.balances[:]=[6480,9935]
+        result=self.broker_fixture().session(action='recover',cycles=1)
+        self.assertEqual(result['status'],'passed')
+        self.assertEqual(publication(run.store,run.ticket),result)
+        with self.assertRaises(TradeError):
+            self.broker_fixture()
+        with self.assertRaises(TradeError):
+            publication(run.store,run.ticket,'wrong')
+        self.assertTrue(run.store.state('profile-broker-owner:P'))
+        digest=hashlib.sha256(encode(result).encode()).hexdigest()
+        for _ in range(2):
+            self.assertEqual(publication(run.store,run.ticket,digest)['ack'],digest)
+        self.assertIsNone(run.store.state('profile-broker-owner:S'))
+        self.assertEqual(len(self.sent),2)
+
+    def test_broker_lost_ack_never_reenters_on_resume(self):
+        self.lost_ack=True
+        run=self.broker_fixture()
+        self.assertFalse(run.session(action='start',cycles=1)['exposure_empty'])
+        self.assertEqual(len(self.sent),2)
+        for action in ('resume','recover','stop'):
+            self.now+=5
+            result=self.broker_fixture().session(action=action,cycles=1)
+            self.assertFalse(result['exposure_empty'])
+            self.assertEqual(len(self.sent),2)
+            self.assertTrue(run.store.state('profile-broker-owner:P'))
+
+    def test_stop_does_not_enter_or_publish_a_pass(self):
+        run=self.broker_fixture()
+        result=run.session(action='stop')
+        self.assertEqual(result['status'],'ended')
+        self.assertIsNone(result['settlement'])
+        self.assertTrue(run.store.state('profile-broker-owner:P'))
+        self.assertFalse(self.sent)
 
     def test_pinned_broker_profile_ownership_and_settlement(self):
         from linux_mt5.management.broker_profile_run import BrokerProfileRun

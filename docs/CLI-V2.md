@@ -54,3 +54,14 @@ Mission 04 a8: root-only `mt5-account --machine engine background-start PROFILE 
 Mission 04 a9: root-only `mt5-account --machine engine arm-web PROFILE --market-role ROLE` reads the pinned local spec on stdin without launch; authenticated management dashboard can consume the one-shot Start/Resume revision. `mt5 profile preflight PROFILE --json` verifies external mapped identities and current exposure read-only. No broker order authorization.
 
 Mission 04 a10: no new public CLI or dashboard command; the private broker-only ownership and publication port is tested offline. External/mixed launch and existing permission gates remain unchanged.
+
+### Owner-armed session controls
+Use `mt5 profile readiness --json` to obtain the exact run ID and current revision. The following share the dashboard's fixed catalogue helper. Stale values or absent owner arm fail closed.
+
+```bash
+mt5 profile start blue --run-id RUN_ID --revision WEB_LAUNCH_REVISION --confirm
+mt5 profile pause blue --run-id RUN_ID --revision SESSION_REVISION --confirm
+mt5 profile resume blue --run-id RUN_ID --revision WEB_LAUNCH_REVISION --confirm
+```
+
+Root-only broker drain and reconciliation use `mt5-account --machine engine stop --profile blue` and `mt5-account --machine engine recover --profile blue --cycles 1`. No broker session can be armed under installed RC9.1 policy. See [Profile execution](PROFILE-EXECUTION.md).

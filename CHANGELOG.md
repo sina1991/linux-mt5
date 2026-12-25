@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## Broker Runtime Integration — development on 2.2.0a10
+
+- Added gated broker session wiring, persistent lanes, no-entry recovery, Core result acknowledgment and shared revision-bound CLI controls. Installed permissions unchanged. See [runtime limits](docs/PROFILE-EXECUTION.md).
+
 ## 2.2.0a10 — Durable broker profile ownership (Mission 04, partial)
 
 - Private broker/broker Chain integration; immutable identity/risk pin, ownership across pair gaps, read-only preflight, existing risk/time gates, pending reconciliation and exact transport/settlement proof. Private publisher acknowledgment releases the holds; missing/mismatched acknowledgment retains them. Direct entry, account mutation and coordinated maintenance respect ownership. No credential-backed launcher, mixed route or permission activation.

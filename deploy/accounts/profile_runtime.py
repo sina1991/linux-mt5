@@ -57,6 +57,69 @@ class SupervisorWatch:
             self.fd=None
 
 
+def broker_session(request,stopping):
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import closing
+    from profiles import BRIDGE, profile, broker_authorized
+    from linux_mt5.management.broker_profile_run import BrokerProfileRun, publication
+    from linux_mt5.bridge.client import Bridge
+    from linux_mt5.bridge.startup import managed_attachment
+    ticket=request['ticket']
+    action=request['action']
+    with closing(Store(STATE/'broker')) as store:
+        pin='profile-broker-run:'+ticket['run_id']
+        if action=='ack':
+            path=CONTROL_DIRECTORY/(ticket['context']['profile']+'.ack')
+            require(not CONTROL_DIRECTORY.is_symlink() and CONTROL_DIRECTORY.stat().st_uid==CONTROL_OWNER
+                    and CONTROL_DIRECTORY.stat().st_mode & 0o777==0o755 and not path.is_symlink()
+                    and path.stat().st_uid==CONTROL_OWNER and path.stat().st_mode & 0o777==0o644
+                    and path.read_text()==request['control'],'PROFILE_PUBLICATION_UNVERIFIED','Root receipt missing.')
+            return publication(store,ticket,request['control'])
+        if action=='read-result' or store.state(pin+':outbox') is not None:
+            return publication(store,ticket)
+        existing=store.state(pin) is not None
+    require(existing or action in ('start','resume'),'PROFILE_EXECUTION_REVIEW','Missing broker pin.')
+    from credential_run import environment, load
+    environment()
+    roles={}
+    for role,number in ticket['context']['accounts'].items():
+        host=profile(role)
+        record=ticket['accounts'][number]
+        require(record['role']==role and all(record[k]==host[k] for k in ('alias','login','server','terminal')),
+                'PROFILE_BINDING_CHANGED','Host identity changed.')
+        roles[host['alias']]=role
+        load(host)
+
+    class ManagedBridge(Bridge):
+        def request(self,account_id,operation,payload=None,**options):
+            require(account_id in roles,'PROFILE_BINDING_CHANGED','Unpinned account.')
+            with managed_attachment(self,self.config['accounts'][account_id],0) as expected:
+                require(options.pop('expected_process',expected)==expected,
+                        'TERMINAL_ATTACHMENT_CHANGED','Terminal changed.')
+                return super().request(account_id,operation,payload,expected_process=expected,**options)
+
+    def exposure(alias):
+        value=rpc(roles[alias],'exposure')
+        require(value.get('master_permission_observed') is True
+                and value.get('profile',{}).get('alias')==alias
+                and value.get('identity',{}).get('trade_mode')==0,
+                'PROFILE_BINDING_CHANGED','Authenticated DEMO observer required.')
+        return value
+
+    def authorized():
+        return action in ('start','resume') and not stopping() and broker_authorized() is True
+
+    with closing(ManagedBridge(STATE,BRIDGE)) as bridge, ThreadPoolExecutor(max_workers=2) as pool:
+        bridge.lane_factory=ManagedBridge
+        for alias,role in roles.items():
+            entry=bridge.config['accounts'][alias]
+            require(entry['password_env']==profile(role)['password_env'],
+                    'PROFILE_BINDING_CHANGED','Credential reference changed.')
+        run=BrokerProfileRun(bridge,ticket,entry_authorized=authorized,
+                             exposures=lambda aliases:list(pool.map(exposure,aliases)))
+        return run.session(action=action,cycles=request['cycles'],stopping=stopping)
+
+
 def main():
     require(os.geteuid()!=0,'NON_ROOT_RUNTIME_REQUIRED','Do not execute the runtime as root.')
     os.umask(0o077)
@@ -83,6 +146,11 @@ def main():
         return stopping
     with os.fdopen(os.open(home/('runtime-'+profile+'.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if ticket['backend']=='broker':
+            try:
+                return broker_session(request,pause_requested)
+            finally:
+                if watch is not None:watch.close()
         store=Store(home)
         try:
             if request['action']=='finish' and store.state('profile-run:'+ticket['run_id']) is None:

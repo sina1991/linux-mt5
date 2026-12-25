@@ -63,10 +63,16 @@ def command_parser():
         q.add_argument('reference')
         if action=='select':
             q.add_argument('role',choices=accounts.ROLES)
-    profile=groups.add_parser('profile',help='Persistent planning profiles; no execution').add_subparsers(dest='action',required=True)
+    profile=groups.add_parser('profile',help='Planning and owner-armed session controls').add_subparsers(dest='action',required=True)
     profile.add_parser('list')
     profile.add_parser('readiness')
     profile.add_parser('preflight').add_argument('profile',choices=('blue','yellow'))
+    for action in ('start','pause','resume'):
+        q=profile.add_parser(action)
+        q.add_argument('profile',choices=('blue','yellow'))
+        q.add_argument('--run-id',required=True)
+        q.add_argument('--revision',required=True,help='Session revision for pause, web launch revision otherwise')
+        q.add_argument('--confirm',action='store_true',required=True)
     for action in ('activate','prepare','bind','transfer','archive'):
         q=profile.add_parser(action)
         q.add_argument('profile',choices=('blue','yellow'))
@@ -146,6 +152,17 @@ def dispatch(a):
         if action=='list':return catalogue['profile_plan']
         if action=='readiness':return accounts.catalogue_observed(catalogue)['execution']
         if action=='preflight':return accounts.broker_binding_preflight(catalogue,a.profile)
+        if action in ('start','pause','resume'):
+            run=catalogue.get('execution',{}).get('runs',{}).get(a.profile,{})
+            pause=action=='pause'
+            field='session_revision' if pause else 'web_launch_revision'
+            reason='OWNER_WEB_ARMED' if action=='start' else 'OWNER_RESUME_REQUIRED'
+            require(run.get('run_id')==a.run_id and run.get(field)==a.revision
+                    and (pause or run.get('reason')==reason),'PROFILE_SESSION_CHANGED_REFRESH')
+            request=dict(action='engine-pause' if pause else 'engine-launch',profile=a.profile,
+                         revision=catalogue['revision'],run_id=a.run_id)
+            request['session_revision' if pause else 'launch_revision']=a.revision
+            return accounts.catalogue_request(request)
         request=dict(action='phase-activate' if action=='activate' else 'chain-'+action,
                      profile=a.profile,revision=catalogue['revision'],
                      profile_revision=catalogue['profile_plan']['revision'])

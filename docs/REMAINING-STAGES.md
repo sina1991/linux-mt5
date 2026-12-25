@@ -19,3 +19,5 @@ Mission 05 was moved ahead of finishing 04 by owner approval; a6 implements inde
 UTC and independent offset validation are separate from read-only management readiness. Keep `CLOCK_EVIDENCE_MISSING` entry gate closed; stale quote does not itself invalidate a fresh authenticated account balance. Protective exits/reconciliation remain independent of entry gate. Release labels describe management readiness, not authorized or verified live trading.
 
 If a gate fails, report exact SHA, reason, evidence and next action; fix the smallest relevant component and retest, do not reset user data or release flags. No new stable tag until approved evidence. Existing VPS uses [coordinated upgrade](COORDINATED-DEPLOYMENT.md), not fresh bootstrap.
+
+Broker Runtime Mission 01 adds offline credential-session and Core acknowledgment coverage. Connected approval, mixed routing and failed-pair review remain gated. See [runtime limits](PROFILE-EXECUTION.md).

@@ -69,3 +69,14 @@ def match_bridge(p,data):
 
 def bridge_entry(p):
     return {'tick_offset_minutes':p.get('tick_offset_minutes',0),**identity(p),'password_env':p['password_env'],'dry_run':True,'terminal':p['terminal'] if p['enabled'] else None}
+
+
+def broker_authorized():
+    """Read the independent root policy. RC9.1 profile and DEMO gates still apply."""
+    try:
+        path=BASE/'policy.json'
+        info=path.lstat()
+        return (path.is_file() and not path.is_symlink() and info.st_uid==0
+                and not info.st_mode & 0o022 and read_json(path).get('order_execution_authorized') is True)
+    except (OSError,ValueError,AttributeError,AdminError):
+        return False

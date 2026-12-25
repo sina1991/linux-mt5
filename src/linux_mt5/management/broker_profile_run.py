@@ -1,8 +1,4 @@
-"""Private broker-only run contract. No launcher, credentials or permission changes.
-
-The trusted runtime must supply an independent entry gate and authenticated
-exposure reader. The currently installed root launcher cannot create this route.
-"""
+"""Pinned broker session and durable Core publication outbox."""
 from copy import deepcopy
 import hashlib
 import json
@@ -13,6 +9,7 @@ from decimal import Decimal
 from ..contracts import identifier, positive, require
 from ..units.chain import Chain
 from ..units.data import encode
+from ..units.recovery import delay
 from ..units.reservations import check_reservation
 from .phase_progress import verified_receipt
 
@@ -50,6 +47,7 @@ class BrokerProfileRun:
         self._identity()
         with self.chain.unit.lock('profile-run-'+self.run_id):
             old = self.store.state(self.pin)
+            require(self.store.state(self.pin+":outbox") is None,"PROFILE_FINISH_REQUIRED","Publication pending.")
             if old is not None:
                 self._held()
             else:
@@ -79,7 +77,8 @@ class BrokerProfileRun:
 
     def _held(self):
         self._identity()
-        require(self.store.state(self.pin)==self.value and self.store.state(self.chain.ledger.key) is not None
+        require(self.store.state(self.pin+':outbox') is None
+                and self.store.state(self.pin)==self.value and self.store.state(self.chain.ledger.key) is not None
                 and all(self.store.state('profile-broker-owner:'+a)==hold for a,hold in self.holds.items()),
                 'PROFILE_RUN_CHANGED','Durable broker ownership missing or changed.')
 
@@ -158,8 +157,8 @@ class BrokerProfileRun:
     def publish(self, durable_publisher):
         """Trusted private publisher must persist the exact proof idempotently.
 
-        A crash or mismatched acknowledgment retains both holds. The existing
-        root launcher does not expose this port. Never call with browser data.
+        A crash or mismatched acknowledgment retains both holds. The legacy
+        callback is separate from the root outbox. Never call with browser data.
         """
         require(callable(durable_publisher),'PROFILE_PUBLISHER_REQUIRED','Trusted publication required.')
         with self.chain.unit.lock('profile-run-'+self.run_id):
@@ -174,3 +173,102 @@ class BrokerProfileRun:
                     self.store.set_state('profile-broker-owner:'+alias,None)
                 self.store.event('profile.broker_published',proof)
             return proof
+
+    def session(self, *, cycles=0, stopping=lambda:False, action='resume', interval=1):
+        """Keep both lanes warm. Recovery and stop never admit a fresh pair."""
+        require(action in ('start','resume','recover','stop','finish','close')
+                and type(cycles) is int and cycles>=0 and .1<=interval<=60,
+                'PROFILE_REQUEST','Invalid broker session.')
+        drain = action not in ('start','resume')
+        count = 0
+        with self.chain.unit.lanes() as lanes:
+            while True:
+                started = time.monotonic()
+                state = self.chain.state()
+                if not state['pending']:
+                    if (drain or stopping() or self.entry_authorized() is not True
+                            or state['status'] not in ('active','day_limit') or cycles and count>=cycles):
+                        return self.snapshot(end=action in ('stop','finish'))
+                elif action=='finish' or cycles and count>=cycles:
+                    break
+                if state['pending'] and action=='close':
+                    with self.chain.unit.lock('profile-run-'+self.run_id):
+                        self._held()
+                        self.chain.unit.reconcile(state['pending'],close=True,lanes=lanes)
+                result = self.step(lanes,allow_entry=not drain and not stopping())
+                count += 1
+                if result.get('reason')=='BOTH_REJECTED':
+                    break
+                state = self.chain.state()
+                if cycles and count>=cycles or not state['pending'] and (
+                        drain or stopping() or state['status'] not in ('active','day_limit')):
+                    continue
+                remaining = max(0,interval-(time.monotonic()-started))
+                time.sleep(delay(result,remaining) if result.get('protocol')==2 else remaining)
+        return dict(run_id=self.run_id,status='review',exposure_empty=False,
+                    reason='PENDING_PAIR',trading_authorized=False)
+
+    def snapshot(self, *, end=False):
+        with self.chain.unit.lock('profile-run-'+self.run_id):
+            self._held()
+            state = self.chain.state()
+            require(not state['pending'],'CHAIN_PENDING','Settlement still pending.')
+            proof = None
+            if state['status']=='passed':
+                proof = self._proof()
+            else:
+                for alias in self.chain.accounts:
+                    self._idle_jobs(alias)
+                require(not any(set(self.chain.accounts) & {p.get('prop'),p.get('personal')}
+                                for p in self.store.active_pairs()),'ACCOUNT_RESERVED','Unresolved pair.')
+                self._empty(self.exposures(tuple(self.chain.accounts)),state)
+            if end and state['status'] in ('active','day_limit'):
+                state.update(status='ended',reason='OWNER_ENDED')
+            result = dict(run_id=self.run_id,context=self.ticket['context'],status=state['status'],
+                          count=state['count'],fingerprint=self.value['fingerprint'],
+                          balances={number:state[role+'_balance'] for role,number in
+                                    self.ticket['context']['accounts'].items()},
+                          exposure_empty=True,settlement=proof,trading_authorized=False)
+            if state['status'] in ('passed','ended','failed','exhausted'):
+                with self.store.transaction():
+                    self._held()
+                    require(self.store.state(self.pin+':outbox') is None,
+                            'PROFILE_FINISH_REQUIRED','Publication pending.')
+                    self.store.set_state(self.chain.ledger.key,state)
+                    self.store.set_state(self.pin+':outbox',dict(result=result,holds=self.holds))
+                    self.store.event('profile.broker_finalizing',result)
+            return result
+
+
+def publication(store,ticket,ack=None):
+    """Recover a committed result or consume the exact root acknowledgment once."""
+    run_id = identifier(ticket['run_id'])
+    pin = 'profile-broker-run:'+run_id
+    with store.transaction():
+        value = store.state(pin)
+        box = store.state(pin+':outbox')
+        require(value and value['digest']==hashlib.sha256(encode(ticket).encode()).hexdigest()
+                and box and box['result']['context']==ticket['context']
+                and box['result']['run_id']==run_id,'PROFILE_PUBLICATION_UNVERIFIED','No matching result.')
+        result = box['result']
+        state = store.state('chain:'+run_id)
+        require(state and state['fingerprint']==value['fingerprint']==result['fingerprint']
+                and state['status']==result['status'] and state['pending'] is None
+                and state['count']==result['count'] and state['status'] in ('passed','ended','failed','exhausted')
+                and set(box['holds'])==set(state['accounts']) and len(box['holds'])==2,
+                'PROFILE_PUBLICATION_UNVERIFIED','Core state changed.')
+        if 'published' not in value:
+            require(all(hold['run_id']==run_id and store.state('profile-broker-owner:'+alias)==hold
+                        for alias,hold in box['holds'].items()),'PROFILE_RUN_CHANGED','Durable broker ownership changed.')
+        if ack is None:
+            return result
+        digest = hashlib.sha256(encode(result).encode()).hexdigest()
+        require(ack==digest,'PROFILE_PUBLICATION_UNVERIFIED','Wrong publication acknowledgment.')
+        if 'published' in value:
+            require(value['published']==digest,'PROFILE_PUBLICATION_UNVERIFIED','Conflicting publication.')
+        else:
+            for alias in box['holds']:
+                store.set_state('profile-broker-owner:'+alias,None)
+            store.set_state(pin,dict(value,published=digest))
+            store.event('profile.broker_acknowledged',dict(run_id=run_id,digest=digest))
+        return dict(ok=True,ack=digest,trading_authorized=False)
