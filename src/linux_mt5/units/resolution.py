@@ -43,6 +43,12 @@ def receipt(store, pair, index):
           and result['status'] == observed['status'] == raw.get('state') == 'filled'
           and not result.get('partial_fill') and not observed.get('partial_pending')
           and all(type(result.get(k)) is int and result[k] > 0 for k in ('ticket','order_id','position')))
+    verify_close(store,pair,index,request,alias,identity,result,expected)
+    return dict(execution, **{k:result[k] for k in ('order_id','position','stop_price','target_price')})
+
+
+def verify_close(store,pair,index,request,alias,identity,result,expected):
+    observed=pair['observed'][index]
     # Natural SL/TP has no close job. An explicit compensation must have
     # matching job and transport records, never just a flat account.
     exit_id = request + ':exit'
@@ -60,7 +66,6 @@ def receipt(store, pair, index):
             response, status='closed',request_id=exit_id,retry_allowed=False)))
     elif pair.get('close_reason') == 'peer_rejected':
         proof(observed.get('reason') in ('sl','tp'))
-    return dict(execution, **{k:result[k] for k in ('order_id','position','stop_price','target_price')})
 
 
 def review(chain, key, generation=None):
@@ -140,3 +145,113 @@ def _review(chain, key, generation):
             store.set_state('pair:'+key,pair)
             store.event('chain.archived',report)
         return report
+
+
+def profile_leg(store,pair,index,local):
+    """Match the failed leg to immutable intent and its own committed evidence."""
+    role=('prop','personal')[index]
+    alias=pair[role]
+    order=pair['payload']['orders'][index]
+    key=pair['request_id']+':'+role
+    observed=pair['observed'][index]
+    proof(order['account_id']==alias and order['request_id']==key)
+    if local and alias in local.accounts:
+        record=local.order_record(key)
+        if observed['status']=='rejected':
+            proof(record is None and observed.get('submitted') is False)
+        else:
+            proof(record and record==observed and record['intent']==order
+                  and record['status']=='filled' and record['closed'] is True)
+        return None
+    if observed['status']=='rejected' and observed.get('receipt',{}).get('submitted') is False:
+        job=store.db.execute('SELECT * FROM broker_jobs WHERE id=?',(key,)).fetchone()
+        proof(job and job['account']==alias and job['state']=='rejected'
+              and json.loads(job['result'])==observed['receipt']
+              and json.loads(job['payload'])==dict(action='entry',pair_id=pair['request_id'],
+                  identity=pair['payload']['binding'][index],intent={k:v for k,v in order.items() if k!='expires_at'}))
+        raw=store.db.execute('SELECT * FROM broker_requests WHERE id=?',('entry:'+key,)).fetchone()
+        if raw:
+            response=json.loads(raw['result'])
+            proof(response.get('submitted') is False and response.get('state') in ('daily_blocked','time_blocked')
+                  and json.loads(raw['payload'])==dict(pair['payload']['binding'][index],account_id=alias,
+                      operation='open',payload=json.loads(job['execution'])))
+        return None
+    if observed['status']!='partial':
+        return receipt(store,pair,index)
+    # A partial acknowledgment only becomes resolvable after exact deal
+    # recovery and closure. Never assume the originally requested volume.
+    job=store.db.execute('SELECT * FROM broker_jobs WHERE id=?',(key,)).fetchone()
+    raw=store.db.execute('SELECT * FROM broker_requests WHERE id=?',('entry:'+key,)).fetchone()
+    proof(job and raw and job['state']=='closed' and job['account']==alias and observed.get('closed'))
+    result=json.loads(job['result'])
+    execution=json.loads(job['execution'])
+    identity=pair['payload']['binding'][index]
+    proof(json.loads(job['payload'])==dict(action='entry',pair_id=pair['request_id'],identity=identity,
+          intent={k:v for k,v in order.items() if k!='expires_at'}))
+    transport=json.loads(raw['payload'])
+    original=transport['payload']
+    proof(transport==dict(identity,login=str(identity['login']),account_id=alias,operation='open',payload=original)
+          and original['volume']>=execution['volume']>0 and dict(original,volume=execution['volume'])==execution)
+    ack=json.loads(raw['result']).get('broker_result',{})
+    proof(ack.get('state') in ('partial','unconfirmed') and result==observed['receipt']
+          and result.get('partial_fill') is True and result['evidence']=='exact_entry_deal'
+          and result['volume']==execution['volume'] and result['deal'] in result['entry_deals']
+          and all(result[k]==ack[k] for k in ('deal','order_id','volume','stop_price','target_price'))
+          and all(type(result[k]) is int and result[k]>0 for k in ('position','deal','order_id')))
+    verify_close(store,pair,index,key,alias,identity,result,transport)
+    return dict(execution,**{k:result[k] for k in ('order_id','position','stop_price','target_price')})
+
+
+def archive_profile(chain,local,verify_empty):
+    """Explicit owner resolution. No new orders or successful phase credit."""
+    store=chain.unit.store
+    state=chain.state()
+    key=state['pending']
+    proof(key,'RESOLUTION_PENDING')
+    with chain.unit.lock(key):
+        pair=chain.unit.status(key)
+        stop=emergency.status(store)
+        proof(stop['halted'],'STOP_CHANGED')
+        proof(pair['status'] in ('completed','rejected') and not pair.get('settlement')
+              and [pair['prop'],pair['personal']]==chain.accounts
+              and pair['payload']['binding']==chain.binding and pair['chain']['run_id']==state['run_id']
+              and pair['chain']['number']==state['count']+1 and pair['chain']['phase']==state['phase']
+              and pair['payload'].get('routing',['broker','broker'])==state['routing']
+              and len(pair['observed'])==2 and any(o['status'] in ('rejected','partial') for o in pair['observed']),
+              'RESOLUTION_BINDING')
+        proofs=[profile_leg(store,pair,i,local) for i in range(2)]
+        updated=dict(state)
+        nets={}
+        started=time.monotonic()
+        with chain.unit.lanes() as lanes:
+            for i,role in enumerate(('prop','personal')):
+                leg=pair['observed'][i]
+                if proofs[i]:
+                    history=lanes[i].call('read',chain.accounts[i],'status',proofs[i]).result()
+                    proof(history.get('state')=='closed' and type(history.get('closed_at')) is int
+                          and history['closed_at']>0 and history['closed_at']==leg.get('closed_at_ms')
+                          and history.get('net')==leg.get('net'),'RESOLUTION_HISTORY')
+                amount=0 if leg['status']=='rejected' else leg.get('net')
+                proof(type(amount) in (float,int) and (leg['status']=='rejected' or leg['closed'] is True))
+                net=Decimal(str(amount))
+                proof(net.is_finite() and net==net.quantize(Decimal('.01')))
+                nets[role]=str(net)
+                updated[role+'_balance']=format(Decimal(state[role+'_balance'])+net,'.2f')
+        verify_empty(updated)
+        for name in ('phase_pnl','day_pnl'):
+            updated[name]=str(Decimal(state[name])+Decimal(nets['prop']))
+        with store.transaction():
+            proof(chain.state()==state and chain.unit.status(key)==pair and emergency.status(store)==stop,
+                  'RESOLUTION_CHANGED')
+            proof(proofs==[profile_leg(store,pair,i,local) for i in range(2)])
+            proof(time.monotonic()-started<=15,'RESOLUTION_STALE')
+            for i,leg in enumerate(pair['observed']):
+                if leg['status']=='partial':
+                    request='entry:'+pair['payload']['orders'][i]['request_id']
+                    raw=store.db.execute('SELECT payload,result FROM broker_requests WHERE id=?',(request,)).fetchone()
+                    store.set_state('resolved-transport:'+request,dict(raw))
+            pair['resolution']=dict(status='archived',generation=stop['generation'],realized=nets,at=time.time())
+            updated.update(status='ended',reason='FAILED_PAIR_ARCHIVED',pending=None,archived_pair=key)
+            store.set_state(chain.ledger.key,updated)
+            store.set_state('pair:'+key,pair)
+            store.event('chain.archived',dict(pair_id=key,**pair['resolution']))

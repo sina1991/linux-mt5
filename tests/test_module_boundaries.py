@@ -130,7 +130,7 @@ class ManagementBoundary(unittest.TestCase):
         src=Path(__file__).resolve().parents[1]/'src/linux_mt5'
         path=src/'management/broker_profile_run.py'
         allowed={'contracts','units.chain','units.data','units.reservations',
-                 'phase_progress','bridge.evidence','units.recovery'}
+                 'phase_progress','bridge.evidence','units.recovery','units.mixed_execution','units.resolution'}
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node,ast.ImportFrom) and node.level:
                 self.assertIn(node.module,allowed)

@@ -94,8 +94,10 @@ class Coordinator:
             lanes=None, on_reserve=None, routing=None, exit_policy=None,
             owner_run=None, entry_authorized=None):
         identifier(key)
-        require(owner_run is None or (self.bridge is not None and on_reserve is not None
-                and callable(entry_authorized) and routing is None),
+        mixed = getattr(self.execution,'routing',None)
+        require(owner_run is None or (on_reserve is not None and callable(entry_authorized)
+                and ((self.bridge is not None and routing is None) or
+                     (mixed and owner_run==self.execution.owner and routing==mixed))),
                 'PROFILE_BINDING_CHANGED','Pinned broker chain required.')
         require(len(key) <= 80 and len(orders) == 2, 'PAIR_INPUT', 'Two orders and a bounded pair ID required.')
         prop, personal = orders
@@ -109,7 +111,9 @@ class Coordinator:
         protected = [o.account_id for o in orders if self.bridge and
                      self.bridge.config['accounts'][o.account_id].get('dry_run',False)]
         if self.execution:
-            require(tuple(routing or ())==('local','local') and on_reserve and faults==('none','none'),
+            require(tuple(routing or ())==(mixed or ('local','local'))
+                    and (not mixed or (owner_run and [o.account_id for o in orders]==self.execution.aliases))
+                    and on_reserve and faults==('none','none'),
                     'PAIR_ROUTE','Local account route requires its pinned chain.')
         elif routing:
             require(self.bridge and on_reserve,'DISPLAY_MODE','Account routing requires a configured chain.')
@@ -139,7 +143,7 @@ class Coordinator:
                 controllers = (PropController(lanes[0],prop,key,route[0]),
                                PersonalController(lanes[1],personal,key,route[1]))
                 def dispatch(preview):
-                    jobs = [controllers[i].entry(preview, faults[i], owner_run=owner_run if preview else None)
+                    jobs = [controllers[i].entry(preview, faults[i], owner_run=owner_run if preview and route[i]=='broker' else None)
                             for i in live]
                     values = self.collect(jobs)
                     results = [None,None]
@@ -263,6 +267,11 @@ class Coordinator:
             state = self.status(key)
             if state['status'] in FINAL:
                 return state
+            route=state['payload'].get('routing',[])
+            if 'local' in route and 'broker' in route:
+                require(tuple(route)==getattr(self.execution,'routing',None)
+                        and state['chain']['run_id']==self.execution.owner,
+                        'PROFILE_BINDING_CHANGED','Mixed pair requires the original runtime.')
             orders = [OrderIntent(**o) for o in state['payload']['orders']]
             require([self.identity(o.account_id) for o in orders] == state['payload']['binding'],
                     'IDENTITY_CHANGED', 'Pair accounts changed.')

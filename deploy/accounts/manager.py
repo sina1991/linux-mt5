@@ -108,7 +108,7 @@ def summary(role):
 
 def main():
     resource.setrlimit(resource.RLIMIT_CORE,(0,0));os.umask(0o077)
-    parser=argparse.ArgumentParser(description='RC9.1 demo administration; no order-execution commands.')
+    parser=argparse.ArgumentParser(description='Registered account administration and profile sessions.')
     parser.add_argument('--machine',action='store_true',help='Send progress to stderr; JSON only on stdout')
     sub=parser.add_subparsers(dest='operation',required=True)
     sub.add_parser('list')
@@ -218,10 +218,8 @@ def main():
         p=profile(args.role)
         if op=='create':return local('create',args.role)
         if op=='dry-run':
-            require(args.mode!='off','ORDER_EXECUTION_NOT_AUTHORIZED')
-            if args.mode=='on':local('dry-run',args.role)
-            local('check-one',args.role)
-            return {'role':args.role,'dry_run':True,'trading_authorized':False}
+            from profile_engine import dry_run
+            return dry_run(sys.modules[__name__],args.role,args.mode)
         if op=='start':
             credential_operation(args.role,'status')
             p['master_access_verified']=True;save(p)

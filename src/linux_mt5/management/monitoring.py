@@ -32,14 +32,14 @@ def ledger_history(folder, backend):
                 "SELECT value FROM states WHERE key LIKE 'pair:%' "
                 "ORDER BY rowid DESC LIMIT ?", (LIMIT + 1,)).fetchall()
             pins = {}
-            if backend == 'mt5-linux':
-                for (raw,) in rows[:LIMIT]:
-                    pair = json.loads(raw)
-                    run_id = (pair.get('chain') or {}).get('run_id')
-                    if isinstance(run_id, str) and run_id not in pins:
-                        pin = db.execute('SELECT value FROM states WHERE key=?',
-                                         ('profile-run:'+run_id,)).fetchone()
-                        pins[run_id] = (json.loads(pin[0]).get('context') or {}).get('profile') if pin else None
+            prefix = 'profile-run:' if backend=='mt5-linux' else 'profile-broker-run:'
+            for (raw,) in rows[:LIMIT]:
+                pair = json.loads(raw)
+                run_id = (pair.get('chain') or {}).get('run_id')
+                if isinstance(run_id, str) and run_id not in pins:
+                    pin = db.execute('SELECT value FROM states WHERE key=?',
+                                     (prefix+run_id,)).fetchone()
+                    pins[run_id] = (json.loads(pin[0]).get('context') or {}).get('profile') if pin else None
         items = []
         for (raw,) in rows[:LIMIT]:
             pair = json.loads(raw)
@@ -52,11 +52,20 @@ def ledger_history(folder, backend):
             profile = pins.get(row['run_id'])
             row['profile'] = profile if profile in ('blue','yellow') else None
             row['legs'] = []
-            for i, obs in enumerate(pair.get('observed') or []):
-                if i >= 2:
-                    break
+            payload=pair.get('payload') or {}
+            orders=payload.get('orders') or []
+            routing=payload.get('routing') or ['local' if backend=='mt5-linux' else 'broker']*2
+            observations=pair.get('observed') or pair.get('results') or []
+            for i in range(min(2,max(len(orders),len(observations)))):
+                obs=(observations[i] or {}) if i<len(observations) else {}
                 leg = project(obs or {}, ('net', 'status', 'closed', 'reason'))
                 leg['role'] = ('prop', 'personal')[i]
+                receipt=obs.get('receipt') or obs
+                order=orders[i] if i<len(orders) else {}
+                leg.update(mode=scalar(routing[i]),request_id=scalar(order.get('request_id')),
+                           ticket=scalar(obs.get('ticket')),floating=scalar(obs.get('floating')),
+                           order_id=scalar(order.get('request_id') if routing[i]=='local' else receipt.get('order_id')),
+                           position=scalar(obs.get('ticket') if routing[i]=='local' else receipt.get('position')))
                 row['legs'].append(leg)
             timing = pair.get('latency_ms') or {}
             row['dispatch_ms'] = scalar(pair.get('dispatch_ms'))
@@ -95,9 +104,9 @@ def section_report(section):
     # aggregate unspecified broker currencies or unresolved/unknown legs.
     closed = {'prop': [], 'personal': []}
     for item in items:
-        if item['backend'] != 'mt5-linux':
-            continue
         for leg in item['legs']:
+            if leg.get('mode')!='local':
+                continue
             if leg['closed'] is not True or leg['net'] is None:
                 continue
             try:

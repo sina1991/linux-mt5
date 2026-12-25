@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## Mission 02 — registered account routing, 2.2.0a10 development
+
+- Four profile combinations, independent receipts, boot-scoped account entry grants, partial and rejection review, mixed cash release recovery, per-leg dashboard history, strategy onboarding. No stable promotion or connected acceptance.
+
 ## Broker Runtime Integration — development on 2.2.0a10
 
 - Added gated broker session wiring, persistent lanes, no-entry recovery, Core result acknowledgment and shared revision-bound CLI controls. Installed permissions unchanged. See [runtime limits](docs/PROFILE-EXECUTION.md).

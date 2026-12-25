@@ -2,6 +2,8 @@
 
 پلتفرم ماژولار مدیریت دو ترمینال مستقل MT5 روی Linux، با CLI، Account Book، ناظر مستقل، Watchdog، Time Manager و شبیه‌ساز.
 
+[راهنمای افزودن استراتژی](docs/ADD-STRATEGY.md) · [چهار ترکیب حساب و بازیابی](docs/PROFILE-EXECUTION.md)
+
 وضعیت توسعهٔ [اجرای پروفایل](docs/PROFILE-EXECUTION.md) و [کنترل‌های CLI](docs/CLI-V2.md) مستقل از نصب پایدار است. مجوز سفارش کارگزار فعال نشده است.
 
 ## نصب کامل روی VPS خام

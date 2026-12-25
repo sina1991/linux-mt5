@@ -15,10 +15,11 @@ from .phase_progress import verified_receipt
 
 
 class BrokerProfileRun:
-    def __init__(self, bridge, ticket, *, entry_authorized, exposures):
+    def __init__(self, bridge, ticket, *, entry_authorized, exposures, local_store=None, feed=None, observer_only=False):
+        self.observer_only = observer_only
         self.bridge, self.store = bridge, bridge.store
         self.entry_authorized, self.exposures = entry_authorized, exposures
-        require(ticket['backend']=='broker' and ticket['mode']=='full_automatic'
+        require(ticket['backend'] in ('broker','mixed') and ticket['mode']=='full_automatic'
                 and callable(entry_authorized) and callable(exposures),
                 'PROFILE_ROUTE','Trusted broker runtime required.')
         ticket = deepcopy(ticket)
@@ -35,10 +36,25 @@ class BrokerProfileRun:
                 and set(ticket['accounts'])==set(context['accounts'].values()),
                 'PROFILE_BINDING_CHANGED','Mismatched pinned run.')
         self.records = [ticket['accounts'][context['accounts'][r]] for r in roles]
-        aliases = [identifier(record['alias']) for record in self.records]
+        numbers = [context['accounts'][r] for r in roles]
+        mixed = ticket['backend']=='mixed'
+        require(sum(n.startswith('local:') for n in numbers)==int(mixed),
+                'PROFILE_ROUTE','Backend and account slots disagree.')
+        aliases = [identifier(n if n.startswith('local:') else record['alias'])
+                   for n,record in zip(numbers,self.records)]
         require(len(set(aliases))==2,'PROFILE_BINDING_CHANGED','Distinct terminal accounts required.')
-        self.chain = Chain(bridge, dict(spec, **dict(zip(roles,aliases))),
-                           owner_run=self.run_id, entry_authorized=lambda:entry_authorized() is True)
+        self.mixed = None
+        if mixed:
+            from ..units.mixed_execution import MixedExecution
+            self.mixed = MixedExecution(bridge,local_store,ticket,aliases,feed,
+                                        lambda:entry_authorized() is True)
+            def combined(accounts):
+                live = exposures((self.mixed.broker_id,))
+                require(len(live)==1,'PHASE_EXPOSURE_UNVERIFIED','One authenticated broker required.')
+                return [self.mixed.local.exposure(a) if a==self.mixed.local_id else live[0] for a in accounts]
+            self.exposures = combined
+        self.chain = Chain(None if mixed else bridge, dict(spec, **dict(zip(roles,aliases))),
+                           execution=self.mixed,owner_run=self.run_id, entry_authorized=lambda:entry_authorized() is True)
         self.pin = 'profile-broker-run:' + self.run_id
         self.value = dict(digest=hashlib.sha256(encode(ticket).encode()).hexdigest(),
                           fingerprint=self.chain.ledger.fingerprint, context=context)
@@ -49,9 +65,14 @@ class BrokerProfileRun:
             old = self.store.state(self.pin)
             require(self.store.state(self.pin+":outbox") is None,"PROFILE_FINISH_REQUIRED","Publication pending.")
             if old is not None:
+                require(old==self.value,'PROFILE_RUN_CHANGED','Durable broker ownership missing or changed.')
+                if self.mixed:
+                    self.mixed.claim()
                 self._held()
             else:
                 require(entry_authorized() is True,'ENTRY_NOT_AUTHORIZED','Broker run not authorized.')
+                if self.mixed:
+                    self.mixed.local.owner = None
                 observations = self.exposures(tuple(aliases))
                 self._empty(observations, self.chain.state())
                 with self.store.transaction():
@@ -65,11 +86,15 @@ class BrokerProfileRun:
                     for alias,hold in self.holds.items():
                         self.store.set_state('profile-broker-owner:'+alias,hold)
                     self.store.event('profile.broker_pinned',self.value)
+                if self.mixed:
+                    self.mixed.claim()
 
     def _identity(self):
         require(positive(self.ticket['risk_percent'],'risk_percent')==positive(self.bridge.config.get('risk_percent'),'risk_percent'),
                 'RISK_POLICY','Configured broker risk policy changed.')
         for alias, record, binding in zip(self.chain.accounts,self.records,self.chain.binding):
+            if self.mixed and alias==self.mixed.local_id:
+                continue
             config = self.bridge.config['accounts'].get(alias,{})
             require(config.get('dry_run') is False
                     and all(config.get(k)==record.get(k)==binding[k] for k in ('login','server','terminal')),
@@ -77,6 +102,8 @@ class BrokerProfileRun:
 
     def _held(self):
         self._identity()
+        if self.mixed:
+            self.mixed.local.account(self.mixed.local_id)
         require(self.store.state(self.pin+':outbox') is None
                 and self.store.state(self.pin)==self.value and self.store.state(self.chain.ledger.key) is not None
                 and all(self.store.state('profile-broker-owner:'+a)==hold for a,hold in self.holds.items()),
@@ -87,8 +114,11 @@ class BrokerProfileRun:
             "SELECT 1 FROM broker_jobs WHERE account=? AND state NOT IN ('closed','rejected','cancelled')",
             (alias,)).fetchone(),'ACCOUNT_BUSY','Unresolved broker job.')
         # Legacy/raw transport requests can exist without a corresponding executor job.
-        for row in self.store.db.execute("SELECT payload,result FROM broker_requests WHERE json_extract(payload,'$.account_id')=?",(alias,)):
+        for row in self.store.db.execute("SELECT id,payload,result FROM broker_requests WHERE json_extract(payload,'$.account_id')=?",(alias,)):
             result = json.loads(row['result'])
+            if result.get('status')=='review' and self.store.state('resolved-transport:'+row['id'])=={
+                    k:row[k] for k in ('payload','result')}:
+                continue
             require(result.get('state') in ('filled','closed','rejected','time_blocked','daily_blocked','guard_skipped'),
                     'ACCOUNT_BUSY','Unresolved transport receipt.')
 
@@ -97,6 +127,11 @@ class BrokerProfileRun:
                 'PHASE_EXPOSURE_UNVERIFIED','Both authenticated observations required.')
         now = time.time()
         for role, expected, observation in zip(('prop','personal'),self.chain.binding,observations):
+            if self.mixed and expected['terminal']==self.mixed.local_id:
+                require(observation==self.mixed.local.exposure(self.mixed.local_id)
+                        and Decimal(observation['balance'])==Decimal(state[role+'_balance']),
+                        'PHASE_BALANCE_MISMATCH','Internal cash balance changed.')
+                continue
             identity, exposure = observation.get('identity',{}), observation.get('exposure',{})
             stamp = observation.get('observed_unix')
             require(observation.get('ok') is True and observation.get('stale') is False
@@ -104,7 +139,7 @@ class BrokerProfileRun:
                     and observation.get('terminal_ownership_verified') is True
                     and type(stamp) in (float,int) and math.isfinite(stamp) and 0<=now-stamp<=5
                     and identity.get('connected') is True and identity.get('verified') is True
-                    and identity.get('dry_run') is False and identity.get('currency')==self.chain.config['currency']
+                    and identity.get('dry_run') is self.observer_only and identity.get('currency')==self.chain.config['currency']
                     and all(identity.get(k)==expected[k] for k in ('login','server','terminal'))
                     and all(type(exposure.get(k)) is int and exposure[k]==0 for k in ('positions','orders')),
                     'PHASE_EXPOSURE_UNVERIFIED','Fresh empty owned broker accounts required.')
@@ -116,6 +151,8 @@ class BrokerProfileRun:
     def step(self, lanes, *, allow_entry=True):
         with self.chain.unit.lock('profile-run-'+self.run_id):
             self._held()
+            if self.mixed:
+                self.mixed.refresh(self.chain.state()['pending'])
             return self.chain.step(lanes,execute=True,allow_entry=allow_entry)
 
     def proof(self):
@@ -133,11 +170,13 @@ class BrokerProfileRun:
         require(not any(set(self.chain.accounts) & {p.get('prop'),p.get('personal')}
                         for p in self.store.active_pairs()),'ACCOUNT_RESERVED','Unresolved pair.')
         proof = verified_receipt(self.store,self.chain.config,self.ticket['context'],
-                                 self.chain.ledger.fingerprint,self.chain.binding,observations)
+                                 self.chain.ledger.fingerprint,self.chain.binding,observations,observer_only=self.observer_only,local=self.mixed.local if self.mixed else None)
         # Verify actual executor and transport receipts as well as chain accounting.
         pair = self.store.state('pair:'+state['last_pair'])
         from ..bridge.evidence import transport_receipt
         for order, observed in zip(pair['payload']['orders'],pair['observed']):
+            if self.mixed and order['account_id']==self.mixed.local_id:
+                continue
             job = self.store.db.execute("SELECT * FROM broker_jobs WHERE id=? AND account=? AND state='closed'",
                                         (order['request_id'],order['account_id'])).fetchone()
             require(job is not None and json.loads(job['result'])==observed.get('receipt'),
@@ -160,7 +199,7 @@ class BrokerProfileRun:
         A crash or mismatched acknowledgment retains both holds. The legacy
         callback is separate from the root outbox. Never call with browser data.
         """
-        require(callable(durable_publisher),'PROFILE_PUBLISHER_REQUIRED','Trusted publication required.')
+        require(not self.mixed and callable(durable_publisher),'PROFILE_PUBLISHER_REQUIRED','Trusted publication required.')
         with self.chain.unit.lock('profile-run-'+self.run_id):
             proof = self._proof()
             acknowledgment = durable_publisher(deepcopy(proof))
@@ -194,10 +233,12 @@ class BrokerProfileRun:
                 if state['pending'] and action=='close':
                     with self.chain.unit.lock('profile-run-'+self.run_id):
                         self._held()
+                        if self.mixed:
+                            self.mixed.refresh(True)
                         self.chain.unit.reconcile(state['pending'],close=True,lanes=lanes)
                 result = self.step(lanes,allow_entry=not drain and not stopping())
                 count += 1
-                if result.get('reason')=='BOTH_REJECTED':
+                if result.get('reason') in ('BOTH_REJECTED','PAIR_RESOLUTION_REQUIRED'):
                     break
                 state = self.chain.state()
                 if cycles and count>=cycles or not state['pending'] and (
@@ -207,6 +248,18 @@ class BrokerProfileRun:
                 time.sleep(delay(result,remaining) if result.get('protocol')==2 else remaining)
         return dict(run_id=self.run_id,status='review',exposure_empty=False,
                     reason='PENDING_PAIR',trading_authorized=False)
+
+    def resolve_failed(self):
+        from ..units.resolution import archive_profile
+        with self.chain.unit.lock('profile-run-'+self.run_id):
+            self._held()
+            if self.chain.state()['pending']:
+                archive_profile(self.chain,self.mixed.local if self.mixed else None,
+                                lambda state:self._empty(self.exposures(tuple(self.chain.accounts)),state))
+            else:
+                require(self.chain.state().get('reason')=='FAILED_PAIR_ARCHIVED',
+                        'RESOLUTION_PENDING','No failed pair to resolve.')
+        return self.snapshot()
 
     def snapshot(self, *, end=False):
         with self.chain.unit.lock('profile-run-'+self.run_id):
@@ -226,7 +279,7 @@ class BrokerProfileRun:
                 state.update(status='ended',reason='OWNER_ENDED')
             result = dict(run_id=self.run_id,context=self.ticket['context'],status=state['status'],
                           count=state['count'],fingerprint=self.value['fingerprint'],
-                          balances={number:state[role+'_balance'] for role,number in
+                          balances={number:format(Decimal(state[role+'_balance']),'.2f') for role,number in
                                     self.ticket['context']['accounts'].items()},
                           exposure_empty=True,settlement=proof,trading_authorized=False)
             if state['status'] in ('passed','ended','failed','exhausted'):
@@ -240,7 +293,31 @@ class BrokerProfileRun:
             return result
 
 
-def publication(store,ticket,ack=None):
+def publication(store,ticket,ack=None,*,local_store=None):
+    if ticket['backend']!='mixed':
+        return _publication(store,ticket,ack)
+    from ..units.mixed_execution import release_cash
+    require(local_store is not None,'PROFILE_ROUTE','Internal ledger required.')
+    account, = [a for a in ticket['accounts'] if a.startswith('local:')]
+    with local_store.transaction():
+        release = local_store.state('mixed-release:'+ticket['run_id'])
+        result = _publication(store,ticket)
+        if release is None:
+            cash = local_store.state('local-account:'+account)
+            require(local_store.state('mixed-owner:'+account)==ticket['run_id'] and cash
+                    and cash['identity']['terminal']==account and cash['open_request'] is None
+                    and cash['balance']==result['balances'][account],
+                    'PROFILE_PUBLICATION_UNVERIFIED','Internal ledger changed before publication.')
+        else:
+            require(release==[account,hashlib.sha256(encode(result).encode()).hexdigest()],
+                    'PROFILE_PUBLICATION_UNVERIFIED','Conflicting cash receipt.')
+        if ack is not None:
+            result = _publication(store,ticket,ack)
+            release_cash(local_store,account,ticket['run_id'],ack)
+        return result
+
+
+def _publication(store,ticket,ack=None):
     """Recover a committed result or consume the exact root acknowledgment once."""
     run_id = identifier(ticket['run_id'])
     pin = 'profile-broker-run:'+run_id

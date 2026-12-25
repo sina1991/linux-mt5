@@ -84,6 +84,172 @@ class ChainTests(unittest.TestCase):
     def step(self):
         return self.chain.step(self.lanes,execute=True)
 
+    def mixed(self, local_side):
+        from linux_mt5.management.broker_profile_run import BrokerProfileRun
+        from linux_mt5.units.data import Store
+        local=Store(self.bridge.store.home.parent/'profile-local')
+        self.addCleanup(local.close)
+        roles=('prop','personal')
+        broker=1-local_side
+        a=('P','S')[broker]
+        self.bridge.config['accounts'][a]['dry_run']=False
+        numbers=['1','2']
+        numbers[local_side]='local:123'
+        ticket=dict(backend='mixed',mode='full_automatic',risk_percent='2',run_id='mixed',
+                    context=dict(chain_id='plan',profile='blue',phase=1,accounts=dict(zip(roles,numbers))),
+                    accounts={numbers[broker]:dict(alias=a,**self.chain.unit.identity(a)),
+                              'local:123':dict(login='123',currency='USD',opening_balance=('6000','10000')[local_side])},
+                    spec=dict(self.spec,prop=numbers[0],personal=numbers[1],config=dict(self.spec['config'],run_id='mixed')),
+                    market_identity=self.chain.unit.identity(a))
+        self.price=2000
+        def feed():
+            stamp=int(self.now//60)*60-60
+            return dict(ok=True,source='persistent_worker_live',stale=False,terminal_ownership_verified=True,
+                        market_identity=ticket['market_identity'],observed_unix=self.now,risk_percent='2',
+                        quote=dict(symbol='XAUUSD',currency='USD',quote_asset='USD',bid=self.price,ask=self.price+.01,
+                                   tick_size=.01,contract_size=100,minimum=.01,maximum=100,step=.01,
+                                   timestamp_verified=True,tick_utc=self.now),
+                        entry_allowed=True,entry_expires=self.now+60,
+                        bars=[dict(isOpen=False,open=2000,high=2005,low=1999,close=2004,
+                                   openTime=datetime.fromtimestamp(stamp,timezone.utc).isoformat())])
+        def exposures(aliases):
+            self.assertEqual(aliases,(a,))
+            return [dict(ok=True,stale=False,source='persistent_worker_live',terminal_ownership_verified=True,
+                         observed_unix=self.now,identity=dict(self.chain.unit.identity(a),connected=True,
+                         verified=True,dry_run=False,currency='USD',balance=self.balances[broker],
+                         equity=self.balances[broker]),exposure=dict(positions=0,orders=0))]
+        return lambda:BrokerProfileRun(self.bridge,ticket,entry_authorized=lambda:True,exposures=exposures,
+                                       local_store=local,feed=feed),local
+
+    def mixed_pass(self,side):
+        import hashlib
+        from linux_mt5.units.data import encode
+        from linux_mt5.management.broker_profile_run import publication
+        create,cash=self.mixed(side)
+        run=create()
+        self.assertFalse(run.session(action='start',cycles=1)['exposure_empty'])
+        self.assertEqual(len(self.sent),1)
+        self.assertTrue(cash.state('local-account:local:123')['open_request'])
+        self.now+=1
+        self.price=2006.51
+        self.closed.update({0:480,1:-65})
+        self.balances[:]=[6480,9935]
+        result=create().session(action='recover',cycles=1)
+        self.assertEqual(result['status'],'passed')
+        self.assertEqual(len(self.sent),1)
+        self.assertEqual(cash.state('mixed-owner:local:123'),'mixed')
+        ack=hashlib.sha256(encode(result).encode()).hexdigest()
+        with patch('linux_mt5.units.mixed_execution.release_cash',side_effect=InterruptedError):
+            with self.assertRaises(InterruptedError):
+                publication(run.store,run.ticket,ack,local_store=cash)
+        self.assertEqual(cash.state('mixed-owner:local:123'),'mixed')
+        self.assertEqual(publication(run.store,run.ticket,local_store=cash),result)
+        for _ in range(2):
+            self.assertTrue(publication(run.store,run.ticket,ack,local_store=cash)['ok'])
+        self.assertIsNone(cash.state('mixed-owner:local:123'))
+        self.assertEqual(cash.state('local-account:local:123')['balance'],result['balances']['local:123'])
+
+    def test_internal_prop_broker_personal(self):
+        self.mixed_pass(0)
+
+    def test_broker_prop_internal_personal(self):
+        self.mixed_pass(1)
+
+    def failed_mixed(self, fault):
+        from linux_mt5.units import emergency
+        from linux_mt5.units.tracking import track
+        create,cash=self.mixed(1)
+        outer=self
+        class FaultWorker(self.bridge.worker_factory):
+            def call(self,request,timeout=25):
+                op=request[2]
+                if op=='open':
+                    outer.sent.append(request[3])
+                    if fault=='reject':
+                        return dict(state='rejected',code=10006,deal=0,order_id=0,volume=0)
+                    return dict(state='partial',deal=4,order_id=7,volume=0.05,stop_price=100,target_price=200)
+                if op=='recover_acknowledged':
+                    return dict(state='open',ticket=100,position=10,evidence='exact_entry_deal',
+                                deal=4,order_id=7,volume=0.05,stop_price=100,target_price=200)
+                result=super().call(request,timeout)
+                if op=='status' and result['state']=='closed':
+                    result['closed_at']=123456
+                return result
+        self.bridge.worker_factory=FaultWorker
+        run=create()
+        self.assertFalse(run.session(action='start',cycles=1)['exposure_empty'])
+        pair=run.chain.unit.status(run.chain.state()['pending'])
+        self.assertEqual(pair['close_reason'],'peer_rejected' if fault=='reject' else 'partial_fill')
+        self.assertTrue(pair['observed'][1]['closed'])
+        self.assertFalse(create().session(action='recover',cycles=1)['exposure_empty'])
+        with self.assertRaises(TradeError):
+            create().resolve_failed()
+        emergency.change(run.store,'halt','review')
+        result=create().resolve_failed()
+        self.assertEqual(result['status'],'ended')
+        self.assertIsNone(result['settlement'])
+        self.assertEqual(len(self.sent),1)
+        self.assertEqual(result['balances']['local:123'],cash.state('local-account:local:123')['balance'])
+        report=track(run.store.home,run_id='mixed')
+        self.assertEqual(report['pairs'][0]['resolution']['status'],'archived')
+        self.assertEqual(report['pairs'][0]['legs'][1]['mode'],'local')
+
+    def test_mixed_account_cannot_be_taken_or_cleared_on_bad_ack(self):
+        from linux_mt5.units.local_execution import LocalExecution
+        from linux_mt5.management.broker_profile_run import publication
+        create,cash=self.mixed(0)
+        run=create()
+        accounts={'local:123':run.ticket['accounts']['local:123'],
+                  'local:456':dict(login='456',currency='USD',opening_balance='10000')}
+        other=LocalExecution(cash,accounts,run.ticket['market_identity'],'2')
+        with self.assertRaisesRegex(TradeError,'held by another'):
+            other.idle('local:123')
+        result=run.session(action='stop')
+        self.assertEqual(result['status'],'ended')
+        with self.assertRaises(TradeError):
+            publication(run.store,run.ticket,'bad',local_store=cash)
+        self.assertTrue(run.store.state('profile-broker-owner:S'))
+        self.assertTrue(cash.state('mixed-owner:local:123'))
+
+    def test_mixed_local_rejection_closes_only_broker(self):
+        create,cash=self.mixed(0)
+        run=create()
+        original=run.mixed.local.entry
+        def fail_entry(order,pair_id,preview,fault):
+            if preview:
+                return original(order,pair_id,preview,fault)
+            raise InterruptedError()
+        run.mixed.local.entry=fail_entry
+        run.session(action='start',cycles=1)
+        pair=run.chain.unit.status(run.chain.state()['pending'])
+        self.assertEqual(pair['close_reason'],'peer_rejected')
+        self.assertTrue(pair['observed'][1]['closed'])
+        self.assertEqual(self.operations.count((1,'close')),1)
+        self.assertFalse(create().session(action='recover',cycles=1)['exposure_empty'])
+        self.assertEqual(self.operations.count((1,'close')),1)
+        self.assertEqual(len(self.sent),1)
+
+    def test_partial_fill_compensated_without_topup(self):
+        self.failed_mixed('partial')
+
+    def test_broker_rejection_compensates_internal(self):
+        self.failed_mixed('reject')
+
+    def test_mixed_timeout_does_not_infer_rejection(self):
+        from linux_mt5.units import recovery
+        create,cash=self.mixed(0)
+        self.lost_ack=True
+        run=create()
+        run.session(action='start',cycles=1)
+        self.assertIsNotNone(cash.state('local-account:local:123')['open_request'])
+        with patch.object(recovery,'elapsed',return_value=31):
+            self.assertFalse(create().session(action='recover',cycles=1)['exposure_empty'])
+        self.assertIsNone(cash.state('local-account:local:123')['open_request'])
+        self.assertTrue(cash.state('mixed-owner:local:123'))
+        self.assertEqual(len(self.sent),1)
+        with self.assertRaises(TradeError):
+            create().resolve_failed()
+
     def broker_fixture(self):
         from linux_mt5.management.broker_profile_run import BrokerProfileRun
         for entry in self.bridge.config['accounts'].values():

@@ -71,12 +71,26 @@ def bridge_entry(p):
     return {'tick_offset_minutes':p.get('tick_offset_minutes',0),**identity(p),'password_env':p['password_env'],'dry_run':True,'terminal':p['terminal'] if p['enabled'] else None}
 
 
-def broker_authorized():
-    """Read the independent root policy. RC9.1 profile and DEMO gates still apply."""
+GRANT_DIRECTORY=Path('/run/linux-mt5-profile-control')
+GRANT_OWNER=0
+
+
+def grant_digest(p):
+    import hashlib
+    fields=('role','alias','book_id','login','server','terminal','credential_binding')
+    return hashlib.sha256(json.dumps([p[k] for k in fields],sort_keys=True).encode()).hexdigest()
+
+
+def broker_authorized(host):
+    """Boot-scoped profile permission. Global and observer transports remain protected."""
     try:
-        path=BASE/'policy.json'
-        info=path.lstat()
-        return (path.is_file() and not path.is_symlink() and info.st_uid==0
-                and not info.st_mode & 0o022 and read_json(path).get('order_execution_authorized') is True)
-    except (OSError,ValueError,AttributeError,AdminError):
+        role=host['role']
+        require(role in ROLES and host['enabled'] is True and host['dry_run'] is True
+                and host['credential_binding']==identity(host) and host['book_id'],'PROFILE_BINDING_CHANGED')
+        path=GRANT_DIRECTORY/(role+'.grant')
+        return (not GRANT_DIRECTORY.is_symlink() and GRANT_DIRECTORY.stat().st_uid==GRANT_OWNER
+                and GRANT_DIRECTORY.stat().st_mode & 0o777==0o755
+                and not path.is_symlink() and path.is_file() and path.stat().st_uid==GRANT_OWNER
+                and path.stat().st_mode & 0o777==0o644 and path.read_text()==grant_digest(host))
+    except (OSError,ValueError,TypeError,KeyError,AdminError):
         return False

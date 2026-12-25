@@ -46,7 +46,7 @@ function details(role,data){
  summary.textContent='Host runtime · '+role.toUpperCase()+' · '+(verified?'Verified':'Unverified');
  const balance=el('div',money(a.balance,a.currency),'balance');
  const dl=el('dl');
- for(const [k,v] of [['Equity',money(a.equity,a.currency)],['Connected',show(a.connected)],['Snapshot',verified?'Verified':a.stale?'Stale or unavailable':'Unverified'],['Dry run',show(a.dry_run)],['Terminal',show(terminal.state)],['Ownership',show(terminal.ownership_verified)],['Observer',show(data.observer?.state)],['Watchdog',show(data.watchdog?.state)]])dl.append(el('dt',k),el('dd',v));
+ for(const [k,v] of [['Equity',money(a.equity,a.currency)],['Connected',show(a.connected)],['Snapshot',verified?'Verified':a.stale?'Stale or unavailable':'Unverified'],['Observer dry run',show(a.dry_run)],['Terminal',show(terminal.state)],['Ownership',show(terminal.ownership_verified)],['Observer',show(data.observer?.state)],['Watchdog',show(data.watchdog?.state)]])dl.append(el('dt',k),el('dd',v));
  body.replaceChildren(el('small','Global installed binding · not a profile allocation'),balance,dl);
 }
 function row(k,v){const r=el('div',undefined,'page-row');r.append(el('span',k,'muted'),el('b',show(v)));return r;}
@@ -72,7 +72,7 @@ function ledgerCards(data){
    p.legs.length?p.legs.map(l=>({...p,...l,pair_status:p.status})): [p]);
   return card(key==='local'?'Internal account ledger':'Broker journal (not broker history)',[
    note(section?.truncated?'Last 100 inserted pair records; older records retained.':'Recorded observations; no inferred fills.'),
-   table(section?{...section,items}:null,[['Profile','profile'],['Run','run_id'],['Phase','phase'],['Pair','number'],['Side','role'],['State','status'],['Net','net'],['Closed','closed']])]);
+   table(section?{...section,items}:null,[['Profile','profile'],['Run','run_id'],['Phase','phase'],['Pair','number'],['Side','role'],['Route','mode'],['Order','order_id'],['Position','position'],['State','status'],['Floating','floating'],['Net','net'],['Closed','closed']])]);
  });
 }
 function reportCards(data){
@@ -248,6 +248,9 @@ function renderPhasePlanning(){
  const readiness=accountConfig.execution?.readiness?.[currentProfile];
  if(readiness?.phase===phase){
   if(readiness.route)info.append(el('span','Route: '+readiness.route));
+  for(const [side,binding] of Object.entries(readiness.bindings??{})){
+   if(binding.kind==='broker')info.append(el('span',side.toUpperCase()+' · Profile dry run: '+show(binding.profile_dry_run)));
+  }
   for(const reason of readiness.blockers??[])info.append(el('span',reason.replaceAll('_',' ')));
  }
  target.replaceChildren(info,actions,note(readiness?.configuration_ready?

@@ -34,13 +34,13 @@ class Chain:
         from .display_leg import modes
         require(execution is None or (bridge is None and not account_modes),
                 'CHAIN_ROUTE','Local execution cannot share the legacy broker or display route.')
-        self.routing = ('local','local') if execution is not None else (modes(bridge.config,self.accounts) if account_modes else None)
+        self.routing = getattr(execution,'routing',('local','local')) if execution is not None else (modes(bridge.config,self.accounts) if account_modes else None)
         self.personal_display = bool(self.routing and self.routing[1]=='display')
         self.paper = bool(self.routing and self.routing[0]=='paper')
         if self.routing:
             spec = dict(spec, routing=list(self.routing))
         self.spec = spec
-        require(owner_run is None or (bridge is not None and not account_modes
+        require(owner_run is None or ((bridge is not None or getattr(execution,'owner',None)==owner_run) and not account_modes
                 and owner_run == self.config['run_id'] and callable(entry_authorized)),
                 'PROFILE_BINDING_CHANGED', 'Broker ownership requires a pinned run.')
         self.owner_run, self.entry_authorized = owner_run, entry_authorized
@@ -82,6 +82,9 @@ class Chain:
                     if equity_breach(self.config, state, equity):
                         return self.unit.reconcile(key, close=True, lanes=lanes)
                 return pair
+            if self.owner_run and any(o.get('status') in ('rejected','partial') or o.get('partial_pending')
+                                      for o in pair.get('observed',())):
+                return dict(status='review',reason='PAIR_RESOLUTION_REQUIRED',pending=key)
             if pair['status'] == 'rejected':
                 return {'status':'review','reason':'BOTH_REJECTED','pending':key}
             result = self.ledger.settle(pair, self.probes(lanes))

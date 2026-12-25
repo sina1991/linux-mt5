@@ -20,14 +20,18 @@ SERVER = 'mt5-linux'
 
 
 class LocalExecution:
-    def __init__(self, store, accounts, source, risk_percent):
+    def __init__(self, store, accounts, source, risk_percent, *, reservation_store=None, owner=None):
         self.store, self.source = store, source
         self.risk_percent = positive(risk_percent, 'risk_percent')
         require(self.risk_percent <= 100, 'RISK_POLICY', 'Invalid local risk budget.')
         self.entry_permitted = lambda: True
         self.market = None
         self.market_received = None
-        require(len(accounts) == 2, 'LOCAL_ACCOUNTS', 'Two local account slots required.')
+        self.reservations = reservation_store or store
+        self.owner = owner
+        require((reservation_store is None and owner is None and len(accounts)==2)
+                or (reservation_store is not None and owner and len(accounts)==1),
+                'LOCAL_ACCOUNTS','Invalid cash route.')
         self.accounts = accounts
         with store.transaction():
             for account, metadata in accounts.items():
@@ -90,6 +94,8 @@ class LocalExecution:
 
     def account(self, account):
         value = self.store.state('local-account:'+account)
+        hold = self.store.state('mixed-owner:'+account)
+        require(hold==self.owner,'ACCOUNT_RESERVED','Internal account held by another run.')
         require(value and value['identity']==self.identity(account),'LOCAL_ACCOUNT_CHANGED','Local identity mismatch.')
         return value
 
@@ -159,8 +165,8 @@ class LocalExecution:
                 require(previous['intent']==canonical,'REQUEST_CONFLICT','Local request ID reused.')
                 return dict(previous,replayed=True)
             self.validate_order(order)
-            check_reservation(self.store,order.account_id,pair_id)
-            pair=self.store.state('pair:'+pair_id)
+            check_reservation(self.reservations,order.account_id,pair_id)
+            pair=self.reservations.state('pair:'+pair_id)
             require(pair and canonical in pair['payload']['orders'] and pair['status']=='opening',
                     'LOCAL_RESERVATION','Require exact durable pair reservation.')
             account=self.account(order.account_id)
@@ -205,6 +211,8 @@ class LocalExecution:
         return self.observe(order,force=True)
 
     def read(self, account, operation, payload=None):
+        if operation=='exposure':
+            return dict(self.exposure(account),state='exposure')
         if operation=='probe':
             return self.probe(account)
         if operation=='bars_m1':

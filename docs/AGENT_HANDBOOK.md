@@ -73,6 +73,7 @@ CLI → bridge/watchdog.py → Terminals.inspect و start_locked. قفل‌ها 
 units/risk.py — بودجه ریسک، بررسی Simulator و BrokerRisk و guard_limits. bridge/daily_math.py — محاسبات history و روز بدون وابستگی به CLI. bridge/daily.py — DailyGate و latch روز. bridge/guard.py — خروج مبتنی بر PnL پوزیشن مدیریت‌شده. ورود و خروج دو مسیر مستقل‌اند؛ بستن نباید با محدودیت ورود مسدود شود. هیچ آستانه‌ای به تنهایی جایگزین شواهد broker نیست. docs/daily-risk.md و docs/risk-guard.md مرجع تعریف سیاست و تست هستند.
 
 ## فصل ۷ — Strategy و داده M1
+برای افزودن استراتژی فقط [راهنمای موضوعی](ADD-STRATEGY.md) و فایل‌های مرتبط را بخوانید.
 
 units/strategy.py — واسط استراتژی پایه. units/strategy_engine.py — registry نسخه‌دار، strict_json، StrategyPlan، StrategyRunner، receipt سیگنال و dispatch به backend. units/legacy_m1.py — Detector و Session. units/legacy_signals.py — ساخت Signal ID، validate_source، generate و prop_side. Immediate خلاف جهت شکاف و Spike هم‌جهت حرکت است. expiry در دقیقه بعد از تأیید است. زمان پژوهشی تنها در generate مجاز است. generate-live داده بسته از Worker می‌گیرد و صرفا تولید سیگنال می‌کند. نسخه ۱ strategy pair به مسیر قدیمی محدود است. برای اتصال آزمایشی از phase chain استفاده کنید.
 
@@ -83,6 +84,7 @@ units/phase_policy.py توابع خالص defaults، normalize، snapshot، asse
 پروفایل five-pairs و legacy-selected سقف ۵ و ۱ را در فاز اول دارند. تصمیم قبلی کاربر مبنی بر چهار معامله و دو معامله روزانه باید طی توسعه قرارداد زنجیره صریح شود. max_pairs قابل تنظیم است؛ daily_max_losses شمارش زیان است. بعد از رسیدن هدف، توقف و عدم شروع خودکار فاز بعد حفظ شود. تغییر سیاست نیاز به Regression علیه Fixtureهای legacy و آزمون slippage دارد. docs/phase-policy.md مرجع جزئیات.
 
 ## فصل ۹ — Pair و Recovery
+ترکیب داخلی و خارجی از یک Chain و دو رسید مستقل استفاده می‌کند. مجوز هر حساب خارجی تا زمان لغو یا ریبوت معتبر است. کنترل مجوز و بازیابی دو دفتر در [راهنمای عملیات](PROFILE-EXECUTION.md) آمده است.
 
 در اجرای کارگزار، نتیجهٔ نهایی ابتدا در Core ثبت می‌شود. انتشار خصوصی فاز و تأیید دقیق نتیجه پیش از آزادسازی هر دو حساب الزامی است. بازیابی سفارش مبهم را تکرار نمی‌کند. [قرارداد اجرا](PROFILE-EXECUTION.md)
 
@@ -245,28 +247,28 @@ MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
 
 ### `src/linux_mt5/bridge/accounts.py`
 
-SHA256: `feea105a46b078d4a893e3994375677bb33036f0f4c93e523db00cc24a73a34c`
+SHA256: `92a7e609cf66e97a76bc2435855591fe877136e4117b57d39c6e20c8d0ff5727`
 
 Broker account metadata and exclusive assignment managed through CLI.
 
-- `BrokerAccounts` — L11–183
+- `BrokerAccounts` — L11–185
 - `BrokerAccounts.__init__(self, bridge)` — L12–13
 - `BrokerAccounts.get(self, alias)` — L15–18
 - `BrokerAccounts.list(self)` — L20–21
 - `BrokerAccounts._exists(self, table)` — L23–24
-- `BrokerAccounts.idle(self, alias)` — L26–42
-- `BrokerAccounts._commit(self, kind, alias, change)` — L44–49
-- `BrokerAccounts.resolve_terminal(self, value, data=None)` — L51–56
-- `BrokerAccounts.add(self, alias, login, server, password_env, terminal=None)` — L58–69
-- `BrokerAccounts.dry_run(self, alias, mode)` — L71–84
-- `BrokerAccounts.remove(self, alias)` — L86–91
-- `BrokerAccounts.assign(self, alias, terminal)` — L93–106
-- `BrokerAccounts.unassign(self, alias)` — L108–113
-- `BrokerAccounts.edit(self, alias, login=None, server=None, password_env=None)` — L115–133
-- `BrokerAccounts.status(self, alias, *, record_event=True, expected_process=None)` — L135–148
-- `BrokerAccounts.terminals(self)` — L150–159
-- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L161–169
-- `BrokerAccounts.remove_terminal(self, terminal_id)` — L171–183
+- `BrokerAccounts.idle(self, alias)` — L26–44
+- `BrokerAccounts._commit(self, kind, alias, change)` — L46–51
+- `BrokerAccounts.resolve_terminal(self, value, data=None)` — L53–58
+- `BrokerAccounts.add(self, alias, login, server, password_env, terminal=None)` — L60–71
+- `BrokerAccounts.dry_run(self, alias, mode)` — L73–86
+- `BrokerAccounts.remove(self, alias)` — L88–93
+- `BrokerAccounts.assign(self, alias, terminal)` — L95–108
+- `BrokerAccounts.unassign(self, alias)` — L110–115
+- `BrokerAccounts.edit(self, alias, login=None, server=None, password_env=None)` — L117–135
+- `BrokerAccounts.status(self, alias, *, record_event=True, expected_process=None)` — L137–150
+- `BrokerAccounts.terminals(self)` — L152–161
+- `BrokerAccounts.register_terminal(self, terminal_id, path)` — L163–171
+- `BrokerAccounts.remove_terminal(self, terminal_id)` — L173–185
 
 ### `src/linux_mt5/bridge/client.py`
 
@@ -716,7 +718,7 @@ Shared management API. No dependency from the trading execution path.
 
 ### `src/linux_mt5/management/accounts.py`
 
-SHA256: `64a85870988f27ae27e6616efd9858840c21bc1f398a3a3c6d4152f931b587a2`
+SHA256: `0dd1777979d6e8188812644028cd299886c681d53c4141a9e942831007fa58e0`
 
 Read-only warm observer transport and fixed privileged account helper.
 
@@ -732,23 +734,25 @@ Read-only warm observer transport and fixed privileged account helper.
 
 ### `src/linux_mt5/management/broker_profile_run.py`
 
-SHA256: `d1e4ad3b249b940d231858c5a13c62129bea419fabd06440ffa5abc5252440e4`
+SHA256: `ab1cb262516763e7f8b4117a1bf4678bf1605db75f890211137b7949580d78f5`
 
 Pinned broker session and durable Core publication outbox.
 
-- `BrokerProfileRun` — L17–240
-- `BrokerProfileRun.__init__(self, bridge, ticket, *, entry_authorized, exposures)` — L18–67
-- `BrokerProfileRun._identity(self)` — L69–76
-- `BrokerProfileRun._held(self)` — L78–83
-- `BrokerProfileRun._idle_jobs(self, alias)` — L85–93
-- `BrokerProfileRun._empty(self, observations, state)` — L95–114
-- `BrokerProfileRun.step(self, lanes, *, allow_entry=True)` — L116–119
-- `BrokerProfileRun.proof(self)` — L121–124 — Read committed broker settlement, with ownership held until publication.
-- `BrokerProfileRun._proof(self)` — L126–154
-- `BrokerProfileRun.publish(self, durable_publisher)` — L157–175 — Trusted private publisher must persist the exact proof idempotently.
-- `BrokerProfileRun.session(self, *, cycles=0, stopping=lambda: False, action='resume', interval=1)` — L177–209 — Keep both lanes warm. Recovery and stop never admit a fresh pair.
-- `BrokerProfileRun.snapshot(self, *, end=False)` — L211–240
-- `publication(store, ticket, ack=None)` — L243–274 — Recover a committed result or consume the exact root acknowledgment once.
+- `BrokerProfileRun` — L17–293
+- `BrokerProfileRun.__init__(self, bridge, ticket, *, entry_authorized, exposures, local_store=None, feed=None, observer_only=False)` — L18–90
+- `BrokerProfileRun._identity(self)` — L92–101
+- `BrokerProfileRun._held(self)` — L103–110
+- `BrokerProfileRun._idle_jobs(self, alias)` — L112–123
+- `BrokerProfileRun._empty(self, observations, state)` — L125–149
+- `BrokerProfileRun.step(self, lanes, *, allow_entry=True)` — L151–156
+- `BrokerProfileRun.proof(self)` — L158–161 — Read committed broker settlement, with ownership held until publication.
+- `BrokerProfileRun._proof(self)` — L163–193
+- `BrokerProfileRun.publish(self, durable_publisher)` — L196–214 — Trusted private publisher must persist the exact proof idempotently.
+- `BrokerProfileRun.session(self, *, cycles=0, stopping=lambda: False, action='resume', interval=1)` — L216–250 — Keep both lanes warm. Recovery and stop never admit a fresh pair.
+- `BrokerProfileRun.resolve_failed(self)` — L252–262
+- `BrokerProfileRun.snapshot(self, *, end=False)` — L264–293
+- `publication(store, ticket, ack=None, *, local_store=None)` — L296–317
+- `_publication(store, ticket, ack=None)` — L320–351 — Recover a committed result or consume the exact root acknowledgment once.
 
 ### `src/linux_mt5/management/errors.py`
 
@@ -777,32 +781,32 @@ Model-bound offline replays/preview; no credentials, broker or order client.
 
 ### `src/linux_mt5/management/monitoring.py`
 
-SHA256: `a39e0494af35339ef0f5ae8392e8af5c7704babd6d5e49ef1514e849ab4aeacb`
+SHA256: `e0bb2cd96d904320287f66f31abf0ab38454502e794a96a6f619bb30b5464d26`
 
 On-demand management telemetry and bounded ledger projections, never dispatch.
 
 - `scalar(value)` — L16–19 — Project scalar fields only; reject nested or non-finite content.
 - `project(value, keys)` — L22–23
-- `ledger_history(folder, backend)` — L26–69 — Read recent durable pair records, not broker history or a live query.
-- `history()` — L72–76 — Keep local and broker ledger records separate; do not attest broker time.
-- `latency_summary(values)` — L79–85
-- `section_report(section)` — L88–112
-- `reports()` — L115–119
-- `cpu_sample()` — L122–126
-- `memory_sample()` — L129–142
-- `performance()` — L145–162 — A short on-demand host-wide sample; not per-process or trading latency.
-- `service_group(units, user)` — L165–203 — One bounded systemd request per manager; never expose arbitrary fields.
-- `services()` — L206–220 — Fixed inventory; no arbitrary unit names or lifecycle mutations.
-- `clock()` — L223–224
-- `events()` — L227–233 — Only existing redacted journal metadata; permission failure stays explicit.
+- `ledger_history(folder, backend)` — L26–78 — Read recent durable pair records, not broker history or a live query.
+- `history()` — L81–85 — Keep local and broker ledger records separate; do not attest broker time.
+- `latency_summary(values)` — L88–94
+- `section_report(section)` — L97–121
+- `reports()` — L124–128
+- `cpu_sample()` — L131–135
+- `memory_sample()` — L138–151
+- `performance()` — L154–171 — A short on-demand host-wide sample; not per-process or trading latency.
+- `service_group(units, user)` — L174–212 — One bounded systemd request per manager; never expose arbitrary fields.
+- `services()` — L215–229 — Fixed inventory; no arbitrary unit names or lifecycle mutations.
+- `clock()` — L232–233
+- `events()` — L236–242 — Only existing redacted journal metadata; permission failure stays explicit.
 
 ### `src/linux_mt5/management/phase_progress.py`
 
-SHA256: `704691ed46e9f96ddd4d3fd420af6e77d73e765234ebc1cf6c8f60b1fab34703`
+SHA256: `0ddcd7116a26cf85ac84d72170a144779490713812470c856e45342bfce8fe00`
 
 Private settlement verifier for the profile publisher (not a CLI/API route).
 
-- `verified_receipt(store, config, context, fingerprint, binding, exposures)` — L16–79 — Return canonical evidence only for a settled, fully broker-backed phase.
+- `verified_receipt(store, config, context, fingerprint, binding, exposures, *, local=None, observer_only=False)` — L16–92 — Return canonical evidence only for a settled, broker or mixed phase.
 
 ### `src/linux_mt5/management/profile_run.py`
 
@@ -940,14 +944,14 @@ Durable, fsynced multi-step deployment journal; never describes upgrades as atom
 
 ### `src/linux_mt5/ops/deployment_policy.py`
 
-SHA256: `46bf5707c6374ab9c008a2510c5a8b94606ffcb1be8f579d4b3b0328deeae643`
+SHA256: `666efa8eef21cc422a39fed0f8aaceb282549ad44972bb58fa311bf421626aba`
 
 Pure fail-closed deployment compatibility and ledger inspection.
 
-- `read_ledger(path)` — L14–71
-- `validate_exposure(evidence, sha, now)` — L74–90 — Operator-supplied independent broker observations; not cryptographic proof.
-- `legacy_receipt_inventory(db_path)` — L94–115 — Read-only legacy ownership report; missing boot/uid never implies ownership.
-- `safe_migration(db_path)` — L118–148 — Persist only missing fail-closed desired states. Never edit lifecycle identity.
+- `read_ledger(path)` — L14–75
+- `validate_exposure(evidence, sha, now)` — L78–94 — Operator-supplied independent broker observations; not cryptographic proof.
+- `legacy_receipt_inventory(db_path)` — L98–119 — Read-only legacy ownership report; missing boot/uid never implies ownership.
+- `safe_migration(db_path)` — L122–152 — Persist only missing fail-closed desired states. Never edit lifecycle identity.
 
 ### `src/linux_mt5/ops/runtime.py`
 
@@ -1018,17 +1022,17 @@ Signal-only domain. No account, ledger, trade request or executor.
 
 ### `src/linux_mt5/units/chain.py`
 
-SHA256: `f98c1be802d37425fc8d46c133a3ae6568e815c32b66771f4a6f04c53a50b943`
+SHA256: `db15f35a79535cb253e2e01c9a97ea4c3614240d3e9a4398b062a58ea7a03bf5`
 
 Broker-only chain. Commit the pending pair with its reservation and settle once.
 
-- `Chain` — L15–175
+- `Chain` — L15–178
 - `Chain.__init__(self, bridge, spec, *, account_modes=False, execution=None, owner_run=None, entry_authorized=None)` — L16–49
 - `Chain.state(self)` — L51–52
 - `Chain.probes(self, lanes)` — L54–56
 - `Chain.verify_probes(self, values)` — L58–63
 - `Chain.news(self, now, lead)` — L65–66
-- `Chain.step(self, lanes, execute=False, *, allow_entry=True)` — L68–175
+- `Chain.step(self, lanes, execute=False, *, allow_entry=True)` — L68–178
 
 ### `src/linux_mt5/units/chain_ledger.py`
 
@@ -1055,11 +1059,11 @@ Pure chain decisions. No transport, persistence or clock access.
 
 ### `src/linux_mt5/units/coordinator.py`
 
-SHA256: `81502ca24f7e965be4f881558c010bbcc40dec1dec207b965dc775ab3d223e97`
+SHA256: `ed6a64846853389d5f14de2e9c1b5e20ba590be2bcfb8b884947cfce29966b15`
 
 Pair V2 lifecycle, parallel dispatch and compensation.
 
-- `Coordinator` — L17–290 — Explicit independent legs; one coordinator per durable pair ID.
+- `Coordinator` — L17–299 — Explicit independent legs; one coordinator per durable pair ID.
 - `Coordinator.__init__(self, store, bridge=None, *, execution=None)` — L19–21
 - `Coordinator.lock(self, key)` — L24–31
 - `Coordinator.status(self, key)` — L33–36
@@ -1069,10 +1073,10 @@ Pair V2 lifecycle, parallel dispatch and compensation.
 - `Coordinator.lanes(self)` — L63–76
 - `Coordinator.parallel(lanes, operation, arguments)` — L79–81
 - `Coordinator.collect(futures)` — L84–91
-- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None, routing=None, exit_policy=None, owner_run=None, entry_authorized=None)` — L93–207
-- `Coordinator.inspect(self, state, orders, lanes)` — L209–259
-- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L261–275
-- `Coordinator.drain(self, stop)` — L277–290 — One pass over V2 only. The persistent drain also covers busy pairs on later checks.
+- `Coordinator.run(self, key, orders, *, dry_run=False, faults=('none', 'none'), lanes=None, on_reserve=None, routing=None, exit_policy=None, owner_run=None, entry_authorized=None)` — L93–211
+- `Coordinator.inspect(self, state, orders, lanes)` — L213–263
+- `Coordinator.reconcile(self, key, *, close=False, lanes=None)` — L265–284
+- `Coordinator.drain(self, stop)` — L286–299 — One pass over V2 only. The persistent drain also covers busy pairs on later checks.
 
 ### `src/linux_mt5/units/data.py`
 
@@ -1192,31 +1196,31 @@ Pure legacy M1 signal-to-request adapter; no data fetching or order I/O.
 
 ### `src/linux_mt5/units/local_execution.py`
 
-SHA256: `800dfd1e183600c079e9b77cc51ff2b8f8823589ba87f1576c5f4b6432e1b7e1`
+SHA256: `8843963dc715779cd708d003cb86e996aa23a841c71b1a799e6a367e710f5752`
 
 Durable cash accounts on mt5-linux, distinct from broker jobs and paper P&L.
 
-- `LocalExecution` — L22–228
-- `LocalExecution.__init__(self, store, accounts, source, risk_percent)` — L23–45
-- `LocalExecution.identity(self, account)` — L47–49
-- `LocalExecution.update_market(self, value)` — L51–74 — Only the runtime's authenticated feed adapter calls this port.
-- `LocalExecution.quote(self)` — L76–80
-- `LocalExecution.entry_guard(self)` — L82–89
-- `LocalExecution.account(self, account)` — L91–94
-- `LocalExecution.idle(self, account)` — L96–97
-- `LocalExecution.order_record(self, request_id)` — L99–100
-- `LocalExecution.mark(self, record)` — L102–110
-- `LocalExecution.probe(self, account)` — L112–122
-- `LocalExecution.validate_order(self, order)` — L124–141
-- `LocalExecution.entry(self, order, pair_id, preview, fault)` — L143–176
-- `LocalExecution.observe(self, order, force=False)` — L178–199
-- `LocalExecution.exit(self, order, ticket, request_id)` — L201–205
-- `LocalExecution.read(self, account, operation, payload=None)` — L207–215
-- `LocalExecution.exposure(self, account)` — L217–222
-- `LocalExecution.lanes(self)` — L225–228
-- `LocalLane` — L231–245
-- `LocalLane.__init__(self, execution)` — L232–234
-- `LocalLane.call(self, operation, *args)` — L236–245
+- `LocalExecution` — L22–236
+- `LocalExecution.__init__(self, store, accounts, source, risk_percent, *, reservation_store=None, owner=None)` — L23–49
+- `LocalExecution.identity(self, account)` — L51–53
+- `LocalExecution.update_market(self, value)` — L55–78 — Only the runtime's authenticated feed adapter calls this port.
+- `LocalExecution.quote(self)` — L80–84
+- `LocalExecution.entry_guard(self)` — L86–93
+- `LocalExecution.account(self, account)` — L95–100
+- `LocalExecution.idle(self, account)` — L102–103
+- `LocalExecution.order_record(self, request_id)` — L105–106
+- `LocalExecution.mark(self, record)` — L108–116
+- `LocalExecution.probe(self, account)` — L118–128
+- `LocalExecution.validate_order(self, order)` — L130–147
+- `LocalExecution.entry(self, order, pair_id, preview, fault)` — L149–182
+- `LocalExecution.observe(self, order, force=False)` — L184–205
+- `LocalExecution.exit(self, order, ticket, request_id)` — L207–211
+- `LocalExecution.read(self, account, operation, payload=None)` — L213–223
+- `LocalExecution.exposure(self, account)` — L225–230
+- `LocalExecution.lanes(self)` — L233–236
+- `LocalLane` — L239–253
+- `LocalLane.__init__(self, execution)` — L240–242
+- `LocalLane.call(self, operation, *args)` — L244–253
 
 ### `src/linux_mt5/units/manual_ledger.py`
 
@@ -1259,6 +1263,22 @@ Deterministic candle-driven three-phase simulation; no broker or order I/O.
 - `advance(state, event)` — L335–362
 - `report(state)` — L365–396
 - `export_csv(state)` — L399–413
+
+### `src/linux_mt5/units/mixed_execution.py`
+
+SHA256: `ac1e37df6a1878e01ab54df779b5d2653240be06eb070ea3a38cc104f89d7470`
+
+One durable internal cash lane and one authenticated broker lane, in role order.
+
+- `MixedExecution` — L11–71
+- `MixedExecution.__init__(self, bridge, local_store, ticket, aliases, feed, permitted)` — L12–26
+- `MixedExecution.identity(self, account)` — L28–29
+- `MixedExecution.entry_guard(self)` — L31–33
+- `MixedExecution.idle(self, account)` — L35–41
+- `MixedExecution.refresh(self, pending)` — L43–49
+- `MixedExecution.lanes(self)` — L53–58
+- `MixedExecution.claim(self)` — L60–71
+- `release_cash(store, account, owner, ack)` — L74–85 — Retry after the Core ack commits but before the cash ledger commits.
 
 ### `src/linux_mt5/units/mt5.py`
 
@@ -1383,14 +1403,17 @@ Account ownership checks shared by broker entry and pair coordination.
 
 ### `src/linux_mt5/units/resolution.py`
 
-SHA256: `1653f0feb89f0de5cce34aa62fa2beb2c778ae5cdbeb87d8796b6a2e1bc16dde`
+SHA256: `59eac41501ec39693eafa3c6e5f46639bf33d0ca4981602493099a948c161031`
 
 Review a failed broker pair and explicitly end its run without fabricating a settlement.
 
 - `proof(condition, code='RESOLUTION_EVIDENCE')` — L10–11
-- `receipt(store, pair, index)` — L14–63 — Match the pair observation to both durable entry receipts.
-- `review(chain, key, generation=None)` — L66–71
-- `_review(chain, key, generation)` — L74–142 — Only status, probe and exposure reads. Never call execution or compensation.
+- `receipt(store, pair, index)` — L14–47 — Match the pair observation to both durable entry receipts.
+- `verify_close(store, pair, index, request, alias, identity, result, expected)` — L50–68
+- `review(chain, key, generation=None)` — L71–76
+- `_review(chain, key, generation)` — L79–147 — Only status, probe and exposure reads. Never call execution or compensation.
+- `profile_leg(store, pair, index, local)` — L150–202 — Match the failed leg to immutable intent and its own committed evidence.
+- `archive_profile(chain, local, verify_empty)` — L205–257 — Explicit owner resolution. No new orders or successful phase credit.
 
 ### `src/linux_mt5/units/risk.py`
 
@@ -1485,12 +1508,12 @@ Versioned strategy plans and durable dispatch through existing execution units.
 
 ### `src/linux_mt5/units/tracking.py`
 
-SHA256: `8981ef93b085808be3033f0029e00823bd9d1335345d726e6949422aec76754d`
+SHA256: `012f28bf644d52547fe2ab5755aebecccfbbe7af7b35a057d496b9d01e108bc0`
 
 Read-only chain reports, derived from the durable pair journal.
 
-- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L9–78
-- `render(report)` — L81–110 — Compact terminal view. Retain the full machine-readable contract by default.
+- `track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=None, ticket=None, status=None, timeline=False, limit=100, offset=0)` — L9–86
+- `render(report)` — L89–118 — Compact terminal view. Retain the full machine-readable contract by default.
 
 ### `tests/test_account_monitor.py`
 
@@ -1626,32 +1649,42 @@ SHA256: `9e7fcc96bccf52de1262b5826c68e1554fb29a559606bab9f8d917cc2b803ab3`
 
 ### `tests/test_chain.py`
 
-SHA256: `853daade89c4c61a4dda7ce8b759c5176a04a7b221c8109a7b6dab78c562e43f`
+SHA256: `cb7a15df1917d89c73543a688172cdc5a4f4dd35aa0131d07495aa03f2876726`
 
-- `ChainTests` — L16–396
+- `ChainTests` — L16–562
 - `ChainTests.setUp(self)` — L17–82
 - `ChainTests.step(self)` — L84–85
-- `ChainTests.broker_fixture(self)` — L87–103
-- `ChainTests.test_broker_session_recover_outbox_and_replay(self)` — L105–131
-- `ChainTests.test_broker_lost_ack_never_reenters_on_resume(self)` — L133–143
-- `ChainTests.test_stop_does_not_enter_or_publish_a_pass(self)` — L145–151
-- `ChainTests.test_pinned_broker_profile_ownership_and_settlement(self)` — L153–224
-- `ChainTests.test_slippage_recovery_and_next_target(self)` — L226–244
-- `ChainTests.test_unverified_status_never_paired(self)` — L246–250
-- `ChainTests.test_freeze(self)` — L252–259
-- `ChainTests.test_mismatch_blocks_settlement(self)` — L261–267
-- `ChainTests.test_news_and_expired_calendar(self)` — L269–275
-- `ChainTests.test_phase_two_and_three_targets(self)` — L277–285
-- `ChainTests.test_calendar_close_both_legs(self)` — L287–291
-- `ChainTests.test_changed_account_mapping_blocks_replay(self)` — L293–298
-- `ChainTests.test_track_pair_number_legs_and_settlement(self)` — L300–319
-- `ChainTests.switch(self, prop, personal)` — L321–326
-- `ChainTests.test_broker_prop_display_personal(self)` — L328–346
-- `ChainTests.test_paper_prop_broker_personal(self)` — L348–359
-- `ChainTests.test_both_protected_no_mutation(self)` — L361–371
-- `ChainTests.test_both_enabled(self)` — L373–376
-- `ChainTests.test_mode_cannot_change_mid_chain(self)` — L378–383
-- `ChainTests.test_paper_tracking_keeps_real_net_empty(self)` — L385–396
+- `ChainTests.mixed(self, local_side)` — L87–122
+- `ChainTests.mixed_pass(self, side)` — L124–150
+- `ChainTests.test_internal_prop_broker_personal(self)` — L152–153
+- `ChainTests.test_broker_prop_internal_personal(self)` — L155–156
+- `ChainTests.failed_mixed(self, fault)` — L158–195
+- `ChainTests.test_mixed_account_cannot_be_taken_or_cleared_on_bad_ack(self)` — L197–212
+- `ChainTests.test_mixed_local_rejection_closes_only_broker(self)` — L214–230
+- `ChainTests.test_partial_fill_compensated_without_topup(self)` — L232–233
+- `ChainTests.test_broker_rejection_compensates_internal(self)` — L235–236
+- `ChainTests.test_mixed_timeout_does_not_infer_rejection(self)` — L238–251
+- `ChainTests.broker_fixture(self)` — L253–269
+- `ChainTests.test_broker_session_recover_outbox_and_replay(self)` — L271–297
+- `ChainTests.test_broker_lost_ack_never_reenters_on_resume(self)` — L299–309
+- `ChainTests.test_stop_does_not_enter_or_publish_a_pass(self)` — L311–317
+- `ChainTests.test_pinned_broker_profile_ownership_and_settlement(self)` — L319–390
+- `ChainTests.test_slippage_recovery_and_next_target(self)` — L392–410
+- `ChainTests.test_unverified_status_never_paired(self)` — L412–416
+- `ChainTests.test_freeze(self)` — L418–425
+- `ChainTests.test_mismatch_blocks_settlement(self)` — L427–433
+- `ChainTests.test_news_and_expired_calendar(self)` — L435–441
+- `ChainTests.test_phase_two_and_three_targets(self)` — L443–451
+- `ChainTests.test_calendar_close_both_legs(self)` — L453–457
+- `ChainTests.test_changed_account_mapping_blocks_replay(self)` — L459–464
+- `ChainTests.test_track_pair_number_legs_and_settlement(self)` — L466–485
+- `ChainTests.switch(self, prop, personal)` — L487–492
+- `ChainTests.test_broker_prop_display_personal(self)` — L494–512
+- `ChainTests.test_paper_prop_broker_personal(self)` — L514–525
+- `ChainTests.test_both_protected_no_mutation(self)` — L527–537
+- `ChainTests.test_both_enabled(self)` — L539–542
+- `ChainTests.test_mode_cannot_change_mid_chain(self)` — L544–549
+- `ChainTests.test_paper_tracking_keeps_real_net_empty(self)` — L551–562
 
 ### `tests/test_coordinated_deployment.py`
 
@@ -2028,7 +2061,7 @@ Price-driven three-phase simulation, execution faults and recovery regression.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `4ffe754140e1697689925171c290fdcb31724955d1cb980994bbdd519d924039`
+SHA256: `c990ad40974e7e5673b24376b864012f070e313a8eb599365bc88290e1d82008`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
@@ -2569,6 +2602,14 @@ Measure in-process management adaptation separately from broker and subprocess.
 - `run(n, mode)` — L13–28
 - `observer_run(n, mode, role, interval)` — L31–51 — Client-side only; no new login, no orders, no service/resource changes.
 
+### `benchmarks/mixed_ownership.py`
+
+SHA256: `cefbbd8d8b83edb8ad0dba83c5aee97503cb667f461857aa15036e988b25e20a`
+
+Measure warm dual-ledger ownership checks without market or trading operations.
+
+- `main()` — L13–37
+
 ### `benchmarks/monitoring_read.py`
 
 SHA256: `8fc4645d43ba8dec5a1cde284cb48636c0835068697868d7c29d3d64f28414ef`
@@ -2665,7 +2706,7 @@ Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 
 ### `deploy/accounts/account_book.py`
 
-SHA256: `b1c2e3574f8e33785ea2baf12866d7acdbef4de0d81919ccf7f5eabbcba1651a`
+SHA256: `7d727a1b4a9dab72d5c578cd43621443ce680b6adbbc1a57a2f2839dbb8500a1`
 
 Private editable account catalogue and explicit DEMO role selection.
 
@@ -2749,7 +2790,7 @@ SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
 
 ### `deploy/accounts/credential_run.py`
 
-SHA256: `be67b53868d5a7a1a08ad686fd4455e670631e2486d204388bc1e252718b1fa0`
+SHA256: `a7b768d7de64e7eabed62d89761d3ef30613f243c744d466d0fe143dfd2f623a`
 
 Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 
@@ -2788,7 +2829,7 @@ Read-only bounded latency, persistence and credential re-authentication checks.
 
 ### `deploy/accounts/manager.py`
 
-SHA256: `2ece2e6d075416f3daa045dbb1e53bf14bbb80ff233166d06f2d43676c29c897`
+SHA256: `2afaf9e0798857e68a2a02a150a6cf18e8a5b71441becb5de3e0bbffc1987472`
 
 Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 
@@ -2804,7 +2845,7 @@ Administrative RC9.1 control plane. Never runs Wine or imports runtime code as r
 - `encrypt(p, password)` — L76–81
 - `passwords(roles)` — L83–102
 - `summary(role)` — L104–107
-- `main()` — L109–263
+- `main()` — L109–261
 
 ### `deploy/accounts/model_book.py`
 
@@ -2831,7 +2872,7 @@ Independent read-only socket service; retains one warm worker per account.
 
 ### `deploy/accounts/profile_engine.py`
 
-SHA256: `1688259b18aa9bd9ccf042058702a483523037c994f350c0e9d9c75617c2957c`
+SHA256: `343bc9c323a9f54f0a00cc2caf4fde38624d5bf37d8e223f9ef27a5c6dd91f8e`
 
 Owner-only execution fence and trusted runtime publication.
 
@@ -2849,20 +2890,22 @@ Owner-only execution fence and trusted runtime publication.
 - `close_control(profile, marker)` — L137–141
 - `public()` — L144–160
 - `select_run(data, profile=None)` — L163–168
-- `readiness(catalogue, plans, records, roles, admin)` — L171–241 — Read-only mapping of independent slots to existing host identities.
-- `broker_accounts(admin, binding, *, entry=True)` — L244–263 — Resolve both locked slots through the authoritative host selection.
-- `prepare(admin, catalogue, profile, source, request, *, web_control=False)` — L266–315 — Pin owner-supplied existing Chain config and exact current slot identities.
-- `finish(admin, catalogue, data, profile=None)` — L318–351 — Commit a previously persisted, trusted result, idempotently after a crash.
-- `record_result(admin, catalogue, data, result, action, profile=None)` — L354–380
-- `supervisor_lock(profile)` — L384–398
-- `launch(admin, ticket, action, cycles, control=None)` — L401–417
-- `service_unit(profile)` — L420–422
-- `submit_background(admin, profile, marker, cycles)` — L425–438 — Fixed transient unit, no boot enablement or automatic restart.
-- `service_marker(admin, profile, ticket, args)` — L441–449
-- `deployment_idle()` — L452–463
-- `web_revision(active)` — L466–473
-- `web_launch(request, admin)` — L476–509 — Only start an explicitly root-armed ticket, once per revision.
-- `run(args, admin)` — L512–606 — Root-only launch/arming operations; explicit web grant is separate.
+- `readiness(catalogue, plans, records, roles, admin)` — L171–246 — Read-only mapping of independent slots to existing host identities.
+- `broker_accounts(admin, binding, *, entry=True)` — L249–272 — Resolve both locked slots through the authoritative host selection.
+- `prepare(admin, catalogue, profile, source, request, *, web_control=False)` — L275–325 — Pin owner-supplied existing Chain config and exact current slot identities.
+- `finish(admin, catalogue, data, profile=None)` — L328–360 — Commit a previously persisted, trusted result, idempotently after a crash.
+- `record_result(admin, catalogue, data, result, action, profile=None)` — L363–389
+- `supervisor_lock(profile)` — L393–407
+- `launch(admin, ticket, action, cycles, control=None)` — L410–428
+- `service_unit(profile)` — L431–433
+- `submit_background(admin, profile, marker, cycles)` — L436–449 — Fixed transient unit, no boot enablement or automatic restart.
+- `service_marker(admin, profile, ticket, args)` — L452–460
+- `deployment_idle()` — L463–474
+- `ticket_granted(ticket)` — L477–487
+- `web_revision(active)` — L490–497
+- `web_launch(request, admin)` — L500–533 — Only start an explicitly root-armed ticket, once per revision.
+- `run(args, admin)` — L536–630 — Root-only launch/arming operations; explicit web grant is separate.
+- `dry_run(admin, role, mode)` — L633–673 — Root-only switch for the selected registered account in profile sessions.
 
 ### `deploy/accounts/profile_plan.py`
 
@@ -2885,7 +2928,7 @@ Persistent profile/phase planning state, under the catalogue admin lock.
 
 ### `deploy/accounts/profile_runtime.py`
 
-SHA256: `7611f7f00cbc598b3792971899958e3a172daccd520a24be388189096dbad6db`
+SHA256: `fd25ed15584d492857b1bccdd9d4e5588c736693530931ef69ce925f5ca2c7b2`
 
 Unprivileged foreground profile runtime launched once per owner session.
 
@@ -2894,12 +2937,13 @@ Unprivileged foreground profile runtime launched once per owner session.
 - `SupervisorWatch.__init__(self, pid)` — L40–49
 - `SupervisorWatch.stopped(self)` — L51–52
 - `SupervisorWatch.close(self)` — L54–57
-- `broker_session(request, stopping)` — L60–120
-- `main()` — L123–173
+- `broker_session(request, stopping)` — L60–64
+- `_broker_session(request, stopping, local_store)` — L67–154
+- `main()` — L157–207
 
 ### `deploy/accounts/profiles.py`
 
-SHA256: `fca6f4ec43d289e079d5194e72bf6d75094c8ee02a205bbf8d8c9fdbb298ff4d`
+SHA256: `b78065b4d5fed115d98c2661e82b25bb15a4c0143cf403d505c2bc11f2730407`
 
 Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 
@@ -2913,7 +2957,8 @@ Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 - `permitted(p)` — L53–58
 - `match_bridge(p, data)` — L60–68
 - `bridge_entry(p)` — L70–71
-- `broker_authorized()` — L74–82 — Read the independent root policy. RC9.1 profile and DEMO gates still apply.
+- `grant_digest(p)` — L78–81
+- `broker_authorized(host)` — L84–96 — Boot-scoped profile permission. Global and observer transports remain protected.
 
 ### `deploy/accounts/rpc_client.py`
 
@@ -3071,11 +3116,11 @@ SHA256: `c80bc0de68473d17cc3b38366e49dd6359da8b68f26078e2e27ccaba72788438`
 
 ### `deploy/accounts/test_profile_engine.py`
 
-SHA256: `091a162329320eb7f07404f35cb8ceab1778c63ce3f3aa8a25261581e5a1222d`
+SHA256: `133f457faa95136dd5a2f6f540959fe853fad8f552aba4483b4692110f81d435`
 
 Owner execution fencing, local runtime settlement and atomic publication.
 
-- `EngineTests` — L17–486
+- `EngineTests` — L17–523
 - `EngineTests.setUp(self)` — L18–38
 - `EngineTests.action(self, action, **kw)` — L40–42
 - `EngineTests.prepare(self)` — L44–45
@@ -3096,9 +3141,10 @@ Owner execution fencing, local runtime settlement and atomic publication.
 - `EngineTests.test_supervisor_per_profile_and_exclusive_maintenance(self)` — L325–342
 - `EngineTests.test_credential_runtime_to_core_with_fixture_workers(self)` — L344–400
 - `EngineTests.test_broker_root_gate_and_exact_publication_recovery(self)` — L402–448
-- `EngineTests.test_external_route_stays_blocked(self)` — L450–465
-- `EngineTests.test_completed_partial_run_cannot_reset_same_phase(self)` — L467–475
-- `EngineTests.test_wrong_result_and_explicit_empty_finish(self)` — L477–486
+- `EngineTests.test_scoped_profile_permission_follows_selected_identity(self)` — L450–485
+- `EngineTests.test_external_route_stays_blocked(self)` — L487–502
+- `EngineTests.test_completed_partial_run_cannot_reset_same_phase(self)` — L504–512
+- `EngineTests.test_wrong_result_and_explicit_empty_finish(self)` — L514–523
 
 ### `deploy/accounts/test_profile_plan.py`
 

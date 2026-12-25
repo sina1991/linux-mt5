@@ -33,8 +33,12 @@ def read_ledger(path):
             if not isinstance(state, dict) or state.get("state", state.get("status")) not in SAFE_REQUESTS:
                 raise ValueError("REQUEST_UNRESOLVED")
         if "broker_requests" in tables:
-            for r in db.execute("SELECT result FROM broker_requests"):
-                state = json.loads(r[0])
+            for r in db.execute("SELECT * FROM broker_requests"):
+                state = json.loads(r['result'])
+                if state.get('status')=='review' and {'id','payload'}<=set(r.keys()):
+                    marker=db.execute('SELECT value FROM states WHERE key=?',('resolved-transport:'+r['id'],)).fetchone()
+                    if marker and json.loads(marker[0])=={k:r[k] for k in ('payload','result')}:
+                        continue
                 if state.get("state") not in SAFE_REQUESTS:
                     raise ValueError("BROKER_REQUEST_UNRESOLVED")
         if "broker_jobs" in tables:
@@ -44,7 +48,7 @@ def read_ledger(path):
         legacy = {}
         for r in db.execute("SELECT key,value FROM states"):
             key, raw = r
-            if key.startswith("profile-broker-owner:") and json.loads(raw) is not None:
+            if key.startswith(("profile-broker-owner:", "mixed-owner:")) and json.loads(raw) is not None:
                 raise ValueError("PROFILE_BROKER_RESERVED")
             if key.startswith(("local-account:", "local-order:")):
                 value=json.loads(raw)

@@ -65,3 +65,5 @@ mt5 profile resume blue --run-id RUN_ID --revision WEB_LAUNCH_REVISION --confirm
 ```
 
 Root-only broker drain and reconciliation use `mt5-account --machine engine stop --profile blue` and `mt5-account --machine engine recover --profile blue --cycles 1`. No broker session can be armed under installed RC9.1 policy. See [Profile execution](PROFILE-EXECUTION.md).
+
+Mission 02 supersedes the older RC9.1 restriction for profile sessions. Root dry-run show/on/off applies independently to the selected external identity for this boot. Generic observer reads remain protected. See [current operating contract](PROFILE-EXECUTION.md) and [strategy guide](ADD-STRATEGY.md).

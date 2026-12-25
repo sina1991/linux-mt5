@@ -11,6 +11,7 @@
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
 - [benchmarks/management_read.py](../benchmarks/management_read.py) — Measure in-process management adaptation separately from broker and subprocess.
+- [benchmarks/mixed_ownership.py](../benchmarks/mixed_ownership.py) — Measure warm dual-ledger ownership checks without market or trading operations.
 - [benchmarks/monitoring_read.py](../benchmarks/monitoring_read.py) — Reproducible bounded history/report benchmark on temporary fixture journals.
 - [benchmarks/pair_concurrency.py](../benchmarks/pair_concurrency.py) — Concurrent simulator Pair V2 stress. No broker, credentials or network access.
 - [benchmarks/pair_latency.py](../benchmarks/pair_latency.py) — Reproducible simulator measurements. Never instantiate a broker client.
@@ -55,6 +56,7 @@
 - [deploy/accounts/test_switches.py](../deploy/accounts/test_switches.py) — No host services or credentials are accessed.
 - [deploy/accounts/test_watchdog_systemd.py](../deploy/accounts/test_watchdog_systemd.py) — Recovery routing remains credential-backed and honours persisted intent.
 - [deploy/accounts/watchdog_systemd.py](../deploy/accounts/watchdog_systemd.py) — Route bounded watchdog recovery through the fixed credential-backed START unit.
+- [docs/ADD-STRATEGY.md](ADD-STRATEGY.md) — راهنمای افزودن استراتژی به Linux-MT5
 - [docs/AGENT-HANDBOOK.md](AGENT-HANDBOOK.md) — مرجع AGENT-HANDBOOK
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
@@ -69,7 +71,7 @@
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/MONITORING.md](MONITORING.md) — Mission 05 — management and monitoring
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.2 dashboard
-- [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Profile execution — Mission 04 (a10, partial)
+- [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Profile execution — Mission 02, develop/v2.2
 - [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state — v2.2 dashboard development
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
@@ -190,6 +192,7 @@
 - [src/linux_mt5/units/manual_ledger.py](../src/linux_mt5/units/manual_ledger.py) — Manual observations only. Never write pair, chain or execution records.
 - [src/linux_mt5/units/manual_policy.py](../src/linux_mt5/units/manual_policy.py) — Pure manual-trade matching and accounting. No access to trading or phase state.
 - [src/linux_mt5/units/market_simulation.py](../src/linux_mt5/units/market_simulation.py) — Deterministic candle-driven three-phase simulation; no broker or order I/O.
+- [src/linux_mt5/units/mixed_execution.py](../src/linux_mt5/units/mixed_execution.py) — One durable internal cash lane and one authenticated broker lane, in role order.
 - [src/linux_mt5/units/mt5.py](../src/linux_mt5/units/mt5.py) — Terminal and position operations against the persistent simulator only.
 - [src/linux_mt5/units/pair.py](../src/linux_mt5/units/pair.py) — Recoverable non-atomic two-account coordinator for the simulator.
 - [src/linux_mt5/units/pair_supervisor.py](../src/linux_mt5/units/pair_supervisor.py) — Pure cross-leg decisions. No transport, database, clock or account controller.

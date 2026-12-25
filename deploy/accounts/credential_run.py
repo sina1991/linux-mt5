@@ -92,7 +92,7 @@ def verify(b,p):
         if getattr(error,'code',None)=='CONNECTION_UNVERIFIED' and isinstance(code,str) and code in PROBE_FAILURE_CODES:
             raise AdminError(code) from None
         raise
-    require(type(report.get('trade_mode')) is int and report['trade_mode']==0,'DEMO_ACCOUNT_REQUIRED')
+    require(type(report.get('trade_mode')) is int and report['trade_mode'] in (0,1,2),'ACCOUNT_MODE_UNVERIFIED')
     require(report.get('account_trading') is True,'MASTER_ACCESS_UNVERIFIED')
     require(report.get('currency')=='USD','USD_ACCOUNT_REQUIRED')
     require(report.get('hedging_mode') is True,'HEDGING_ACCOUNT_REQUIRED')

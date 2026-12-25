@@ -1,5 +1,7 @@
 # Current project state — v2.2 dashboard development
 
+**Mission 02** follows cd744af0808958ee7086d6ff68a29d858ca4b27c. Four routes and owner profile permissions implemented in development. See [operating contract](PROFILE-EXECUTION.md). No orders, VPS or connected acceptance.
+
 | Item | Reference |
 |---|---|
 | Stable CLI | [v2.1.0](https://github.com/sina1991/linux-mt5/releases/tag/v2.1.0), `042c35494ca90f6589c9ea0465ab0731dc3f2a3f` |

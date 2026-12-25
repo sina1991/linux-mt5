@@ -201,8 +201,10 @@ def readiness(catalogue,plans,records,roles,admin):
                 if value['currency']!='USD':
                     blockers.append('PROFILE_LOCAL_ACCOUNT_REQUIRED')
             else:
-                blockers.append('BROKER_EXECUTION_NOT_AUTHORIZED')
                 role=connection['host_role']
+                connection['profile_dry_run']=True
+                if role!=side:
+                    blockers.append('BROKER_HOST_BINDING_REQUIRED')
                 connection.update(host_credential_bound=False,host_terminal=None)
                 if role is None:
                     blockers.append('BROKER_HOST_BINDING_REQUIRED')
@@ -210,6 +212,7 @@ def readiness(catalogue,plans,records,roles,admin):
                     try:
                         host=admin.profile(role)
                         admin.permitted(host)
+                        connection['profile_dry_run']=not broker_authorized(host)
                         credential=book.BASE/'credentials'/f'{role}.cred'
                         connection['host_credential_bound']=(
                             host.get('enabled') is True and host.get('dry_run') is True
@@ -224,6 +227,8 @@ def readiness(catalogue,plans,records,roles,admin):
                         pass
                     if not connection['host_credential_bound']:
                         blockers.append('BROKER_HOST_CREDENTIAL_REVIEW_REQUIRED')
+                if connection['profile_dry_run']:
+                    blockers.append('BROKER_EXECUTION_NOT_AUTHORIZED')
                 cipher,binding=book.cipher_path(number),book.binding_path(number)
                 try:
                     connection['credential_present']=not cipher.is_symlink() and cipher.is_file() and cipher.stat().st_size>0
@@ -243,23 +248,27 @@ def readiness(catalogue,plans,records,roles,admin):
 
 def broker_accounts(admin,binding,*,entry=True):
     """Resolve both locked slots through the authoritative host selection."""
-    require(not entry or broker_authorized() is True,'BROKER_EXECUTION_NOT_AUTHORIZED')
+    if entry:
+        require(all(broker_authorized(admin.profile(role)) for role,n in binding.items()
+                    if not n.startswith('local:')),'BROKER_EXECUTION_NOT_AUTHORIZED')
     items=book.records()
     roles=book.active_roles(items,admin)
     accounts={}
     for side,number in binding.items():
+        if number.startswith('local:'):
+            continue
         require(side in ('prop','personal') and roles.get(number)==side,'BROKER_HOST_BINDING_REQUIRED')
         host=admin.profile(side)
         admin.permitted(host)
         identity=book.metadata(items[number])
         credential=book.BASE/'credentials'/f'{side}.cred'
-        require(host['enabled'] is True and host['dry_run'] is False
+        require(host['enabled'] is True and host['dry_run'] is True
                 and host.get('credential_binding')==identity
                 and not credential.is_symlink() and credential.is_file()
                 and credential.stat().st_uid==0 and credential.stat().st_mode & 0o777==0o600
                 and credential.stat().st_size>0,'BROKER_HOST_CREDENTIAL_REVIEW_REQUIRED')
         accounts[number]=dict(identity,alias=host['alias'],terminal=host['terminal'],role=side)
-    require(len(accounts)==2,'BROKER_HOST_BINDING_REQUIRED')
+    require(len(accounts)==sum(not n.startswith('local:') for n in binding.values())>0,'BROKER_HOST_BINDING_REQUIRED')
     return accounts
 
 
@@ -285,10 +294,11 @@ def prepare(admin,catalogue,profile,source,request,*,web_control=False):
               for number in active['ticket']['context']['accounts'].values()}
     require(not reserved.intersection(c['binding'].values()),'ACCOUNT_RESERVED')
     external=sum(not n.startswith('local:') for n in c['binding'].values())
-    require(external!=1,'BROKER_EXECUTION_NOT_AUTHORIZED')
-    backend='broker' if external else 'local'
+    backend=('local','mixed','broker')[external]
     accounts=broker_accounts(admin,c['binding']) if external else {}
-    for number in (() if external else c['binding'].values()):
+    for number in c['binding'].values():
+        if number in accounts:
+            continue
         login=number.split(':',1)[1]
         entry=catalogue['internal'].get(login)
         require(entry and not entry['retired'] and entry['record'] and entry['currency']=='USD',
@@ -323,7 +333,7 @@ def finish(admin,catalogue,data,profile=None):
     ticket=active['ticket'];result=active['result']
     require(result['run_id']==ticket['run_id'] and result['context']==ticket['context']
             and result['exposure_empty'] is True,'PROFILE_EXECUTION_REVIEW')
-    if ticket['backend']=='broker':
+    if ticket['backend'] in ('broker','mixed'):
         require(launch(admin,ticket,'read-result',0)==result,'PROFILE_PUBLICATION_UNVERIFIED')
     if result['settlement'] is not None:
         # Only the fixed child can produce this canonical proof. Root never
@@ -331,7 +341,7 @@ def finish(admin,catalogue,data,profile=None):
         proof=result['settlement']
         require(all(proof.get(k)==v for k,v in ticket['context'].items()),'PROFILE_RUNTIME_RESPONSE')
         profile_plan.advance_verified(admin,catalogue['slots'],proof,lambda _:proof)
-    if ticket['backend']=='broker':
+    if ticket['backend'] in ('broker','mixed'):
         digest=hashlib.sha256(json.dumps(result,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
         ensure_control_directory()
         path=CONTROL_DIRECTORY/(profile+'.ack')
@@ -341,8 +351,7 @@ def finish(admin,catalogue,data,profile=None):
         finally:
             path.unlink(missing_ok=True)
         require(reply.get('ok') is True and reply.get('ack')==digest,'PROFILE_PUBLICATION_UNVERIFIED')
-    else:
-        data['balances'].update(result['balances'])
+    data['balances'].update({a:v for a,v in result['balances'].items() if a.startswith('local:')})
     data['history'].append(dict(ticket=ticket,run_id=ticket['run_id'],context=ticket['context'],
                                 status=result['status'],count=result['count'],
                                 fingerprint=result['fingerprint'],settlement=result['settlement']))
@@ -401,15 +410,17 @@ def supervisor_lock(profile):
 def launch(admin,ticket,action,cycles,control=None):
     command=['/usr/sbin/runuser','-u','linux-mt5','--','/usr/bin/python3','-I',
              str(admin.LIB/'profile_runtime.py')]
-    if ticket['backend']=='broker' and action not in ('ack','read-result'):
-        require(action!='resolve','PROFILE_EXECUTION_REVIEW')
-        require(broker_accounts(admin,ticket['context']['accounts'],entry=action in ('start','resume'))==ticket['accounts'],
+    if ticket['backend'] in ('broker','mixed') and action not in ('ack','read-result'):
+        external={n:v for n,v in ticket['accounts'].items() if not n.startswith('local:')}
+        require(broker_accounts(admin,ticket['context']['accounts'],entry=action in ('start','resume'))==external,
                 'PROFILE_BINDING_CHANGED')
         command=['/usr/bin/systemd-run','--quiet','--wait','--pipe','--collect','--service-type=exec',
                  '--property=User=linux-mt5','--property=Group=linux-mt5','--property=UMask=0077',
                  '--property=LimitCORE=0','--property=NoNewPrivileges=yes',
                  '--property=WorkingDirectory='+str(admin.HOME)]
         for role in ('prop','personal'):
+            if ticket['context']['accounts'][role] not in external:
+                continue
             command.append('--property=LoadCredentialEncrypted=mt5-'+role+'-password:'+
                            str(book.BASE/'credentials'/f'{role}.cred'))
         command.extend(['/usr/bin/python3','-I',str(admin.LIB/'profile_runtime.py')])
@@ -463,11 +474,24 @@ def deployment_idle():
                     and journal.get('inflight') is None,'DEPLOYMENT_REVIEW_REQUIRED')
 
 
+def ticket_granted(ticket):
+    from profiles import profile
+    try:
+        for role,number in ticket['context']['accounts'].items():
+            if not number.startswith('local:'):
+                host=profile(role)
+                if host.get('book_id')!=number or not broker_authorized(host):
+                    return False
+        return True
+    except (AdminError,OSError,KeyError,ValueError):
+        return False
+
+
 def web_revision(active):
     result=active.get('result') or {}
     ticket=active['ticket']
     if (active['state']=='held' and (ticket.get('backend')=='local' or
-            ticket.get('backend')=='broker' and broker_authorized() is True) and ticket.get('web_control') is True
+            ticket.get('backend') in ('broker','mixed') and ticket_granted(ticket)) and ticket.get('web_control') is True
             and result.get('reason') in ('OWNER_WEB_ARMED','OWNER_RESUME_REQUIRED')):
         return result.get('web_revision')
     return None
@@ -522,7 +546,7 @@ def run(args,admin):
             profile=select_run(data,args.profile)
             active=data['active'][profile]
             ticket=active['ticket']
-            if active['state']=='held' and ticket['backend']=='broker':
+            if active['state']=='held' and ticket['backend'] in ('broker','mixed'):
                 active['result']=dict(reason='OWNER_STOP_REQUESTED')
                 persist(admin,data)
                 marker=read_control(profile,ticket['run_id'])
@@ -560,8 +584,8 @@ def run(args,admin):
                     deployment_idle()
             ticket=data['active'][profile]['ticket']
             if (data['active'][profile]['result'] or {}).get('reason')=='OWNER_STOP_REQUESTED':
-                require(action in ('stop','recover','finish'),'PROFILE_STOP_REQUIRED')
-                action='stop'
+                require(action in ('stop','recover','finish','resolve'),'PROFILE_STOP_REQUIRED')
+                if action!='resolve':action='stop'
             if ticket['backend']=='local' and action in ('stop','recover'):
                 action='finish'
                 require(requested!='recover','BROKER_PROFILE_REQUIRED')
@@ -604,3 +628,46 @@ def run(args,admin):
             # this token blocks entries without killing a pending pair.
             close_control(profile,marker)
         raise
+
+
+def dry_run(admin,role,mode):
+    """Root-only switch for the selected registered account in profile sessions."""
+    from profiles import grant_digest
+    from rpc_client import call
+    import time
+    require(role in ('prop','personal') and mode in ('show','on','off'),'INVALID_ACCOUNT_MODE')
+    host=admin.profile(role)
+    path=CONTROL_DIRECTORY/(role+'.grant')
+    if mode=='on':
+        ensure_control_directory()
+        path.unlink(missing_ok=True)
+    if mode=='off':
+        admin.permitted(host)
+        items=book.records()
+        number=host.get('book_id')
+        require(number in items and book.active_roles(items,admin).get(number)==role
+                and book.metadata(items[number])==host.get('credential_binding')
+                and host['enabled'] and host['dry_run'] is True,'BROKER_HOST_BINDING_REQUIRED')
+        for active in load()['active'].values():
+            if number in active['ticket']['accounts']:
+                require(read_control(active['ticket']['context']['profile'],active['ticket']['run_id']) is None,
+                        'PROFILE_SESSION_RUNNING')
+        response=call(role,'exposure')
+        observed=response.get('identity',{})
+        stamp=response.get('observed_unix')
+        require(response.get('ok') is True and response.get('source')=='persistent_worker_live'
+                and response.get('stale') is False and response.get('terminal_ownership_verified') is True
+                and response.get('master_permission_observed') is True
+                and type(stamp) in (float,int) and 0<=time.time()-stamp<=5
+                and all(observed.get(k)==host[k] for k in ('login','server','terminal'))
+                and all(observed.get(k) is True for k in ('connected','verified','dry_run','hedging_mode'))
+                and observed.get('currency')=='USD' and type(observed.get('trade_mode')) is int
+                and observed['trade_mode'] in (0,1,2),'BROKER_EXPOSURE_UNVERIFIED')
+        require(all(type(response['exposure'].get(k)) is int and response['exposure'][k]==0
+                    for k in ('positions','orders')),'ACCOUNT_BUSY')
+        ensure_control_directory()
+        admin.atomic(path,grant_digest(host).encode(),0o644,0)
+        require(broker_authorized(host),'BROKER_EXECUTION_NOT_AUTHORIZED')
+    granted=broker_authorized(host)
+    return dict(role=role,number=host.get('book_id'),dry_run=not granted,scope='profile_session',
+                observer_dry_run=True,entry_permission=granted,trading_authorized=False)

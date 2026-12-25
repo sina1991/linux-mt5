@@ -363,20 +363,20 @@ class EngineTests(unittest.TestCase):
         for i,(role,alias) in enumerate(zip(('prop','personal'),('P','S'))):
             host=dict(alias=alias,role=role,**scenario.chain.unit.identity(alias))
             ticket['accounts'][str(i+1)]=host
-            hosts[role]=dict(host,password_env='CHAIN_TEST')
+            hosts[role]=dict(host,password_env='CHAIN_TEST',book_id=str(i+1))
         def observe(role,action):
             self.assertEqual(action,'exposure')
             i=0 if role=='prop' else 1
             return dict(master_permission_observed=True,profile=hosts[role],ok=True,stale=False,
                         source='persistent_worker_live',terminal_ownership_verified=True,
-                        observed_unix=scenario.now,identity=dict(hosts[role],trade_mode=0,
-                        connected=True,verified=True,dry_run=False,currency='USD',
+                        observed_unix=scenario.now,identity=dict(hosts[role],trade_mode=2,
+                        connected=True,verified=True,dry_run=True,currency='USD',
                         balance=scenario.balances[i],equity=scenario.balances[i]),exposure=dict(positions=0,orders=0))
         class FixtureBridge(Bridge):
             def __init__(self,home,config,**kwargs):
                 super().__init__(home,config,worker_factory=bridge.worker_factory)
                 for entry in self.config['accounts'].values():
-                    entry['dry_run']=False
+                    entry['dry_run']=True
         self.enterContext(patch('linux_mt5.bridge.client.Bridge',FixtureBridge))
         self.enterContext(patch('linux_mt5.bridge.startup.managed_attachment',side_effect=lambda *_:nullcontext({'pid':1})))
         self.enterContext(patch.object(runtime,'STATE',bridge.store.home.parent))
@@ -446,6 +446,43 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(sum(e['kind']=='verified_pass' for e in plans['events']),1)
         self.assertEqual(engine.load()['balances'],{})
         self.assertEqual(len(engine.load()['history']),1)
+
+    def test_scoped_profile_permission_follows_selected_identity(self):
+        import os
+        import profiles
+        import rpc_client
+        directory=engine.book.BASE/'control'
+        for module,field,owner in ((engine,'CONTROL_DIRECTORY','CONTROL_OWNER'),
+                                   (profiles,'GRANT_DIRECTORY','GRANT_OWNER')):
+            self.enterContext(patch.object(module,field,directory))
+            self.enterContext(patch.object(module,owner,os.getuid()))
+        number=self.f.add(login='314')
+        metadata=engine.book.metadata(engine.book.records()[number])
+        host=dict(metadata,role='prop',book_id=number,credential_binding=metadata,
+                  terminal='terminal',enabled=True,dry_run=True,alias='PROP')
+        self.admin.profile.return_value=host
+        self.enterContext(patch.object(engine.book,'active_roles',return_value={number:'prop'}))
+        def atomic(p,data,mode,*_):
+            p.write_bytes(data)
+            p.chmod(mode)
+        self.admin.atomic.side_effect=atomic
+        observed=dict(host,trade_mode=2,connected=True,verified=True,hedging_mode=True,currency='USD')
+        response=dict(ok=True,identity=observed,source='persistent_worker_live',observed_unix=self.now,
+                      master_permission_observed=True,stale=False,terminal_ownership_verified=True,
+                      exposure=dict(positions=1,orders=0))
+        self.enterContext(patch.object(rpc_client,'call',return_value=response))
+        self.assertTrue(engine.dry_run(self.admin,'prop','show')['dry_run'])
+        with self.assertRaisesRegex(AdminError,'ACCOUNT_BUSY'):
+            engine.dry_run(self.admin,'prop','off')
+        response['exposure']['positions']=0
+        for trade_mode in (0,1,2):
+            observed['trade_mode']=trade_mode
+            self.assertFalse(engine.dry_run(self.admin,'prop','off')['dry_run'])
+            self.assertTrue(profiles.broker_authorized(host))
+            self.assertFalse(profiles.broker_authorized(dict(host,book_id='other')))
+            self.assertFalse(profiles.broker_authorized(dict(host,role='personal')))
+            self.assertTrue(engine.dry_run(self.admin,'prop','on')['dry_run'])
+            self.assertTrue(host['dry_run'])
 
     def test_external_route_stays_blocked(self):
         self.action('chain-archive')

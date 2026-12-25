@@ -419,7 +419,7 @@ def verified_status(admin, role):
             result = admin.credential_operation(role,'status')
             observed = result.get('observed',{})
             require(result.get('ok') is True and observed.get('connected') is True and observed.get('verified') is True
-                    and result.get('trading_authorized') is False and observed.get('trade_mode') == 0,
+                    and result.get('trading_authorized') is False and type(observed.get('trade_mode')) is int and observed['trade_mode'] in (0,1,2),
                     'CONNECTION_UNVERIFIED')
             return observed
         except AdminError as error:
@@ -590,7 +590,7 @@ def run(args, admin):
                     and live.get('trading_authorized') is False
                     and live.get('observed',{}).get('verified') is True
                     and live['observed'].get('connected') is True
-                    and live['observed'].get('trade_mode')==0
+                    and type(live['observed'].get('trade_mode')) is int and live['observed']['trade_mode'] in (0,1,2)
                     and live['observed'].get('dry_run') is True):
                 observed=live['observed']
                 require(str(observed.get('login'))==items[number]['Login'] and observed.get('server')==items[number]['Server'],

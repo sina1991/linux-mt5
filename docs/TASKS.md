@@ -34,6 +34,8 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Exact final tree CI, owner bounded-scope/release approval and publish v2.1.0. Final VPS deploy and fresh install distinct from tested rc3 upgrade.
 
 ## v2.2.x — gated on v2.1.0
+- [x] Mission 02 after broker integration. Four account combinations, independent journals, boot-scoped permissions, failed-pair review, mixed release replay and strategy guide.
+- [ ] Owner coordinated deployment and connected verification. No orders during development.
 - [x] Create separate development branch from v2.1.0.
 - [x] Initial read-only status, balance/equity, health, role/account, model/strategy view via same services; no synthetic balances.
 - [x] Mission 01 stages 1–4: V39 shell, two local view profiles, three phase selectors each, compact navigation, guarded status/catalogue/risk integration; no operational profile assignment.
@@ -50,7 +52,7 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Mission 04 a10: private broker/broker pinned Chain adapter, durable account holds between pairs, recovery and verified transport/settlement proof with exact private publisher acknowledgment, deployment exclusion. Offline fixtures only.
 - [x] Broker Runtime Mission 01 offline integration, durable publication replay and pinned CLI session controls.
 - [ ] Independent owner approval and compatible credential policy before connected broker use.
-- [ ] Mission 04 remaining: mixed runtime binding and connected broker session acceptance, failed/rejected/partial recovery and fence release, connected transient service acceptance, external/mixed execution controls, local fee/margin/native execution policy, exact VPS and connected evidence. Do not imply full Mission 04 completion.
+- [ ] Mission 04 remaining: connected broker and mixed session acceptance, physical recovery verification, connected transient service acceptance, external/mixed execution controls, local fee/margin/native execution policy, exact VPS and connected evidence. Do not imply full Mission 04 completion.
 - [x] Mission 05 implemented: bounded ledger history/reports, host clock/resources, fixed service inventory, journal metadata, browser preference and CLI staging restore including internal ledger.
 - [ ] Mission 05 VPS/browser acceptance, protected lifecycle / recovery integration and measured VPS resource overhead.
 - [ ] API/UI contract and error/refresh/reconnection tests, resource usage and latency comparison, owner verification and v2.2.0 release.

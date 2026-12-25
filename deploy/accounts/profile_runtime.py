@@ -58,6 +58,13 @@ class SupervisorWatch:
 
 
 def broker_session(request,stopping):
+    from contextlib import closing, nullcontext
+    cash=closing(Store(STATE/'profile-local')) if request['ticket']['backend']=='mixed' else nullcontext()
+    with cash as local_store:
+        return _broker_session(request,stopping,local_store)
+
+
+def _broker_session(request,stopping,local_store):
     from concurrent.futures import ThreadPoolExecutor
     from contextlib import closing
     from profiles import BRIDGE, profile, broker_authorized
@@ -74,25 +81,49 @@ def broker_session(request,stopping):
                     and CONTROL_DIRECTORY.stat().st_mode & 0o777==0o755 and not path.is_symlink()
                     and path.stat().st_uid==CONTROL_OWNER and path.stat().st_mode & 0o777==0o644
                     and path.read_text()==request['control'],'PROFILE_PUBLICATION_UNVERIFIED','Root receipt missing.')
-            return publication(store,ticket,request['control'])
+            return publication(store,ticket,request['control'],local_store=local_store)
         if action=='read-result' or store.state(pin+':outbox') is not None:
-            return publication(store,ticket)
+            return publication(store,ticket,local_store=local_store)
         existing=store.state(pin) is not None
     require(existing or action in ('start','resume'),'PROFILE_EXECUTION_REVIEW','Missing broker pin.')
     from credential_run import environment, load
     environment()
     roles={}
+    hosts={}
     for role,number in ticket['context']['accounts'].items():
+        if number.startswith('local:'):
+            continue
         host=profile(role)
         record=ticket['accounts'][number]
         require(record['role']==role and all(record[k]==host[k] for k in ('alias','login','server','terminal')),
                 'PROFILE_BINDING_CHANGED','Host identity changed.')
+        require(host.get('book_id')==number,'PROFILE_BINDING_CHANGED','Selected account changed.')
         roles[host['alias']]=role
+        hosts[host['alias']]=host
         load(host)
 
     class ManagedBridge(Bridge):
+        def __init__(self,*args,**kwargs):
+            from copy import deepcopy
+            super().__init__(*args,**kwargs)
+            try:
+                # The global bridge and read-only observers never change mode.
+                self.config=deepcopy(self.config)
+                for alias,host in hosts.items():
+                    entry=self.config['accounts'][alias]
+                    require(entry.get('dry_run') is True and all(entry.get(k)==host[k]
+                            for k in ('login','server','terminal','password_env')),
+                            'PROFILE_BINDING_CHANGED','Protected host binding required.')
+                    require(existing or authorized(),'ENTRY_NOT_AUTHORIZED','No profile permission.')
+                    entry['dry_run']=False
+            except Exception:
+                self.close()
+                raise
+
         def request(self,account_id,operation,payload=None,**options):
             require(account_id in roles,'PROFILE_BINDING_CHANGED','Unpinned account.')
+            if operation=='open':
+                require(authorized(),'ENTRY_HALTED','Profile permission was withdrawn.')
             with managed_attachment(self,self.config['accounts'][account_id],0) as expected:
                 require(options.pop('expected_process',expected)==expected,
                         'TERMINAL_ATTACHMENT_CHANGED','Terminal changed.')
@@ -102,12 +133,12 @@ def broker_session(request,stopping):
         value=rpc(roles[alias],'exposure')
         require(value.get('master_permission_observed') is True
                 and value.get('profile',{}).get('alias')==alias
-                and value.get('identity',{}).get('trade_mode')==0,
-                'PROFILE_BINDING_CHANGED','Authenticated DEMO observer required.')
+                and type(value.get('identity',{}).get('trade_mode')) is int,
+                'PROFILE_BINDING_CHANGED','Authenticated account observer required.')
         return value
 
     def authorized():
-        return action in ('start','resume') and not stopping() and broker_authorized() is True
+        return action in ('start','resume') and not stopping() and all(broker_authorized(h) for h in hosts.values())
 
     with closing(ManagedBridge(STATE,BRIDGE)) as bridge, ThreadPoolExecutor(max_workers=2) as pool:
         bridge.lane_factory=ManagedBridge
@@ -115,8 +146,11 @@ def broker_session(request,stopping):
             entry=bridge.config['accounts'][alias]
             require(entry['password_env']==profile(role)['password_env'],
                     'PROFILE_BINDING_CHANGED','Credential reference changed.')
-        run=BrokerProfileRun(bridge,ticket,entry_authorized=authorized,
+        run=BrokerProfileRun(bridge,ticket,entry_authorized=authorized,local_store=local_store,observer_only=True,
+                             feed=lambda:rpc(ticket['market_role'],'engine_market'),
                              exposures=lambda aliases:list(pool.map(exposure,aliases)))
+        if action=='resolve':
+            return run.resolve_failed()
         return run.session(action=action,cycles=request['cycles'],stopping=stopping)
 
 
@@ -146,7 +180,7 @@ def main():
         return stopping
     with os.fdopen(os.open(home/('runtime-'+profile+'.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if ticket['backend']=='broker':
+        if ticket['backend'] in ('broker','mixed'):
             try:
                 return broker_session(request,pause_requested)
             finally:

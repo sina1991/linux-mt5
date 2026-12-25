@@ -1,5 +1,7 @@
 # Module map — read only the affected rows
 
+Strategy changes start at [ADD-STRATEGY](ADD-STRATEGY.md). Mixed execution uses units/mixed_execution.py, local_execution.py, coordinator.py and resolution.py. Root grants and settlement use deploy/accounts/profile_engine.py, profiles.py, profile_runtime.py and management/broker_profile_run.py. Coverage lives in tests/test_chain.py, deploy/accounts/test_profile_engine.py and benchmarks/mixed_ownership.py.
+
 Paths below are relative to `src/linux_mt5/` unless prefixed with `deploy/`, `scripts/`, `tests/` or `systemd/`. Current release state lives in [PROJECT_STATE](PROJECT_STATE.md); historical evidence remains in the v2.0.0 tag.
 
 | Area | Source and responsibility | Tests (under tests/ unless specified) / specialist guide |

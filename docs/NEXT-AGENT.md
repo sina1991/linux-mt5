@@ -9,7 +9,7 @@
 
 ## Execute in order
 
-**Current handoff after Broker Runtime Mission 01** on c0ebba2bd328c61fd18aa031aedf1f019a81e5d3. See the final section of [Profile execution](PROFILE-EXECUTION.md) before earlier milestones. Root publication and session wiring are fixture-tested. Keep RC9.1 locked. Remaining work includes mixed routing, failed-pair review and separate owner-approved connected validation.
+**Current handoff after Mission 02**. For strategies use [ADD-STRATEGY](ADD-STRATEGY.md) directly. For accounts use the opening section of [PROFILE-EXECUTION](PROFILE-EXECUTION.md). Four routes, mixed recovery and per-account profile permissions supersede the earlier limitations below. Owner deployment, connected health, clock evidence and physical recovery acceptance remain open. No agent order authorization.
 
 - Mission 01 stages 1–4: V39 design, owner accepted source preview.
 - Mission 02 stages 5–9: independent role-free catalogue and saved account slots implemented; read [DASHBOARD](DASHBOARD.md) for precise contracts, owner opt-in and safe migration. Owner provided exact a2 plan and requested Mission 03; a2 runtime CRUD acceptance still open. Internal account data is an opening balance, not a trading ledger. Slot lock is configuration only; existing host bindings remain independent, no implicit reassignment.

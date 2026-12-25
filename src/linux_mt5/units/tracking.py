@@ -43,6 +43,14 @@ def track(home, *, phase=None, run_id=None, number=None, pair_id=None, account=N
                            order_id=receipt.get('order_id'),deal=receipt.get('deal'),
                            entry_deals=receipt.get('entry_deals',[]),
                            net=obs.get('net'),closed_at_ms=obs.get('closed_at_ms'),reason=obs.get('reason'))
+                if leg['mode']=='local':
+                    leg.update(position=leg['ticket'],order_id=order['request_id'],
+                               entry=obs.get('entry',result.get('entry')),exit_price=obs.get('exit_price'),
+                               submitted=False)
+                elif leg['mode']=='broker':
+                    leg.update(partial=bool(receipt.get('partial_fill') or obs.get('partial_pending')),
+                               filled_volume=receipt.get('volume'),submitted=receipt.get('submitted'))
+                leg['floating']=obs.get('floating')
                 row = db.execute('SELECT value FROM states WHERE key=?',
                                  (manual_key(pair['request_id'],leg['role']),)).fetchone()
                 if row:

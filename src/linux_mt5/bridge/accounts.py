@@ -5,7 +5,7 @@ import re
 import time
 from ..contracts import identifier, require
 from .settings import terminal_key
-from .evidence import time_rejected
+from .evidence import time_rejected, rejected
 
 
 class BrokerAccounts:
@@ -31,10 +31,12 @@ class BrokerAccounts:
         if self._exists('broker_jobs'):
             require(not store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review')", (alias,)).fetchone(),
                     'ACCOUNT_UNRESOLVED', 'Resolve uncertain execution before changing the account.')
-        for row in store.db.execute('SELECT payload,result FROM broker_requests'):
+        for row in store.db.execute('SELECT id,payload,result FROM broker_requests'):
             payload, result = json.loads(row['payload']), json.loads(row['result'])
             if payload['account_id'] == alias:
-                require(result.get('state') in ('filled', 'closed') or time_rejected(result), 'ACCOUNT_UNRESOLVED', 'An uncertain transport operation remains.')
+                resolved = store.state('resolved-transport:'+row['id'])=={k:row[k] for k in ('payload','result')}
+                require(result.get('state') in ('filled', 'closed') or time_rejected(result)
+                        or rejected(result) or resolved, 'ACCOUNT_UNRESOLVED', 'An uncertain transport operation remains.')
         if entry.get('terminal') is not None:
             result = self.bridge.request(alias, 'exposure')
             require(result.get('state') == 'exposure' and type(result.get('positions')) is int

@@ -71,7 +71,7 @@ def observe(role, action='status', *, expected=None, transport=None):
     stamp = response.get('observed_unix')
     require(type(stamp) in (float, int) and 0 <= now-stamp <= 30, 'ACCOUNT_STALE')
     require(observed.get('connected') is True and observed.get('verified') is True
-            and observed.get('trade_mode') == 0 and observed.get('dry_run') is True,
+            and type(observed.get('trade_mode')) is int and observed['trade_mode'] in (0,1,2) and observed.get('dry_run') is True,
             'ACCOUNT_UNVERIFIED')
     if expected is not None:
         require(str(observed.get('login')) == expected['Login']
@@ -218,7 +218,7 @@ def broker_binding_preflight(value,profile,*,transport=None):
                     'BROKER_EXPOSURE_UNVERIFIED')
             require(observed==response.get('observed') and observed.get('connected') is True
                     and observed.get('verified') is True and observed.get('dry_run') is True
-                    and observed.get('trade_mode')==0 and str(observed.get('login'))==record['Login']
+                    and type(observed.get('trade_mode')) is int and observed['trade_mode'] in (0,1,2) and str(observed.get('login'))==record['Login']
                     and observed.get('server')==record['Server'] and observed.get('terminal')==binding['host_terminal'],
                     'BROKER_IDENTITY_MISMATCH')
             exposure=response.get('exposure',{})
