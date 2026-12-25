@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
+import tempfile
 
 from profiles import BASE, HOME, ROLES, identity, read_json, require, validate, AdminError
 
@@ -119,13 +120,115 @@ def add(admin, role=None):
     value = parse(format_record(value))
     require(all((v['Login'], v['Server'].casefold()) != (value['Login'], value['Server'].casefold())
                 for v in existing.values()), 'DUPLICATE_CATALOGUE_IDENTITY')
-    number = str(max((int(n) for n in existing), default=0)+1)
+    number = next_number(existing)
     capture_password(number, value, admin)
     value['Password'] = '[encrypted]'
     admin.atomic(path_for(number), format_record(value).encode(), 0o600, 0)
     print(f'Account {number} saved; broker verification pending selection.', flush=True)
     return number
 
+
+
+def next_number(existing):
+    retired = [p.stem.removeprefix('retired-account-') for p in BOOK.glob('retired-account-*.txt')]
+    require(all(re.fullmatch('[1-9][0-9]{0,8}', n) for n in retired), 'INVALID_ACCOUNT_NUMBER')
+    number = str(max([int(n) for n in (*existing, *retired)],default=0)+1)
+    path_for(number)
+    return number
+
+
+def active_roles(items, admin):
+    roles = {}
+    for role in ROLES:
+        require(not (BOOK / ('selection-'+role+'.json')).exists(), 'ACCOUNT_SELECTION_REVIEW_REQUIRED')
+        if not (BASE/'accounts'/f'{role}.json').exists():
+            continue
+        p = admin.profile(role)
+        number = p.get('book_id')
+        require(number in items and identity(p)==metadata(items[number]), 'ACCOUNT_SELECTION_REVIEW_REQUIRED')
+        require(number not in roles, 'ACCOUNT_SELECTION_REVIEW_REQUIRED')
+        roles[number] = role
+    return roles
+
+
+def reference(items, roles, ref):
+    kind, sep, term = ref.partition(':')
+    if not sep:
+        term = ref
+        kinds = ('id','name','login','role')
+    else:
+        require(kind in ('id','name','login','role'), 'INVALID_ACCOUNT_REFERENCE')
+        kinds = (kind,)
+    require(bool(term),'INVALID_ACCOUNT_REFERENCE')
+    matches = set()
+    for number,value in items.items():
+        fields = {'id':number,'name':value['Name'],'login':value['Login'],'role':roles.get(number,'')}
+        if any(fields[k].casefold()==term.casefold() for k in kinds):
+            matches.add(number)
+    require(matches,'ACCOUNT_NOT_FOUND')
+    require(len(matches)==1,'ACCOUNT_REFERENCE_AMBIGUOUS')
+    return matches.pop()
+
+
+def public_record(number, value, roles):
+    return dict(number=number, **{k:v for k,v in value.items() if k != 'Password'},
+                active_role=roles.get(number), currency=None, verified=False)
+
+
+def form(admin, value):
+    # The temporary form contains metadata only. Password entry is hidden and
+    # never included in the editor, argv or persisted plaintext.
+    with tempfile.TemporaryDirectory(dir=BOOK) as tmp:
+        path = Path(tmp)/'account.txt'
+        admin.atomic(path,format_record(value).encode(),0o600,0)
+        with open('/dev/tty','r+b',buffering=0) as tty:
+            result = subprocess.run(['/usr/bin/nano','--ignorercfiles','--restricted',str(path)],
+                                    stdin=tty,stdout=tty,stderr=tty,
+                                    env=dict(admin.SAFE_ENV,TERM=os.environ.get('TERM','xterm')))
+        require(result.returncode==0,'NANO_INPUT_CANCELLED')
+        return parse(private_read(path))
+
+
+def add_form(admin):
+    existing = records()
+    value = form(admin,dict(Name='',Type='Forex Hedged USD',Server='',Login='',Password='',Role='Reserve'))
+    require(all((v['Login'],v['Server'].casefold())!=(value['Login'],value['Server'].casefold())
+                for v in existing.values()),'DUPLICATE_CATALOGUE_IDENTITY')
+    number = next_number(existing)
+    capture_password(number,value,admin)
+    value['Password']='[encrypted]'
+    admin.atomic(path_for(number),format_record(value).encode(),0o600,0)
+    return {'number':number,'verified':False,'balance':None}
+
+
+def change_unselected(admin, number, value, items, roles, action):
+    require(number not in roles,'ACTIVE_ACCOUNT_PROTECTED')
+    # Model catalogue changes and account mutations share the admin lock.
+    from model_book import referenced
+    require(not referenced(number),'ACCOUNT_REFERENCED_BY_MODEL')
+    policy=read_json(BASE/'policy.json')
+    for permitted_ids in policy.get('authorized_demo_identities',{}).values():
+        if isinstance(permitted_ids,dict): permitted_ids=[permitted_ids]
+        require(metadata(value) not in permitted_ids,'HISTORICAL_ACCOUNT_PROTECTED')
+    if action=='edit':
+        updated = form(admin,value)
+        require(all(n==number or (v['Login'],v['Server'].casefold())!=(updated['Login'],updated['Server'].casefold())
+                    for n,v in items.items()),'DUPLICATE_CATALOGUE_IDENTITY')
+        # Identity edits are intentionally rejected: the old credential could
+        # otherwise be associated with an unresolved historical receipt.
+        require(metadata(updated)==metadata(value),'ACCOUNT_IDENTITY_IMMUTABLE_ADD_NEW')
+        updated['Password']='[encrypted]'
+        admin.atomic(path_for(number),format_record(updated).encode(),0o600,0)
+        return {'number':number,'edited':True,'verified':False}
+    require(input('Retire unselected account [yes/NO]: ')=='yes','CONFIRMATION_REQUIRED')
+    # Retain ID and metadata for audit; never reuse IDs or resurrect credentials.
+    retired=BOOK/('retired-account-'+number+'.txt')
+    require(not retired.exists() and not retired.is_symlink(),'ACCOUNT_REVIEW_REQUIRED')
+    os.rename(path_for(number),retired)
+    fd=os.open(BOOK,os.O_RDONLY|os.O_DIRECTORY)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+    return {'number':number,'retired':True,'credential_retained_encrypted':True}
 
 
 INITIAL_ROLES = ('prop','personal')
@@ -405,9 +508,23 @@ def run(args, admin):
                 p = admin.profile(role)
                 require(p.get('book_id')==number and identity(p)==metadata(value),
                         'ACCOUNT_SELECTION_REVIEW_REQUIRED')
+    if args.book_action == 'list-v2':
+        items=records(); roles=active_roles(items,admin)
+        return {'accounts':[public_record(n,v,roles) for n,v in sorted(items.items(),key=lambda x:int(x[0]))]}
     if args.book_action == 'list':
         return {'accounts':[dict(number=n,**{k:v for k,v in value.items() if k != 'Password'})
                             for n,value in records().items()]}
+    if args.book_action in ('resolve','edit','remove','select-ref'):
+        items=records()
+        roles=active_roles(items,admin)
+        number=reference(items,roles,args.reference)
+        if args.book_action=='resolve':
+            return {'account':public_record(number,items[number],roles)}
+        if args.book_action=='select-ref':
+            return select(admin,number,args.role)
+        return change_unselected(admin,number,items[number],items,roles,args.book_action)
+    if args.book_action=='add-form':
+        return add_form(admin)
     if args.book_action == 'add':
         return {'number':add(admin),'verified':False}
     if args.book_action == 'password':

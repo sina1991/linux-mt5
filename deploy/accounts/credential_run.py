@@ -24,7 +24,7 @@ class ObserverBridge(Bridge):
     last_probe_failure = None
 
     def request(self, account_id, operation, payload=None, **options):
-        require(operation in ('probe','configuration','exposure','positions'),'RC91_READ_ONLY')
+        require(operation in ('probe','configuration','exposure','positions','observer_orders','observer_history'),'RC91_READ_ONLY')
         entry = self.config['accounts'][account_id]
         wait = startup_wait(45) if self.readiness_timeout is None else self.readiness_timeout
         if operation == 'probe':

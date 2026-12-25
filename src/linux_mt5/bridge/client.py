@@ -15,7 +15,7 @@ from .evidence import rejected
 from .settings import Settings, terminal_key
 
 MUTATIONS = frozenset(("open", "close"))
-READS = frozenset(("manual_quote", "manual_positions", "manual_history", "probe", "snapshot", "exposure", "positions", "status", "configuration", "ready", "check", "recover_acknowledged", "risk_day", "paper_mark", "bars_m1", "time_tick"))
+READS = frozenset(("manual_quote", "manual_positions", "manual_history", "probe", "snapshot", "exposure", "positions", "observer_orders", "observer_history", "status", "configuration", "ready", "check", "recover_acknowledged", "risk_day", "paper_mark", "bars_m1", "time_tick"))
 
 
 class Bridge:

@@ -17,7 +17,7 @@ class ServiceTests(unittest.TestCase):
  def test_order_request_rejected_before_bridge(self):
   s,p=self.setup_service()
   with patch.object(ps,'bridge') as b:
-   for action in ('open','close','check','set-login','orders'):
+   for action in ('open','close','check','set-login','order-send'):
     with self.assertRaisesRegex(profiles.AdminError,'READ_ONLY_OPERATION_REQUIRED'):s.query(action)
    b.assert_not_called()
  def test_binding_drift_rejected_before_query(self):
@@ -38,6 +38,16 @@ class ServiceTests(unittest.TestCase):
     self.assertIs(s.workers['terminal'],worker);self.assertEqual(b.workers,{})
    self.assertEqual(verify.call_count,2)
    self.assertEqual(0,b.readiness_timeout)
+ def test_observer_reads_orders_without_send(self):
+  from unittest.mock import Mock
+  s,p=self.setup_service()
+  b=Mock(config={},workers={})
+  b.request.return_value={'state':'observer_orders','orders':[]}
+  with patch.object(ps,'profile',return_value=p),patch.object(ps,'permitted'),patch.object(ps,'match_bridge'),patch.object(ps,'bridge',return_value=b),patch.object(ps,'verify',return_value={'connected':True}):
+   r=s.query('orders')
+   self.assertEqual(r['orders'],[])
+   b.request.assert_called_once_with('PERSONAL','observer_orders')
+   self.assertNotIn('orders',s.snapshot)
  def test_rpc_rejects_order_before_socket(self):
   with self.assertRaisesRegex(profiles.AdminError,'READ_ONLY_OPERATION_REQUIRED'):rpc_client.call('personal','open')
 

@@ -1,6 +1,6 @@
 # Unified CLI v2.1 — accepted product contract
 
-This is the development target, not a claim that commands exist in v2.0.0. See TASKS for status. Keep `trade`, `mt5-admin`, `mt5-account` compatible; inventory their real behavior first. Use canonical subcommands, not overloaded `-status` flags. Account/model IDs stable, strict disambiguation; explicit flags, no shell-string assembly. All operations via shared Core services, with a thin CLI and future API adapter. Text default; `--json` stable versioned response and error codes; `--help` per command; `mt5 version` / `--version`. Clear/separate read-only versus mutation. No enable-live-trading path in this task.
+[Implemented candidate behavior and limitations](CLI-V2-IMPLEMENTATION.md). This is the development target, not a claim that commands exist in v2.0.0. See TASKS for status. Keep `trade`, `mt5-admin`, `mt5-account` compatible; inventory their real behavior first. Use canonical subcommands, not overloaded `-status` flags. Account/model IDs stable, strict disambiguation; explicit flags, no shell-string assembly. All operations via shared Core services, with a thin CLI and future API adapter. Text default; `--json` stable versioned response and error codes; `--help` per command; `mt5 version` / `--version`. Clear/separate read-only versus mutation. No enable-live-trading path in this task.
 
 ## System and runtime
 | Command | Behavior |

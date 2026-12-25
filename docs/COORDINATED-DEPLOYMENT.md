@@ -4,6 +4,8 @@
 `07f7ce844eae6226fd8d1835de88eefe39edbd9d`.
 شاخه `feat/coordinated-deployment` مستقل است. هیچ عملیات VPS، معامله یا انتشار Stable توسط A2 مجاز نیست.
 
+> نامزد v2.1.0rc1: health اکنون executable جدید mt5 را بررسی می‌کند. rollback فقط helper افزوده‌شده model_book.py را در صورت نبود در backup و تطبیق hash فایل جاری با staging حذف می‌کند؛ داده مدل‌ها و حساب‌ها حفظ می‌شوند. آزمون VPS با مالک باقی است.
+
 ## دامنه و مرزهای ایمنی
 
 - `ops/deployment_policy.py`: خواندن SQLite با `mode=ro`، کنترل وضعیت رزروها، درخواست‌ها، جفت‌ها، موقعیت‌ها، Broker jobs و lifecycle. وجود هر مورد مشکوک موجب توقف است. صرف نبود پوزیشن در دفتر محلی، اثبات نبود exposure در بروکر **نیست**.

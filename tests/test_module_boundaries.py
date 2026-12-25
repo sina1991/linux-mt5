@@ -113,3 +113,14 @@ class DesiredPolicyBoundary(unittest.TestCase):
                 self.assertEqual('contracts',node.module)
             elif isinstance(node, ast.Import):
                 self.fail('Unexpected policy dependency')
+
+class ManagementBoundary(unittest.TestCase):
+    def test_no_management_imports_in_execution(self):
+        src=Path(__file__).resolve().parents[1]/'src/linux_mt5'
+        for directory in ('units','bridge'):
+            for path in (src/directory).glob('*.py'):
+                for node in ast.walk(ast.parse(path.read_text())):
+                    if isinstance(node,ast.ImportFrom):
+                        self.assertNotIn('management',node.module or '',path.name)
+                    elif isinstance(node,ast.Import):
+                        self.assertTrue(all('management' not in alias.name for alias in node.names),path.name)

@@ -8,7 +8,7 @@ class AccountService:
     def __init__(self,role):
         self.role=role;self.workers={};self.snapshot=None;self.bound_identity=identity(profile(role));self.started=False
     def query(self,action):
-        require(action in ('status','audit','exposure','snapshot','health'),'READ_ONLY_OPERATION_REQUIRED')
+        require(action in ('status','audit','exposure','snapshot','health','positions','orders','history'),'READ_ONLY_OPERATION_REQUIRED')
         p=profile(self.role);permitted(p);require(p['enabled'],'ACCOUNT_DISABLED')
         require(identity(p)==self.bound_identity and p.get('credential_binding')==self.bound_identity,'PASSWORD_ENTRY_REQUIRED')
         if action=='health':
@@ -33,6 +33,18 @@ class AccountService:
                 require(exposure.get('state')=='exposure' and type(exposure.get('positions')) is int
                         and type(exposure.get('orders')) is int,'EXPOSURE_UNVERIFIED')
                 result.update(identity=observed,exposure=exposure)
+            if action in ('positions','orders','history'):
+                if action=='history':
+                    from linux_mt5.bridge.time_policy import tm_profile
+                    require(tm_profile(b.config['accounts'][p['alias']])['history_source']=='utc_epoch',
+                            'HISTORY_TIME_UNVERIFIED')
+                operation={'positions':'positions','orders':'observer_orders','history':'observer_history'}[action]
+                rows=b.request(p['alias'],operation)
+                require(rows.get('state')==operation and isinstance(rows.get(action),list)
+                        and len(rows[action])<=200,'ACCOUNT_DATA_UNAVAILABLE')
+                result[action]=rows[action]
+                if action=='history':
+                    result['window_seconds']=rows['window_seconds']
             if action=='audit':
                 spec=b.request(p['alias'],'configuration',{'symbol':'XAUUSD','volume':.01,'rc91_fast_snapshot':True,'tick_offset_minutes':b.config['accounts'][p['alias']].get('tick_offset_minutes',0)})
                 result.update(identity=observed,symbol=spec,exposure=b.request(p['alias'],'exposure'),dry_run=True)
@@ -41,7 +53,7 @@ class AccountService:
                 require(type(age) in (float,int) and -2<=age<=15,"QUOTE_STALE")
             result['service_elapsed_ms']=round((time.perf_counter()-started)*1000,3)
             self.started=True
-            self.snapshot=result
+            self.snapshot={k:v for k,v in result.items() if k not in ('positions','orders','history','window_seconds')}
             return result
         finally:
             self.workers=b.workers;b.workers={};b.close()

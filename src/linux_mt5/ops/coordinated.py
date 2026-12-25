@@ -499,7 +499,7 @@ class Coordinator:
             deployed = current.resolve(strict=True)
             if deployed.parent == releases.resolve() and (deployed/".managed").is_file():
                 sources = list((self.source/"src/linux_mt5").rglob("*.py"))
-                sources += [self.source/name for name in ("trade", "mt5-admin")]
+                sources += [self.source/name for name in ("trade", "mt5-admin", "mt5")]
                 sources += [p for p in (self.source/"systemd").glob("linux-mt5-*")
                             if p.suffix in (".service", ".timer")]
                 checks["cli"] = bool(sources) and all(
@@ -634,16 +634,24 @@ class Coordinator:
                 raise ValueError("ROLLBACK_SAFETY_GATES_INCOMPATIBLE")
             # Verify that every staged installed root/user file has a restorable original.
             replacements = []
+            additions = []
             for item in self.staging.rglob("*"):
                 if not item.is_file():
                     continue
                 rel = item.relative_to(self.staging)
                 original = self.backup/rel
                 target = self.root/rel
-                if str(rel) not in manifest["files"] or not original.is_file():
-                    raise ValueError("ROLLBACK_PREEXISTING_FILE_MISSING")
                 if target.is_symlink() or not target.is_file():
                     raise ValueError("ROLLBACK_DESTINATION_UNTRUSTED")
+                if str(rel) not in manifest["files"] or not original.is_file():
+                    # Only the known additive v2.1 helper may be absent from a
+                    # v2.0 backup. Never remove a changed file or data catalogue.
+                    if (str(rel) != "usr/local/libexec/linux-mt5-accounts/model_book.py"
+                            or str(rel) in manifest["files"] or original.exists()
+                            or fingerprint(target) != fingerprint(item)):
+                        raise ValueError("ROLLBACK_PREEXISTING_FILE_MISSING")
+                    additions.append(target)
+                    continue
                 replacements.append((rel, original, target))
             if self.live:
                 if os.geteuid() != 0:
@@ -679,6 +687,8 @@ class Coordinator:
                 finally:
                     if os.path.exists(temporary):
                         os.unlink(temporary)
+            for target in additions:
+                target.unlink()
             self.command("systemctl", "daemon-reload")
             self.command(*self.user_systemctl("daemon-reload"))
             # Data/ledger version is never rolled back, nor credentials or offset metadata.

@@ -42,7 +42,7 @@ def main():
     BIN.mkdir(parents=True,exist_ok=True)
     lock=(PREFIX/'.install.lock').open('a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    links = {BIN/name:CURRENT/name for name in ('trade','mt5-admin')}
+    links = {BIN/name:CURRENT/name for name in ('trade','mt5-admin','mt5')}
     for link,target in links.items():
         if link.is_symlink() and link.readlink() in (target,PREFIX/'venv/bin'/link.name):
             continue
@@ -69,19 +69,24 @@ def main():
         shutil.copytree(ROOT/'src/linux_mt5',dest/'src/linux_mt5',
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
         shutil.copytree(ROOT/'systemd',dest/'systemd')
-        for name in ('trade','mt5-admin'):
+        for name in ('trade','mt5-admin','mt5'):
             shutil.copyfile(ROOT/name,dest/name)
             (dest/name).chmod(0o700)
         (dest/'.managed').touch()
     with tempfile.TemporaryDirectory() as test:
         subprocess.run([dest/'trade','--home',test,'mt5','health'],check=True)
         subprocess.run([dest/'mt5-admin','--help'],check=True,stdout=subprocess.DEVNULL)
+        if (dest/'mt5').is_file():
+            subprocess.run([dest/'mt5','--help'],check=True,stdout=subprocess.DEVNULL)
         version=subprocess.check_output([dest/'trade','--version'],text=True).strip()
     if old:
         switch(PREVIOUS,old)
     switch(CURRENT,dest)
     for link,target in links.items():
-        switch(link,target)
+        if (dest/link.name).is_file():
+            switch(link,target)
+        elif link.is_symlink() and link.readlink()==target:
+            link.unlink()
     print('CLI ready:',version,dest)
 
 

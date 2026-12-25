@@ -207,7 +207,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         render_isolated(SOURCE, original, 1000, "linux-mt5",
                         Path("/home/linux-mt5"), ":97")
         for item in original.rglob("*"):
-            if not item.is_file():
+            if not item.is_file() or item.name == "model_book.py":
                 continue
             dest = self.root/item.relative_to(original)
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -232,7 +232,15 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         protected = {str(p):p.read_bytes() for p in (self.root/"etc/linux-mt5/credentials").glob("*")}
         for _ in range(9):
             self.deploy.advance(authorized=True)
+        model_helper=self.root/"usr/local/libexec/linux-mt5-accounts/model_book.py"
+        # Offline Coordinator stages the new adapter but does not install host
+        # files. Simulate the verified installation of the additive helper.
+        shutil.copyfile(self.deploy.staging/"usr/local/libexec/linux-mt5-accounts/model_book.py",model_helper)
+        models=self.root/"etc/linux-mt5/models-v1.json"
+        models.write_text('{"schema_version":1,"next_id":1,"models":{}}')
         done = self.deploy.rollback(authorized=True)
+        self.assertFalse(model_helper.exists())
+        self.assertTrue(models.exists())
         self.assertEqual(done["rollback"], "completed")
         self.assertFalse(done["database_restored"])
         self.assertTrue(self.deploy.recovery()["rolled_back"])
@@ -402,7 +410,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         release.mkdir(parents=True)
         (release/".managed").touch()
         sources = list((SOURCE/"src/linux_mt5").rglob("*.py"))
-        sources += [SOURCE/x for x in ("trade", "mt5-admin")]
+        sources += [SOURCE/x for x in ("trade", "mt5-admin", "mt5")]
         sources += [p for p in (SOURCE/"systemd").glob("linux-mt5-*") if p.suffix in (".service", ".timer")]
         for item in sources:
             dest = release/item.relative_to(SOURCE)

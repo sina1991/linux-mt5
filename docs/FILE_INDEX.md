@@ -10,6 +10,7 @@
 - [README.md](../README.md) — Linux-MT5 — v2.0.0 Stable Core
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
+- [benchmarks/management_read.py](../benchmarks/management_read.py) — Measure in-process management adaptation separately from broker and subprocess.
 - [benchmarks/pair_concurrency.py](../benchmarks/pair_concurrency.py) — Concurrent simulator Pair V2 stress. No broker, credentials or network access.
 - [benchmarks/pair_latency.py](../benchmarks/pair_latency.py) — Reproducible simulator measurements. Never instantiate a broker client.
 - [benchmarks/worker_roundtrip.py](../benchmarks/worker_roundtrip.py) — Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
@@ -29,6 +30,7 @@
 - [deploy/accounts/linux-mt5-terminal.rules](../deploy/accounts/linux-mt5-terminal.rules) — linux-mt5-terminal
 - [deploy/accounts/live_validate.py](../deploy/accounts/live_validate.py) — Read-only bounded latency, persistence and credential re-authentication checks.
 - [deploy/accounts/manager.py](../deploy/accounts/manager.py) — Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
+- [deploy/accounts/model_book.py](../deploy/accounts/model_book.py) — Root-owned independent configuration catalogue; no order or runtime dispatch.
 - [deploy/accounts/mt5-account](../deploy/accounts/mt5-account) — مدیریت ناظر دمو
 - [deploy/accounts/persistent_service.py](../deploy/accounts/persistent_service.py) — Independent read-only socket service; retains one warm worker per account.
 - [deploy/accounts/profiles.py](../deploy/accounts/profiles.py) — Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
@@ -38,6 +40,7 @@
 - [deploy/accounts/test_account_book.py](../deploy/accounts/test_account_book.py) — Offline account catalogue contract and protected credential routing.
 - [deploy/accounts/test_accounts.py](../deploy/accounts/test_accounts.py) — آزمون fixture, Contracts, ReadOnlyAuditTests, LifecycleGuard
 - [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
+- [deploy/accounts/test_model_book.py](../deploy/accounts/test_model_book.py) — Model configuration and account-reference guards without credentials.
 - [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
 - [deploy/accounts/test_start_preflight.py](../deploy/accounts/test_start_preflight.py) — آزمون StartPreflightTests
 - [deploy/accounts/test_switches.py](../deploy/accounts/test_switches.py) — No host services or credentials are accessed.
@@ -47,6 +50,7 @@
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
 - [docs/CHANGELOG.md](CHANGELOG.md) — تاریخچه تغییرات
+- [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0rc1 — unified CLI development handoff
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
@@ -54,7 +58,7 @@
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.0.0
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.1.x CLI, then v2.2.x dashboard
-- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0027)
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0028)
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
 - [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر
@@ -85,6 +89,7 @@
 - [docs/ubuntu-operations.md](ubuntu-operations.md) — راهنمای عملیاتی RC5 روی Ubuntu 24.04 amd64
 - [docs/verification.md](verification.md) — گزارش اعتبارسنجی محلی v0.1.0
 - [install.sh](../install.sh) — نصب و بازگشت
+- [mt5](../mt5) — mt5
 - [mt5-admin](../mt5-admin) — مدیریت استقرار
 - [pyproject.toml](../pyproject.toml) — مشخصات بسته
 - [scripts/deploy.py](../scripts/deploy.py) — Versioned, offline, user-scoped CLI deployment. No access to trading state.
@@ -124,6 +129,12 @@
 - [src/linux_mt5/bridge/worker.py](../src/linux_mt5/bridge/worker.py) — One isolated MT5 request. All data, including credentials, travels on stdin.
 - [src/linux_mt5/cli.py](../src/linux_mt5/cli.py) — One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - [src/linux_mt5/contracts.py](../src/linux_mt5/contracts.py) — Versioned domain contracts. No broker or shell dependencies.
+- [src/linux_mt5/management/__init__.py](../src/linux_mt5/management/__init__.py) — Shared management API. No dependency from the trading execution path.
+- [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.
+- [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
+- [src/linux_mt5/management/strategies.py](../src/linux_mt5/management/strategies.py) — Discovery and signal-only tests; no execution or account dependencies.
+- [src/linux_mt5/management/system.py](../src/linux_mt5/management/system.py) — Bounded management queries; no Bridge, Store or order execution client.
+- [src/linux_mt5/management_cli.py](../src/linux_mt5/management_cli.py) — Unified CLI v2.1: presentation only; management services remain independent.
 - [src/linux_mt5/ops/__init__.py](../src/linux_mt5/ops/__init__.py) — Deployment tools independent of broker execution.
 - [src/linux_mt5/ops/admin.py](../src/linux_mt5/ops/admin.py) — Administrative command router. Does not instantiate a trading client.
 - [src/linux_mt5/ops/coordinated.py](../src/linux_mt5/ops/coordinated.py) — Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
@@ -204,6 +215,7 @@
 - [tests/test_latency.py](../tests/test_latency.py) — Hot-path invariants. No absolute timing thresholds on shared CI runners.
 - [tests/test_legacy_signals.py](../tests/test_legacy_signals.py) — آزمون load, rows, specification, ParityTests
 - [tests/test_live_bars.py](../tests/test_live_bars.py) — آزمون LiveBarsTests
+- [tests/test_management_cli.py](../tests/test_management_cli.py) — Offline v2.1 management interface and privilege/fail-closed contracts.
 - [tests/test_manual.py](../tests/test_manual.py) — Read-only manual trade workflows with a fake terminal and real SQLite.
 - [tests/test_market_simulation.py](../tests/test_market_simulation.py) — Price-driven three-phase simulation, execution faults and recovery regression.
 - [tests/test_module_boundaries.py](../tests/test_module_boundaries.py) — Exercise the reporting and policy components independently of the trading runtime.

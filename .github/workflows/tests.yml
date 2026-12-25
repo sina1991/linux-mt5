@@ -18,6 +18,8 @@ jobs:
       - run: python scripts/update_handbook.py --check
       - run: python scripts/file_index.py --check
       - run: python -m unittest discover -s deploy/accounts -v
+      - run: mt5 --version
+      - run: mt5 strategy list --json
       - run: trade --version
       - run: trade mt5 health
   windows-process:
@@ -39,6 +41,7 @@ jobs:
           bash install.sh
           "$HOME/.local/bin/trade" --version
           test -x "$HOME/.local/bin/mt5-admin"
+          "$HOME/.local/bin/mt5" --version
           systemd-analyze --user verify systemd/*.service
           systemd-analyze verify deploy/accounts/linux-mt5-terminal-*.service
           bash install.sh update

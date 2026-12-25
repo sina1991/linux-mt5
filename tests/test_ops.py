@@ -26,6 +26,7 @@ class DeploymentTests(unittest.TestCase):
         self.deploy()
         link=self.home/'.local/bin/trade'
         first=link.resolve()
+        self.assertTrue((self.home/'.local/bin/mt5').is_file())
         marker=self.home/'.local/state/linux-mt5/marker'
         marker.parent.mkdir(parents=True)
         marker.write_text('keep')
@@ -35,6 +36,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(first,link.resolve())
         self.deploy('uninstall')
         self.assertFalse(link.is_symlink())
+        self.assertFalse((self.home/'.local/bin/mt5').is_symlink())
         self.assertEqual(marker.read_text(),'keep')
 
     def test_foreign_binary_protected(self):

@@ -5,6 +5,8 @@ Paths below are relative to `src/linux_mt5/` unless prefixed with `deploy/`, `sc
 | Area | Source and responsibility | Tests (under tests/ unless specified) / specialist guide |
 |---|---|---|
 | CLI / schema | cli.py, contracts.py; existing trade entrypoint; new mt5 facade must delegate to independent services | test_standard.py, test_module_boundaries.py; [CLI-V2](CLI-V2.md), [contracts](contracts.md) |
+| Unified management | management_cli.py, management/accounts.py, system.py, strategies.py, errors.py; facade and future API; no hot path dependency | test_management_cli.py, test_module_boundaries.py; [actual CLI](CLI-V2-IMPLEMENTATION.md) |
+| Model configuration | deploy/accounts/model_book.py; protected account references, configuration only | deploy/accounts/test_model_book.py |
 | Account catalogue / selection | deploy/accounts/account_book.py, profiles.py, manager.py, bridge_admin.py; bridge/accounts.py, settings.py; encrypted refs, identity and active role bindings | deploy/accounts/test_account_book.py, test_accounts.py; test_broker_accounts.py; [RC9 accounts](RC9-ACCOUNTS.md), [broker accounts](broker-accounts.md) |
 | Observers / account RPC | deploy/accounts/credential_run.py, persistent_service.py, rpc_client.py, switches.py, audit_adapter.py, live_validate.py; bridge/monitor.py; role-specific read-only warm sessions | deploy/accounts/test_persistent_service.py, test_switches.py; test_account_monitor.py; [monitor](account-monitor.md) |
 | Bridge / warm worker | bridge/client.py, transport.py, worker.py, executor.py, errors.py; serialized role requests, authenticated identity, result/receipt reconciliation | test_bridge.py, test_broker_executor.py, test_rc9.py; [bridge](mt5-bridge.md) |

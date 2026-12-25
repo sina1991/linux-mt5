@@ -109,6 +109,7 @@ def summary(role):
 def main():
     resource.setrlimit(resource.RLIMIT_CORE,(0,0));os.umask(0o077)
     parser=argparse.ArgumentParser(description='RC9.1 demo administration; no order-execution commands.')
+    parser.add_argument('--machine',action='store_true',help='Send progress to stderr; JSON only on stdout')
     sub=parser.add_subparsers(dest='operation',required=True)
     sub.add_parser('list')
     book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
@@ -117,7 +118,24 @@ def main():
     for action in ('prepare-initial','install-initial'):
         book.add_parser(action).add_argument('directory')
     book.add_parser('password').add_argument('number')
+    book.add_parser('add-form')
+    book.add_parser('list-v2')
+    for action in ('resolve','edit','remove'):
+        book.add_parser(action).add_argument('reference')
     select=book.add_parser('select');select.add_argument('number');select.add_argument('role',choices=ROLES)
+    ref_select=book.add_parser('select-ref');ref_select.add_argument('reference');ref_select.add_argument('role',choices=ROLES)
+
+    model=sub.add_parser('model').add_subparsers(dest='model_action',required=True)
+    model.add_parser('list')
+    create=model.add_parser('create');create.add_argument('name')
+    create.add_argument('--type',choices=('single','twoside','mirror'),required=True)
+    for option in ('account','prop','personal'):
+        create.add_argument('--'+option)
+    create.add_argument('--strategy',required=True);create.add_argument('--symbol',required=True)
+    create.add_argument('--timeframe',default='M1');create.add_argument('--volume',default='0.01')
+    for action in ('config','status','remove','start','stop'):
+        q=model.add_parser(action);q.add_argument('reference')
+        if action=='start':q.add_argument('--mode',choices=('simulation','dry-run'),required=True)
 
     for switch in ('monitor','autostart'):
         q=sub.add_parser(switch)
@@ -136,6 +154,9 @@ def main():
     if op in ('monitor','autostart'):
         from switches import control
         return control(args.role,op,args.mode,sys.modules[__name__])
+    if op=='model':
+        from model_book import run
+        with config_lock():return run(args,sys.modules[__name__])
     if op=='book':
         from account_book import run
         with config_lock():return run(args,sys.modules[__name__])
@@ -218,7 +239,11 @@ def main():
     require(False,'UNSUPPORTED_ADMIN_ACTION')
 
 if __name__=='__main__':
-    try:print(json.dumps(main(),indent=2,allow_nan=False))
+    try:
+        from contextlib import redirect_stdout, nullcontext
+        with redirect_stdout(sys.stderr) if '--machine' in sys.argv[1:] else nullcontext():
+            result=main()
+        print(json.dumps(result,indent=2,allow_nan=False))
     except Exception as e:
         code=safe_error(e)
         print(json.dumps({'ok':False,'error':code,'trading_authorized':False}));sys.exit(2)

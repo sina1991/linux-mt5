@@ -1,6 +1,8 @@
 # Linux-MT5 changelog
 
-## Unreleased — v2.1.x
+## Unreleased — v2.1.0rc1
+
+- A2-0028: additive management CLI, warm account/positions/orders/history reads, protected catalogue/model configuration, independent signal-only registry, installer link and rollback changes. Candidate only; unsupported model lifecycle and terminal ownership/lifecycle gaps remain. No trading authorization or stable launcher changes.
 
 - A2-0027: compact agent onboarding, canonical CLI scope and sequential dashboard roadmap; reduce repeated historical summaries, preserve specialist guides and generated API index. No application, deployment, launcher or trading policy change.
 

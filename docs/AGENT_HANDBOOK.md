@@ -27,6 +27,8 @@
 
 ## فصل ۲ — قرارداد و CLI
 
+- v2.1rc1: `management_cli.py` routes standalone `mt5` into `management/` services and fixed root-owned account adapter. No execution imports management. See CLI-V2-IMPLEMENTATION for actual behavior and gaps.
+
 - src/linux_mt5/contracts.py — OrderIntent، schema_version=1.0، شناسه، ارز/مقادیر Decimal، expiry. اعتبارسنجی مرکزی را در همه مسیرها حفظ کنید.
 - src/linux_mt5/cli.py — Parser، normalize برای سازگاری دستورات قدیمی، dispatch برای Simulator، broker_dispatch برای MT5، pair_v2_dispatch و main. CLI فقط Router است؛ تصمیم ریسک را وارد آن نکنید.
 - src/linux_mt5/__init__.py و pyproject.toml — هر دو نسخه باید یکی باشند. trade و __main__.py ورودی برنامه هستند.
@@ -222,7 +224,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `effd2f9316df2614c135f4dcfdd9bdc87b7fc855b86e0af2fe31d5264366fe44`
+SHA256: `54b3371a535158524e3d50185a56fc98562b98c218375eb3ccc5643286b88a9d`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -266,7 +268,7 @@ Broker account metadata and exclusive assignment managed through CLI.
 
 ### `src/linux_mt5/bridge/client.py`
 
-SHA256: `ccd7e39f6b45abba4b2c779c5de6baad6a75d61e353f59ee89fbd491b8979926`
+SHA256: `badc7846403383f09c2f41a04dc3d8a6dd13e2233c25d0392790ccf8a1a9a600`
 
 Configured MT5 worker client with exclusive terminal ownership and durable reservations.
 
@@ -655,6 +657,79 @@ Versioned domain contracts. No broker or shell dependencies.
 - `OrderIntent.validate(self, now=None)` — L49–61
 - `OrderIntent.payload(self)` — L63–67
 
+### `src/linux_mt5/management/__init__.py`
+
+SHA256: `fa3a64c66b2f261621f598ae9ed9e7197f95f0cb8a27e0c6d55b64bd415f58ee`
+
+Shared management API. No dependency from the trading execution path.
+
+
+### `src/linux_mt5/management/accounts.py`
+
+SHA256: `9c058f21ce1c1585e8e2ec70535e122dc41a4423bc85671b0c7558dbac32819e`
+
+Read-only warm observer transport and fixed privileged account helper.
+
+- `rpc(role, action)` — L21–42
+- `admin(*args, interactive=False)` — L45–61 — Only call the installed root-owned adapter, never a user-controlled script.
+- `observe(role, action='status', *, expected=None, transport=None)` — L64–88
+- `resolve(ref)` — L91–101
+- `account_read(ref, action)` — L104–111
+- `list_accounts()` — L113–124
+
+### `src/linux_mt5/management/errors.py`
+
+SHA256: `3af96d3afe9002c9eed90874cf5c3c1b83a8ddd24a8c90ae435258d90d3c7f16`
+
+Stable management error codes, independent of presentation.
+
+- `ManagementError` — L5–8
+- `ManagementError.__init__(self, code)` — L6–8
+- `require(condition, code)` — L11–13
+
+### `src/linux_mt5/management/strategies.py`
+
+SHA256: `8da21d6e0a67743561f058f310b94832f56f1ae381884959cd7bba6487d65f17`
+
+Discovery and signal-only tests; no execution or account dependencies.
+
+- `info(ref)` — L9–16
+- `catalogue()` — L19–20
+- `test(ref, path, now=None)` — L23–29
+
+### `src/linux_mt5/management/system.py`
+
+SHA256: `4c9ea0358f1375c03cd664000ef108545db9d83a3a3117af501bd0c6e5467738`
+
+Bounded management queries; no Bridge, Store or order execution client.
+
+- `systemctl(user, *args)` — L21–26
+- `service_state(unit, user=True)` — L29–37
+- `terminal_status()` — L40–43
+- `watchdog_status()` — L46–47
+- `time_status()` — L50–59
+- `status()` — L62–75
+- `lifecycle(action, role)` — L78–84
+- `doctor()` — L87–88
+- `backup(destination)` — L91–92
+- `risk_status()` — L95–105
+- `reports()` — L108–119
+- `logs()` — L122–134
+
+### `src/linux_mt5/management_cli.py`
+
+SHA256: `e113a8a38e397899ccb214b467b536bc42ff4e9e0b6ef9a4039f2d6f50b83bd6`
+
+Unified CLI v2.1: presentation only; management services remain independent.
+
+- `Parser` — L14–17
+- `Parser.error(self, message)` — L15–17
+- `command_parser()` — L20–71
+- `normalize(argv)` — L74–87
+- `dispatch(a)` — L90–126
+- `render(data, json_mode)` — L129–147
+- `main(argv=None)` — L150–190
+
 ### `src/linux_mt5/ops/__init__.py`
 
 SHA256: `87804ad620f4fdb27a4f10bc5f620d50f19418f97378291e89a9cef3615c6282`
@@ -672,7 +747,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `5954460e3a9cfc1fb4ba29dee4eccf4f84b928065a6690e61424cfb2c1117128`
+SHA256: `07ae9a4e29101ba64efbfe8bd8a504a970be94aa6faf3c4a4ec67006f08b8c4f`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -681,7 +756,7 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `backup_database(src, dst)` — L59–71
 - `safe_copy(src, dst)` — L74–80
 - `render_isolated(source, destination, uid, group, home, display)` — L83–105 — Use actual account adapter renderer and user-unit templates, but never live paths.
-- `Coordinator` — L108–813 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator` — L108–823 — One maintenance stage per invocation; interrupted stages never auto-replay.
 - `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L110–146
 - `Coordinator.ensure_run_workspace(self)` — L148–161
 - `Coordinator.ledgers(self)` — L163–164
@@ -702,10 +777,10 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `Coordinator.command(self, *args)` — L475–479
 - `Coordinator.health(self)` — L481–526 — Compare installed executables, account adapter and unit files against source.
 - `Coordinator.advance(self, authorized=False)` — L528–593
-- `Coordinator.rollback(self, authorized=False)` — L595–691 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
-- `Coordinator._verify_interrupted(self, step)` — L693–797 — Check evidence of a finished interrupted stage, never execute it again.
-- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L799–813
-- `main(argv=None)` — L816–838
+- `Coordinator.rollback(self, authorized=False)` — L595–701 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator._verify_interrupted(self, step)` — L703–807 — Check evidence of a finished interrupted stage, never execute it again.
+- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L809–823
+- `main(argv=None)` — L826–848
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
@@ -1408,11 +1483,11 @@ SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `41fd81f2706479dd6d9c711b394cbe1d7b0c5c92ecaee63ba5c1cf7d1a0e6794`
+SHA256: `d6bbab510bdaa61861e445665e8ddeb11e7d78536053a249d7033e4e6eb6b657`
 
 Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 
-- `CoordinatedDeploymentTests` — L18–700
+- `CoordinatedDeploymentTests` — L18–708
 - `CoordinatedDeploymentTests.setUp(self)` — L19–43
 - `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L45–53
 - `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L55–73
@@ -1425,28 +1500,28 @@ Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 - `CoordinatedDeploymentTests.test_interrupted_staging_requires_explicit_verified_recovery(self)` — L172–181
 - `CoordinatedDeploymentTests.test_fresh_install_read_only_plan(self)` — L183–189
 - `CoordinatedDeploymentTests.test_unknown_legacy_receipt_prevents_migration(self)` — L191–200
-- `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L202–242
-- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L244–260
-- `CoordinatedDeploymentTests.test_systemd_template_instances_preserved_for_prop_personal_and_watchdogs(self)` — L262–287
-- `CoordinatedDeploymentTests.test_template_link_rejects_mismatched_target_escape_and_chain(self)` — L289–312
-- `CoordinatedDeploymentTests.test_live_quiesce_seal_rejects_stale_evidence_under_journal_lock(self)` — L314–334
-- `CoordinatedDeploymentTests.test_maintenance_evidence_bound_to_boot_window_and_journal(self)` — L336–365
-- `CoordinatedDeploymentTests.test_seal_rejects_invalid_exposure_and_preserves_journal(self)` — L367–377
-- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L379–385
-- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L387–391
-- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L393–423
-- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L425–437
-- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L439–445
-- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L447–460
-- `CoordinatedDeploymentTests.test_watchdog_not_found_requires_successful_systemd_query(self)` — L462–479
-- `CoordinatedDeploymentTests.test_quiesce_skips_verified_absent_watchdog_but_stops_loaded_active(self)` — L481–501
-- `CoordinatedDeploymentTests.test_bad_preflight_blocks_quiesce_before_journal_and_service_stop(self)` — L503–517
-- `CoordinatedDeploymentTests.test_absolute_systemd_template_and_unit_targets_trusted_only_inside_unit_root(self)` — L519–542
-- `CoordinatedDeploymentTests.test_absolute_systemd_target_outside_root_or_chained_is_rejected(self)` — L544–562
-- `CoordinatedDeploymentTests.test_legacy_rc9_receipt_inventory_and_migration_never_adopt(self)` — L564–588
-- `CoordinatedDeploymentTests.test_interrupted_migration_confirms_only_with_original_receipts(self)` — L590–616
-- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L618–622
-- `CoordinatedDeploymentTests.test_sequential_deployment_seals_run_evidence_recovers_and_preserves_legacy_bytes(self)` — L624–700
+- `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L202–250
+- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L252–268
+- `CoordinatedDeploymentTests.test_systemd_template_instances_preserved_for_prop_personal_and_watchdogs(self)` — L270–295
+- `CoordinatedDeploymentTests.test_template_link_rejects_mismatched_target_escape_and_chain(self)` — L297–320
+- `CoordinatedDeploymentTests.test_live_quiesce_seal_rejects_stale_evidence_under_journal_lock(self)` — L322–342
+- `CoordinatedDeploymentTests.test_maintenance_evidence_bound_to_boot_window_and_journal(self)` — L344–373
+- `CoordinatedDeploymentTests.test_seal_rejects_invalid_exposure_and_preserves_journal(self)` — L375–385
+- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L387–393
+- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L395–399
+- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L401–431
+- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L433–445
+- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L447–453
+- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L455–468
+- `CoordinatedDeploymentTests.test_watchdog_not_found_requires_successful_systemd_query(self)` — L470–487
+- `CoordinatedDeploymentTests.test_quiesce_skips_verified_absent_watchdog_but_stops_loaded_active(self)` — L489–509
+- `CoordinatedDeploymentTests.test_bad_preflight_blocks_quiesce_before_journal_and_service_stop(self)` — L511–525
+- `CoordinatedDeploymentTests.test_absolute_systemd_template_and_unit_targets_trusted_only_inside_unit_root(self)` — L527–550
+- `CoordinatedDeploymentTests.test_absolute_systemd_target_outside_root_or_chained_is_rejected(self)` — L552–570
+- `CoordinatedDeploymentTests.test_legacy_rc9_receipt_inventory_and_migration_never_adopt(self)` — L572–596
+- `CoordinatedDeploymentTests.test_interrupted_migration_confirms_only_with_original_receipts(self)` — L598–624
+- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L626–630
+- `CoordinatedDeploymentTests.test_sequential_deployment_seals_run_evidence_recovers_and_preserves_legacy_bytes(self)` — L632–708
 
 ### `tests/test_coordinator.py`
 
@@ -1665,6 +1740,23 @@ SHA256: `31471716a03aa3aca663f189075424d6d8b78b282595d31302e01bccffbe942b`
 - `LiveBarsTests.test_closed_m1_read_only_and_validation(self)` — L8–26
 - `LiveBarsTests.test_paper_quote_read_only_bid_ask(self)` — L28–39
 
+### `tests/test_management_cli.py`
+
+SHA256: `21fa5f8bed9db24fe64c3771f8e6c87291d559924114e240a16197ef02a9214e`
+
+Offline v2.1 management interface and privilege/fail-closed contracts.
+
+- `InterfaceTests` — L16–89
+- `InterfaceTests.invoke(self, *args)` — L17–20
+- `InterfaceTests.test_strategy_catalogue_labels(self)` — L22–29
+- `InterfaceTests.test_invalid_args_and_no_order(self)` — L31–38
+- `InterfaceTests.test_ref_first_and_role(self)` — L40–44
+- `InterfaceTests.test_account_data_requires_authenticated_fresh_status(self)` — L46–59
+- `InterfaceTests.test_unknown_not_connected_or_synthetic_balance(self)` — L61–68
+- `InterfaceTests.test_lifecycle_routes_only_observer(self)` — L70–75
+- `InterfaceTests.test_no_read_mutation(self)` — L77–80
+- `InterfaceTests.test_account_admin_fixed_argv(self)` — L82–89
+
 ### `tests/test_manual.py`
 
 SHA256: `b87378c8c68e6ebcd75cd523026c643d16095774fdc2ca1934c8c16faefbe52a`
@@ -1716,7 +1808,7 @@ Price-driven three-phase simulation, execution faults and recovery regression.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `168803a341f9eb77a689dd61936797335fa46372713aaf8e153d3e2b48ac1d2c`
+SHA256: `2a43be413da43ccb824eb6337bc75517f049d22609bc35346920eb56cd640604`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
@@ -1733,20 +1825,22 @@ Exercise the reporting and policy components independently of the trading runtim
 - `TimePolicyBoundary.test_pure_time_policy_has_no_io_dependencies(self)` — L101–107
 - `DesiredPolicyBoundary` — L108–115
 - `DesiredPolicyBoundary.test_policy_is_independent_of_process_and_storage(self)` — L109–115
+- `ManagementBoundary` — L117–126
+- `ManagementBoundary.test_no_management_imports_in_execution(self)` — L118–126
 
 ### `tests/test_ops.py`
 
-SHA256: `d28fb6070fed5e6cb1b74cac62915cb96b060436dc0e6e6a6bd012a1e15b57cb`
+SHA256: `1514a049e3c2d7332d47f44c14d15aca01c7efa4d2fc8fcd8b6c8a93a8302755`
 
-- `DeploymentTests` — L14–113
+- `DeploymentTests` — L14–115
 - `DeploymentTests.setUp(self)` — L15–18
 - `DeploymentTests.deploy(self, action='install', success=True)` — L20–23
-- `DeploymentTests.test_install_upgrade_rollback_uninstall_keeps_state(self)` — L25–38
-- `DeploymentTests.test_foreign_binary_protected(self)` — L40–45
-- `DeploymentTests.test_snapshot_consistent_wal_restore_and_tamper(self)` — L47–69
-- `DeploymentTests.test_clean_slots_no_login_copy_and_repeat(self)` — L71–84
-- `DeploymentTests.test_units_do_not_enable_or_start(self)` — L86–94
-- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L96–113
+- `DeploymentTests.test_install_upgrade_rollback_uninstall_keeps_state(self)` — L25–40
+- `DeploymentTests.test_foreign_binary_protected(self)` — L42–47
+- `DeploymentTests.test_snapshot_consistent_wal_restore_and_tamper(self)` — L49–71
+- `DeploymentTests.test_clean_slots_no_login_copy_and_repeat(self)` — L73–86
+- `DeploymentTests.test_units_do_not_enable_or_start(self)` — L88–96
+- `DeploymentTests.test_provision_staged_inputs_and_order(self)` — L98–115
 
 ### `tests/test_pair_supervisor.py`
 
@@ -2195,6 +2289,14 @@ Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection
 
 - `report(home, run_id=None)` — L12–28
 
+### `benchmarks/management_read.py`
+
+SHA256: `59d30c92dd56e0160deb76cf447de54b535431b897361203df99acce9945c32d`
+
+Measure in-process management adaptation separately from broker and subprocess.
+
+- `run(n, mode)` — L11–26
+
 ### `benchmarks/pair_concurrency.py`
 
 SHA256: `7defdf029279e7c4f2ab4bd0d375a092bea18a1b8706358410d360faf1935764`
@@ -2226,13 +2328,13 @@ Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
 
 ### `scripts/deploy.py`
 
-SHA256: `83188e2afa8eebde3673149919f8ca2ee0c8d0537a9f290df0dddfaeaa12d4f1`
+SHA256: `057ca23d5d636618944a43e1b6387ab9481cf73d08aed45a556390350e361cd9`
 
 Versioned, offline, user-scoped CLI deployment. No access to trading state.
 
 - `switch(link, target)` — L19–22
 - `owned(link)` — L25–31
-- `main()` — L34–85
+- `main()` — L34–90
 
 ### `scripts/file_index.py`
 
@@ -2275,45 +2377,52 @@ Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 
 ### `deploy/accounts/account_book.py`
 
-SHA256: `8a8dff30bcbf6d7a496f33b7e742333f502b15e58bcc40d39f1189d7db949ee2`
+SHA256: `bfe70bfd70a8979dd398fb9b9d854928197240b4a31b9bb109713a721c3d7735`
 
 Private editable account catalogue and explicit DEMO role selection.
 
-- `parse(text)` — L17–37 — Read exactly one account; password is always obtained via a hidden prompt.
-- `format_record(values)` — L40–41
-- `directory()` — L44–51
-- `path_for(number)` — L54–56
-- `private_read(path, binary=False)` — L59–62
-- `records()` — L65–76
-- `metadata(value)` — L79–80
-- `binding_path(number)` — L83–84
-- `cipher_path(number)` — L87–88
-- `credential_name(number)` — L91–92
-- `capture_password(number, value, admin)` — L95–100
-- `role_cipher(number, value, role, admin)` — L103–111
-- `add(admin, role=None)` — L114–127
-- `parse_initial(text, role)` — L136–157 — Parse the transient Nano form; no password is copied to the catalogue.
-- `initial_directory(path)` — L160–165
-- `prepare_initial(path, admin)` — L168–201 — Collect both initial accounts on the real TTY and encrypt immediately.
-- `import_initial(path, admin)` — L204–229 — Import the two pre-encrypted records without prompting or changing identities.
-- `runtime(admin, *args)` — L231–241
-- `user_unit(admin, *args)` — L244–246
-- `trade(admin, *args)` — L249–253
-- `new_profile(number, value, role)` — L256–262
-- `allow_identity(admin, profile)` — L265–275
-- `verified_status(admin, role)` — L284–308
-- `select(admin, number, role)` — L310–381
-- `run(args, admin)` — L384–465
+- `parse(text)` — L18–38 — Read exactly one account; password is always obtained via a hidden prompt.
+- `format_record(values)` — L41–42
+- `directory()` — L45–52
+- `path_for(number)` — L55–57
+- `private_read(path, binary=False)` — L60–63
+- `records()` — L66–77
+- `metadata(value)` — L80–81
+- `binding_path(number)` — L84–85
+- `cipher_path(number)` — L88–89
+- `credential_name(number)` — L92–93
+- `capture_password(number, value, admin)` — L96–101
+- `role_cipher(number, value, role, admin)` — L104–112
+- `add(admin, role=None)` — L115–128
+- `next_number(existing)` — L132–137
+- `active_roles(items, admin)` — L140–151
+- `reference(items, roles, ref)` — L154–170
+- `public_record(number, value, roles)` — L173–175
+- `form(admin, value)` — L178–189
+- `add_form(admin)` — L192–201
+- `change_unselected(admin, number, value, items, roles, action)` — L204–231
+- `parse_initial(text, role)` — L239–260 — Parse the transient Nano form; no password is copied to the catalogue.
+- `initial_directory(path)` — L263–268
+- `prepare_initial(path, admin)` — L271–304 — Collect both initial accounts on the real TTY and encrypt immediately.
+- `import_initial(path, admin)` — L307–332 — Import the two pre-encrypted records without prompting or changing identities.
+- `runtime(admin, *args)` — L334–344
+- `user_unit(admin, *args)` — L347–349
+- `trade(admin, *args)` — L352–356
+- `new_profile(number, value, role)` — L359–365
+- `allow_identity(admin, profile)` — L368–378
+- `verified_status(admin, role)` — L387–411
+- `select(admin, number, role)` — L413–484
+- `run(args, admin)` — L487–582
 
 ### `deploy/accounts/audit_adapter.py`
 
-SHA256: `eef769d758b1c2982f71c59afe29ae88e11e5099134fa9fdf7b14c6e647904ad`
+SHA256: `84712dbad0e3ddefbe9ecc5fd29429c507d1449c20ed69a28a99b97fd4bb93a2`
 
 Read-only deployment adapter using Bridge's existing worker_factory contract.
 
-- `ReadOnlyAuditWorker` — L63–71
-- `ReadOnlyAuditWorker.__init__(self, command)` — L64–66
-- `ReadOnlyAuditWorker.call(self, request, timeout=25)` — L68–71
+- `ReadOnlyAuditWorker` — L82–90
+- `ReadOnlyAuditWorker.__init__(self, command)` — L83–85
+- `ReadOnlyAuditWorker.call(self, request, timeout=25)` — L87–90
 
 ### `deploy/accounts/bridge_admin.py`
 
@@ -2330,7 +2439,7 @@ SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
 
 ### `deploy/accounts/credential_run.py`
 
-SHA256: `1bc4e51c91f55b1b871460e3ed554caecfa1eabc79b156976e728006b32744f8`
+SHA256: `1fb0274e78d3231e8df0ca09967957dcdb4c794bc79140f908b007f28a21e9ee`
 
 Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 
@@ -2349,7 +2458,7 @@ Credential-to-environment adapter. All broker work remains unprivileged/read-onl
 
 ### `deploy/accounts/install.py`
 
-SHA256: `65669cec89701abc2ced4afead484a8ed6fe07ba85d4e3ddc5f344502a4784a0`
+SHA256: `32116deff5be5f4bf1f5f7e2ce1b1b7aa7f27b231c3e2587725af596689190da`
 
 Install the optional root-managed observers from a trusted checkout.
 
@@ -2369,7 +2478,7 @@ Read-only bounded latency, persistence and credential re-authentication checks.
 
 ### `deploy/accounts/manager.py`
 
-SHA256: `bc3a4da58b56b867af1dfee67e4e767560e5d1134b0aecb1e565758c01573e23`
+SHA256: `0774951022daaf8fc481660b701d77943ea227a5771fae95065effc237d77044`
 
 Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 
@@ -2385,19 +2494,30 @@ Administrative RC9.1 control plane. Never runs Wine or imports runtime code as r
 - `encrypt(p, password)` — L76–81
 - `passwords(roles)` — L83–102
 - `summary(role)` — L104–107
-- `main()` — L109–218
+- `main()` — L109–239
+
+### `deploy/accounts/model_book.py`
+
+SHA256: `8046528ddc91ec6090b5f4d75f98754d888e6a708d4d23b4cffd1b201e9879a8`
+
+Root-owned independent configuration catalogue; no order or runtime dispatch.
+
+- `read()` — L14–21
+- `referenced(number)` — L24–25
+- `lookup(data, ref)` — L28–36
+- `run(args, admin)` — L39–77
 
 ### `deploy/accounts/persistent_service.py`
 
-SHA256: `6f97335d05916fbfe880c666f6fa55bbfeece51f5a56df4c077e3be997c910f1`
+SHA256: `5fc1e8c75b786de5d16f5703dc8683bce9e3c3400f914697f6a3337bbf0a6595`
 
 Independent read-only socket service; retains one warm worker per account.
 
-- `AccountService` — L7–50
+- `AccountService` — L7–62
 - `AccountService.__init__(self, role)` — L8–9
-- `AccountService.query(self, action)` — L10–47
-- `AccountService.close(self)` — L48–50
-- `serve(role)` — L52–89
+- `AccountService.query(self, action)` — L10–59
+- `AccountService.close(self)` — L60–62
+- `serve(role)` — L64–101
 
 ### `deploy/accounts/profiles.py`
 
@@ -2524,18 +2644,30 @@ SHA256: `55871f9c99463364ae5ca968148f9ffdd53ffd8f98cc3655c8022d9a7e2986cf`
 - `Installer.test_root_rejected(self)` — L91–93
 - `Installer.test_inventory_read_only(self)` — L95–107
 
+### `deploy/accounts/test_model_book.py`
+
+SHA256: `b5d0749f41da410bb80f1e98457f9ac981254fa1296ae967b79b2b9174c70606`
+
+Model configuration and account-reference guards without credentials.
+
+- `ModelTests` — L13–47
+- `ModelTests.test_reference_disambiguation(self)` — L14–21
+- `ModelTests.test_configuration_only_and_stable_ids(self)` — L23–43
+- `ModelTests.test_active_account_guard(self)` — L45–47
+
 ### `deploy/accounts/test_persistent_service.py`
 
-SHA256: `5f0c6183922185f107ae12964ce110084b6ed649ab17226b30449bf4ef327146`
+SHA256: `b4240481f5087a0eb56a0d9b767b64a5e5335863bc858f3e5497b6340e523bb3`
 
 - `fixture()` — L9–10
-- `ServiceTests` — L12–42
+- `ServiceTests` — L12–52
 - `ServiceTests.setup_service(self)` — L13–16
 - `ServiceTests.test_order_request_rejected_before_bridge(self)` — L17–22
 - `ServiceTests.test_binding_drift_rejected_before_query(self)` — L23–27
 - `ServiceTests.test_stale_snapshot_fails_explicitly(self)` — L28–31
 - `ServiceTests.test_live_query_reuses_worker_and_releases_config(self)` — L32–40
-- `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L41–42
+- `ServiceTests.test_observer_reads_orders_without_send(self)` — L41–50
+- `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L51–52
 
 ### `deploy/accounts/test_start_preflight.py`
 

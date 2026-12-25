@@ -5,7 +5,7 @@ AUDIT_SOURCE=r'''
 _rc91_base_execute = execute
 _rc91_authenticated_identity = None
 def execute(mt, c, op, p):
-    if op not in ('probe','configuration','exposure','positions'):
+    if op not in ('probe','configuration','exposure','positions','observer_orders','observer_history'):
         raise ValidationError('RC91_READ_ONLY')
     global _rc91_authenticated_identity
     if op == 'probe':
@@ -14,6 +14,25 @@ def execute(mt, c, op, p):
             if not mt.login(int(c['login']),password=c['password'],server=c['server'],timeout=8000):
                 raise ValidationError('RC91_AUTHENTICATION_FAILED')
             _rc91_authenticated_identity=identity
+    if op in ('observer_orders','observer_history'):
+        account(mt,c,probe=True)
+        if op == 'observer_orders':
+            rows=mt.orders_get()
+            if rows is None or len(rows)>200:
+                raise ValidationError('ORDERS_UNAVAILABLE_OR_LIMIT')
+            result=dict(state=op,orders=[dict(ticket=int(x.ticket),symbol=x.symbol,type=int(x.type),
+                volume=x.volume_current,price=x.price_open,sl=x.sl,tp=x.tp) for x in rows])
+        else:
+            end=int(time.time())
+            rows=mt.history_deals_get(end-86400,end)
+            if rows is None or len(rows)>200:
+                raise ValidationError('HISTORY_UNAVAILABLE_OR_LIMIT')
+            result=dict(state=op,window_seconds=86400,history=[dict(ticket=int(x.ticket),
+                position_id=int(x.position_id),symbol=x.symbol,type=int(x.type),entry=int(x.entry),
+                volume=x.volume,price=x.price,profit=x.profit,commission=x.commission,
+                swap=x.swap,fee=x.fee,raw_broker_time=int(x.time)) for x in rows])
+        account(mt,c,probe=True)
+        return result
     if op == 'configuration' and p.get('rc91_fast_snapshot') is True:
         account(mt,c,probe=True)
         if p.get('symbol') != 'XAUUSD' or not mt.symbol_select('XAUUSD',True):
@@ -66,6 +85,6 @@ class ReadOnlyAuditWorker(TerminalWorker):
         self.source += '\n'+AUDIT_SOURCE
 
     def call(self,request,timeout=25):
-        if len(request)!=4 or request[2] not in ('terminal_status','probe','configuration','exposure','positions'):
+        if len(request)!=4 or request[2] not in ('terminal_status','probe','configuration','exposure','positions','observer_orders','observer_history'):
             raise ValueError('RC91_READ_ONLY')
         return super().call(request,timeout)

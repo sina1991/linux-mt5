@@ -8,13 +8,15 @@ Current truth: [PROJECT_STATE](PROJECT_STATE.md). Acceptance and sequence: [NEXT
 - [x] Develop branch v2.1 created at stable core.
 - [x] Compact onboarding and CLI/dashboard development contract (A2-0027, documentation only).
 
-## v2.1.x — in scope, not implemented yet
-- [ ] Inventory existing commands, capabilities, public compatibility and baseline benchmarks.
-- [ ] Thin `mt5` entrypoint and presentation; standard text/JSON/help, meaningful exit status, install/upgrade/rollback.
-- [ ] System/terminal/time/watchdog status, lifecycle, logs, backup; live view bounded and interruptible.
-- [ ] Account book list/add/edit/remove/select/reference/status/balance/equity/margin/positions/orders/history/verify, safe guards, encrypted credentials.
-- [ ] Model catalogue/config/status/simulation and dry-run lifecycle; single/twoside/mirror capability checks; no invented execution semantics.
-- [ ] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
+## v2.1.x — development candidate 2.1.0rc1
+
+Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-V2-IMPLEMENTATION.md).
+- [x] Inventory existing commands, capabilities, public compatibility and baseline benchmarks.
+- [x] Thin `mt5` entrypoint and presentation; standard text/JSON/help, meaningful exit status, install/upgrade/rollback.
+- [ ] System status, observer lifecycle, metadata logs, backup, clock/watchdog and live view implemented; full terminal ownership/lifecycle still open.
+- [ ] Account book/observer commands implemented; verify connected DEMO and bounded history/rows; editing/retirement limited to never-selected records.
+- [ ] Model config catalogue created with protected bindings, stable IDs; simulation/dry-run start/stop remains explicitly unsupported pending approved mapping.
+- [x] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
 - [ ] Isolated service tests, CLI contracts, privilege/failure tests, integration/legacy regression, benchmark deltas and exact candidate CI.
 - [ ] Owner read-only DEMO VPS validation, release approval; publish v2.1.0.
 

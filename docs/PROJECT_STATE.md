@@ -1,4 +1,4 @@
-# Current project state (A2-0027)
+# Current project state (A2-0028)
 
 | Item | Reference |
 |---|---|
@@ -15,6 +15,6 @@
 - Independent UTC attestation and advancing-tick offset validation remain open (`CLOCK_EVIDENCE_MISSING`, 120 minutes is configured initial value, not attested). No new broker entry authorized; no real orders, credential changes or VPS installation by developer.
 
 ## Available now
-- Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. New unified `mt5` command and dashboard are not yet implemented. Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.
+- Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. Unified `mt5` development candidate 2.1.0rc1 is implemented in part; dashboard not started. See [actual behavior and gaps](CLI-V2-IMPLEMENTATION.md). Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.
 - Detailed behavior: [module map](MODULES.md), [targeted API handbook](AGENT_HANDBOOK.md), [contracts](contracts.md), [fresh install](FRESH-INSTALL.md), [coordinated upgrade](COORDINATED-DEPLOYMENT.md).
 - Release scope and pending work: [CLI contract](CLI-V2.md), [tasks](TASKS.md), [gates](REMAINING-STAGES.md). All pre-v2.0.0 historical mission reports and older documents are preserved at [stable tag](https://github.com/sina1991/linux-mt5/tree/v2.0.0), root CHANGELOG and Git history. Do not reread them unless diagnosing a relevant regression.

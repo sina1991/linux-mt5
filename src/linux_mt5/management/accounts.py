@@ -1,0 +1,124 @@
+"""Read-only warm observer transport and fixed privileged account helper."""
+import json
+import os
+from pathlib import Path
+import pwd
+import socket
+import stat
+import struct
+import subprocess
+import time
+
+from .errors import ManagementError, require
+
+ROLES = ('prop', 'personal')
+HELPER = '/usr/local/sbin/mt5-account'
+READS = ('status', 'snapshot', 'health', 'positions', 'orders', 'history')
+FIELDS = ('login', 'server', 'balance', 'equity', 'currency', 'margin', 'free_margin',
+          'margin_level', 'connected', 'verified', 'checked_at', 'trade_mode', 'dry_run')
+
+
+def rpc(role, action):
+    require(role in ROLES and action in READS, 'READ_ONLY_OPERATION_REQUIRED')
+    try:
+        uid = pwd.getpwnam('linux-mt5').pw_uid
+        path = Path('/run/linux-mt5-account-'+role)/'control.sock'
+        info = path.lstat()
+        require(stat.S_ISSOCK(info.st_mode) and info.st_uid == uid
+                and stat.S_IMODE(info.st_mode) == 0o600, 'UNSAFE_ACCOUNT_SOCKET')
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(12)
+            conn.connect(str(path))
+            _, peer, _ = struct.unpack('3i', conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+            require(peer == uid, 'UNSAFE_ACCOUNT_SERVICE')
+            conn.sendall((json.dumps({'action':action})+'\n').encode())
+            with conn.makefile('rb') as stream:
+                line = stream.readline(65537)
+        require(len(line) <= 65536 and line.endswith(b'\n'), 'ACCOUNT_RPC_PROTOCOL')
+        result = json.loads(line)
+        require(isinstance(result, dict), 'ACCOUNT_RPC_PROTOCOL')
+        return result
+    except (OSError, KeyError, ValueError):
+        raise ManagementError('OBSERVER_UNAVAILABLE') from None
+
+
+def admin(*args, interactive=False):
+    """Only call the installed root-owned adapter, never a user-controlled script."""
+    command = [HELPER, '--machine', *args]
+    if os.geteuid() != 0:
+        command = ['/usr/bin/sudo', *([] if interactive else ['-n']), *command]
+    try:
+        result = subprocess.run(command, stdout=subprocess.PIPE,
+                                stderr=None if interactive else subprocess.DEVNULL,
+                                stdin=None if interactive else subprocess.DEVNULL,
+                                text=True, timeout=600 if interactive else 25)
+        value = json.loads(result.stdout)
+        require(isinstance(value, dict), 'INVALID_ADMIN_RESPONSE')
+        require(result.returncode == 0 and value.get('ok') is not False,
+                value.get('error', 'ACCOUNT_OPERATION_FAILED'))
+        return value
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        raise ManagementError('ADMIN_HELPER_UNAVAILABLE_OR_PERMISSION_REQUIRED') from None
+
+
+def observe(role, action='status', *, expected=None, transport=None):
+    response = (transport or rpc)(role, action)
+    require(response.get('ok') is True, response.get('error', 'ACCOUNT_UNVERIFIED'))
+    require(response.get('trading_authorized') is False and response.get('stale') is False,
+            'ACCOUNT_UNVERIFIED')
+    observed = response.get('observed', {})
+    now = time.time()
+    stamp = response.get('observed_unix')
+    require(type(stamp) in (float, int) and 0 <= now-stamp <= 30, 'ACCOUNT_STALE')
+    require(observed.get('connected') is True and observed.get('verified') is True
+            and observed.get('trade_mode') == 0 and observed.get('dry_run') is True,
+            'ACCOUNT_UNVERIFIED')
+    if expected is not None:
+        require(str(observed.get('login')) == expected['Login']
+                and observed.get('server') == expected['Server'], 'IDENTITY_MISMATCH')
+    data = {k: observed[k] for k in FIELDS if k in observed}
+    data.update(role=role, source=response.get('source'), observed_unix=stamp, stale=False,
+                trading_authorized=False)
+    if action in ('positions','orders','history'):
+        rows = response.get(action)
+        require(isinstance(rows,list), 'ACCOUNT_DATA_UNAVAILABLE')
+        data[action] = rows
+        if action == 'history':
+            data['window_seconds'] = response.get('window_seconds')
+    return data
+
+
+def resolve(ref):
+    # Explicit role aliases are not guessed as names; ambiguous plain tokens
+    # (including login/id collisions) are resolved under the root book lock.
+    if ref.startswith('role:'):
+        role = ref[5:].lower()
+        require(role in ROLES, 'UNKNOWN_ROLE')
+        return role, None
+    record = admin('book','resolve',ref)['account']
+    role = record.get('active_role')
+    require(role in ROLES, 'ACCOUNT_NOT_SELECTED')
+    return role, record
+
+
+def account_read(ref, action):
+    role, record = resolve(ref)
+    response = observe(role, action if action in ('positions','orders','history') else 'status', expected=record)
+    if action in ('balance','equity','margin'):
+        fields = (action,'currency','observed_unix','source','stale','role','trading_authorized')
+        require(action in response, 'ACCOUNT_DATA_UNAVAILABLE')
+        return {k:response[k] for k in fields}
+    return response
+
+def list_accounts():
+    value=admin('book','list-v2')
+    for record in value['accounts']:
+        role=record.get('active_role')
+        if role in ROLES:
+            try:
+                observed=observe(role,'snapshot',expected=record)
+                record.update(currency=observed['currency'],verified=True,
+                              observed_unix=observed['observed_unix'])
+            except (ManagementError, KeyError):
+                record.update(currency=None,verified=False)
+    return value

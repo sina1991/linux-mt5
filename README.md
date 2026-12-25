@@ -27,7 +27,7 @@ Ctrl+X، Y، Enter. رمزها رمزگذاری می‌شوند؛ نصب headles
 | --- | --- |
 | [v1.0.0](https://github.com/sina1991/linux-mt5/releases/tag/v1.0.0) | مرجع تاریخی Management Release؛ ثابت |
 | v2.0.0 | Stable Core؛ هسته مدیریت DEMO و نصب تک‌فرمانی |
-| v2.1.x | CLI واحد `mt5`؛ توسعه بعدی |
+| v2.1.0rc1 | CLI واحد `mt5`؛ نامزد توسعه، انتشار نشده |
 | v2.2.x | داشبورد سبک؛ پس از تثبیت CLI |
 
 **وضعیت:** هسته مدیریت پایدار منتشر شده است؛ نصب و reboot نامزد قبلی روی Ubuntu خام توسط مالک تأیید شد. اتصال دو حساب DEMO تأیید شده است، نه مجوز ارسال سفارش. شاهد مستقل UTC و اعتبارسنجی offset همچنان باز است. جزئیات دقیق SHA و آزمون‌ها در [وضعیت پروژه](docs/PROJECT_STATE.md).
@@ -43,7 +43,7 @@ sudo mt5-account status personal
 trade --backend mt5 mt5 terminal status PROP
 ```
 
-فرمان واحد `mt5` هدف توسعه 2.1 است و هنوز در 2.0.0 موجود نیست.
+در شاخه توسعه، فرمان `mt5` پیاده‌سازی شده است؛ در v2.0.0 وجود ندارد. [فرمان‌ها، محدودیت‌ها و آزمون‌های نامزد](docs/CLI-V2-IMPLEMENTATION.md).
 
 [نصب تازه](docs/FRESH-INSTALL.md) · [ارتقای هماهنگ](docs/COORDINATED-DEPLOYMENT.md) · [راهنمای عملیات](docs/RC9-ACCOUNTS.md) · [تست](docs/TESTING.md)
 

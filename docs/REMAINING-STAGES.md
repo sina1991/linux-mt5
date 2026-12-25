@@ -1,5 +1,7 @@
 # Remaining stages and release gates
 
+Candidate 2.1.0rc1 is development-only; open items and actual behavior are in [CLI implementation](CLI-V2-IMPLEMENTATION.md).
+
 See [TASKS](TASKS.md) for active checklist and [NEXT-AGENT](NEXT-AGENT.md) for development sequence. Only current gates here; RC-era plan remains available at v2.0.0.
 
 | Gate | Required evidence |
