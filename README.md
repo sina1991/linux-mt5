@@ -4,31 +4,31 @@
 
 ## نصب کامل روی VPS خام — v1.0.1 (نامزد انتشار)
 
-پیش‌نیاز: Ubuntu 24.04 LTS (amd64). ابتدا با کاربر **root** از طریق SSH وارد سرور شوید. نیازی به ساخت کاربر، نصب Wine یا تنظیم دستی پیش‌نیازها نیست.
-
-دستور زیر را مستقیماً در ترمینال root اجرا کنید:
+Ubuntu 24.04 LTS (amd64). از طریق SSH با کاربر **root** وارد شوید و فقط این دستور را اجرا کنید:
 
 ```bash
-clear; (set -e; command -v curl >/dev/null || { apt-get update; apt-get install -y curl ca-certificates; }; p=$(mktemp); trap 'rm -f -- "$p"' EXIT; curl -fsSL --retry 4 -o "$p" https://raw.githubusercontent.com/sina1991/linux-mt5/824f666e75a35d40d639c33755c9c741c1443b09/install.sh; bash "$p" --fresh 824f666e75a35d40d639c33755c9c741c1443b09)
+bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/main/install.sh)
 ```
 
-در طول نصب فقط رمز کاربر linux-mt5 و اطلاعات حساب‌های DEMO درخواست می‌شود. در انتها گزارش نصب و وضعیت واقعی حساب‌ها نمایش داده می‌شود. رمزهای حساب به‌صورت رمزگذاری‌شده نگهداری می‌شوند. ورود معاملات واقعی فعال نمی‌شود.
+تمام وابستگی‌ها، Git، apt update، ساخت کاربر، Wine، Python و MT5 در خود اسکریپت مدیریت می‌شوند. SHA نسخه در launcher پین شده است و نیازی به وارد کردن آن نیست. برای دریافت اولیه اسکریپت باید curl از قبل موجود باشد.
 
-**توجه:** این دستور برای نصب آزمایشی روی سرور خام است؛ روی VPS دارای نصب قبلی اجرا نشود. نامزد اصلاح‌شده v1.0.1 مسیر Wine9 برای استخراج و Wine11 برای اجرا را تفکیک می‌کند. آزمون محلی موفق است؛ CI این SHA و نصب واقعی و Reboot هنوز باید تأیید شوند. روی سرور نیمه‌تمام SHA قبلی فقط پیش از ایجاد config و حساب‌ها ادامه نصب مجاز است.
+نصب روی سرور نیمه‌تمام همین پروژه پیش از ایجاد config و حساب‌ها قابل ادامه است. فایل‌های MT5 استخراج‌شده دوباره بررسی می‌شوند؛ کد خروج 1 نصب‌کننده فقط در صورت کامل بودن چهار فایل PE پذیرفته می‌شود. در انتها وضعیت و موجودی حساب‌ها پس از احراز هویت زنده نمایش داده می‌شود. معامله واقعی فعال نمی‌شود.
+
+نامزد جدید: `75b1e2298d67fda4ac08cc977e5d242304b4c39a`. آزمون عملی VPS و Reboot هنوز تأیید نشده‌اند.
 
 ## نسخه‌ها و مستندات
 
 | نسخه | وضعیت | مرجع |
 | --- | --- | --- |
-| v1.0.0 | نسخه پایدار مدیریت؛ CLI داخلی 1.0.0rc9 | [Release](https://github.com/sina1991/linux-mt5/releases/tag/v1.0.0) |
-| v1.0.1 | نامزد اصلاح‌شده نصب تک‌فرمانی؛ CI در حال بررسی | [develop/v1.0.1](https://github.com/sina1991/linux-mt5/tree/develop/v1.0.1) |
+| v1.0.0 | نسخه پایدار مدیریت | [Release](https://github.com/sina1991/linux-mt5/releases/tag/v1.0.0) |
+| v1.0.1 | نامزد نصب تک‌فرمانی | [develop/v1.0.1](https://github.com/sina1991/linux-mt5/tree/develop/v1.0.1) |
 
-- [راهنمای نصب کامل و مدیریت حساب‌ها](https://github.com/sina1991/linux-mt5/blob/824f666e75a35d40d639c33755c9c741c1443b09/docs/FRESH-INSTALL.md)
-- [CI نامزد v1.0.1](https://github.com/sina1991/linux-mt5/actions/runs/51690284116)
+- [راهنمای نصب کامل و مدیریت حساب‌ها](https://github.com/sina1991/linux-mt5/blob/75b1e2298d67fda4ac08cc977e5d242304b4c39a/docs/FRESH-INSTALL.md)
+- [نتایج GitHub Actions](https://github.com/sina1991/linux-mt5/actions?query=branch%3Adevelop%2Fv1.0.1)
 - [راهنمای استقرار و ارتقای نسخه پایدار](docs/DEPLOYMENT.md)
 - [دفترچه فنی](docs/AGENT_HANDBOOK.md)
 
-شاخه main شامل کد پایدار v1.0.0 و این صفحه راهنما است. تگ v1.0.0 بدون تغییر می‌ماند. پس از تأیید نصب و Reboot، v1.0.1 به main منتقل و منتشر خواهد شد.
+کد پایدار در main و تگ v1.0.0 بدون تغییر باقی می‌ماند؛ launcher عمومی به نامزد پین‌شده اشاره دارد.
 
 ## مستندات و سوابق نسخه مرجع
 
