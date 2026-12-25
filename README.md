@@ -1,4 +1,4 @@
-# Linux-MT5 — v2.0.0 Stable Core
+# Linux-MT5 — v2.1.0 Unified Management CLI
 
 پلتفرم ماژولار مدیریت دو ترمینال مستقل MT5 روی Linux، با CLI، Account Book، ناظر مستقل، Watchdog، Time Manager و شبیه‌ساز.
 
@@ -10,7 +10,7 @@ Ubuntu 24.04 LTS (amd64)، systemd و SSH تعاملی با root. تنها دس�
 bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/main/install.sh)
 ```
 
-launcher پایدار به tag `v2.0.0` اشاره می‌کند. ابتدا رمز کاربر `linux-mt5`، سپس دو فرم Nano برای PROP و PERSONAL باز می‌شوند:
+launcher این نسخه به tag `v2.1.0` اشاره می‌کند؛ تا زمان انتشار رسمی، دستور عمومی شاخه main همان v2.0.0 را نصب می‌کند. ابتدا رمز کاربر `linux-mt5`، سپس دو فرم Nano برای PROP و PERSONAL باز می‌شوند:
 
 ```text
 Name     : ""
@@ -26,11 +26,11 @@ Ctrl+X، Y، Enter. رمزها رمزگذاری می‌شوند؛ نصب headles
 | نسخه | نقش |
 | --- | --- |
 | [v1.0.0](https://github.com/sina1991/linux-mt5/releases/tag/v1.0.0) | مرجع تاریخی Management Release؛ ثابت |
-| v2.0.0 | Stable Core؛ هسته مدیریت DEMO و نصب تک‌فرمانی |
-| v2.1.0rc3 | CLI واحد `mt5`؛ نامزد توسعه، انتشار نشده |
+| [v2.0.0](https://github.com/sina1991/linux-mt5/releases/tag/v2.0.0) | مرجع Stable Core؛ محفوظ |
+| v2.1.0 | CLI واحد `mt5`؛ نسخه مدیریت، وضعیت انتشار در GitHub |
 | v2.2.x | داشبورد سبک؛ پس از تثبیت CLI |
 
-**وضعیت:** هسته مدیریت پایدار منتشر شده است؛ نصب و reboot نامزد قبلی روی Ubuntu خام توسط مالک تأیید شد. اتصال دو حساب DEMO تأیید شده است، نه مجوز ارسال سفارش. شاهد مستقل UTC و اعتبارسنجی offset همچنان باز است. جزئیات دقیق SHA و آزمون‌ها در [وضعیت پروژه](docs/PROJECT_STATE.md).
+**وضعیت:** نامزد rc3 با ارتقای هماهنگ، راه‌اندازی، Rollback به rc2 و اتصال مجدد دو حساب DEMO توسط مالک اعتبارسنجی شده است. این شاهد، نصب خام نسخه نهایی یا اجرای سفارش نیست. شاهد مستقل UTC و اعتبارسنجی offset همچنان باز است. جزئیات دقیق SHA و آزمون‌ها در [وضعیت پروژه](docs/PROJECT_STATE.md).
 
 ## استفاده فعلی
 
@@ -43,7 +43,7 @@ sudo mt5-account status personal
 trade --backend mt5 mt5 terminal status PROP
 ```
 
-در شاخه توسعه، فرمان `mt5` پیاده‌سازی شده است؛ در v2.0.0 وجود ندارد. در rc2 از `mt5 status` برای نمایش خلاصه، `mt5 status --full` برای حالت کامل و `mt5 time diagnose` برای تفکیک sync میزبان از شاهد UTC استفاده کنید. [فرمان‌ها، محدودیت‌ها و آزمون‌های نامزد](docs/CLI-V2-IMPLEMENTATION.md).
+از نسخه 2.1.0 فرمان `mt5` در کنار CLIهای قبلی ارائه می‌شود؛ در v2.0.0 وجود ندارد. از `mt5 status` برای نمایش خلاصه، `mt5 status --full` برای حالت کامل و `mt5 time diagnose` برای تفکیک sync میزبان از شاهد UTC استفاده کنید. [فرمان‌ها، محدودیت‌ها و آزمون‌های نامزد](docs/CLI-V2-IMPLEMENTATION.md).
 
 [نصب تازه](docs/FRESH-INSTALL.md) · [ارتقای هماهنگ](docs/COORDINATED-DEPLOYMENT.md) · [راهنمای عملیات](docs/RC9-ACCOUNTS.md) · [تست](docs/TESTING.md)
 

@@ -224,7 +224,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `4f28831cabd4fe83f91c45630a453c19af19fa4d231291853c1d67189a111711`
+SHA256: `92a9c30528e82ef9756869a3c118b08fd6717ff2f573d34d3063f96ee725dea4`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -1626,7 +1626,7 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `a940830664f1abe040d8e001f92814beca86d77ede359abbd29d76520b5609fe`
+SHA256: `f3322002dacff1c7c0be4d6f2361b20f7912f205bd0e519e3fdeec5cce425d27`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 

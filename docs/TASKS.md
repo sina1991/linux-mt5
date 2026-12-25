@@ -8,7 +8,7 @@ Current truth: [PROJECT_STATE](PROJECT_STATE.md). Acceptance and sequence: [NEXT
 - [x] Develop branch v2.1 created at stable core.
 - [x] Compact onboarding and CLI/dashboard development contract (A2-0027, documentation only).
 
-## v2.1.x — development candidate 2.1.0rc3
+## v2.1.x — 2.1.0 release preparation
 
 Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-V2-IMPLEMENTATION.md).
 - [x] Inventory existing commands, capabilities, public compatibility and baseline benchmarks.
@@ -19,7 +19,7 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] rc2 owner connected DEMO Positions/Orders returned fresh verified empty lists; both History calls failed closed with HISTORY_TIME_UNVERIFIED.
 - [x] rc3 root account catalogue list verified both selected IDs and currencies (installed rc2 adapter).
 - [x] Owner disposable unselected Reserve add/list/expected ACCOUNT_NOT_SELECTED/name edit/retire passed; ciphertext retained, original active accounts and empty model catalogue verified after cleanup.
-- [ ] Owner scoped non-admin catalogue privilege negative check; no policy widening.
+- [x] Owner non-admin catalogue read as nobody rejected; no policy widening.
 - [x] Model configuration, synthetic two-sided named offline replay (start/step/run/pause/resume/stop/report), synchronous signal-only preview; root catalogue remains configuration-only.
 - [ ] Owner accepts bounded modes; additional single/mirror simulation and automatic strategy-to-price replay need defined semantics if required. No background/live scheduling.
 - [x] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
@@ -27,10 +27,11 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Exact rc2 deployed SHA CI passed all seven jobs (contracts, Pair Stress, Windows/Ubuntu and docs). Recheck CI on subsequent commits.
 - [x] Owner rc2 VPS generic synthetic replay/report and Spike signal, authenticated observer-live benchmark (59/60; one TERMINAL_BUSY).
 - [x] Exact-source rc3 owner named model replay: create/start/step/pause/resume/run/report/stop/remove, isolated replay retained and no execution.
-- [ ] Coordinated current candidate upgrade/rollback validation; no automatic replay.
+- [x] Exact rc3 coordinated upgrade/startup and actual rollback to rc2; 55 backup hashes verified, original account profiles preserved, journal rolled_back=true, no live database restored. Restored rc2 runtime health and ownership verified both DEMO roles. No automatic replay.
 - [x] rc3 diagnostic correction: separate timedatectl selectors, explicit bounded errors, no attestation or clock change.
 - [x] Exact rc3 CI all seven jobs passed; owner exact-source clock diagnostic and status verified, host NTP replies unavailable.
-- [ ] Owner release approval and publish v2.1.0 after coordinated upgrade/rollback and remaining acceptance.
+- [x] Prepare version 2.1.0 metadata, installer pin and version contract on development branch; main remains unchanged until promotion.
+- [ ] Exact final tree CI, owner bounded-scope/release approval and publish v2.1.0. Final VPS deploy and fresh install distinct from tested rc3 upgrade.
 
 ## v2.2.x — gated on v2.1.0
 - [ ] Create separate development branch from v2.1.0.
