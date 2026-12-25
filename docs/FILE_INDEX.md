@@ -34,7 +34,9 @@
 - [deploy/accounts/model_book.py](../deploy/accounts/model_book.py) — Root-owned independent configuration catalogue; no order or runtime dispatch.
 - [deploy/accounts/mt5-account](../deploy/accounts/mt5-account) — مدیریت ناظر دمو
 - [deploy/accounts/persistent_service.py](../deploy/accounts/persistent_service.py) — Independent read-only socket service; retains one warm worker per account.
+- [deploy/accounts/profile_engine.py](../deploy/accounts/profile_engine.py) — Owner-only execution fence and trusted runtime publication.
 - [deploy/accounts/profile_plan.py](../deploy/accounts/profile_plan.py) — Persistent profile/phase planning state, under the catalogue admin lock.
+- [deploy/accounts/profile_runtime.py](../deploy/accounts/profile_runtime.py) — Unprivileged foreground profile runtime launched once per owner session.
 - [deploy/accounts/profiles.py](../deploy/accounts/profiles.py) — Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 - [deploy/accounts/rpc_client.py](../deploy/accounts/rpc_client.py) — Local read-only per-account RPC. No credentials in protocol.
 - [deploy/accounts/start_preflight.py](../deploy/accounts/start_preflight.py) — Fail closed unless the role's START cgroup is ready for a new lifecycle.
@@ -45,6 +47,7 @@
 - [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
 - [deploy/accounts/test_model_book.py](../deploy/accounts/test_model_book.py) — Model configuration and account-reference guards without credentials.
 - [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
+- [deploy/accounts/test_profile_engine.py](../deploy/accounts/test_profile_engine.py) — Owner execution fencing, local runtime settlement and atomic publication.
 - [deploy/accounts/test_profile_plan.py](../deploy/accounts/test_profile_plan.py) — Profile/phase management contracts; no service, broker or credentials.
 - [deploy/accounts/test_start_preflight.py](../deploy/accounts/test_start_preflight.py) — آزمون StartPreflightTests
 - [deploy/accounts/test_switches.py](../deploy/accounts/test_switches.py) — No host services or credentials are accessed.
@@ -63,6 +66,7 @@
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.2 dashboard
+- [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Profile execution — Mission 04 (a4, partial)
 - [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state — v2.2 dashboard development
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
@@ -149,6 +153,7 @@
 - [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
 - [src/linux_mt5/management/models.py](../src/linux_mt5/management/models.py) — Model-bound offline replays/preview; no credentials, broker or order client.
 - [src/linux_mt5/management/phase_progress.py](../src/linux_mt5/management/phase_progress.py) — Private settlement verifier for the profile publisher (not a CLI/API route).
+- [src/linux_mt5/management/profile_run.py](../src/linux_mt5/management/profile_run.py) — Pinned Full Automatic run, reusing Chain and Coordinator.
 - [src/linux_mt5/management/strategies.py](../src/linux_mt5/management/strategies.py) — Discovery and signal-only tests; no execution or account dependencies.
 - [src/linux_mt5/management/system.py](../src/linux_mt5/management/system.py) — Bounded management queries; no Bridge, Store or order execution client.
 - [src/linux_mt5/management_cli.py](../src/linux_mt5/management_cli.py) — Unified CLI v2.1: presentation only; management services remain independent.
@@ -176,6 +181,7 @@
 - [src/linux_mt5/units/leg.py](../src/linux_mt5/units/leg.py) — One-account execution port. No peer observations or authority to select an exit.
 - [src/linux_mt5/units/legacy_m1.py](../src/linux_mt5/units/legacy_m1.py) — Closed-M1 signal detector ported from the pinned Two Sides legacy ref.
 - [src/linux_mt5/units/legacy_signals.py](../src/linux_mt5/units/legacy_signals.py) — Pure legacy M1 signal-to-request adapter; no data fetching or order I/O.
+- [src/linux_mt5/units/local_execution.py](../src/linux_mt5/units/local_execution.py) — Durable cash accounts on mt5-linux, distinct from broker jobs and paper P&L.
 - [src/linux_mt5/units/manual_ledger.py](../src/linux_mt5/units/manual_ledger.py) — Manual observations only. Never write pair, chain or execution records.
 - [src/linux_mt5/units/manual_policy.py](../src/linux_mt5/units/manual_policy.py) — Pure manual-trade matching and accounting. No access to trading or phase state.
 - [src/linux_mt5/units/market_simulation.py](../src/linux_mt5/units/market_simulation.py) — Deterministic candle-driven three-phase simulation; no broker or order I/O.
@@ -244,6 +250,7 @@
 - [tests/test_phase_policy.py](../tests/test_phase_policy.py) — آزمون config, snapshot, original_method, CalculatorTests
 - [tests/test_phase_progress.py](../tests/test_phase_progress.py) — Private state-machine evidence adapter: no real broker or orders.
 - [tests/test_platform.py](../tests/test_platform.py) — آزمون PlatformTest
+- [tests/test_profile_run.py](../tests/test_profile_run.py) — Real SQLite local execution using the existing Chain and fixture market ticks.
 - [tests/test_rc9.py](../tests/test_rc9.py) — آزمون DemoTests
 - [tests/test_recovery.py](../tests/test_recovery.py) — Offline faults, real SQLite commits, disjoint personal and prop lanes.
 - [tests/test_resolution.py](../tests/test_resolution.py) — Accounting review over real SQLite and scripted broker responses.

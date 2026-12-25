@@ -8,7 +8,7 @@ class AccountService:
     def __init__(self,role):
         self.role=role;self.workers={};self.snapshot=None;self.bound_identity=identity(profile(role));self.started=False
     def query(self,action):
-        require(action in ('status','audit','exposure','snapshot','health','positions','orders','history'),'READ_ONLY_OPERATION_REQUIRED')
+        require(action in ('status','audit','exposure','snapshot','health','positions','orders','history','engine_market'),'READ_ONLY_OPERATION_REQUIRED')
         p=profile(self.role);permitted(p);require(p['enabled'],'ACCOUNT_DISABLED')
         require(identity(p)==self.bound_identity and p.get('credential_binding')==self.bound_identity,'PASSWORD_ENTRY_REQUIRED')
         if action=='health':
@@ -19,7 +19,7 @@ class AccountService:
             value.update(source='cached_snapshot',age_seconds=round(age,3),stale=age<0 or age>5)
             if value['stale']:value.update(ok=False,error='SNAPSHOT_STALE')
             return value
-        self.snapshot=None
+        if action!='engine_market':self.snapshot=None
         started=time.perf_counter();b=bridge();b.workers=self.workers
         # Cold startup may wait for readiness; periodic/RPC queries must not wait on lifecycle locks.
         if self.started:b.readiness_timeout=0
@@ -46,6 +46,43 @@ class AccountService:
                 result[action]=rows[action]
                 if action=='history':
                     result['window_seconds']=rows['window_seconds']
+            if action=='engine_market':
+                from linux_mt5.bridge.time_manager import TimeManager
+                from linux_mt5.bridge.time_policy import tm_tick
+                from linux_mt5.contracts import TradeError
+                tm=TimeManager(b)
+                _,tp=tm.account(p['alias'])
+                spec=b.request(p['alias'],'configuration',{'symbol':'XAUUSD','volume':.01,
+                    'rc91_fast_snapshot':True,'tick_offset_minutes':tp['effective_offset_minutes']})
+                report=tm_tick(spec.get('tick_time'),spec.get('tick_time_msc'),time.time(),tp,tm.thresholds)
+                require(spec.get('state')=='configuration' and report['validation_status']=='valid',
+                        'LOCAL_MARKET_UNVERIFIED')
+                # Missing candles must not prevent a quote-backed protective exit.
+                try:
+                    bars=b.request(p['alias'],'bars_m1',{'symbol':'XAUUSD','count':31})
+                    if bars.get('state')!='bars_m1' or bars.get('symbol')!='XAUUSD':bars={}
+                except TradeError:
+                    bars={}
+                # Existing independent clock evidence is mandatory, never created here.
+                # Gather advancing offset samples only when validation is missing.
+                try:
+                    if tm.show(p['alias'])['entry_blocking_reason']=='OFFSET_UNVERIFIED':
+                        tm.validate(p['alias'],'XAUUSD')
+                except TradeError:
+                    pass
+                try:
+                    guard=tm.entry_guard(p['alias'],'XAUUSD')
+                    if not bars.get('bars'):raise TradeError('BARS_UNAVAILABLE','Missing closed candles.')
+                    entry_allowed=True
+                    expiry=guard['expires_utc']
+                    blocking=None
+                except TradeError as error:
+                    entry_allowed=False;expiry=None;blocking=error.code
+                result.update(market_identity={k:observed[k] for k in ('login','server','terminal')},
+                    quote={**{k:spec[k] for k in ('bid','ask','contract_size','tick_size','minimum','maximum','step','currency','quote_asset')},
+                           'symbol':'XAUUSD','timestamp_verified':True,'tick_utc':report['normalized_utc']},
+                    bars=bars.get('bars',[]),entry_allowed=entry_allowed,entry_expires=expiry,
+                    entry_blocking_reason=blocking,risk_percent=b.config['risk_percent'],observed_unix=time.time())
             if action=='audit':
                 spec=b.request(p['alias'],'configuration',{'symbol':'XAUUSD','volume':.01,'rc91_fast_snapshot':True,'tick_offset_minutes':b.config['accounts'][p['alias']].get('tick_offset_minutes',0)})
                 result.update(identity=observed,symbol=spec,exposure=b.request(p['alias'],'exposure'),dry_run=True)
@@ -54,7 +91,9 @@ class AccountService:
                 require(type(age) in (float,int) and -2<=age<=15,"QUOTE_STALE")
             result['service_elapsed_ms']=round((time.perf_counter()-started)*1000,3)
             self.started=True
-            self.snapshot={k:v for k,v in result.items() if k not in ('positions','orders','history','window_seconds')}
+            # Do not inflate periodic observer snapshots with market payloads.
+            if action!='engine_market':
+                self.snapshot={k:v for k,v in result.items() if k not in ('positions','orders','history','window_seconds')}
             return result
         finally:
             self.workers=b.workers;b.workers={};b.close()

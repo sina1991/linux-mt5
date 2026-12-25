@@ -135,7 +135,7 @@ function renderSlots(){
   box.ondragover=e=>{if(!protectedSlot&&!slot?.locked)e.preventDefault();};
   box.ondrop=e=>{e.preventDefault();if(!protectedSlot&&!slot?.locked){const n=e.dataTransfer.getData('text/plain');if(accountConfig.accounts.some(x=>x.number===n))slotAction('assign',side,n);}};
   const parts=[title,label,select];
-  if(a)parts.push(el('small',a.kind==='internal'?'Local opening balance: '+show(a.balance)+' '+a.currency:a.verified?'Verified snapshot: '+money(a.balance,a.currency):'Broker verification unavailable'));
+  if(a)parts.push(el('small',a.kind==='internal'?(a.balance_source==='local_closed_ledger'?'Local closed balance: ':a.balance_source==='local_execution_held'?'Local execution · balance pending: ':'Local opening balance: ')+show(a.balance)+' '+a.currency:a.verified?'Verified snapshot: '+money(a.balance,a.currency):'Broker verification unavailable'));
   parts.push(button(slot?.locked?'Unlock Account':'Lock Account',()=>slotAction(slot.locked?'unlock':'lock',side),!slot||protectedSlot));
   if(slot&&!slot.locked&&!protectedSlot)parts.push(button('Clear',()=>slotAction('clear',side)));
   box.replaceChildren(...parts);
@@ -170,6 +170,11 @@ function renderPhasePlanning(){
  if(last)info.append(el('span','Verified pass recorded · chain '+last.chain_id.slice(0,8)));
  if(c&&phase===p.active_phase)info.append(el('span','Plan '+p.chain_id.slice(0,8)+' · '+c.status.replaceAll('_',' ')));
  const actions=el('div',undefined,'subtabs');
+ const execution=accountConfig.execution?.active;
+ if(execution?.context?.profile===currentProfile){
+  info.append(el('span','Execution fence · '+execution.run_id.slice(0,8)+' · '+execution.state));
+  target.replaceChildren(info,note('Owner runtime session · configuration locked'));return;
+ }
  if(phase!==p.active_phase){
   actions.append(button('Activate Phase 0'+phase,()=>{if(confirm('Activate this phase configuration? This is not a verified target or order.'))profileAction('phase-activate',{phase});}));
  }else if(!c){
@@ -187,7 +192,7 @@ function renderPhasePlanning(){
   actions.append(select,button('Continue in '+(other==='blue'?'Blue':'Yellow'),()=>{
     if(confirm('Move this configuration chain to the other profile? No trade is moved or marked passed.'))
       profileAction('chain-transfer',{destination:other,phase:Number(select.value)});
-  },!!plan.profiles[other].chain_id),button('Archive Plan',()=>{if(confirm('Archive this configuration chain? History is retained.'))profileAction('chain-archive');}));
+  },!!plan.profiles[other].chain_id||execution?.context?.profile===other),button('Archive Plan',()=>{if(confirm('Archive this configuration chain? History is retained.'))profileAction('chain-archive');}));
  }
  target.replaceChildren(info,actions,note('Full Automatic · configuration only · no execution'));
 }
@@ -226,7 +231,7 @@ function accountPage(c){
  const controls=el('div',undefined,'subtabs');controls.append(button('Add Account',()=>editor('add')),button('Create Account',()=>editor('create')));
  const rows=accountConfig.accounts.map(a=>{
   const label=el('div',undefined,'account-record');label.draggable=true;label.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',a.number));
-  label.append(el('b',a.Name),el('span',a.Type+' · '+a.Server+' · '+a.Login),el('span',a.kind==='internal'?'Local opening balance: '+a.balance+' '+a.currency:a.verified?'Verified · '+money(a.balance,a.currency):'Not verified'));
+  label.append(el('b',a.Name),el('span',a.Type+' · '+a.Server+' · '+a.Login),el('span',a.kind==='internal'?(a.balance_source==='local_closed_ledger'?'Local closed balance: ':a.balance_source==='local_execution_held'?'Local execution · balance pending: ':'Local opening balance: ')+show(a.balance)+' '+a.currency:a.verified?'Verified · '+money(a.balance,a.currency):'Not verified'));
   const actions=el('div',undefined,'subtabs');
   actions.append(button('Edit',()=>editor('edit',a)),button('Remove',()=>{if(confirm('Retire this account?'))change({action:'remove',number:a.number,expected:expected(a)});}));
   for(const side of ['personal','prop'])actions.append(button('Assign '+side.toUpperCase(),()=>{slotAction('assign',side,a.number);},Object.values(accountConfig.slots).some(s=>s.number===a.number)));

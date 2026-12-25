@@ -16,8 +16,9 @@ from .reservations import FINAL, check_reservation
 
 class Coordinator:
     """Explicit independent legs; one coordinator per durable pair ID."""
-    def __init__(self, store, bridge=None):
-        self.store, self.bridge = store, bridge
+    def __init__(self, store, bridge=None, *, execution=None):
+        require(execution is None or bridge is None, 'PAIR_ROUTE', 'Execution adapters are exclusive.')
+        self.store, self.bridge, self.execution = store, bridge, execution
 
     @contextmanager
     def lock(self, key):
@@ -50,6 +51,8 @@ class Coordinator:
             self.store.set_state('pair:' + state['request_id'], state)
 
     def identity(self, account):
+        if self.execution:
+            return self.execution.identity(account)
         if self.bridge:
             from ..bridge.executor import BrokerExecutor
             return BrokerExecutor(self.bridge).identity(account)
@@ -58,6 +61,10 @@ class Coordinator:
 
     @contextmanager
     def lanes(self):
+        if self.execution:
+            with self.execution.lanes() as lanes:
+                yield lanes
+            return
         lanes = [Lane(self.store, self.bridge), Lane(self.store, self.bridge)]
         gate = threading.RLock()
         for lane in lanes:
@@ -97,7 +104,10 @@ class Coordinator:
         binding = [self.identity(o.account_id) for o in orders]
         protected = [o.account_id for o in orders if self.bridge and
                      self.bridge.config['accounts'][o.account_id].get('dry_run',False)]
-        if routing:
+        if self.execution:
+            require(tuple(routing or ())==('local','local') and on_reserve and faults==('none','none'),
+                    'PAIR_ROUTE','Local account route requires its pinned chain.')
+        elif routing:
             require(self.bridge and on_reserve,'DISPLAY_MODE','Account routing requires a configured chain.')
             verify(self.bridge.config,(prop.account_id,personal.account_id),routing)
         dry_run = dry_run or (bool(protected) and not routing)
@@ -121,7 +131,7 @@ class Coordinator:
             for order in orders:
                 order.validate()
             with (self.lanes() if lanes is None else nullcontext(lanes)) as lanes:
-                live = [i for i in range(2) if route[i]=='broker']
+                live = [i for i in range(2) if route[i] in ('broker','local')]
                 controllers = (PropController(lanes[0],prop,key,route[0]),
                                PersonalController(lanes[1],personal,key,route[1]))
                 def dispatch(preview):
@@ -148,7 +158,9 @@ class Coordinator:
                             'latency_ms':dict(preflight=preflight,**latency.summarize(lanes,live,checking))}
                 # Reject known unsafe time on either executing leg before the pair
                 # reservation. Per-lane and final worker gates still close races.
-                if self.bridge:
+                if self.execution:
+                    self.execution.entry_guard()
+                elif self.bridge:
                     from ..bridge.time_manager import TimeManager
                     manager = TimeManager(self.bridge)
                     for i in live:
@@ -162,7 +174,9 @@ class Coordinator:
                     require(self.store.state('pair:' + key) is None, 'PAIR_EXISTS', 'Pair already exists.')
                     for order in orders:
                         check_reservation(self.store, order.account_id, key)
-                        if self.bridge:
+                        if self.execution:
+                            self.execution.idle(order.account_id)
+                        elif self.bridge:
                             require(not self.store.db.execute("SELECT 1 FROM broker_jobs WHERE account=? AND state IN ('unknown','review','filled')", (order.account_id,)).fetchone(),
                                     'ACCOUNT_BUSY', 'Account has managed or unresolved exposure.')
                         else:
@@ -190,7 +204,7 @@ class Coordinator:
         policy = state['payload'].get('exit_policy','synchronized')
 
         def read_legs():
-            jobs = {i:controllers[i].observe() for i in range(2) if route[i]=='broker'}
+            jobs = {i:controllers[i].observe() for i in range(2) if route[i] in ('broker','local')}
             legs = [None,None]
             if route[0]=='paper':
                 legs[0] = controllers[0].paper_status(state['payload']['paper_entry'],

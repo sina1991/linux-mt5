@@ -207,7 +207,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         render_isolated(SOURCE, original, 1000, "linux-mt5",
                         Path("/home/linux-mt5"), ":97")
         for item in original.rglob("*"):
-            if not item.is_file() or item.name in ("model_book.py","catalogue_v2.py","profile_plan.py"):
+            if not item.is_file() or item.name in ("model_book.py","catalogue_v2.py","profile_plan.py","profile_engine.py","profile_runtime.py"):
                 continue
             dest = self.root/item.relative_to(original)
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -240,6 +240,9 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         shutil.copyfile(self.deploy.staging/"usr/local/libexec/linux-mt5-accounts/catalogue_v2.py",catalogue_helper)
         profile_helper=model_helper.with_name("profile_plan.py")
         shutil.copyfile(self.deploy.staging/"usr/local/libexec/linux-mt5-accounts/profile_plan.py",profile_helper)
+        extra_helpers=[profile_helper.with_name(name) for name in ('profile_engine.py','profile_runtime.py')]
+        for helper in extra_helpers:
+            shutil.copyfile(self.deploy.staging/"usr/local/libexec/linux-mt5-accounts"/helper.name,helper)
         account_state=self.root/"etc/linux-mt5/account-book/dashboard-v2.json"
         account_state.parent.mkdir(exist_ok=True)
         account_state.write_text('{"schema_version":1,"revision":0,"internal":{},"slots":{}}')
@@ -251,6 +254,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertFalse(model_helper.exists())
         self.assertFalse(catalogue_helper.exists())
         self.assertFalse(profile_helper.exists())
+        self.assertTrue(all(not p.exists() for p in extra_helpers))
         self.assertTrue(profile_state.exists())
         self.assertTrue(account_state.exists())
         self.assertTrue(models.exists())
@@ -261,6 +265,17 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertEqual(read_ledger(ledger)["schema"], 1)
         with self.assertRaisesRegex(ValueError, "INCOMPLETE"):
             self.deploy.rollback(authorized=True)
+
+    def test_profile_execution_blocks_maintenance(self):
+        state=self.root/"etc/linux-mt5/account-book/profile-execution-v1.json"
+        state.parent.mkdir(exist_ok=True)
+        state.write_text('{"schema_version":1,"active":{"held":true}}')
+        with self.assertRaisesRegex(ValueError,"PROFILE_EXECUTION_HELD"):
+            self.deploy.backup_preflight()
+        with self.assertRaisesRegex(ValueError,"PROFILE_EXECUTION_HELD"):
+            self.deploy.advance(authorized=True)
+        state.write_text('{"schema_version":1,"active":null}')
+        self.deploy.backup_preflight()
 
     def test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self):
         self.deploy.stage()

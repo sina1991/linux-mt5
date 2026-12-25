@@ -13,7 +13,7 @@ from .legacy_signals import generate, validate_source
 
 
 class Chain:
-    def __init__(self, bridge, spec, *, account_modes=False):
+    def __init__(self, bridge, spec, *, account_modes=False, execution=None):
         fields = {'phase', 'config', 'prop', 'personal', 'strategy', 'armed_at',
                   'daily_pairs', 'news_utc', 'news_valid_until'}
         require(isinstance(spec, dict) and fields <= set(spec) <= fields | {'personal_brackets','exit_policy'}, 'CHAIN_INPUT', 'Invalid chain specification.')
@@ -32,15 +32,17 @@ class Chain:
                         for t in [spec['armed_at'], spec['news_valid_until'], *spec['news_utc']]),
                 'CHAIN_INPUT', 'Invalid accounts, market, daily cap or UTC calendar.')
         from .display_leg import modes
-        self.routing = modes(bridge.config,self.accounts) if account_modes else None
+        require(execution is None or (bridge is None and not account_modes),
+                'CHAIN_ROUTE','Local execution cannot share the legacy broker or display route.')
+        self.routing = ('local','local') if execution is not None else (modes(bridge.config,self.accounts) if account_modes else None)
         self.personal_display = bool(self.routing and self.routing[1]=='display')
         self.paper = bool(self.routing and self.routing[0]=='paper')
         if self.routing:
             spec = dict(spec, routing=list(self.routing))
         self.spec = spec
-        self.unit = Coordinator(bridge.store, bridge)
+        self.unit = Coordinator(execution.store if execution else bridge.store, bridge, execution=execution)
         self.binding = [self.unit.identity(a) for a in self.accounts]
-        self.ledger = ChainLedger(bridge.store, spec, self.config, self.accounts, self.binding)
+        self.ledger = ChainLedger(self.unit.store, spec, self.config, self.accounts, self.binding)
 
     def state(self):
         return self.ledger.state()
@@ -59,7 +61,7 @@ class Chain:
     def news(self, now, lead):
         return news_blocked(self.spec, now, lead)
 
-    def step(self, lanes, execute=False):
+    def step(self, lanes, execute=False, *, allow_entry=True):
         now = time.time()
         session = trading_session(now)
         state = self.state()
@@ -82,12 +84,17 @@ class Chain:
             if self.personal_display:
                 result = dict(result,personal_notice=pair['observed'][1])
             return result
+        if not allow_entry:
+            return dict(status='paused',reason='ENTRY_PAUSED')
         if execute:
             from .emergency import status
             if status(self.unit.store)['halted']:
                 return dict(status='hold',reason='ENTRY_HALTED')
             from ..bridge.time_manager import TimeManager
-            TimeManager(self.unit.bridge).require_clock()
+            if self.unit.execution:
+                self.unit.execution.entry_guard()
+            else:
+                TimeManager(self.unit.bridge).require_clock()
         if state['status'] not in ('active','day_limit'):
             return state
         if state['day'] == session['day'] and state['status']=='day_limit':

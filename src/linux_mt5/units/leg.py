@@ -7,13 +7,13 @@ class LegController:
     protected_mode = None
 
     def __init__(self, lane, order, key, mode):
-        require(mode in ('broker',self.protected_mode) and order.request_id == key+':'+self.role,
+        require(mode in ('broker','local',self.protected_mode) and order.request_id == key+':'+self.role,
                 'LEG_BINDING','Invalid account mode or request ID.')
         self.order, self.key, self.mode = order, key, mode
-        self._lane = lane if mode == 'broker' else None
+        self._lane = lane if mode in ('broker','local') else None
 
     def _submit(self, operation, *args):
-        require(self.mode == 'broker', 'LEG_PROTECTED', 'Protected leg cannot access an execution lane.')
+        require(self.mode in ('broker','local'), 'LEG_PROTECTED', 'Protected leg cannot access an execution lane.')
         return self._lane.call(operation, self.order, *args)
 
     def entry(self, preview, fault='none'):

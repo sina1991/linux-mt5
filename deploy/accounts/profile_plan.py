@@ -158,6 +158,10 @@ def configure(request,admin,slots,catalogue_revision):
             'PROFILE_CHANGED_REFRESH')
     profile=request['profile']
     require(profile in PROFILES,'INVALID_PROFILE')
+    from profile_engine import protected
+    require(not protected(profile),'PROFILE_EXECUTION_HELD')
+    if action=='chain-transfer':
+        require(not protected(request['destination']),'PROFILE_EXECUTION_HELD')
     p=state['profiles'][profile]
     phase=p['active_phase']
     chain_id=p['chain_id']

@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a4 — Profile execution foundation (Mission 04, partial)
+
+- Owner-only Full Automatic local-account session, durable execution fence, independent local leg receipts and restart/reconciliation, verified local target publisher and explicit failed-pair resolution. Shared existing chain/strategy/risk/session policy; fixed authenticated read-only market RPC; no external order permissions or public execution API. Protected maintenance and local balance projections. External/mixed routing, production runtime lifecycle, dashboard start controls and connected validation remain open.
+
 ## 2.2.0a3 — Profiles and phases (Mission 03)
 
 - Exactly two profiles, three independently viewable phases and one saved active phase per profile. Durable planning-chain ID, locked slot ownership, manual activation and cross-profile continuation without marking pass, audit history, private verified automatic advancement and existing-policy receipt adapter; no current execution wiring or order permission. Same fixed helper and unchanged stable branch.

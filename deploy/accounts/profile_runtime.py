@@ -1,0 +1,67 @@
+"""Unprivileged foreground profile runtime launched once per owner session."""
+import fcntl
+import json
+import os
+import resource
+import signal
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from profiles import HOME, STATE
+
+sys.path.insert(0,str(HOME/'.local/opt/linux-mt5/current/src'))
+from linux_mt5.contracts import require
+from linux_mt5.management.profile_run import ProfileRun
+from linux_mt5.management.accounts import rpc
+from linux_mt5.units.data import Store
+
+
+def main():
+    require(os.geteuid()!=0,'NON_ROOT_RUNTIME_REQUIRED','Do not execute the runtime as root.')
+    os.umask(0o077)
+    resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+    request=json.loads(sys.stdin.buffer.read(65537))
+    require(isinstance(request,dict) and set(request)=={'ticket','action','cycles'},'PROFILE_REQUEST','Invalid runtime request.')
+    ticket=request['ticket']
+    stopping=False
+    def stop(*_):
+        nonlocal stopping
+        stopping=True
+    signal.signal(signal.SIGTERM,stop)
+    signal.signal(signal.SIGINT,stop)
+    home=STATE/'profile-local'
+    home.mkdir(mode=0o700,parents=True,exist_ok=True)
+    require(not home.is_symlink(),'PROFILE_LEDGER_UNSAFE','Invalid profile ledger.')
+    with os.fdopen(os.open(home/'runtime.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        store=Store(home)
+        try:
+            if request['action']=='finish' and store.state('profile-run:'+ticket['run_id']) is None:
+                require(not any(set(ticket['accounts']) & {p.get('prop'),p.get('personal')}
+                                for p in store.active_pairs()),'PROFILE_EXECUTION_REVIEW','Conflicting local pair.')
+                require(all(not (store.state('local-account:'+a) or {}).get('open_request')
+                            for a in ticket['accounts']),'PROFILE_EXECUTION_REVIEW','Unresolved local positions.')
+                return dict(run_id=ticket['run_id'],context=ticket['context'],fingerprint=None,
+                            status='not_started',count=0,balances={},exposure_empty=True,
+                            settlement=None,trading_authorized=False)
+            run=ProfileRun(store,ticket)
+            if request['action']=='finish':
+                return run.finish()
+            if request['action']=='resolve':
+                return run.resolve_failed()
+            return run.run(lambda:rpc(ticket['market_role'],'engine_market'),
+                           cycles=request['cycles'],stopping=lambda:stopping,close=request['action']=='close')
+        finally:
+            store.close()
+
+
+if __name__=='__main__':
+    try:
+        print(json.dumps(main(),allow_nan=False),flush=True)
+    except Exception as error:
+        # Fixed codes only, no credential data, market inputs or tracebacks.
+        code=getattr(error,'code','PROFILE_RUNTIME_REVIEW')
+        import re
+        print(json.dumps(dict(ok=False,error=code if isinstance(code,str) and re.fullmatch('[A-Z0-9_]{1,80}',code) else 'PROFILE_RUNTIME_REVIEW',
+                              trading_authorized=False)),flush=True)
+        sys.exit(2)

@@ -1,0 +1,50 @@
+# Profile execution — Mission 04 (a4, partial)
+
+This is an isolated **local cash-account** execution implementation, not broker order activation. The existing stable RC9.1 root profiles still require dry_run=true, and policy requires order_execution_authorized=false. The original broker execution engine, Time Manager, risk policy, credentials, and stable installer remain unchanged. Current launcher explicitly rejects external and mixed slots; it does not switch accounts or attempt to place any broker order.
+
+## Ownership and execution
+
+- One explicit owner foreground runtime session globally. Both slots must be locked in the active phase, with an attached prepared chain and two distinct registered internal USD accounts. A root-only durable ticket captures plan/chain/account IDs, phase, market-source identity, exact existing Chain configuration, risk percentage and a generated run ID. Root validates catalogue ownership under its configuration lock and never imports user-writable runtime code. The child runs as linux-mt5; the same trusted runtime-user boundary as the existing authenticated observer is assumed. The runtime package and OS account must not be tampered with.
+- The fixed owner-only supervisor command is not in the catalogue sudo allowlist. It keeps a root supervisory lock across runtime and publication, while normal catalogue queries remain available. A held ticket (even after crash or bounded run) excludes profile movement/archive and the captured slots. The child takes a separate runtime file lock; no concurrent local writers. A persisted configuration digest and Chain fingerprint reject changed inputs on resume. The root journal records full tickets, final status and settlements; the runtime DB records per-leg receipts and actual cash.
+- The runtime obtains verified XAUUSD candles and executable bid/ask/contract/grid from the existing warm account observer, one fixed read-only market RPC per iteration. No credential values or caller-supplied prices travel through the launcher. Market identity is pinned; stale, inconsistent, wrong-source or regressing quotes fail closed. Existing independent UTC and advancing offset validation remain mandatory for new entries. The market RPC may collect read-only offset samples if evidence is missing, never attests the host clock. Missing candles or entry-clock evidence do not prohibit an otherwise fresh, verified quote-backed local protective close.
+- Chain, phase_policy, legacy Immediate/Spike and Coordinator are reused; the local port explicitly has routing local/local. No subprocess per entry. Cash bracket, instrument volume grid, existing configured risk percentage on both cash accounts and spread are checked; existing chain policy applies daily/session/news/target/multi-pair and equity gates. No new parameter defaults are introduced; the owner supplies existing phase configuration and calendar. Both sides have independent transactionally recorded entries and closures. Local fills use observed executable bid/ask, contract size, and closed cash P&L rounded to cents. Native broker orders, leverage/margin, commissions/swaps, off-feed market execution and guaranteed native brackets are **not implemented for local accounts**. Local brackets are evaluated when the engine observes a fresh quote; gap slippage and runtime/market downtime can prevent timely exits. No fabricated quote or broker receipt.
+- Cash, order receipt and account open-pointer commit atomically in the isolated runtime state/profile-local/simulator.sqlite (shared Store filename, not the legacy account or broker ledger). Local pair reservation commits before either leg. An interrupted or uncertain pair never resends; local atomic absence of an entry receipt is provable rejection, and the same peer-rejection compensation is reused. Explicit owner resolve verifies both receipts, current empty local exposure and realized cash, then ends an incomplete/rejected pair without marking a pass. Existing broker recovery is unchanged.
+- For a verified complete local phase, the runtime independently rereads both closed receipts, chain/pair settlement, exact pinned identities, actual empty local exposure and closed balances, and rechecks phase_policy.assess. The supervisor persists a finalizing record before calling the private root publisher. Publication and fence release are restart-idempotent. A pass advances one phase, or completes phase 3; no implicit next-phase execution. Manual transfer is available after the fence is released. Explicit finish after any completed pairs ends the run without a pass. Starting another executed run for the same chain/phase is refused (including transfer to another profile at that same phase); it cannot reset the original target using a changed balance. A different phase or genuinely new chain requires explicit owner action. The public catalogue cannot submit a settlement proof.
+
+## Owner commands (development candidate only)
+
+The session is foreground and explicitly started. No autostart, dashboard start/stop, or automatic restart is installed. **Do not use these commands on existing stable deployments**. Inspect and validate the exact candidate first, then use the coordinated maintenance workflow. Root reads a JSON specification using the existing Chain input contract minus phase, run_id, account aliases and exit policy (all pinned by the supervisor), plus the existing configured risk_percent as a decimal string. The config must contain the actual current ledger balances, explicit volumes/grids and ISO trading day; calendar validity and armed_at must be valid Unix UTC seconds. See phase_policy.normalize, Chain and tests/test_profile_run.py; the test fixture is not a production config.
+
+```bash
+mt5-account --machine engine status
+# After owner review of configuration, ledger, source and time evidence:
+mt5-account --machine engine start blue --market-role prop --cycles 1 < owner-config.json
+# Explicitly resume the same pinned ticket, not a new order replay:
+mt5-account --machine engine resume
+# Request no fresh entry and close a confirmed pending pair at fresh local quotes:
+mt5-account --machine engine close
+# For a completely resolved rejected pair only:
+mt5-account --machine engine resolve
+# Release an empty paused/finished ticket, or recover an interrupted publication:
+mt5-account --machine engine finish
+```
+
+With a positive --cycles, the session returns after that number of iterations; a pending pair holds the fence. Without it, the foreground runtime continues until terminal phase state or interruption. A paused/ended session never restarts automatically. A feed failure or interruption may leave exposure unresolved; inspect and explicitly resume/close/resolve, do not edit the database or root journal. If the owner account or runtime loses integrity, the root proof is not an independent security attestation. Current production lifecycle supervision and connected acceptance are not delivered.
+
+## Deployment and next gate
+
+The coordinated deployment gate rejects a held execution ticket, unresolved local ledger or concurrent profile supervisor. The new ledger is included in backup. Before any local runtime initializes its ledger, compatible older rollback can remove the additive helper files without touching account data. After local initialization, rollback to a version lacking the ledger contract is blocked; do not delete the ledger. Stable main/tag and installer entrypoint remain intact.
+
+Still open: external and mixed lane identity mapping from catalogue to installed credential-backed terminals, global external account ownership between pairs, owner-authorized broker execution/publisher wiring (management/phase_progress.py already verifies broker receipts), cross-backend local/broker risk and price contracts, always-on runtime lifecycle and explicit dashboard controls, all connected latency/partial/recovery tests and release approval. No real order or VPS modification was performed by A2.
+
+## Evidence (offline)
+
+150 independent local paired runs, each temporary SQLite DB with fixture market and actual Chain/Coordinator reservations, close receipts and verified proof. No RPC, Wine, MT5, or broker latency included. Nearest-rank percentiles, ms:
+
+| Operation | P50 | P95 | P99 | Max |
+|---|---:|---:|---:|---:|
+| Entry including reservation | 3.315 | 6.141 | 8.486 | 25.543 |
+| Settlement and proof | 1.753 | 4.187 | 6.646 | 10.517 |
+| Local dispatch skew | 0.457 | 1.533 | 2.614 | 2.784 |
+
+Wall 1.367s, process CPU 1.363s (~99.76% of one core under saturated fixture benchmark), peak RSS 27556 KiB, throughput 109.74 fixture runs/s including setup and cleanup. Not a connected or idle-resource measurement. Adapter tests exercise root execution fence, rejected external path, genuine local end-to-end pass and interrupted publisher replay; core tests cover independent exit, restart, stale/time gates, finite receipt and rejected-pair resolution. Existing broker fixtures run as regression. See exact commit CI separately.

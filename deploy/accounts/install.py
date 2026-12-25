@@ -25,7 +25,7 @@ def render(user, group, uid, home, display):
         raise ValueError('Unsafe runtime parameters')
     paths = [HERE / (name + '.py') for name in (
         'audit_adapter', 'bridge_admin', 'credential_run', 'live_validate',
-        'manager', 'account_book', 'catalogue_v2', 'profile_plan', 'model_book', 'watchdog_systemd', 'switches', 'persistent_service', 'profiles', 'rpc_client', 'check_systemd_credentials', 'start_preflight')]
+        'manager', 'account_book', 'catalogue_v2', 'profile_plan', 'profile_engine', 'profile_runtime', 'model_book', 'watchdog_systemd', 'switches', 'persistent_service', 'profiles', 'rpc_client', 'check_systemd_credentials', 'start_preflight')]
     paths.append(HERE.parents[1] / 'scripts/rc9_preflight.py')
     paths.extend(HERE/name for name in ('linux-mt5-terminal-start-PROP.service', 'linux-mt5-terminal-start-PERSONAL.service', 'linux-mt5-terminal-stop-PROP.service', 'linux-mt5-terminal-stop-PERSONAL.service', 'linux-mt5-terminal.rules'))
     for path in paths + [HERE / 'mt5-account'] + list(HERE.glob('linux-mt5-account-*.service')):

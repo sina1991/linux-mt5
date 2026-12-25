@@ -5,7 +5,7 @@ AUDIT_SOURCE=r'''
 _rc91_base_execute = execute
 _rc91_authenticated_identity = None
 def execute(mt, c, op, p):
-    if op not in ('probe','configuration','exposure','positions','observer_orders','observer_history'):
+    if op not in ('probe','configuration','exposure','positions','observer_orders','observer_history','bars_m1','time_tick'):
         raise ValidationError('RC91_READ_ONLY')
     global _rc91_authenticated_identity
     if op == 'probe':
@@ -14,7 +14,7 @@ def execute(mt, c, op, p):
             if not mt.login(int(c['login']),password=c['password'],server=c['server'],timeout=8000):
                 raise ValidationError('RC91_AUTHENTICATION_FAILED')
             _rc91_authenticated_identity=identity
-    if op in ('observer_orders','observer_history'):
+    if op in ('observer_orders','observer_history','bars_m1','time_tick'):
         account(mt,c,probe=True)
         if op == 'observer_orders':
             rows=mt.orders_get()
@@ -73,7 +73,7 @@ def execute(mt, c, op, p):
         tick=mt.symbol_info_tick(p['symbol'])
         if tick is not None:
             result.update(tick_time=int(tick.time),tick_time_msc=int(tick.time_msc),
-                          spread_price=tick.ask-tick.bid)
+                          bid=tick.bid,ask=tick.ask,spread_price=tick.ask-tick.bid)
         result.update(tick_offset_minutes_configured=p.get('tick_offset_minutes',0),
                       offset_independently_verified=False)
     return result
@@ -85,6 +85,6 @@ class ReadOnlyAuditWorker(TerminalWorker):
         self.source += '\n'+AUDIT_SOURCE
 
     def call(self,request,timeout=25):
-        if len(request)!=4 or request[2] not in ('terminal_status','probe','configuration','exposure','positions','observer_orders','observer_history'):
+        if len(request)!=4 or request[2] not in ('terminal_status','probe','configuration','exposure','positions','observer_orders','observer_history','bars_m1','time_tick'):
             raise ValueError('RC91_READ_ONLY')
         return super().call(request,timeout)

@@ -44,6 +44,11 @@ def read_ledger(path):
         legacy = {}
         for r in db.execute("SELECT key,value FROM states"):
             key, raw = r
+            if key.startswith(("local-account:", "local-order:")):
+                value=json.loads(raw)
+                if (key.startswith("local-account:") and value.get("open_request") is not None
+                        or key.startswith("local-order:") and value.get("closed") is not True):
+                    raise ValueError("LOCAL_EXPOSURE_UNRESOLVED")
             if key.startswith(("pair:", "chain:", "terminal-desired:")):
                 value = json.loads(raw)
                 if key.startswith("pair:") and value.get("status") not in ("completed", "rejected"):

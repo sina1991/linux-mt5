@@ -41,7 +41,7 @@ def decide(legs, routing, policy, age, *, closing=False, drain=False):
     elif unknown and age >= 30:
         reason = 'unresolved_timeout'
     if reason:
-        exits = tuple(i for i,o in enumerate(active) if routing[i]=='broker'
+        exits = tuple(i for i,o in enumerate(active) if routing[i] in ('broker','local')
                       and o.get('ticket') and not o.get('closed') and o['status'] in ('filled','partial'))
         return Decision('review',reason,True,exits)
     if unknown:

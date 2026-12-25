@@ -13,7 +13,7 @@ from .errors import ManagementError, require
 
 ROLES = ('prop', 'personal')
 HELPER = '/usr/local/sbin/mt5-account'
-READS = ('status', 'snapshot', 'health', 'positions', 'orders', 'history')
+READS = ('status', 'snapshot', 'health', 'positions', 'orders', 'history', 'engine_market')
 FIELDS = ('login', 'server', 'balance', 'equity', 'currency', 'margin', 'free_margin',
           'margin_level', 'connected', 'verified', 'checked_at', 'trade_mode', 'dry_run')
 

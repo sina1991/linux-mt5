@@ -25,13 +25,15 @@ class ObserverBridge(Bridge):
     ownership_observed = False
 
     def request(self, account_id, operation, payload=None, **options):
-        require(operation in ('probe','configuration','exposure','positions','observer_orders','observer_history'),'RC91_READ_ONLY')
+        require(operation in ('probe','configuration','exposure','positions','observer_orders','observer_history','bars_m1','time_tick'),'RC91_READ_ONLY')
         entry = self.config['accounts'][account_id]
         wait = startup_wait(45) if self.readiness_timeout is None else self.readiness_timeout
         if operation == 'probe':
             self.last_probe_failure = None
             self.ownership_observed = False
         with managed_attachment(self, entry, wait) as expected:
+            supplied=options.pop('expected_process',None)
+            require(supplied is None or supplied==expected,'TERMINAL_ATTACHMENT_CHANGED')
             result = super().request(account_id,operation,payload,expected_process=expected,**options)
             if operation == 'probe' and isinstance(result,dict):
                 # managed_attachment verified current boot, receipt, PID and creation time.

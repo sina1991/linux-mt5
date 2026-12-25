@@ -4,6 +4,8 @@ All host mutations are opt-in. No trading commands, automatic adoption or
 credential plaintext handling. Cross-manager updates are NOT atomic.
 """
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import importlib.util
 import json
@@ -161,7 +163,7 @@ class Coordinator:
             raise ValueError("JOURNAL_DIRECTORY_SYMLINK")
 
     def ledgers(self):
-        return [p for p in (self.state/"simulator.sqlite", self.state/"broker/simulator.sqlite") if p.is_file()]
+        return [p for p in (self.state/"simulator.sqlite", self.state/"broker/simulator.sqlite", self.state/"profile-local/simulator.sqlite") if p.is_file()]
 
     def plan(self):
         """Read-only; reports unknown independent broker status as unknown."""
@@ -299,8 +301,37 @@ class Coordinator:
             raise ValueError("BACKUP_SYMLINK_REJECTED")
         return link
 
+    @contextmanager
+    def profile_maintenance_lock(self):
+        if self.root != Path("/") or not self.live:
+            yield
+            return
+        directory=Path("/run/linux-mt5-account-admin")
+        directory.mkdir(mode=0o700,exist_ok=True)
+        if directory.is_symlink() or directory.stat().st_uid!=0 or stat.S_IMODE(directory.stat().st_mode)!=0o700:
+            raise ValueError("UNSAFE_ADMIN_LOCK_DIRECTORY")
+        fd=os.open(directory/"profile-supervisor.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+        with os.fdopen(fd,"a") as lock:
+            if os.fstat(lock.fileno()).st_uid!=0:
+                raise ValueError("UNSAFE_ADMIN_LOCK")
+            try:
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError("PROFILE_EXECUTION_HELD") from None
+            yield
+
+    def profile_execution_idle(self):
+        path=self.admin/"account-book/profile-execution-v1.json"
+        if path.is_symlink():
+            raise ValueError("PROFILE_EXECUTION_REVIEW")
+        if path.exists():
+            data=json.loads(path.read_text())
+            if data.get("schema_version")!=1 or "active" not in data or data["active"] is not None:
+                raise ValueError("PROFILE_EXECUTION_HELD")
+
     def backup_preflight(self):
         """Read-only backup feasibility checks before any observers are stopped."""
+        self.profile_execution_idle()
         self.ensure_run_workspace()
         if self.backup.exists() or self.backup.is_symlink():
             raise ValueError("BACKUP_EXISTS")
@@ -366,6 +397,7 @@ class Coordinator:
             "linux-mt5-watchdog@"+role+".timer"), optional_timer=True)
 
     def safety(self):
+        self.profile_execution_idle()
         if self.live:
             if os.geteuid() != 0:
                 raise ValueError("ROOT_REQUIRED")
@@ -528,7 +560,7 @@ class Coordinator:
     def advance(self, authorized=False):
         if not authorized:
             raise ValueError("EXPLICIT_MAINTENANCE_AUTHORIZATION_REQUIRED")
-        with self.journal.lock():
+        with self.profile_maintenance_lock(), self.journal.lock():
             step = self.journal.next()
             if step is None:
                 return {"complete": True, "source_sha": self.sha}
@@ -594,9 +626,12 @@ class Coordinator:
 
     def rollback(self, authorized=False):
         """Compatible prior release only; never revert ledgers, profiles or ciphertext."""
+        # A previous alpha cannot interpret the local ledger and execution fence.
+        if (self.state/"profile-local/simulator.sqlite").exists():
+            raise ValueError("PROFILE_LOCAL_LEDGER_REQUIRES_COMPATIBLE_ROLLBACK")
         if not authorized:
             raise ValueError("EXPLICIT_ROLLBACK_AUTHORIZATION_REQUIRED")
-        with self.journal.lock():
+        with self.profile_maintenance_lock(), self.journal.lock():
             self.safety()
             history = self.journal.read()
             if history["inflight"] or "complete" not in history["steps"] or history.get("rolled_back"):
@@ -648,7 +683,9 @@ class Coordinator:
                     # previous release backup. Never remove a changed file or data catalogue.
                     if (str(rel) not in ("usr/local/libexec/linux-mt5-accounts/model_book.py",
                                          "usr/local/libexec/linux-mt5-accounts/catalogue_v2.py",
-                                         "usr/local/libexec/linux-mt5-accounts/profile_plan.py")
+                                         "usr/local/libexec/linux-mt5-accounts/profile_plan.py",
+                                         "usr/local/libexec/linux-mt5-accounts/profile_engine.py",
+                                         "usr/local/libexec/linux-mt5-accounts/profile_runtime.py")
                             or str(rel) in manifest["files"] or original.exists()
                             or fingerprint(target) != fingerprint(item)):
                         raise ValueError("ROLLBACK_PREEXISTING_FILE_MISSING")
@@ -813,7 +850,7 @@ class Coordinator:
             return self.journal.recovery()
         if not authorized:
             raise ValueError("RECOVERY_AUTHORIZATION_REQUIRED")
-        with self.journal.lock():
+        with self.profile_maintenance_lock(), self.journal.lock():
             self.safety()
             state = self.journal.read()
             step = state.get("inflight")

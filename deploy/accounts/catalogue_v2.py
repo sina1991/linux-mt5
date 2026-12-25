@@ -159,11 +159,20 @@ def run(request, admin):
     if action in profile_plan.ACTIONS:
         return profile_plan.configure(request,admin,state['slots'],state['revision'])
     if action == 'list':
+        from profile_engine import public as execution_status
+        execution=execution_status()
         schema(request,())
         registered = {v['Login'] for v in [*items.values(),*retired] if v['Server'].casefold()==SERVER}
-        return dict(accounts=[public(n,v,roles,state) for n,v in sorted(items.items(),key=lambda x:(x[0].startswith('local:'), x[0] if x[0].startswith('local:') else int(x[0])))],
+        records=[public(n,v,roles,state) for n,v in sorted(items.items(),key=lambda x:(x[0].startswith('local:'), x[0] if x[0].startswith('local:') else int(x[0])))]
+        for record in records:
+            number=record['number']
+            if execution['active'] and number in execution['active']['context']['accounts'].values():
+                record.update(balance=None,balance_source='local_execution_held')
+            elif number in execution['balances']:
+                record.update(balance=execution['balances'][number],balance_source='local_closed_ledger')
+        return dict(accounts=records,
                     pending_internal=[dict(Login=k, currency=v['currency'], opening_balance=v['opening_balance']) for k,v in sorted(state['internal'].items()) if k not in registered],
-                    slots=state['slots'], revision=state['revision'], profile_plan=plans, trading_authorized=False)
+                    slots=state['slots'], revision=state['revision'], profile_plan=plans, execution=execution, trading_authorized=False)
     if action == 'create':
         schema(request,('currency','opening_balance','revision'))
         revision(request,state)

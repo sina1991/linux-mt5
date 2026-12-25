@@ -247,3 +247,7 @@ The coordinated snapshot and preflight inventories include /etc/polkit-1/rules.d
 - maintenance evidence: /var/lib/linux-mt5-deployment/runs/<SOURCE_SHA>/maintenance-evidence.json
 
 برای میزبان legacy، journal و backup قبلی در ریشهٔ /var/lib/linux-mt5-deployment همچنان منبع audit و recovery همان اجرای قبلی هستند.
+
+### a4 execution fence
+
+A coordinated change shares the owner profile supervisor lock. A held execution ticket (including interrupted/paused runs) blocks maintenance; an incomplete deployment journal blocks new execution. Local ledger under the runtime user's state/profile-local is backed up as an independent SQLite database. Its unresolved positions/pairs block the maintenance gate. Rollback to a pre-a4 build before the local ledger exists remains additive; rollback once this ledger exists is explicitly blocked until a compatible migration/rollback contract exists. Never remove the ledger or fence to bypass this gate.

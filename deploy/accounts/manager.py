@@ -113,6 +113,12 @@ def main():
     sub=parser.add_subparsers(dest='operation',required=True)
     sub.add_parser('list')
     sub.add_parser('catalogue-v2')
+    engine=sub.add_parser('engine').add_subparsers(dest='engine_action',required=True)
+    engine.add_parser('status')
+    q=engine.add_parser('start');q.add_argument('profile',choices=('blue','yellow'));q.add_argument('--market-role',choices=ROLES,required=True)
+    q.add_argument('--cycles',type=int,default=0)
+    for action in ('resume','close','finish','resolve'):
+        q=engine.add_parser(action);q.add_argument('--cycles',type=int,default=0)
     book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
     for action in ('setup','list','add','resume-initial'):
         book.add_parser(action)
@@ -155,6 +161,10 @@ def main():
     if op in ('monitor','autostart'):
         from switches import control
         return control(args.role,op,args.mode,sys.modules[__name__])
+    if op=='engine':
+        from profile_engine import run
+        require(getattr(args,'cycles',0)>=0,'PROFILE_INTERVAL')
+        return run(args,sys.modules[__name__])
     if op=='catalogue-v2':
         from catalogue_v2 import run, MAX_BODY
         raw=sys.stdin.buffer.read(MAX_BODY+1)
