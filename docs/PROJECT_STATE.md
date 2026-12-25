@@ -1,4 +1,4 @@
-# Current project state (A2-0032)
+# Current project state (A2-0033)
 
 | Item | Reference |
 |---|---|
@@ -36,7 +36,8 @@
 - rc3 local 528 core tests (527 passed, one real-systemd skip), 86 account-adapter tests passed; focused 14 management tests, Bash syntax and generated indexes passed. rc3 version metadata, installer checks and docs updated together; exact rc3 CI passed: [contracts](https://github.com/sina1991/linux-mt5/actions/runs/51743959739) and [documentation](https://github.com/sina1991/linux-mt5/actions/runs/51743959722), seven jobs total. Owner VPS installed release remains rc2.
 - Owner tested exact root-owned rc3 source SHA `24d21ce0fe390c1356e7a9daa3b96c961f3392ab` without deployment: runtime-user status reported both DEMO accounts/ownership/observers/watchdogs verified, clock diagnosis returned NTP=yes, NTPSynchronized=no, no query error, no attestation or trade authorization. systemd-timesyncd journal shows repeated IPv4/IPv6 UDP/123 response timeouts from configured provider; underlying network cause unknown.
 - Owner root catalogue list confirmed two selected account IDs and verified currencies. Named model smoke test via exact rc3 source and installed rc2 adapter: create, start ready, step active, pause true, resume false, run awaiting_approval/TARGET_REACHED, report, stop OPERATOR_STOP, and explicit removal succeeded. Isolated root replay retained; no broker execution/authorization.
-- Pending: disposable Reserve CRUD and privilege checks, coordinated current candidate installation/rollback, bounded-mode acceptance and final owner approval. Do not equate exact-source testing with deployment.
+- Owner disposable Reserve catalogue smoke test via exact source and installed adapter: created ID 3 with hidden password capture and encrypted storage; unselected status returned ACCOUNT_NOT_SELECTED, display-name edit returned identity_changed=false; explicit retirement returned credential_retained_encrypted=true. After retirement, only original account IDs 1/2 remained selected and verified, model catalogue empty, both terminal/observer/watchdog states active; trading_authorized=false. No broker connection for synthetic record and no selected account change.
+- Pending: scoped privilege negative checks (offline tests exist), real coordinated current candidate installation/rollback, bounded-mode acceptance and final owner approval. Do not equate exact-source testing with deployment.
 
 ## Available now
 - Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. Unified `mt5` development candidate 2.1.0rc3 includes automatic current-UID D-Bus, positive fresh observer ownership, guarded wrapper lifecycle, compact status and independent offline model replays; dashboard not started. See [actual behavior and gaps](CLI-V2-IMPLEMENTATION.md). Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.

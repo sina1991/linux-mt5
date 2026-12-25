@@ -18,7 +18,8 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] rc1 owner VPS read-only DEMO balances and coordinated upgrade completed. Account book/observer commands; protected records permit name-only edits, retirement remains guarded.
 - [x] rc2 owner connected DEMO Positions/Orders returned fresh verified empty lists; both History calls failed closed with HISTORY_TIME_UNVERIFIED.
 - [x] rc3 root account catalogue list verified both selected IDs and currencies (installed rc2 adapter).
-- [ ] Validate scoped catalogue privilege and account administration with a disposable unselected Reserve.
+- [x] Owner disposable unselected Reserve add/list/expected ACCOUNT_NOT_SELECTED/name edit/retire passed; ciphertext retained, original active accounts and empty model catalogue verified after cleanup.
+- [ ] Owner scoped non-admin catalogue privilege negative check; no policy widening.
 - [x] Model configuration, synthetic two-sided named offline replay (start/step/run/pause/resume/stop/report), synchronous signal-only preview; root catalogue remains configuration-only.
 - [ ] Owner accepts bounded modes; additional single/mirror simulation and automatic strategy-to-price replay need defined semantics if required. No background/live scheduling.
 - [x] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
