@@ -1,7 +1,8 @@
 """Owner-only execution fence and trusted runtime publication.
 
-The fixed catalogue helper can read this journal or request pause. No public request can
-publish a pass or launch an execution session. Root never imports trading
+The fixed catalogue helper can read this journal, request pause or consume a
+root-armed local launch revision. No public request can publish a pass or
+create a run specification. Root never imports trading
 runtime code; the fixed child runs as linux-mt5 with no credentials.
 """
 from contextlib import contextmanager
@@ -148,6 +149,8 @@ def public():
         run['session_revision']=marker_revision(marker) if marker else None
         run['background_unit']=service_unit(profile)
         run['background_launch']=marker.get('launch') if marker else None
+        active=data['active'][profile]
+        run['web_launch_revision']=web_revision(active) if marker is None else None
     return dict(active=next(iter(runs.values())) if len(runs)==1 else None,
         runs=runs, completed_runs=len(data['history']), balances=data['balances'],
         broker_execution_authorized=False)
@@ -161,7 +164,7 @@ def select_run(data,profile=None):
     return profile
 
 
-def readiness(catalogue,plans,records,roles):
+def readiness(catalogue,plans,records,roles,admin):
     """Read-only mapping of independent slots to existing host identities.
 
     This is planning/credential presence only, never broker connectivity or
@@ -195,8 +198,28 @@ def readiness(catalogue,plans,records,roles):
                     blockers.append('PROFILE_LOCAL_ACCOUNT_REQUIRED')
             else:
                 blockers.append('BROKER_EXECUTION_NOT_AUTHORIZED')
-                if connection['host_role'] is None:
+                role=connection['host_role']
+                connection.update(host_credential_bound=False,host_terminal=None)
+                if role is None:
                     blockers.append('BROKER_HOST_BINDING_REQUIRED')
+                else:
+                    try:
+                        host=admin.profile(role)
+                        admin.permitted(host)
+                        credential=book.BASE/'credentials'/f'{role}.cred'
+                        connection['host_credential_bound']=(
+                            host.get('enabled') is True and host.get('dry_run') is True
+                            and host.get('credential_binding')==book.metadata(entry)
+                            and {'login':host.get('login'),'server':host.get('server')}==book.metadata(entry)
+                            and not credential.is_symlink() and credential.is_file()
+                            and credential.stat().st_size>0 and credential.stat().st_uid==0
+                            and credential.stat().st_mode & 0o777==0o600)
+                        if connection['host_credential_bound']:
+                            connection['host_terminal']=host['terminal']
+                    except (OSError,ValueError,AdminError,KeyError):
+                        pass
+                    if not connection['host_credential_bound']:
+                        blockers.append('BROKER_HOST_CREDENTIAL_REVIEW_REQUIRED')
                 cipher,binding=book.cipher_path(number),book.binding_path(number)
                 try:
                     connection['credential_present']=not cipher.is_symlink() and cipher.is_file() and cipher.stat().st_size>0
@@ -214,7 +237,7 @@ def readiness(catalogue,plans,records,roles):
     return result
 
 
-def prepare(admin,catalogue,profile,source,request):
+def prepare(admin,catalogue,profile,source,request,*,web_control=False):
     """Pin owner-supplied existing Chain config and exact current slot identities."""
     fields={'config','strategy','armed_at','daily_pairs','news_utc','news_valid_until','risk_percent'}
     require(isinstance(request,dict) and fields<=set(request)<=fields|{'personal_brackets'},'PROFILE_ENGINE_INPUT')
@@ -259,7 +282,9 @@ def prepare(admin,catalogue,profile,source,request):
     ticket=dict(run_id=run_id,context=context,accounts=accounts,backend='local',mode='full_automatic',
                 spec=spec,market_role=source,market_identity={k:market[k] for k in ('login','server','terminal')},
                 risk_percent=request['risk_percent'])
-    data['active'][profile]=dict(ticket=ticket,state='held',result=None)
+    if web_control:ticket['web_control']=True
+    data['active'][profile]=dict(ticket=ticket,state='held',result=
+                                 dict(reason='OWNER_WEB_ARMED',web_revision=uuid.uuid4().hex) if web_control else None)
     persist(admin,data)
     return data
 
@@ -311,6 +336,7 @@ def record_result(admin,catalogue,data,result,action,profile=None):
         persist(admin,data)
         return finish(admin,catalogue,data,profile)
     active['result']=dict(reason='OWNER_RESUME_REQUIRED')
+    if ticket.get('web_control') is True:active['result']['web_revision']=uuid.uuid4().hex
     persist(admin,data)
     return dict(result,execution_fence_released=False)
 
@@ -386,8 +412,53 @@ def deployment_idle():
                     and journal.get('inflight') is None,'DEPLOYMENT_REVIEW_REQUIRED')
 
 
+def web_revision(active):
+    result=active.get('result') or {}
+    ticket=active['ticket']
+    if (active['state']=='held' and ticket.get('backend')=='local' and ticket.get('web_control') is True
+            and result.get('reason') in ('OWNER_WEB_ARMED','OWNER_RESUME_REQUIRED')):
+        return result.get('web_revision')
+    return None
+
+
+def web_launch(request,admin):
+    """Only start an explicitly root-armed local ticket, once per revision.
+
+    Invoked by the fixed catalogue dispatcher outside its config lock; no
+    user-provided spec, credentials, cycle count or executable is accepted.
+    """
+    from catalogue_v2 import load as catalogue_load, schema, revision
+    schema(request,('revision','profile','run_id','launch_revision'))
+    profile=request['profile']
+    require(profile in profile_plan.PROFILES and isinstance(request['run_id'],str)
+            and isinstance(request['launch_revision'],str),'INVALID_CATALOGUE_REQUEST')
+    with admin.config_lock():
+        revision(request,catalogue_load())
+    with supervisor_lock(profile):
+        with admin.config_lock():
+            deployment_idle()
+            revision(request,catalogue_load())
+            data=load()
+            select_run(data,profile)
+            active=data['active'][profile];ticket=active['ticket']
+            require(ticket['run_id']==request['run_id'] and web_revision(active)==request['launch_revision'],
+                    'PROFILE_WEB_LAUNCH_NOT_ARMED')
+            require(read_control(profile,ticket['run_id']) is None,'PROFILE_SESSION_CHANGED_REFRESH')
+            # Consume durably before any external submission. Ambiguous
+            # launch or crash cannot auto-rearm (even on a later boot).
+            active['result']=dict(reason='WEB_LAUNCH_REQUESTED')
+            persist(admin,data)
+            marker=open_control(admin,ticket,background=True)
+    try:
+        return submit_background(admin,profile,marker,0)
+    except Exception:
+        with admin.config_lock():
+            close_control(profile,marker)
+        raise
+
+
 def run(args,admin):
-    """Root-only launch operations; catalogue may request pause, never launch."""
+    """Root-only launch/arming operations; explicit web grant is separate."""
     from catalogue_v2 import load as catalogue_load
     requested=args.engine_action
     if requested=='status':
@@ -397,7 +468,8 @@ def run(args,admin):
         with admin.config_lock():
             return request_pause(admin,load(),args.profile)
     background=requested in ('background-start','background-resume')
-    start=requested in ('start','background-start')
+    start=requested in ('start','background-start','arm-web')
+    require(requested!='arm-web' or args.cycles==0,'PROFILE_INTERVAL')
     with admin.config_lock():
         profile=args.profile if start else select_run(load(),args.profile)
     with supervisor_lock(profile):
@@ -410,7 +482,9 @@ def run(args,admin):
                 import sys
                 body=sys.stdin.buffer.read(16385)
                 require(len(body)<=16384,'PROFILE_ENGINE_INPUT')
-                data=prepare(admin,catalogue,profile,args.market_role,json.loads(body))
+                data=prepare(admin,catalogue,profile,args.market_role,json.loads(body),web_control=requested=='arm-web')
+                if requested=='arm-web':
+                    return public()
             else:
                 select_run(data,profile)
                 if data['active'][profile]['state']=='finalizing':
@@ -419,6 +493,9 @@ def run(args,admin):
                 if background or requested=='service-run':
                     deployment_idle()
             ticket=data['active'][profile]['ticket']
+            if web_revision(data['active'][profile]) is not None:
+                data['active'][profile]['result']=dict(reason='OWNER_LAUNCH_REQUESTED')
+                persist(admin,data)
             marker=(service_marker(admin,profile,ticket,args) if requested=='service-run' else
                     open_control(admin,ticket,background=background) if action in ('start','resume') else None)
         if not background:

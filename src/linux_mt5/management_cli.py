@@ -66,6 +66,7 @@ def command_parser():
     profile=groups.add_parser('profile',help='Persistent planning profiles; no execution').add_subparsers(dest='action',required=True)
     profile.add_parser('list')
     profile.add_parser('readiness')
+    profile.add_parser('preflight').add_argument('profile',choices=('blue','yellow'))
     for action in ('activate','prepare','bind','transfer','archive'):
         q=profile.add_parser(action)
         q.add_argument('profile',choices=('blue','yellow'))
@@ -144,6 +145,7 @@ def dispatch(a):
         require('profile_plan' in catalogue,'PROFILE_HELPER_UNAVAILABLE')
         if action=='list':return catalogue['profile_plan']
         if action=='readiness':return accounts.catalogue_observed(catalogue)['execution']
+        if action=='preflight':return accounts.broker_binding_preflight(catalogue,a.profile)
         request=dict(action='phase-activate' if action=='activate' else 'chain-'+action,
                      profile=a.profile,revision=catalogue['revision'],
                      profile_revision=catalogue['profile_plan']['revision'])

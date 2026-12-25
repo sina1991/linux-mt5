@@ -134,7 +134,7 @@ async function change(request){
  try{
   const response=await fetch('/api/accounts',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(request)});
   const body=await response.json();if(!response.ok||!body.ok)throw Error(body.error?.code||'ACCOUNT_OPERATION_FAILED');
-  accountEditor=null;message(request.action==='create'?'Internal account created. Select mt5-linux in Add Account.':request.action==='engine-pause'?'Pause requested. Pending exposure is not yet verified empty.':'Saved. No runtime binding changed.');
+  accountEditor=null;message(request.action==='create'?'Internal account created. Select mt5-linux in Add Account.':request.action==='engine-pause'?'Pause requested. Pending exposure is not yet verified empty.':request.action==='engine-launch'?'Background launch requested; verify service status.':'Saved. No runtime binding changed.');
   await loadAccounts();return true;
  }catch(e){message('Not saved or result uncertain: '+e.message+' · refresh before retrying.');await loadAccounts();return false;}
  finally{changing=false;}
@@ -215,6 +215,10 @@ function renderPhasePlanning(){
   info.append(el('span','Execution fence · '+execution.run_id.slice(0,8)+' · '+execution.state));
   if(execution.session_intent)info.append(el('span',execution.session_intent==='pause'?'Pause requested · awaiting settlement':'Session entry intent · run'));
   const controls=[];
+  if(execution.web_launch_revision){
+   controls.push(button(execution.reason==='OWNER_WEB_ARMED'?'Start':'Resume',()=>{if(confirm('Launch the owner-approved local run?'))
+    accountAction('engine-launch',{profile:execution.context.profile,run_id:execution.run_id,launch_revision:execution.web_launch_revision});}));
+  }
   if(execution.background_launch)info.append(el('span','Background launch · '+execution.background_launch));
   if(execution.session_intent==='run'&&execution.session_revision&&execution.state==='held'){
    controls.push(button('Pause Entries',()=>{if(confirm('Request pause? Pending pair reconciliation continues.'))

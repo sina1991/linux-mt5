@@ -13,7 +13,7 @@ from .errors import ManagementError, require
 
 ROLES = ('prop', 'personal')
 HELPER = '/usr/local/sbin/mt5-account'
-READS = ('status', 'snapshot', 'health', 'positions', 'orders', 'history', 'engine_market')
+READS = ('status', 'snapshot', 'health', 'positions', 'orders', 'history', 'engine_market', 'exposure')
 FIELDS = ('login', 'server', 'balance', 'equity', 'currency', 'margin', 'free_margin',
           'margin_level', 'connected', 'verified', 'checked_at', 'trade_mode', 'dry_run')
 
@@ -182,3 +182,67 @@ def catalogue_observed(value):
         route['blockers']=list(dict.fromkeys(route['blockers']))
         route['broker_execution_authorized']=False
     return value
+
+def broker_binding_preflight(value,profile,*,transport=None):
+    """Fixed, on-demand current exposure evidence for a prepared profile.
+
+    No pin/lease, permission, trade request or account switch is created.
+    A fresh response must agree with the credential-backed host mapping.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    import math
+    route=value.get('execution',{}).get('readiness',{}).get(profile)
+    require(isinstance(route,dict),'PROFILE_HELPER_UNAVAILABLE')
+    records={r['number']:r for r in value['accounts']}
+    def verify(side,binding):
+        result=dict(side=side,number=binding['number'],kind=binding['kind'],
+                    verified=False,exposure_empty=None,trading_authorized=False)
+        if binding['kind']!='broker':
+            return dict(result,reason='LOCAL_LEDGER_NOT_PROBED')
+        role=binding.get('host_role');record=records.get(binding['number'])
+        try:
+            require(role in ROLES and record and record.get('host_binding')==role
+                    and binding.get('credential_present') is True and binding.get('identity_bound') is True
+                    and binding.get('host_credential_bound') is True
+                    and isinstance(binding.get('host_terminal'),str),'BROKER_HOST_BINDING_REQUIRED')
+            response=(transport or rpc)(role,'exposure')
+            require(isinstance(response,dict),'BROKER_EXPOSURE_UNVERIFIED')
+            observed=response.get('identity',{})
+            require(isinstance(observed,dict),'BROKER_EXPOSURE_UNVERIFIED')
+            stamp=response.get('observed_unix')
+            require(response.get('ok') is True and response.get('stale') is False
+                    and response.get('source')=='persistent_worker_live'
+                    and response.get('terminal_ownership_verified') is True
+                    and response.get('trading_authorized') is False
+                    and type(stamp) in (float,int) and math.isfinite(stamp) and 0<=time.time()-stamp<=5,
+                    'BROKER_EXPOSURE_UNVERIFIED')
+            require(observed==response.get('observed') and observed.get('connected') is True
+                    and observed.get('verified') is True and observed.get('dry_run') is True
+                    and observed.get('trade_mode')==0 and str(observed.get('login'))==record['Login']
+                    and observed.get('server')==record['Server'] and observed.get('terminal')==binding['host_terminal'],
+                    'BROKER_IDENTITY_MISMATCH')
+            exposure=response.get('exposure',{})
+            require(isinstance(exposure,dict) and all(type(exposure.get(k)) is int and exposure[k]>=0 for k in ('positions','orders')),
+                    'BROKER_EXPOSURE_UNVERIFIED')
+            result.update(verified=True,observed_unix=stamp,host_role=role,currency=observed.get('currency'),
+                          positions=exposure['positions'],orders=exposure['orders'],
+                          exposure_empty=exposure['positions']==exposure['orders']==0)
+        except (ManagementError,KeyError,TypeError,ValueError) as error:
+            result['reason']=error.code if isinstance(error,ManagementError) else 'BROKER_EXPOSURE_UNVERIFIED'
+        return result
+    bindings=route['bindings']
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures=[pool.submit(verify,side,binding) for side,binding in bindings.items()]
+        results=[f.result() for f in futures]
+    # Both observations must still be fresh at publication; never turn
+    # a stale first response into a simultaneous empty-exposure assertion.
+    now=time.time()
+    for result in results:
+        if result['verified'] and not 0<=now-result['observed_unix']<=5:
+            result.update(verified=False,exposure_empty=None,reason='BROKER_EXPOSURE_UNVERIFIED')
+    broker=[result for result in results if result['kind']=='broker']
+    roles=[result.get('host_role') for result in broker]
+    return dict(profile=profile,route=route['route'],bindings=results,
+                external_exposure_empty=len(bindings)==2 and route['route'] in ('broker','mixed') and bool(broker)
+                and all(r['verified'] and r['exposure_empty'] for r in broker)
+                and len(set(roles))==len(roles),trading_authorized=False,broker_execution_authorized=False)

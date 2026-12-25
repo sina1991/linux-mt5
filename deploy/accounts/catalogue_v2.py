@@ -169,7 +169,7 @@ def run(request, admin):
     if action == 'list':
         from profile_engine import public as execution_status, readiness
         execution=execution_status()
-        execution['readiness']=readiness(state,plans,items,roles)
+        execution['readiness']=readiness(state,plans,items,roles,admin)
         schema(request,())
         registered = {v['Login'] for v in [*items.values(),*retired] if v['Server'].casefold()==SERVER}
         records=[public(n,v,roles,state) for n,v in sorted(items.items(),key=lambda x:(x[0].startswith('local:'), x[0] if x[0].startswith('local:') else int(x[0])))]

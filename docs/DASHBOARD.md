@@ -118,3 +118,6 @@ See [Monitoring](MONITORING.md). History & Reports and the existing four setting
 
 ### a8 execution control
 The opt-in authenticated account management mode permits only revision-bound Pause Entries for a held run; the server verifies the exact session revision. No launch, resume, order, close or settlement mutation. Fixed background service status is available under Services; route readiness shows authenticated observer/ownership blockers separately from broker authorization.
+
+### a9 execution control
+Start/Resume is enabled only for an explicitly root-armed local ticket, with a durable one-shot launch revision. No arbitrary configuration, external account execution, close or settlement mutation. Unknown submission or pending exposure requires root review.

@@ -116,7 +116,7 @@ def main():
     engine=sub.add_parser('engine').add_subparsers(dest='engine_action',required=True)
     engine.add_parser('status')
     q=engine.add_parser('pause');q.add_argument('--profile',choices=('blue','yellow'))
-    for action in ('start','background-start'):
+    for action in ('start','background-start','arm-web'):
         q=engine.add_parser(action);q.add_argument('profile',choices=('blue','yellow'));q.add_argument('--market-role',choices=ROLES,required=True)
         q.add_argument('--cycles',type=int,default=0)
     q=engine.add_parser('service-run',help=argparse.SUPPRESS);q.add_argument('--profile',choices=('blue','yellow'),required=True)
@@ -173,7 +173,11 @@ def main():
         from catalogue_v2 import run, MAX_BODY
         raw=sys.stdin.buffer.read(MAX_BODY+1)
         require(len(raw)<=MAX_BODY,'INVALID_CATALOGUE_REQUEST')
-        with config_lock():return run(json.loads(raw),sys.modules[__name__])
+        request=json.loads(raw)
+        if isinstance(request,dict) and request.get('action')=='engine-launch':
+            from profile_engine import web_launch
+            return web_launch(request,sys.modules[__name__])
+        with config_lock():return run(request,sys.modules[__name__])
     if op=='model':
         from model_book import run
         with config_lock():return run(args,sys.modules[__name__])

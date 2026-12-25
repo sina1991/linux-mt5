@@ -55,6 +55,36 @@ class InterfaceTests(unittest.TestCase):
             self.assertIn('BROKER_OBSERVER_UNVERIFIED',route['blockers'])
             self.assertFalse(route['broker_execution_authorized'])
 
+    def test_broker_preflight_fresh_identity_empty_exposure(self):
+        import time
+        record=dict(number='1',kind='broker',host_binding='prop',Login='123',Server='Example')
+        binding=dict(number='1',kind='broker',host_role='prop',credential_present=True,identity_bound=True,
+                     host_credential_bound=True,host_terminal='terminal')
+        value=dict(accounts=[record],profile_plan={},execution={'readiness':{'blue':{
+            'route':'mixed','bindings':{'prop':binding,'personal':dict(number='local:123',kind='internal')}}}})
+        identity=dict(login='123',server='Example',terminal='terminal',connected=True,verified=True,
+                      dry_run=True,trade_mode=0,currency='USD')
+        response=dict(ok=True,stale=False,source='persistent_worker_live',terminal_ownership_verified=True,
+                      trading_authorized=False,observed_unix=time.time(),identity=identity,observed=identity,
+                      exposure=dict(positions=0,orders=0))
+        with patch.object(accounts,'catalogue_request',return_value=value),patch.object(accounts,'rpc',return_value=response) as rpc:
+            code,result=self.invoke('profile','preflight','blue')
+            self.assertEqual(code,0)
+            self.assertTrue(result['data']['external_exposure_empty'])
+            self.assertFalse(result['data']['broker_execution_authorized'])
+            rpc.assert_called_once_with('prop','exposure')
+        for bad in (dict(response,terminal_ownership_verified=False),dict(response,observed_unix=0),
+                    dict(response,exposure=dict(positions=1,orders=0)),
+                    dict(response,identity=dict(identity,terminal='wrong'))):
+            data=accounts.broker_binding_preflight(value,'blue',transport=lambda *_:bad)
+            self.assertFalse(data['external_exposure_empty'])
+            self.assertFalse(data['trading_authorized'])
+        binding['host_credential_bound']=False
+        with patch.object(accounts,'rpc') as rpc:
+            data=accounts.broker_binding_preflight(value,'blue')
+            self.assertFalse(data['external_exposure_empty'])
+            rpc.assert_not_called()
+
     def test_strategy_catalogue_labels(self):
         code,value=self.invoke('strategy','list')
         self.assertEqual(code,0)

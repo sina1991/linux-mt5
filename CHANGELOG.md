@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a9 — Owner-armed dashboard launch and external exposure preflight (Mission 04, partial)
+
+- Root arms the exact local run; authenticated dashboard Start/Resume consumes a durable one-shot revision and never accepts execution configuration. Fixed credential-bound external host mapping and paired live read-only exposure preflight; current broker order gate unchanged.
+
 ## 2.2.0a8 — Owner background sessions and authenticated pause (Mission 04, partial)
 
 - Fixed per-profile transient systemd supervisor, one-shot launch token, explicit resume only, authenticated dashboard pause with session CAS, service inventory and shared read-only observer binding readiness. No broker dispatch authorization or dashboard launch.

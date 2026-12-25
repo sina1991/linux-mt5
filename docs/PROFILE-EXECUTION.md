@@ -1,4 +1,4 @@
-# Profile execution — Mission 04 (a8, partial)
+# Profile execution — Mission 04 (a9, partial)
 
 This is an isolated **local cash-account** execution implementation, not broker order activation. The existing stable RC9.1 root profiles still require dry_run=true, and policy requires order_execution_authorized=false. The original broker execution engine, Time Manager, risk policy, credentials, and stable installer remain unchanged. Current launcher explicitly rejects external and mixed slots; it does not switch accounts or attempt to place any broker order.
 
@@ -13,7 +13,7 @@ This is an isolated **local cash-account** execution implementation, not broker 
 
 ## Owner commands (development candidate only)
 
-The foreground or transient background session is explicitly started by root. No boot autostart, dashboard launch or automatic restart is installed. **Do not use these commands on existing stable deployments**. Inspect and validate the exact candidate first, then use the coordinated maintenance workflow. Root reads a JSON specification using the existing Chain input contract minus phase, run_id, account aliases and exit policy (all pinned by the supervisor), plus the existing configured risk_percent as a decimal string. The config must contain the actual current ledger balances, explicit volumes/grids and ISO trading day; calendar validity and armed_at must be valid Unix UTC seconds. See phase_policy.normalize, Chain and tests/test_profile_run.py; the test fixture is not a production config.
+The foreground or transient background session is explicitly started by root. No boot autostart or automatic restart is installed; a9 allows root-armed local dashboard launch only. **Do not use these commands on existing stable deployments**. Inspect and validate the exact candidate first, then use the coordinated maintenance workflow. Root reads a JSON specification using the existing Chain input contract minus phase, run_id, account aliases and exit policy (all pinned by the supervisor), plus the existing configured risk_percent as a decimal string. The config must contain the actual current ledger balances, explicit volumes/grids and ISO trading day; calendar validity and armed_at must be valid Unix UTC seconds. See phase_policy.normalize, Chain and tests/test_profile_run.py; the test fixture is not a production config.
 
 ```bash
 mt5-account --machine engine status
@@ -60,11 +60,27 @@ The opt-in authenticated account-management dashboard can request pause using th
 
 Offline benchmark: 500 fresh marker creation/claim/removal cycles, real atomic temporary writes with file/directory fsync (fixture owner), P50 0.250 ms, P95 1.389 ms, P99 2.436 ms, Max 3.058 ms; CPU 0.211 s, wall 0.212 s, RSS 22,472 KiB. Control-plane only; no systemd launch, broker or VPS timing. Tests mock systemd submission and exercise durable ticket, duplicate claim, stale browser CAS, failed submission, pause and existing settlement. Actual systemd service lifecycle still requires owner VPS evidence.
 
+### a9 — owner-armed dashboard Start / Resume and external preflight
+
+Root can prepare an exact, pinned **local-only** ticket for the opt-in authenticated account-management dashboard without starting the engine:
+
+```bash
+mt5-account --machine engine arm-web blue --market-role prop < owner-config.json
+mt5-account --machine engine status
+mt5 profile preflight blue --json
+```
+
+The existing owner config is required, not browser input. Start consumes a durable launch revision before submission. Resume is offered only after a normal exposure-empty result with a new revision. Unknown submission, pending exposure, interrupted run, stale revision, or external route does not authorize web launch; root must explicitly review/reconcile. Background launch and pause use the existing fixed transient unit and supervisor/maintenance locks. No general subprocess permission, boot start, arbitrary web command, credential or order authorization is granted. The root catalogue entrypoint special-cases only engine-launch with strict schema; ordinary configuration requests keep their existing lock. Root launch also consumes any previous web revision.
+
+On-demand external preflight verifies the selected catalogue record, host role, root encrypted credential binding and terminal path; the existing persistent role observers are queried in parallel for a fresh read-only exposure response with exact identity, ownership, protected mode and nonnegative position/order counts. Both external observations must still be fresh at publication. Local exposure is not probed, so mixed-route output is explicitly external-only. No account switch, lease, broker order, settlement or proof of trading authorization is created; current policy still blocks all external/mixed dispatch. Snapshot readiness and preflight are not a substitute for dispatch-time identity, risk or UTC gates.
+
+Offline benchmark: 500 paired preflight projections with fixture responses and real thread scheduling, P50 0.377 ms, P95 0.927 ms, P99 1.760 ms, Max 28.182 ms; CPU 0.232 s, wall 0.256 s, RSS 11,264 KiB. No socket, Wine, broker or VPS timing. Tests cover stale/mismatched ownership, nonempty exposure, unbound credentials, one-shot dashboard grant, stale replay and failed submission. Real systemd and broker evidence still require owner acceptance.
+
 ## Deployment and next gate
 
 The coordinated deployment gate rejects a held execution ticket, unresolved local ledger or concurrent profile supervisor. The new ledger is included in backup. Before any local runtime initializes its ledger, compatible older rollback can remove the additive helper files without touching account data. After local initialization, rollback to a version lacking the ledger contract is blocked; do not delete the ledger. Stable main/tag and installer entrypoint remain intact.
 
-Still open: external and mixed operational lane identity binding to credential-backed terminals (read-only host mapping implemented), global external account ownership between pairs, owner-authorized broker execution/publisher wiring (management/phase_progress.py already verifies broker receipts), cross-backend local/broker risk and price contracts, actual transient systemd acceptance, dashboard launch/resume controls, all connected latency/partial/recovery tests and release approval. No real order or VPS modification was performed by A2.
+Still open: external and mixed operational lane identity binding to credential-backed terminals (read-only host mapping implemented), global external account ownership between pairs, owner-authorized broker execution/publisher wiring (management/phase_progress.py already verifies broker receipts), cross-backend local/broker risk and price contracts, actual transient systemd acceptance and external/mixed execution controls, all connected latency/partial/recovery tests and release approval. No real order or VPS modification was performed by A2.
 
 ## Evidence (offline)
 

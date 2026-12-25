@@ -129,6 +129,48 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(submit.call_args.args[2]['run_id'],ticket['run_id'])
         self.assertEqual(submit.call_args.args[2]['launch'],'queued')
 
+    def test_web_launch_requires_root_grant_and_single_revision(self):
+        from types import SimpleNamespace
+        self.background_fixture(prepare=False)
+        ticket=engine.prepare(self.admin,v2.load(),'blue','prop',self.spec,web_control=True)['active']['blue']['ticket']
+        run=engine.public()['runs']['blue'];revision=run['web_launch_revision']
+        request=dict(action='engine-launch',revision=v2.load()['revision'],profile='blue',
+                     run_id=ticket['run_id'],launch_revision=revision)
+        with patch.object(engine,'submit_background',return_value={'launch_requested':True}) as submit:
+            self.assertTrue(engine.web_launch(request,self.admin)['launch_requested'])
+            self.assertIsNone(engine.public()['runs']['blue']['web_launch_revision'])
+            with self.assertRaisesRegex(AdminError,'PROFILE_WEB_LAUNCH_NOT_ARMED'):
+                engine.web_launch(request,self.admin)
+            self.assertEqual(submit.call_count,1)
+        marker=engine.read_control('blue',ticket['run_id'])
+        proof=dict(run_id=ticket['run_id'],context=ticket['context'],status='active',count=0,
+                   balances={self.accounts['prop']:'6000.00',self.accounts['personal']:'10000.00'},
+                   fingerprint='a'*64,settlement=None,trading_authorized=False,exposure_empty=True)
+        args=SimpleNamespace(engine_action='service-run',profile='blue',cycles=1,
+                             run_id=ticket['run_id'],token=marker['token'])
+        with patch.object(engine,'launch',return_value=proof):
+            engine.run(args,self.admin)
+        new=engine.public()['runs']['blue']['web_launch_revision']
+        self.assertNotEqual(revision,new)
+        with self.assertRaisesRegex(AdminError,'PROFILE_WEB_LAUNCH_NOT_ARMED'):
+            engine.web_launch(request,self.admin)
+        request['launch_revision']=new
+        with patch.object(engine,'submit_background',side_effect=AdminError('PROFILE_BACKGROUND_SUBMIT_FAILED')):
+            with self.assertRaisesRegex(AdminError,'PROFILE_BACKGROUND_SUBMIT_FAILED'):
+                engine.web_launch(request,self.admin)
+        self.assertIsNone(engine.public()['runs']['blue']['web_launch_revision'])
+        self.assertIsNone(engine.read_control('blue',ticket['run_id']))
+        self.assertTrue(engine.protected('blue'))
+
+    def test_web_launch_never_arms_unapproved_ticket(self):
+        ticket=self.background_fixture()
+        request=dict(action='engine-launch',revision=v2.load()['revision'],profile='blue',
+                     run_id=ticket['run_id'],launch_revision='invented')
+        with patch.object(engine,'submit_background') as submit:
+            with self.assertRaisesRegex(AdminError,'PROFILE_WEB_LAUNCH_NOT_ARMED'):
+                engine.web_launch(request,self.admin)
+            submit.assert_not_called()
+
     def test_background_single_claim_and_dashboard_pause(self):
         from types import SimpleNamespace
         ticket=self.background_fixture()
