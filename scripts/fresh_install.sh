@@ -26,7 +26,8 @@ if [[ -f "$state" ]]; then
   old_sha="$(cat "$state")"
   if [[ "$old_sha" != "$sha" ]]; then
     # Only the reported pre-account failure is eligible for this revision.
-    [[ "$old_sha" == a69964d73dd84e57884775b1b6b1694a8464535c &&
+    [[ ( "$old_sha" == a69964d73dd84e57884775b1b6b1694a8464535c ||
+         "$old_sha" == 824f666e75a35d40d639c33755c9c741c1443b09 ) &&
        ! -e /etc/linux-mt5 &&
        ! -e "$home/.config/linux-mt5/bridge.json" &&
        ! -e "$home/.local/state/linux-mt5" ]] || {
@@ -71,22 +72,40 @@ install_wine9() {
   apt-get install -y --install-recommends wine=9.0~repack-4build3 wine64=9.0~repack-4build3 wine32:i386=9.0~repack-4build3 winehq-stable- wine-stable- wine-stable-amd64- wine-stable-i386:i386-
   [[ "$(wine --version)" == wine-9.0* ]]
 }
+validate_source() {
+  as_user python3 "$root/scripts/validate_mt5_source.py" "$source"
+}
 extract_mt5_source() {
-  stage=mt5-wineboot
-  as_user mkdir -p "$setup"
-  as_user env WINEPREFIX="$setup" WINEARCH=win64 timeout 300 wineboot -u
-  stage=mt5-windows-ready
-  as_user env WINEPREFIX="$setup" timeout 90 wine cmd /c echo WINDOWS_OK
-  stage=mt5-vendor-setup
-  as_user env WINEPREFIX="$setup" timeout 600 wine "$home/installers/mt5setup.exe" /auto
-  stage=mt5-source-validation
-  for exe in terminal64.exe MetaEditor64.exe metatester64.exe uninstall.exe; do
-    [[ -s "$source/$exe" ]]
-  done
+  local vendor_exit=0
+  # The vendor wizard can return 1 after successfully creating all binaries.
+  # Reuse an independently validated interrupted extraction, without rerunning it.
+  stage=mt5-source-reuse
+  if ! validate_source >/dev/null 2>&1; then
+    stage=mt5-wineboot
+    as_user mkdir -p "$setup"
+    as_user env WINEPREFIX="$setup" WINEARCH=win64 timeout 300 wineboot -u
+    stage=mt5-windows-ready
+    as_user env WINEPREFIX="$setup" timeout 90 wine cmd /c echo WINDOWS_OK
+    stage=mt5-vendor-setup
+    as_user env WINEPREFIX="$setup" timeout 600 wine "$home/installers/mt5setup.exe" /auto || vendor_exit=$?
+    printf 'MT5 vendor installer exit: %s\n' "$vendor_exit"
+    # Exit 1 is only acceptable if all complete Windows executables exist.
+    [[ "$vendor_exit" == 0 || "$vendor_exit" == 1 ]]
+    stage=mt5-source-validation
+    for attempt in 1 2 3 4 5 6; do
+      if validate_source >/dev/null 2>&1; then break; fi
+      sleep 5
+    done
+    validate_source
+  fi
+  stage=mt5-source-quiesce
   as_user env WINEPREFIX="$setup" wineserver -k || true
   as_user env WINEPREFIX="$setup" timeout 60 wineserver -w
+  stage=mt5-source-validation
+  validate_source
   as_user touch "$setup/.source-complete"
 }
+
 stage=runtime-user
 if ! id "$user" >/dev/null 2>&1; then
   useradd -m -U -s /bin/bash "$user"
@@ -147,7 +166,7 @@ if ! as_user mt5-admin doctor >/dev/null; then
   setup="$home/.local/share/linux-mt5/setup-wine9"
   source="$setup/drive_c/Program Files/MetaTrader 5"
   stage=mt5-source
-  if [[ ! -f "$setup/.source-complete" ]]; then
+  if [[ ! -f "$setup/.source-complete" ]] || ! validate_source >/dev/null 2>&1; then
     [[ ! -e /etc/linux-mt5 && ! -e "$home/.config/linux-mt5/bridge.json" ]] || {
       echo "Refusing to replace Wine on an account-configured host." >&2; exit 2;
     }
@@ -166,9 +185,7 @@ if ! as_user mt5-admin doctor >/dev/null; then
     extract_mt5_source
   fi
   stage=mt5-source-validation
-  for exe in terminal64.exe MetaEditor64.exe metatester64.exe uninstall.exe; do
-    [[ -s "$source/$exe" ]]
-  done
+  validate_source
   stage=wine11-production-runtime
   install_wine11
   stage=managed-python-and-slots

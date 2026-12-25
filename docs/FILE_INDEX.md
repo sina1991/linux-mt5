@@ -91,6 +91,7 @@
 - [scripts/fresh_install.sh](../scripts/fresh_install.sh) — fresh_install
 - [scripts/rc9_preflight.py](../scripts/rc9_preflight.py) — One-shot observation for two authorized demo terminals. No order operations.
 - [scripts/update_handbook.py](../scripts/update_handbook.py) — Refresh and verify the source API inventory in the agent handbook.
+- [scripts/validate_mt5_source.py](../scripts/validate_mt5_source.py) — Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 - [src/linux_mt5/__init__.py](../src/linux_mt5/__init__.py) — Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 - [src/linux_mt5/__main__.py](../src/linux_mt5/__main__.py) — تعریف linux_mt5
 - [src/linux_mt5/bridge/__init__.py](../src/linux_mt5/bridge/__init__.py) — MT5 Windows Python bridge adapted from the pinned trading-2sides worker.

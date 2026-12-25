@@ -1,5 +1,8 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+**A2-0022 — نصب یک‌فرمانی:** تلاش 824f666 در mt5-vendor-setup با کد 1 متوقف شد، با وجود WINDOWS_OK. بررسی PE چهار فایل مستقل از exit code، استفاده از استخراج معتبر قبلی و ادامه pre-account همان VPS اضافه شد. دستور عمومی main/install.sh بدون پارامتر است؛ SHA در launcher پین می‌شود. اجرای عملی روی VPS هنوز تأیید نشده است.
+
+
 **A2-0021 — اصلاح Provision:** نخستین آزمون VPS نامزد a69964d پس از نصب وابستگی‌ها و CLI، در Provision متوقف شد. Wine 9 فقط برای استخراج MT5 در prefix ایزوله و WineHQ 11 برای محیط اصلی استفاده می‌شود؛ ادامه نصب نیمه‌تمام تنها قبل از ایجاد حساب‌ها و حالت پروژه مجاز است. علت دقیق خروج Wine و نتیجه اجرای اصلاح روی VPS هنوز تأیید نشده است.
 
 
@@ -1572,18 +1575,19 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `808ac6447276b2f79ee8faedc6d5a2c7a22ebf1a8bfeca31961610fdf2bb36b5`
+SHA256: `304bdd2160dc6c07f896ead74e30110ff112ae09f03860bf8ec50c11f8f15657`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–112
+- `FreshInstallerTests` — L10–150
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
 - `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L15–22
 - `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L24–31
 - `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L33–49
 - `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L51–68
-- `FreshInstallerTests.test_extraction_shell_flow_requires_success_and_all_binaries(self)` — L70–100
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L102–112
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L70–118
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L120–138
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L140–150
 
 ### `tests/test_guard.py`
 
@@ -2301,6 +2305,15 @@ Refresh and verify the source API inventory in the agent handbook.
 - `describe(node, prefix='')` — L11–22
 - `index()` — L24–46
 - `main()` — L48–58
+
+### `scripts/validate_mt5_source.py`
+
+SHA256: `79d39356111a1a160cfe1ade07d372704440f65b408822397e4a41da8e20e409`
+
+Validate the extracted MT5 binaries before a Wine setup prefix is reused.
+
+- `validate_pe(path, require_x64)` — L10–41
+- `main()` — L44–58
 
 ### `deploy/accounts/account_book.py`
 

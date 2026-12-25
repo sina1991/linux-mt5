@@ -52,11 +52,11 @@ runuser() { shift 3; "$@"; }
         installer=(ROOT/'scripts/fresh_install.sh').read_text()
         self.assertIn('wine=9.0~repack-4build3',installer)
         self.assertIn('setup-wine9',installer)
-        self.assertIn('a69964d73dd84e57884775b1b6b1694a8464535c',installer)
+        self.assertIn('824f666e75a35d40d639c33755c9c741c1443b09',installer)
         start=installer.index('extract_mt5_source() {')
-        steps=['stage=mt5-wineboot','stage=mt5-windows-ready',
+        steps=['stage=mt5-source-reuse','stage=mt5-wineboot','stage=mt5-windows-ready',
                'stage=mt5-vendor-setup','stage=mt5-source-validation',
-               'as_user touch "$setup/.source-complete"']
+               'stage=mt5-source-quiesce','as_user touch "$setup/.source-complete"']
         for step in steps:
             start=installer.index(step,start)+len(step)
         start=installer.index('stage=wine9-installer-runtime',start)
@@ -67,7 +67,7 @@ runuser() { shift 3; "$@"; }
         self.assertIn('! -e "$home/.config/linux-mt5/bridge.json"',installer)
         self.assertIn('exit %s',installer)
 
-    def test_extraction_shell_flow_requires_success_and_all_binaries(self):
+    def test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self):
         installer=(ROOT/'scripts/fresh_install.sh').read_text()
         start=installer.index('extract_mt5_source() {')
         body=installer[start:installer.index('\n}\n',start)+3]
@@ -76,28 +76,66 @@ set -e
 home="$1"
 setup="$home/setup"
 source="$setup/drive_c/Program Files/MetaTrader 5"
+sleep() { :; }
+validate_source() {
+    for exe in terminal64.exe MetaEditor64.exe metatester64.exe uninstall.exe; do
+        [[ -s "$source/$exe" ]] || return 1
+    done
+}
 as_user() {
     case "$*" in
         *wineboot*) [[ "$mode" != bootfail ]];;
         *"wine cmd"*) [[ "$mode" != readyfail ]];;
         *mt5setup.exe*)
+            touch "$home/vendor-ran"
             mkdir -p "$source"
             for exe in terminal64.exe MetaEditor64.exe metatester64.exe uninstall.exe; do
                 [[ "$mode" == partial && "$exe" == uninstall.exe ]] || echo payload > "$source/$exe"
             done
-            [[ "$mode" != setupfail ]];;
+            if [[ "$mode" == setupfail ]]; then return 1; fi
+            if [[ "$mode" == timeout ]]; then return 124; fi
+            ;;
         *wineserver*) :;;
         *) "$@";;
     esac
 }
 mode="$2"
+if [[ "$mode" == reuse ]]; then
+    mkdir -p "$source"
+    for exe in terminal64.exe MetaEditor64.exe metatester64.exe uninstall.exe; do
+        echo payload > "$source/$exe"
+    done
+fi
 '''
-        for mode in ('bootfail','readyfail','setupfail','partial','success'):
+        for mode in ('bootfail','readyfail','setupfail','partial','timeout','success','reuse'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as home:
                 result=subprocess.run(['bash','-c',mock+'\n'+body+'\nextract_mt5_source',
                                        'test',home,mode])
-                self.assertEqual(result.returncode==0,mode=='success')
-                self.assertEqual((Path(home)/'setup/.source-complete').exists(),mode=='success')
+                expected=mode in ('setupfail','success','reuse')
+                self.assertEqual(result.returncode==0,expected)
+                self.assertEqual((Path(home)/'setup/.source-complete').exists(),expected)
+                if mode=='reuse':
+                    self.assertFalse((Path(home)/'vendor-ran').exists())
+
+    def test_real_pe_validator_rejects_truncated_or_non_pe_file(self):
+        import struct
+        validator=ROOT/'scripts/validate_mt5_source.py'
+        with tempfile.TemporaryDirectory() as home:
+            source=Path(home)
+            image=bytearray(1024)
+            image[:2]=b'MZ'
+            struct.pack_into('<I',image,60,64)
+            image[64:68]=b'PE\0\0'
+            struct.pack_into('<HHIIIHH',image,68,0x8664,1,0,0,0,240,2)
+            struct.pack_into('<H',image,88,0x20B)
+            struct.pack_into('<II',image,88+240+16,512,512)
+            for name in ('terminal64.exe','MetaEditor64.exe','metatester64.exe','uninstall.exe'):
+                (source/name).write_bytes(image)
+            argv=['python3',str(validator),str(source)]
+            self.assertEqual(subprocess.run(argv,capture_output=True).returncode,0)
+            for broken in (image[:700],b'not a PE file'):
+                (source/'terminal64.exe').write_bytes(broken)
+                self.assertNotEqual(subprocess.run(argv,capture_output=True).returncode,0)
 
     def test_boot_warmup_and_recovery_not_dependent_on_terminal(self):
         runtime=(ROOT/'systemd/linux-mt5-wine-runtime.service').read_text()
