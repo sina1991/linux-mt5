@@ -25,7 +25,9 @@ Password : ""
 
 پس از تکمیل هر فایل: Ctrl+X، Y، Enter. فرم موقت root-only است و پس از رمزگذاری حذف می‌شود. نصب پس از اعتبارسنجی اولیه بدون سؤال بعدی ادامه می‌یابد. لاگ فنی در فایل خصوصی /var/log/linux-mt5-install.*.log و پیشرفت مرحله‌ای در ترمینال نمایش داده می‌شود. در انتها موجودی و وضعیت احرازشده دو حساب، Wine و سرویس‌ها نمایش داده می‌شوند. معامله واقعی فعال نمی‌شود.
 
-نامزد جدید: `fded7574d8d33e8dd5cf45da30f5ff70a541812d`. آزمون VPS قبلی تا اتصال PROP پیش رفت. تنظیم مسیر Bridge و انتظار اولیه اصلاح شد؛ نصب کامل جدید و Reboot هنوز تأیید نشده‌اند.
+نامزد جدید: `307f41b444d21fe5f189ccdb297b4179bd75e906`. هر دو حساب آزمون قبلی احراز شدند؛ در reboot، START با TERMINAL_BUSY مواجه شد. کنترل قفل و Watchdog اصلاح شده‌اند؛ نصب خام جدید و reboot مستقل هنوز تأیید نشده‌اند.
+
+روی میزبان آزمون شناخته‌شده قبل که هر دو ترمینال بعد از reboot متوقف‌اند، فرمان `bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/main/install.sh) --repair-boot` فقط adapter را پس از تطبیق نسخه و inventory خالی اصلاح می‌کند. دستور اصلی نصب خام بدون flag باقی می‌ماند.
 
 اگر نصب قبلی A2-0023 در مرحله accounts متوقف شده و هر دو رکورد از پیش ذخیره شده‌اند، به‌جای Rebuild فقط `bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/main/install.sh) --resume-accounts` را اجرا کنید. این فرمان با کد نامزد پین‌شده فقط دو حساب را تکمیل می‌کند؛ فایل‌های نصب‌شده و marker نسخه قبلی تغییر نمی‌کنند.
 
@@ -36,7 +38,7 @@ Password : ""
 | v1.0.0 | نسخه پایدار مدیریت | [Release](https://github.com/sina1991/linux-mt5/releases/tag/v1.0.0) |
 | v1.0.1 | نامزد نصب تک‌فرمانی | [develop/v1.0.1](https://github.com/sina1991/linux-mt5/tree/develop/v1.0.1) |
 
-- [راهنمای نصب کامل و مدیریت حساب‌ها](https://github.com/sina1991/linux-mt5/blob/fded7574d8d33e8dd5cf45da30f5ff70a541812d/docs/FRESH-INSTALL.md)
+- [راهنمای نصب کامل و مدیریت حساب‌ها](https://github.com/sina1991/linux-mt5/blob/307f41b444d21fe5f189ccdb297b4179bd75e906/docs/FRESH-INSTALL.md)
 - [نتایج GitHub Actions](https://github.com/sina1991/linux-mt5/actions?query=branch%3Adevelop%2Fv1.0.1)
 - [راهنمای استقرار و ارتقای نسخه پایدار](docs/DEPLOYMENT.md)
 - [دفترچه فنی](docs/AGENT_HANDBOOK.md)
