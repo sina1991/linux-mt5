@@ -22,9 +22,9 @@
 <div class="heading mode-heading"><div id="execution-modes" aria-label="Execution modes">
 <button class="secondary" disabled>One-Side User</button><button class="secondary auto-mode" aria-pressed="true" disabled>Full Automatic</button><button class="secondary" disabled>Full Manual</button><button class="secondary" disabled>One-Side Agent</button>
 </div><div id="phases39" aria-label="Phase view"><button class="phase39" data-phase="1" aria-pressed="true">Phase 01</button><button class="phase39" data-phase="2" aria-pressed="false">Phase 02</button><button class="phase39" data-phase="3" aria-pressed="false">Phase 03</button></div></div>
-<p class="scope" id="scope" role="status">Read-only host runtime. Profile and phase selection is a local view, not a trading assignment.</p>
+<p class="scope" id="scope" role="status">Host runtime and saved account slots are separate. Phase view does not activate execution.</p><div id="account-palette" class="subtabs" hidden></div>
 <main class="layout" id="overview">
-<div class="role-column personal"><section class="role personal"><div class="role-title">PERSONAL</div><div class="slot-preview"><small>Account Slot</small><span>Not assigned in this profile</span><button class="secondary" disabled>Lock Account</button></div></section><div id="personal-runtime"></div></div>
+<div class="role-column personal"><section class="role personal"><div class="role-title">PERSONAL</div><div class="slot-preview" id="personal-slot"><small>Account Slot</small><span>Not assigned in this profile</span><button class="secondary" disabled>Lock Account</button></div></section><div id="personal-runtime"></div></div>
 <div class="splitter left" tabindex="0" role="separator" aria-label="Resize PERSONAL column" aria-orientation="vertical"></div>
 <section class="center-stack">
 <div class="panel-heading compact route-panel"><div id="day-route" class="route"><span class="step" id="view-label">profile Yellow · Phase 01</span><span class="line"></span><small>Chain state unavailable</small></div></div>
@@ -33,8 +33,8 @@
 <section class="chain"><div class="panel-heading planned-heading"><button id="planned-toggle" class="chart-toggle" aria-expanded="true" aria-controls="chain-content">▾ Planned Trades</button><div class="controls"><button class="start" disabled>▶ Start Chain</button><button class="secondary" disabled>Next Trade</button><button class="secondary" disabled>Reset</button><button class="secondary" disabled>Exit</button></div></div><div id="planned-mini"><span>Next Trade —</span><span>Planning unavailable</span></div><div id="chain-content" class="standard-resize"><div class="empty">No authenticated profile/phase chain is connected.</div></div></section>
 </section>
 <div class="splitter right" tabindex="0" role="separator" aria-label="Resize PROP column" aria-orientation="vertical"></div>
-<div class="role-column prop"><section class="role prop"><div class="role-title">PROP</div><div class="slot-preview"><small>Account Slot</small><span>Not assigned in this profile</span><button class="secondary" disabled>Lock Account</button></div></section><div id="prop-runtime"></div></div>
-</main>
+<div class="role-column prop"><section class="role prop"><div class="role-title">PROP</div><div class="slot-preview" id="prop-slot"><small>Account Slot</small><span>Not assigned in this profile</span><button class="secondary" disabled>Lock Account</button></div></section><div id="prop-runtime"></div></div>
+</main><p id="account-message" role="status" class="page-note"></p>
 <section class="tab-placeholder" id="tab-placeholder" hidden><div class="panel-heading"><h2 id="tab-title"></h2><button class="secondary" id="catalogue-refresh">Load catalogue</button></div><div id="subtabs" class="subtabs"></div><div id="tab-content"></div></section>
 <footer id="status39"><span id="health" role="status">Connecting…</span><span>CPU —</span><span>RAM —</span><span id="latency">HTTP —</span><span id="footer-clock">Clock unknown</span><span>Order submission unavailable</span></footer>
 </div></body></html>

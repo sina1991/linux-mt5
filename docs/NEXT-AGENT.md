@@ -9,8 +9,8 @@
 
 ## Execute in order
 
-- Mission 01 stages 1–4: V39 design integrated with read-only services. Owner visual/VPS acceptance pending; use exact source preview and SSH tunnel in [DASHBOARD](DASHBOARD.md), without replacing stable CLI or restarting runtime. Stop at this boundary until owner approves mission 02.
-- Mission 02 stages 5–9: independent account catalogue with no role field, common add/edit/remove, internal account creation under `mt5-linux`, guarded assignment of account IDs to profile/phase PROP/PERSONAL slots, lock/unlock, conflict prevention and safe migration of existing host role/credential bindings. Do not invent broker state or execution rights. Review the current adapters and operational policies before changing them.
+- Mission 01 stages 1–4: V39 design, owner accepted source preview.
+- Mission 02 stages 5–9: independent role-free catalogue and saved account slots implemented; read [DASHBOARD](DASHBOARD.md) for precise contracts, owner opt-in and safe migration. Require owner acceptance of exact candidate on VPS before Mission 03. Internal account data is an opening balance, not a trading ledger. Slot lock is configuration only; existing host bindings remain independent, no implicit reassignment.
 - Following missions: two profiles only (profile Blue / profile Yellow), exactly one active phase per profile, manual phase selection, validated advancement and explicit safe cross-profile continuation. Full Automatic only. Other execution modes inactive. Complete management, performance, safety and deployment gates; owner authorizes any connected execution separately. Preserve prior versions and publish v2.2.0 only after complete acceptance.
 
 ## Delivery

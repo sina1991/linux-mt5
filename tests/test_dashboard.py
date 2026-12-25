@@ -134,3 +134,37 @@ class HTTPTests(unittest.TestCase):
         status, body, _ = self.request('/api/catalogue')
         self.assertEqual(status,503)
         self.assertNotIn(b'private detail',body)
+
+
+class AccountHTTPTests(unittest.TestCase):
+    def test_mutation_auth_origin_and_no_order(self):
+        calls=[]
+        def write(request):
+            calls.append(request)
+            return {'number':'1','trading_authorized':False}
+        with LocalServer(0,{'/api/accounts':lambda:{'accounts':[]}},writer=write) as server:
+            worker=threading.Thread(target=server.serve_forever)
+            worker.start()
+            try:
+                def post(path='/api/accounts',token=True,origin=True,payload=None):
+                    conn=http.client.HTTPConnection('127.0.0.1',server.server_port,timeout=3)
+                    headers={'Content-Type':'application/json'}
+                    if token:headers['Authorization']='Bearer '+server.token
+                    if origin:headers['Origin']=f'http://127.0.0.1:{server.server_port}'
+                    try:
+                        conn.request('POST',path,json.dumps(payload or {'action':'add','password':'private'}),headers)
+                        r=conn.getresponse()
+                        return r.status,r.read()
+                    finally:conn.close()
+                self.assertEqual(post(token=False)[0],401)
+                self.assertEqual(post(origin=False)[0],403)
+                self.assertEqual(post('/api/order')[0],405)
+                self.assertEqual(post(payload={'action':'order'})[0],400)
+                self.assertEqual(calls,[])
+                status,body=post()
+                self.assertEqual(status,200)
+                self.assertNotIn(b'private',body)
+                self.assertEqual(len(calls),1)
+            finally:
+                server.shutdown()
+                worker.join()

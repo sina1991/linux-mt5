@@ -644,9 +644,10 @@ class Coordinator:
                 if target.is_symlink() or not target.is_file():
                     raise ValueError("ROLLBACK_DESTINATION_UNTRUSTED")
                 if str(rel) not in manifest["files"] or not original.is_file():
-                    # Only the known additive v2.1 helper may be absent from a
-                    # v2.0 backup. Never remove a changed file or data catalogue.
-                    if (str(rel) != "usr/local/libexec/linux-mt5-accounts/model_book.py"
+                    # Only known additive helpers may be absent from a
+                    # previous release backup. Never remove a changed file or data catalogue.
+                    if (str(rel) not in ("usr/local/libexec/linux-mt5-accounts/model_book.py",
+                                         "usr/local/libexec/linux-mt5-accounts/catalogue_v2.py")
                             or str(rel) in manifest["files"] or original.exists()
                             or fingerprint(target) != fingerprint(item)):
                         raise ValueError("ROLLBACK_PREEXISTING_FILE_MISSING")

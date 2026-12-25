@@ -6,6 +6,7 @@ import secrets
 import time
 from . import api, view
 from ..management.system import runtime_user
+from ..management.errors import ManagementError
 
 ASSETS = {'/': ('text/html; charset=utf-8', view.HTML),
           '/app.css': ('text/css; charset=utf-8', view.CSS),
@@ -13,10 +14,13 @@ ASSETS = {'/': ('text/html; charset=utf-8', view.HTML),
 
 
 class LocalServer(HTTPServer):
-    def __init__(self, port, readers=None):
+    def __init__(self, port, readers=None, writer=None):
         super().__init__(('127.0.0.1', port), Handler)
         self.readers = readers if readers is not None else {
             '/api/status': api.status, '/api/catalogue': api.catalogue, '/api/risk': api.risk}
+        self.writer = writer
+        if writer is not None and readers is None:
+            self.readers['/api/accounts'] = api.account_configuration
         self.cache = {}
         self.token = secrets.token_urlsafe(32)
 
@@ -60,22 +64,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self):
+    def allowed_origin(self, post=False):
         port = self.server.server_port
-        if (len(self.headers.get_all('Host', [])) != 1
+        return not (len(self.headers.get_all('Host', [])) != 1
                 or self.headers['Host'] not in (f'127.0.0.1:{port}', f'localhost:{port}')
                 or self.headers.get('Sec-Fetch-Site') == 'cross-site'
                 or self.headers.get('Origin') not in (None, f'http://127.0.0.1:{port}',
-                                                      f'http://localhost:{port}')):
+                                                      f'http://localhost:{port}')) and (not post or self.headers.get('Origin') in
+                    (f'http://127.0.0.1:{port}',f'http://localhost:{port}'))
+
+    def authenticated(self):
+        credential = self.headers.get('Authorization', '')
+        return (len(self.headers.get_all('Authorization', [])) == 1 and credential.isascii()
+                and secrets.compare_digest(credential, 'Bearer '+self.server.token))
+
+    def do_GET(self):
+        if not self.allowed_origin():
             self.reply(403, 'text/plain', b'Forbidden')
         elif self.path in ASSETS:
             mime, content = ASSETS[self.path]
             self.reply(200, mime, content.encode())
         elif self.path in self.server.readers:
-            credential = self.headers.get('Authorization', '')
-            if (len(self.headers.get_all('Authorization', [])) != 1
-                    or not credential.isascii()
-                    or not secrets.compare_digest(credential, 'Bearer '+self.server.token)):
+            if not self.authenticated():
                 self.reply(401, 'application/json', b'{"ok":false,"error":{"code":"AUTH_REQUIRED"}}')
                 return
             status, body = self.server.read(self.path)
@@ -84,20 +94,57 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, 'text/plain', b'Not found')
 
     def do_POST(self):
-        self.reply(405, 'text/plain', b'Read only')
+        if self.path != '/api/accounts' or self.server.writer is None:
+            self.reply(405, 'text/plain', b'Operation unavailable')
+            return
+        if not self.allowed_origin(post=True):
+            self.reply(403, 'text/plain', b'Forbidden')
+            return
+        if not self.authenticated():
+            self.reply(401, 'application/json', b'{"ok":false,"error":{"code":"AUTH_REQUIRED"}}')
+            return
+        try:
+            lengths=self.headers.get_all('Content-Length',[])
+            if (len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdigit()
+                    or not 0<int(lengths[0])<=16384 or self.headers.get('Transfer-Encoding')
+                    or self.headers.get_content_type()!='application/json'):
+                raise ManagementError('INVALID_CATALOGUE_REQUEST')
+            request=json.loads(self.rfile.read(int(lengths[0])))
+            if not isinstance(request,dict) or request.get('action') not in (
+                    'add','create','edit','remove','assign','lock','unlock','clear'):
+                raise ManagementError('INVALID_CATALOGUE_REQUEST')
+            result=self.server.writer(request)
+            status=200
+            body=dict(schema_version=api.SCHEMA,ok=True,data=result)
+        except ManagementError as error:
+            status=400 if error.code=='INVALID_CATALOGUE_REQUEST' else 409
+            body=dict(schema_version=api.SCHEMA,ok=False,error={'code':error.code})
+        except (ValueError,TypeError):
+            status=400
+            body=dict(schema_version=api.SCHEMA,ok=False,error={'code':'INVALID_CATALOGUE_REQUEST'})
+        except Exception:
+            status=503
+            body=dict(schema_version=api.SCHEMA,ok=False,error={'code':'DASHBOARD_DATA_UNAVAILABLE'})
+        finally:
+            self.server.cache.clear()
+        self.reply(status,'application/json',json.dumps(body,allow_nan=False).encode())
 
-    do_PUT = do_PATCH = do_DELETE = do_POST
+    def do_PUT(self):
+        self.reply(405,'text/plain',b'Operation unavailable')
+
+    do_PATCH = do_DELETE = do_PUT
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Read-only Linux-MT5 dashboard (loopback only)')
+    parser = argparse.ArgumentParser(description='Linux-MT5 dashboard (loopback only; no order submission)')
     parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--manage-accounts',action='store_true',help='Opt in to the fixed installed catalogue helper')
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error('port must be between 1024 and 65535')
     if not runtime_user():
         parser.error('run as the linux-mt5 runtime user')
-    with LocalServer(args.port) as server:
+    with LocalServer(args.port,writer=api.account_change if args.manage_accounts else None) as server:
         print(f'Linux-MT5 dashboard: http://127.0.0.1:{args.port}/#{server.token}', flush=True)
         try:
             server.serve_forever()

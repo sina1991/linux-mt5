@@ -56,6 +56,6 @@ trade --backend mt5 mt5 terminal status PROP
 
 مسیرهای محدود `--resume-accounts` و `--repair-boot` فقط برای نامزد قدیمی نصب نیمه‌تمام هستند؛ برای نصب سالم یا ارتقا استفاده نشوند.
 
-## Dashboard development preview (2.2.0a1)
+## Dashboard development preview (2.2.0a2)
 
-See [DASHBOARD](docs/DASHBOARD.md). V39 Mission 01 shell, optional loopback-only read-only preview; not part of the stable installer or trading runtime.
+See [DASHBOARD](docs/DASHBOARD.md). V39 shell and Mission 02 account catalogue / persistent planning slots. Read-only by default; opt-in account configuration uses a narrowly authorized root-owned helper. Not part of stable installation or trading execution.

@@ -112,6 +112,7 @@ def main():
     parser.add_argument('--machine',action='store_true',help='Send progress to stderr; JSON only on stdout')
     sub=parser.add_subparsers(dest='operation',required=True)
     sub.add_parser('list')
+    sub.add_parser('catalogue-v2')
     book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
     for action in ('setup','list','add','resume-initial'):
         book.add_parser(action)
@@ -154,6 +155,11 @@ def main():
     if op in ('monitor','autostart'):
         from switches import control
         return control(args.role,op,args.mode,sys.modules[__name__])
+    if op=='catalogue-v2':
+        from catalogue_v2 import run, MAX_BODY
+        raw=sys.stdin.buffer.read(MAX_BODY+1)
+        require(len(raw)<=MAX_BODY,'INVALID_CATALOGUE_REQUEST')
+        with config_lock():return run(json.loads(raw),sys.modules[__name__])
     if op=='model':
         from model_book import run
         with config_lock():return run(args,sys.modules[__name__])

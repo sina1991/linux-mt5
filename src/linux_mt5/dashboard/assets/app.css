@@ -69,3 +69,11 @@ header,.dashboard-sidebar,footer{border-color:var(--profile)}
 body.phase-two{--phase:#f4b942}body.phase-three{--phase:#38e0d1}
 body{min-width:0}
 @media(max-width:580px){body{--sidebar-width:52px} .dashboard-sidebar .nav-label{display:none}.dashboard-sidebar .settings-menu{padding-left:0} .dashboard-sidebar button{justify-content:center;padding:8px 0}}
+.account-form{display:grid;gap:8px;max-width:440px}
+.account-field{display:grid;gap:4px;color:var(--muted)}
+.account-field[hidden]{display:none}
+.account-field input,.account-field select,.slot-preview select{min-width:0;width:100%;padding:7px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:5px}
+.account-record{display:grid;gap:6px;border:1px solid var(--border);border-radius:6px;padding:10px;overflow-wrap:anywhere}
+.account-record span{color:var(--muted);font-size:12px}
+.account-chip{cursor:grab;border:1px solid var(--border);border-radius:5px;padding:4px 8px;font-size:12px}
+#account-palette{padding:0 10px 6px;flex-wrap:wrap}

@@ -58,4 +58,4 @@ assert.equal(get('tab-content').children[0].children.length,4);
 assert.ok(get('tab-content').children[0].children.every(b=>b.disabled));
 tab('Overview').click();assert.equal(get('overview').hidden,false);assert.equal(get('tab-placeholder').hidden,true);
 get('chart-toggle').click();assert.equal(get('chart-body').hidden,true);
-setImmediate(()=>{assert.ok(calls.every(([p,o])=>p==='/api/status'&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});
+setImmediate(()=>{assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue'].includes(p)&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});

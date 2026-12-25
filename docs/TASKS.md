@@ -37,8 +37,10 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Create separate development branch from v2.1.0.
 - [x] Initial read-only status, balance/equity, health, role/account, model/strategy view via same services; no synthetic balances.
 - [x] Mission 01 stages 1–4: V39 shell, two local view profiles, three phase selectors each, compact navigation, guarded status/catalogue/risk integration; no operational profile assignment.
-- [ ] Owner visual and source preview acceptance; mission 02 independent accounts, internal account creation, slot assignment and conflict/migration tests.
-- [ ] Safe settings/account CRUD/selection, model/strategy configuration; auth/authorization, local-only initial access, credential redaction and no order enablement.
+- [x] Owner confirmed Mission 01 visual and source preview.
+- [x] Mission 02 stages 5–9: role-free catalogue, external add/edit/retire, two-step internal creation/registration, persistent slot assign/lock, protected legacy migration and conflicts; local contracts tested.
+- [ ] Owner exact-SHA Mission 02 coordinated adapter deployment and account CRUD/slot acceptance; no broker switch or execution from dashboard.
+- [ ] Remaining settings, operational phase/account binding and model/strategy configuration; preserve authorization and no order enablement.
 - [ ] API/UI contract and error/refresh/reconnection tests, resource usage and latency comparison, owner verification and v2.2.0 release.
 
 - [x] Owner fresh installation and reboot of exact published v2.1.0 on clean VPS; authenticated DEMO status and terminal ownership restored without restart.

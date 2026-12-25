@@ -18,6 +18,7 @@
 - [deploy/accounts/account_book.py](../deploy/accounts/account_book.py) — Private editable account catalogue and explicit DEMO role selection.
 - [deploy/accounts/audit_adapter.py](../deploy/accounts/audit_adapter.py) — Read-only deployment adapter using Bridge's existing worker_factory contract.
 - [deploy/accounts/bridge_admin.py](../deploy/accounts/bridge_admin.py) — Unprivileged local Bridge metadata adapter; never loads passwords or connects.
+- [deploy/accounts/catalogue_v2.py](../deploy/accounts/catalogue_v2.py) — Role-free catalogue and durable planning slots. No runtime switches or orders.
 - [deploy/accounts/check_systemd_credentials.py](../deploy/accounts/check_systemd_credentials.py) — تعریف accounts
 - [deploy/accounts/credential_run.py](../deploy/accounts/credential_run.py) — Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 - [deploy/accounts/install.py](../deploy/accounts/install.py) — Install the optional root-managed observers from a trusted checkout.
@@ -39,6 +40,7 @@
 - [deploy/accounts/switches.py](../deploy/accounts/switches.py) — Per-role monitor switches. No authority over trading, credentials or terminals.
 - [deploy/accounts/test_account_book.py](../deploy/accounts/test_account_book.py) — Offline account catalogue contract and protected credential routing.
 - [deploy/accounts/test_accounts.py](../deploy/accounts/test_accounts.py) — آزمون fixture, Contracts, ReadOnlyAuditTests, LifecycleGuard
+- [deploy/accounts/test_catalogue_v2.py](../deploy/accounts/test_catalogue_v2.py) — Role-free management fixtures; no broker calls, root access or real credential.
 - [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
 - [deploy/accounts/test_model_book.py](../deploy/accounts/test_model_book.py) — Model configuration and account-reference guards without credentials.
 - [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
@@ -53,7 +55,7 @@
 - [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0 — unified CLI management implementation
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
-- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0a1 / Mission 01
+- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0a2 / Missions 01–02
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0

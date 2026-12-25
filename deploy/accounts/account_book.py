@@ -25,8 +25,11 @@ def parse(text):
         key = key.strip()
         require(sep and key in FIELDS and key not in values, 'INVALID_ACCOUNT_FILE')
         values[key] = value.strip()
-    require(set(values) == set(FIELDS), 'INVALID_ACCOUNT_FILE')
-    require(values['Password'] in ('', '[encrypted]'), 'PASSWORD_MUST_BE_ENTERED_INTERACTIVELY')
+    require(set(values) in (set(FIELDS), set(FIELDS)-{'Role'}), 'INVALID_ACCOUNT_FILE')
+    values.setdefault('Role','Reserve')
+    internal = values['Server'].casefold() == 'mt5-linux'
+    require(values['Password'] in (('[internal]',) if internal else ('', '[encrypted]')),
+            'PASSWORD_MUST_BE_ENTERED_INTERACTIVELY')
     require(all(0 < len(values[k]) <= 128 and not any(ord(ch) < 32 for ch in values[k])
                 for k in ('Name', 'Type', 'Server')), 'INVALID_ACCOUNT_METADATA')
     require(bool(re.fullmatch('[0-9]{1,20}', values['Login'])) and int(values['Login']) > 0,
@@ -94,6 +97,7 @@ def credential_name(number):
 
 
 def capture_password(number, value, admin):
+    require(value['Server'].casefold() != 'mt5-linux','INTERNAL_ACCOUNT_NO_CREDENTIAL')
     password = getpass.getpass('MASTER password: ')
     require(password == getpass.getpass('Confirm MASTER password: '), 'PASSWORD_CONFIRMATION_MISMATCH')
     ciphertext = admin.encrypt({'credential_id': credential_name(number)}, password)
@@ -132,7 +136,10 @@ def add(admin, role=None):
 def next_number(existing):
     retired = [p.stem.removeprefix('retired-account-') for p in BOOK.glob('retired-account-*.txt')]
     require(all(re.fullmatch('[1-9][0-9]{0,8}', n) for n in retired), 'INVALID_ACCOUNT_NUMBER')
-    number = str(max([int(n) for n in (*existing, *retired)],default=0)+1)
+    # A failed encryption/registration can leave an orphan ciphertext; never reuse it.
+    reserved = [m.group(1) for p in (BOOK/'secrets').glob('account-*')
+                if (m := re.fullmatch(r'account-([1-9][0-9]{0,8})\.(?:cred|binding\.json)',p.name))]
+    number = str(max([int(n) for n in (*existing, *retired, *reserved)],default=0)+1)
     path_for(number)
     return number
 
@@ -208,6 +215,8 @@ def change_unselected(admin, number, value, items, roles, action):
         require(number not in roles,'ACTIVE_ACCOUNT_PROTECTED')
     from model_book import referenced
     model_ref=referenced(number)
+    from catalogue_v2 import referenced as slot_ref
+    slot_protected=slot_ref(number)
     policy=read_json(BASE/'policy.json')
     historical=False
     for permitted_ids in policy.get('authorized_demo_identities',{}).values():
@@ -220,17 +229,23 @@ def change_unselected(admin, number, value, items, roles, action):
         # Identity edits are intentionally rejected: the old credential could
         # otherwise be associated with an unresolved historical receipt.
         require(metadata(updated)==metadata(value),'ACCOUNT_IDENTITY_IMMUTABLE_ADD_NEW')
-        protected=number in roles or model_ref or historical
+        protected=number in roles or model_ref or historical or slot_protected
         if protected:
             require(all(updated[k]==value[k] for k in ('Type','Role')),
                     'PROTECTED_ACCOUNT_NAME_ONLY')
-        updated['Password']='[encrypted]'
+        updated['Password']=value['Password']
         admin.atomic(path_for(number),format_record(updated).encode(),0o600,0)
         return {'number':number,'edited':True,'identity_changed':False,
                 'active_role':roles.get(number),'verified':False}
+    require(not slot_protected,'ACCOUNT_REFERENCED_BY_SLOT')
     require(not model_ref,'ACCOUNT_REFERENCED_BY_MODEL')
     require(not historical,'HISTORICAL_ACCOUNT_PROTECTED')
     require(input('Retire unselected account [yes/NO]: ')=='yes','CONFIRMATION_REQUIRED')
+    retire(number)
+    return {'number':number,'retired':True,'credential_retained_encrypted':value['Password']=='[encrypted]'}
+
+
+def retire(number):
     # Retain ID and metadata for audit; never reuse IDs or resurrect credentials.
     retired=BOOK/('retired-account-'+number+'.txt')
     require(not retired.exists() and not retired.is_symlink(),'ACCOUNT_REVIEW_REQUIRED')
@@ -238,7 +253,6 @@ def change_unselected(admin, number, value, items, roles, action):
     fd=os.open(BOOK,os.O_RDONLY|os.O_DIRECTORY)
     try:os.fsync(fd)
     finally:os.close(fd)
-    return {'number':number,'retired':True,'credential_retained_encrypted':True}
 
 
 INITIAL_ROLES = ('prop','personal')
@@ -424,6 +438,7 @@ def select(admin, number, role):
     require(role in ROLES, 'UNKNOWN_ROLE')
     value = records().get(str(number))
     require(value is not None, 'ACCOUNT_NUMBER_NOT_FOUND')
+    require(value['Server'].casefold()!='mt5-linux','INTERNAL_ACCOUNT_CANNOT_BIND_BROKER')
     proposed = new_profile(str(number),value,role)
     for peer in ROLES:
         if peer != role and (BASE/'accounts'/f'{peer}.json').exists():
@@ -431,6 +446,10 @@ def select(admin, number, role):
     ppath = BASE/'accounts'/f'{role}.json'
     old = admin.profile(role) if ppath.exists() else None
     changed = old is not None and identity(old) != identity(proposed)
+    if old is None or changed:
+        from catalogue_v2 import referenced
+        require(not referenced(number) and (old is None or not referenced(old.get('book_id'))),
+                'ACCOUNT_REFERENCED_BY_SLOT')
     require(old is None or old['enabled'], 'ACCOUNT_DISABLED')
     pending = BOOK / ('selection-'+role+'.json')
     require(not pending.exists(), 'ACCOUNT_SELECTION_REVIEW_REQUIRED')

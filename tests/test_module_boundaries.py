@@ -135,3 +135,10 @@ class ManagementBoundary(unittest.TestCase):
                 self.assertIn(node.module,allowed)
             if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
                 self.assertNotIn(node.func.attr,('request','terminal_request','send','order_send','Popen'))
+
+    def test_catalogue_no_runtime_dispatch(self):
+        path=Path(__file__).resolve().parents[1]/'deploy/accounts/catalogue_v2.py'
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
+                self.assertNotIn(node.func.attr,('request','terminal_request','send','order_send',
+                    'systemctl','credential_operation','select','Popen','run'))

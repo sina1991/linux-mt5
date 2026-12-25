@@ -2,7 +2,7 @@
 
 Version v2.1.0 is published and main promoted. develop/v2.2 starts from exact stable tag. Exact v2.1.0 fresh install and reboot on owner VPS verified. rc3 owner upgrade/startup/rollback verified. Open items and actual behavior are in [CLI implementation](CLI-V2-IMPLEMENTATION.md).
 
-Mission 01 stages 1–4 implemented as read-only V39 integration. Owner acceptance remains pending; mission 02 account architecture and all later execution/configuration stages remain unimplemented. See [TASKS](TASKS.md) for active checklist and [NEXT-AGENT](NEXT-AGENT.md) for development sequence. Only current gates here; RC-era plan remains available at v2.0.0.
+Mission 01 stages 1–4 implemented as read-only V39 integration. Owner accepted Mission 01. Mission 02 account catalogue and durable planning slots implemented; exact candidate VPS acceptance, operational phase activation and later execution/configuration stages remain open. See [TASKS](TASKS.md) for active checklist and [NEXT-AGENT](NEXT-AGENT.md) for development sequence. Only current gates here; RC-era plan remains available at v2.0.0.
 
 | Gate | Required evidence |
 |---|---|

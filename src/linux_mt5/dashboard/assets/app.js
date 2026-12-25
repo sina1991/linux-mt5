@@ -11,6 +11,7 @@ try{
 }catch(e){/* A fragment can still authenticate when browser storage is disabled. */}
 if(location.hash)history.replaceState(null,'',location.pathname);
 let currentProfile='yellow',currentPage='Overview',currentSub='',statusData=null,catalogueData=null,riskData=null;
+let accountConfig=null,changing=false,accountEditor=null,loadingAccounts=false;
 const phases={yellow:1,blue:1}; // View selection only; not active server phase.
 function profileLabel(){return 'profile '+(currentProfile==='yellow'?'Yellow':'Blue');}
 function updateView(){
@@ -19,6 +20,7 @@ function updateView(){
  document.querySelectorAll('[data-profile]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.profile===currentProfile)));
  document.querySelectorAll('[data-phase]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.phase)===phases[currentProfile])));
  $('view-label').textContent=profileLabel()+' · Phase 0'+phases[currentProfile];
+ renderSlots();
 }
 document.querySelectorAll('[data-profile]').forEach(b=>b.addEventListener('click',()=>{currentProfile=b.dataset.profile;updateView();}));
 document.querySelectorAll('[data-phase]').forEach(b=>b.addEventListener('click',()=>{phases[currentProfile]=Number(b.dataset.phase);updateView();}));
@@ -59,8 +61,7 @@ function renderPage(){
  let results=[];
  switch(currentSub||currentPage){
  case 'Account Catalogue':
-  const controls=el('div',undefined,'subtabs');for(const title of ['Add Account','Create Account','Edit Account','Remove Account']){const b=el('button',title,'secondary');b.disabled=true;controls.append(b);}
-  results=[controls,note('Independent account display. Existing host binding is not a profile assignment. Account changes are not enabled in this delivery.'),table(c?.accounts,[['ID','number'],['Name','Name'],['Type','Type'],['Currency','currency'],['Verified','verified']])];break;
+  results=accountPage(c);break;
  case 'Strategy Catalogue':results=[table(c?.strategies,[['Strategy','name'],['Capability','capability'],['Symbol','symbol'],['Timeframe','timeframe']])];break;
  case 'Models':results=[table(c?.models,[['ID','id'],['Name','name'],['Type','type'],['Strategy','strategy'],['Symbol','symbol'],['State','state']])];break;
  case 'Positions & Orders':results=[note('Account-scoped positions and orders require the later account/slot integration. No exposure query is issued by this view.')];break;
@@ -74,9 +75,109 @@ function renderPage(){
  }
  target.replaceChildren(...results);
 }
+function message(value){$('account-message').textContent=value;}
+function button(title,fn,disabled=false){const b=el('button',title,'secondary');b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
+function expected(a){return Object.fromEntries(['Name','Type','Server','Login'].map(k=>[k,a[k]]));}
+async function loadAccounts(){
+ if(loadingAccounts)return;loadingAccounts=true;
+ try{const data=await read('/api/accounts');accountConfig=Array.isArray(data.accounts)&&data.slots?data:null;}catch(e){accountConfig=null;}
+ loadingAccounts=false;renderSlots();if(currentSub==='Account Catalogue'&&!accountEditor){renderPage();if(!accountConfig)loadCatalogue();}
+}
+async function change(request){
+ if(changing||!accountConfig)return false;changing=true;
+ try{
+  const response=await fetch('/api/accounts',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(request)});
+  const body=await response.json();if(!response.ok||!body.ok)throw Error(body.error?.code||'ACCOUNT_OPERATION_FAILED');
+  accountEditor=null;message(request.action==='create'?'Internal account created. Select mt5-linux in Add Account.':'Saved. No runtime binding changed.');
+  await loadAccounts();return true;
+ }catch(e){message('Not saved or result uncertain: '+e.message+' · refresh before retrying.');await loadAccounts();return false;}
+ finally{changing=false;}
+}
+function accountAction(action,extra){return change({action,revision:accountConfig.revision,...extra});}
+function slotAction(action,side,number){
+ const opts={profile:currentProfile,phase:phases[currentProfile],side};
+ if(action==='assign')opts.number=number;
+ return accountAction(action,opts);
+}
+function options(select,values){for(const [v,label] of values){const o=el('option',label);o.value=v;select.append(o);}}
+function renderSlots(){
+ const palette=$('account-palette');
+ if(palette){
+  const used=new Set(Object.values(accountConfig?.slots||{}).map(x=>x.number));
+  const chips=(accountConfig?.accounts||[]).filter(a=>!used.has(a.number)).map(a=>{
+   const chip=el('span',a.Name,'account-chip');chip.draggable=true;
+   chip.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',a.number));return chip;
+  });
+  palette.hidden=currentPage!=='Overview'||chips.length===0;
+  palette.replaceChildren(...chips);
+ }
+ for(const side of ['personal','prop']){
+  const box=$(side+'-slot');if(!box)continue;
+  const slot=accountConfig?.slots?.[currentProfile+':'+phases[currentProfile]+':'+side];
+  const a=accountConfig?.accounts?.find(x=>x.number===slot?.number);
+  const title=el('small','Account Slot');
+  const label=el('span',a?a.Name+' · '+a.Login:'Not assigned in this profile');
+  if(!accountConfig){box.ondragover=null;box.ondrop=null;box.replaceChildren(title,label,button('Lock Account',()=>{},true));continue;}
+  const select=el('select');select.setAttribute('aria-label','Select '+side+' account');
+  const assigned=new Set(Object.values(accountConfig.slots).map(x=>x.number));
+  options(select,[['','Select account'],...accountConfig.accounts.filter(x=>x.number===slot?.number||!assigned.has(x.number)).map(x=>[x.number,x.Name+' · '+x.Login])]);
+  select.value=slot?.number||'';select.disabled=slot?.locked===true;
+  select.addEventListener('change',()=>{if(select.value)slotAction('assign',side,select.value);else if(slot)slotAction('clear',side);});
+  box.ondragover=e=>{if(!slot?.locked)e.preventDefault();};
+  box.ondrop=e=>{e.preventDefault();if(!slot?.locked){const n=e.dataTransfer.getData('text/plain');if(accountConfig.accounts.some(x=>x.number===n))slotAction('assign',side,n);}};
+  const parts=[title,label,select];
+  if(a)parts.push(el('small',a.kind==='internal'?'Local opening balance: '+show(a.balance)+' '+a.currency:a.verified?'Verified snapshot: '+money(a.balance,a.currency):'Broker verification unavailable'));
+  parts.push(button(slot?.locked?'Unlock Account':'Lock Account',()=>slotAction(slot.locked?'unlock':'lock',side),!slot));
+  if(slot&&!slot.locked)parts.push(button('Clear',()=>slotAction('clear',side)));
+  box.replaceChildren(...parts);
+ }
+}
+function field(name,input){const label=el('label',name,'account-field');label.append(input);return label;}
+function input(value='',type='text'){const n=el('input');n.type=type;n.value=value;n.autocomplete='off';return n;}
+function editor(action,a){
+ const box=el('section',undefined,'page-card account-form');accountEditor=box;
+ const cancel=button('Cancel',()=>{accountEditor=null;renderPage();});
+ if(action==='create'){
+  const currency=el('select');options(currency,[['USD','USD'],['EUR','EUR'],['GBP','GBP']]);const balance=input('0.00');
+  box.append(el('h3','Create Account · mt5-linux'),field('Currency',currency),field('Opening balance',balance),
+   button('Create',()=>accountAction('create',{currency:currency.value,opening_balance:balance.value})),cancel);
+ }else{
+  const name=input(a?.Name||''),type=input(a?.Type||'Forex Hedged USD'),server=input(a?.Server||''),login=input(a?.Login||''),password=input('','password');
+  const mode=el('select');options(mode,[['broker','External broker'],['internal','mt5-linux']]);
+  const pending=el('select');options(pending,[['','Select created account'],...(accountConfig.pending_internal||[]).map(x=>[x.Login,x.Login+' · '+x.currency+' '+x.opening_balance])]);
+  const localRow=field('Internal login',pending);localRow.hidden=true;
+  const serverRow=field('Server',server),loginRow=field('Login',login),passwordRow=field('Password',password);
+  const switchMode=()=>{const local=mode.value==='internal';localRow.hidden=!local;serverRow.hidden=loginRow.hidden=passwordRow.hidden=local;password.value='';};
+  mode.addEventListener('change',switchMode);
+  box.append(el('h3',action==='edit'?'Edit Account':'Add Account'),field('Name',name),field('Type',type));
+  if(action==='add')box.append(field('Server type',mode),localRow,serverRow,loginRow,passwordRow);
+  else box.append(note('Login/server identity is immutable. Register a new account for a different identity.'));
+  box.append(button('Save',()=>{
+   if(action==='edit')change({action,number:a.number,expected:expected(a),Name:name.value,Type:type.value});
+   else{const local=mode.value==='internal';const request={Name:name.value,Type:type.value,Server:local?'mt5-linux':server.value,Login:local?pending.value:login.value,password:local?'':password.value};password.value='';accountAction('add',request);}
+  }),cancel);
+ }
+ renderPage();
+}
+function accountPage(c){
+ if(!accountConfig){
+  const controls=el('div',undefined,'subtabs');for(const title of ['Add Account','Create Account','Edit Account','Remove Account'])controls.append(button(title,()=>{},true));
+  return [controls,note('Account management unavailable. Start with the authorized catalogue helper.'),table(c?.accounts,[['ID','number'],['Name','Name'],['Type','Type'],['Currency','currency'],['Verified','verified']])];
+ }
+ const controls=el('div',undefined,'subtabs');controls.append(button('Add Account',()=>editor('add')),button('Create Account',()=>editor('create')));
+ const rows=accountConfig.accounts.map(a=>{
+  const label=el('div',undefined,'account-record');label.draggable=true;label.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',a.number));
+  label.append(el('b',a.Name),el('span',a.Type+' · '+a.Server+' · '+a.Login),el('span',a.kind==='internal'?'Local opening balance: '+a.balance+' '+a.currency:a.verified?'Verified · '+money(a.balance,a.currency):'Not verified'));
+  const actions=el('div',undefined,'subtabs');
+  actions.append(button('Edit',()=>editor('edit',a)),button('Remove',()=>{if(confirm('Retire this account?'))change({action:'remove',number:a.number,expected:expected(a)});}));
+  for(const side of ['personal','prop'])actions.append(button('Assign '+side.toUpperCase(),()=>{slotAction('assign',side,a.number);},Object.values(accountConfig.slots).some(s=>s.number===a.number)));
+  label.append(actions);return label;
+ });
+ return [controls,note(profileLabel()+' · Phase 0'+phases[currentProfile]+' · Choose accounts for each slot on Overview.'),...(accountEditor?[accountEditor]:[]),...rows];
+}
 function settings(open){$('settings-menu').hidden=!open;$('settings-toggle').setAttribute('aria-expanded',String(open));$('settings-toggle').querySelector('.menu-arrow').textContent=open?'▾':'▸';}
 function navigate(page){
- currentPage=page;currentSub=groups[page]?.[0]||'';
+ currentPage=page;currentSub=groups[page]?.[0]||'';renderSlots();
  const overview=page==='Overview';
  $('overview').hidden=!overview;document.querySelector('.mode-heading').hidden=!overview;$('scope').hidden=!overview;$('tab-placeholder').hidden=overview;
  document.querySelectorAll('[data-tab]').forEach(b=>{if(b.dataset.tab===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -88,7 +189,7 @@ function navigate(page){
   const b=el('button',key,'secondary');b.setAttribute('aria-pressed',String(key===currentSub));
   b.addEventListener('click',()=>{currentSub=key;$('subtabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderPage();if(key==='Risk Manager')loadRisk();});$('subtabs').append(b);
  }
- renderPage();
+ accountEditor=null;renderPage();if(page==='Accounts')loadAccounts();
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.tab)));
 $('settings-toggle').addEventListener('click',()=>settings($('settings-menu').hidden));
@@ -129,7 +230,7 @@ async function refresh(){
  const clock='Clock '+show(statusData?.clock?.clock_health);
  $('clock').textContent=clock+' · '+show(statusData?.clock?.blocking_reason||statusData?.clock?.error);
  $('ts-status').textContent=clock;$('footer-clock').textContent=clock;
- renderPage();pending=false;$('refresh').disabled=false;
+ if(currentSub!=='Account Catalogue')renderPage();pending=false;$('refresh').disabled=false;
 }
 async function loadCatalogue(){
  if(loadingCatalogue)return;loadingCatalogue=true;$('catalogue-refresh').disabled=true;
@@ -138,7 +239,7 @@ async function loadCatalogue(){
 }
 async function loadRisk(){if(loadingRisk)return;loadingRisk=true;try{riskData=await read('/api/risk');}catch(e){riskData=null;}loadingRisk=false;renderPage();}
 $('refresh').addEventListener('click',()=>{refresh();if(currentSub==='Risk Manager')loadRisk();});
-$('catalogue-refresh').addEventListener('click',loadCatalogue);
+$('catalogue-refresh').addEventListener('click',()=>{if(currentPage==='Accounts')loadAccounts();else loadCatalogue();});
 async function poll(){if(!document.hidden){await refresh();}setTimeout(poll,5000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){statusData=null;for(const role of ['personal','prop'])details(role,null);refresh();}});
-updateView();poll();
+updateView();poll();loadAccounts();

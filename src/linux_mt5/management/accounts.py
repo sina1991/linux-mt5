@@ -123,3 +123,22 @@ def list_accounts():
             except (ManagementError, KeyError):
                 record.update(currency=None,verified=False)
     return value
+
+
+def catalogue_request(request):
+    """Fixed root adapter, JSON on stdin only; never prompt or log secrets."""
+    command = [HELPER, '--machine', 'catalogue-v2']
+    if os.geteuid() != 0:
+        command = ['/usr/bin/sudo', '-n', *command]
+    try:
+        payload = json.dumps(request, allow_nan=False).encode()
+        require(len(payload)<=16384, 'INVALID_CATALOGUE_REQUEST')
+        result = subprocess.run(command, input=payload, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=15)
+        value = json.loads(result.stdout)
+        require(isinstance(value,dict), 'INVALID_ADMIN_RESPONSE')
+        require(result.returncode==0 and value.get('ok') is not False,
+                value.get('error','ADMIN_HELPER_UNAVAILABLE_OR_PERMISSION_REQUIRED'))
+        return value
+    except (OSError,ValueError,subprocess.TimeoutExpired):
+        raise ManagementError('ADMIN_HELPER_UNAVAILABLE_OR_PERMISSION_REQUIRED') from None

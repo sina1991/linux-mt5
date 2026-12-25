@@ -40,3 +40,5 @@ rc2 extends the management presentation with `mt5 terminal start/stop --role ROL
 - Tests: command parsing/help/error schemas, missing/ambiguous references, read-only no mutation, empty/unknown/stale, real vs simulator labeling, admin privilege/env, lifecycle holds and exposure, account book secure/atomic states, config dependencies, offline model/strategy behavior, no broker sends, compatibility old CLIs, module boundaries, update/rollback. Fake adapters in tests only; demonstrate real balances only with authenticated status.
 - Measure baseline and new overhead (p50/p95/p99/max, CPU/RSS, throughput, sample/time), before optimizations; report warm vs cold and simulator vs broker. Preserve current receipt durability and lock scope; no concurrency changes without fail-closed tests.
 - Release gates in REMAINING-STAGES; v2.2 UI consumes same Core functions/contracts, initially localhost read-only status, then safeguarded config operations. No dashboard or network dependency for v2.1.
+
+Mission 02: `mt5 account catalogue --json` reads the new role-free catalogue and saved slots; old account commands retain compatibility. See [Dashboard](DASHBOARD.md).

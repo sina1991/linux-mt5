@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a2 — Independent accounts (Mission 02)
+
+- Shared role-free catalogue, encrypted external registration and guarded edits/retirement, local mt5-linux create/add, durable account slot assignments and locks, optional authenticated management mode. Legacy records and runtime bindings preserved; no broker orders, phase activation or stable release changes.
+
 ## 2.2.0a1 — Dashboard development preview
 
 - Mission 01: integrate owner V39 shell and packaged assets, two profile views, three exclusive phase views per profile, original sidebar/settings and combined history/report navigation. Existing host snapshots, catalogue and risk policy only; no prototype runtime, fabricated data or operational slot/phase mutations. Preserve stable installation.

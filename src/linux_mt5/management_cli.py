@@ -50,7 +50,7 @@ def command_parser():
                 t.add_argument('simulation_id')
                 if operation=='create':t.add_argument('--input',required=True)
     book=groups.add_parser('account').add_subparsers(dest='action',required=True)
-    for action in ('list','add'):
+    for action in ('list','add','catalogue'):
         book.add_parser(action)
     for action in ('edit','remove','select','status','balance','equity','margin','positions','orders','history','verify'):
         q=book.add_parser(action)
@@ -124,6 +124,7 @@ def dispatch(a):
     if op=='risk':return system.risk_status()
     if op=='account':
         if action=='list':return accounts.list_accounts()
+        if action=='catalogue':return accounts.catalogue_request({'action':'list'})
         if action=='add':return accounts.admin('book','add-form',interactive=True)
         if action=='select':return accounts.admin('book','select-ref',a.reference,a.role,interactive=True)
         if action in ('edit','remove'):return accounts.admin('book',action,a.reference,interactive=True)
