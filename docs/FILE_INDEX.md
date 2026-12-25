@@ -53,7 +53,7 @@
 - [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0 — unified CLI management implementation
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
-- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard preview — 2.2.0a1
+- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0a1 / Mission 01
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
@@ -136,7 +136,10 @@
 - [src/linux_mt5/dashboard/__init__.py](../src/linux_mt5/dashboard/__init__.py) — Optional local read-only presentation of existing management services.
 - [src/linux_mt5/dashboard/__main__.py](../src/linux_mt5/dashboard/__main__.py) — Loopback-only, opt-in preview. No daemon or runtime integration.
 - [src/linux_mt5/dashboard/api.py](../src/linux_mt5/dashboard/api.py) — Explicit display projections: no credential, identity or execution payloads.
-- [src/linux_mt5/dashboard/view.py](../src/linux_mt5/dashboard/view.py) — Static assets. All service data is rendered as text, never as markup.
+- [src/linux_mt5/dashboard/assets/app.css](../src/linux_mt5/dashboard/assets/app.css) — app
+- [src/linux_mt5/dashboard/assets/app.js](../src/linux_mt5/dashboard/assets/app.js) — app
+- [src/linux_mt5/dashboard/assets/index.html](../src/linux_mt5/dashboard/assets/index.html) — index
+- [src/linux_mt5/dashboard/view.py](../src/linux_mt5/dashboard/view.py) — Packaged V39 presentation assets; no executable prototype or broker calls.
 - [src/linux_mt5/management/__init__.py](../src/linux_mt5/management/__init__.py) — Shared management API. No dependency from the trading execution path.
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.
 - [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
@@ -198,6 +201,7 @@
 - [systemd/linux-mt5-watchdog@.timer](../systemd/linux-mt5-watchdog@.timer) — linux-mt5-watchdog@
 - [systemd/linux-mt5-wine-runtime.service](../systemd/linux-mt5-wine-runtime.service) — Linux MT5 persistent shared Wine runtime
 - [systemd/linux-mt5-xvfb.service](../systemd/linux-mt5-xvfb.service) — Linux MT5 xvfb
+- [tests/dashboard_dom_check.js](../tests/dashboard_dom_check.js) — dashboard_dom_check
 - [tests/fixtures/legacy/account_phase.py](../tests/fixtures/legacy/account_phase.py) — Paired execution using identities selected from the account dashboard.
 - [tests/fixtures/legacy/broker.py](../tests/fixtures/legacy/broker.py) — تعریف call, ProbeFailure, run_snapshot, probe_error
 - [tests/fixtures/legacy/feeds.py](../tests/fixtures/legacy/feeds.py) — Read-only input ports. No order transport.

@@ -59,3 +59,9 @@ def catalogue():
             'id', 'name', 'version', 'symbol', 'timeframe', 'capability', 'execution'))
             for item in strategies.catalogue()]},
         trading_authorized=False)
+
+
+def risk():
+    """Only existing configured policy; never evaluate or authorize an entry."""
+    value = system.risk_status()
+    return fields(value, ('risk_percent', 'evaluation_performed')) | {'trading_authorized': False}

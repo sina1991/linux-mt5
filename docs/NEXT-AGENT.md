@@ -9,11 +9,9 @@
 
 ## Execute in order
 
-- Read [DASHBOARD](DASHBOARD.md) and current tests. Initial alpha is read-only status and catalogue over the existing management service, loopback token authenticated. No new runtime or hot-path work.
-- Validate alpha locally/CI and owner VPS separately; measure dashboard CPU/RSS and shared service latency with/without polling; verify reconnect, stale and permission behavior.
-- Add settings/account/model configuration only through existing validated management contracts, explicit authorization/confirmation and no credential or order routes without review. Keep UI opt-in and lightweight. Preserve stable installation/rollback.
-- Owner fresh v2.1.0 install/reboot validated on exact stable SHA; see PROJECT_STATE and FRESH-INSTALL. Keep warm-up and Doctor environment limitations explicit; do not install alpha by default. Next: owner read-only dashboard source preview via loopback SSH tunnel; do not replace stable CLI or restart runtime.
-- Publish v2.2.0 only after complete scope, exact CI, owner validation and separate approval.
+- Mission 01 stages 1–4: V39 design integrated with read-only services. Owner visual/VPS acceptance pending; use exact source preview and SSH tunnel in [DASHBOARD](DASHBOARD.md), without replacing stable CLI or restarting runtime. Stop at this boundary until owner approves mission 02.
+- Mission 02 stages 5–9: independent account catalogue with no role field, common add/edit/remove, internal account creation under `mt5-linux`, guarded assignment of account IDs to profile/phase PROP/PERSONAL slots, lock/unlock, conflict prevention and safe migration of existing host role/credential bindings. Do not invent broker state or execution rights. Review the current adapters and operational policies before changing them.
+- Following missions: two profiles only (profile Blue / profile Yellow), exactly one active phase per profile, manual phase selection, validated advancement and explicit safe cross-profile continuation. Full Automatic only. Other execution modes inactive. Complete management, performance, safety and deployment gates; owner authorizes any connected execution separately. Preserve prior versions and publish v2.2.0 only after complete acceptance.
 
 ## Delivery
 Work autonomously within the approved scope: implement real code, focused tests then integration, benchmark, update canonical docs/index, commit/push using available repository capabilities; do not just propose work or ask owner to fix code. Report blockers concretely. Update TASKS/PROJECT_STATE and NEXT-AGENT with verified SHA before handoff. Do not claim skipped tests passed, publish without release gate, run VPS/real broker actions, or invent fake data. No generic repeated reports.

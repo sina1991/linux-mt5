@@ -666,7 +666,7 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `98a90d1c5ee8cbb49f76faae46f93d2754071b03381e5ecc2e4867df3e8d40e6`
+SHA256: `cdab74b731d452cf5ff75699a27a897cc9e25ef6454aa26840809b2a706d504c`
 
 Loopback-only, opt-in preview. No daemon or runtime integration.
 
@@ -683,7 +683,7 @@ Loopback-only, opt-in preview. No daemon or runtime integration.
 
 ### `src/linux_mt5/dashboard/api.py`
 
-SHA256: `99578f44913873d246eff929a9769253628a742f9960db3a5017bf89dd52bc4a`
+SHA256: `8feb05efe132c5b71b018f6d3e06ad0b7e9c2f7fed8c6ac4384856cffbd6a0fa`
 
 Explicit display projections: no credential, identity or execution payloads.
 
@@ -691,12 +691,13 @@ Explicit display projections: no credential, identity or execution payloads.
 - `status()` — L21–42
 - `section(read, key, keys)` — L45–49
 - `catalogue()` — L52–61
+- `risk()` — L64–67 — Only existing configured policy; never evaluate or authorize an entry.
 
 ### `src/linux_mt5/dashboard/view.py`
 
-SHA256: `9df607329a0824807c7209b6dae4e3713ffb4af1d6b935cdc9da2f4e7f77878e`
+SHA256: `5fa7e6da6b52f791434b19fdec56bee17d4957a9a2262ece7a3a0d88c4ed5363`
 
-Static assets. All service data is rendered as text, never as markup.
+Packaged V39 presentation assets; no executable prototype or broker calls.
 
 
 ### `src/linux_mt5/management/__init__.py`
@@ -1668,18 +1669,22 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_dashboard.py`
 
-SHA256: `fb4f4989b0b1d4d852ce12652033615955d93a07f61a9c687afbcd589df622d2`
+SHA256: `1f132ca9594c38877da32e48bb7916268d889110eeb91b52bb7ab391caa01df2`
 
 Read-only local HTTP and service-projection contracts.
 
-- `ProjectionTests` — L14–40
-- `ProjectionTests.test_status_is_redacted_and_fail_closed(self)` — L15–30
-- `ProjectionTests.test_catalogue_denial_and_redaction(self)` — L32–40
-- `HTTPTests` — L43–93
-- `HTTPTests.setUp(self)` — L44–59
-- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L61–70
-- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L72–86
-- `HTTPTests.test_assets_and_generic_error(self)` — L88–93
+- `ProjectionTests` — L18–51
+- `ProjectionTests.test_status_is_redacted_and_fail_closed(self)` — L19–34
+- `ProjectionTests.test_risk_is_configuration_only(self)` — L36–41
+- `ProjectionTests.test_catalogue_denial_and_redaction(self)` — L43–51
+- `ViewTests` — L54–83
+- `ViewTests.test_v39_shell_and_no_prototype_runtime(self)` — L55–78
+- `ViewTests.test_js_behavior(self)` — L81–83
+- `HTTPTests` — L86–136
+- `HTTPTests.setUp(self)` — L87–102
+- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L104–113
+- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L115–129
+- `HTTPTests.test_assets_and_generic_error(self)` — L131–136
 
 ### `tests/test_fresh_install.py`
 

@@ -2,6 +2,8 @@
 
 ## 2.2.0a1 — Dashboard development preview
 
+- Mission 01: integrate owner V39 shell and packaged assets, two profile views, three exclusive phase views per profile, original sidebar/settings and combined history/report navigation. Existing host snapshots, catalogue and risk policy only; no prototype runtime, fabricated data or operational slot/phase mutations. Preserve stable installation.
+
 - Optional standard-library dashboard, loopback-only, session bearer token, explicit read-only shared management projections, stale status and catalogue errors; no order routes, background runtime service or public installer change.
 
 ## v2.1.0 — Unified Management CLI (published)

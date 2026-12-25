@@ -2,11 +2,15 @@
 import http.client
 import json
 import threading
+import shutil
+import subprocess
+from pathlib import Path
+from html.parser import HTMLParser
 import time
 import unittest
 from unittest.mock import patch
 
-from linux_mt5.dashboard import api
+from linux_mt5.dashboard import api, view
 from linux_mt5.dashboard.__main__ import LocalServer
 from linux_mt5.management.errors import ManagementError
 
@@ -29,6 +33,13 @@ class ProjectionTests(unittest.TestCase):
         self.assertFalse(data['roles']['personal']['terminal']['ownership_verified'])
         self.assertFalse(data['trading_authorized'])
 
+    def test_risk_is_configuration_only(self):
+        with patch.object(api.system, 'risk_status', return_value={
+                'risk_percent':2,'evaluation_performed':False,'password':'secret',
+                'trading_authorized':True}):
+            self.assertEqual(api.risk(), {'risk_percent':2,'evaluation_performed':False,
+                                         'trading_authorized':False})
+
     def test_catalogue_denial_and_redaction(self):
         with patch.object(api.accounts, 'list_accounts', return_value={'accounts':[
             {'number':'1','Name':'Test','Login':'secret','Password':'secret'}]}), \
@@ -38,6 +49,38 @@ class ProjectionTests(unittest.TestCase):
         self.assertFalse(data['models']['available'])
         self.assertTrue(data['strategies']['available'])
         self.assertFalse(data['trading_authorized'])
+
+
+class ViewTests(unittest.TestCase):
+    def test_v39_shell_and_no_prototype_runtime(self):
+        class Elements(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.attrs = []
+            def handle_starttag(self, tag, attrs):
+                self.attrs.append((tag, dict(attrs)))
+        parser=Elements()
+        parser.feed(view.HTML)
+        ids=[a['id'] for _,a in parser.attrs if 'id' in a]
+        self.assertEqual(len(ids),len(set(ids)))
+        self.assertEqual([a['data-profile'] for _,a in parser.attrs if 'data-profile' in a],
+                         ['yellow','blue'])
+        self.assertEqual([a['data-phase'] for _,a in parser.attrs if 'data-phase' in a],
+                         ['1','2','3'])
+        self.assertEqual([a['src'] for tag,a in parser.attrs if tag=='script'], ['/app.js'])
+        self.assertFalse(any(k.startswith('on') or k=='style' for _,a in parser.attrs for k in a))
+        self.assertIn('History &amp; Reports', view.HTML)
+        self.assertIn('Not assigned in this profile', view.HTML)
+        self.assertNotIn('source39', view.HTML+view.JS)
+        self.assertNotIn('Math.random', view.JS)
+        self.assertNotIn('innerHTML', view.JS)
+        self.assertNotIn('order_send', view.JS)
+        self.assertEqual(view.HTML.count('disabled>Lock Account'),2)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node unavailable for frontend contract')
+    def test_js_behavior(self):
+        script=Path(__file__).with_name('dashboard_dom_check.js')
+        subprocess.run(['node',str(script)],check=True,timeout=10)
 
 
 class HTTPTests(unittest.TestCase):

@@ -36,6 +36,8 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 ## v2.2.x — gated on v2.1.0
 - [x] Create separate development branch from v2.1.0.
 - [x] Initial read-only status, balance/equity, health, role/account, model/strategy view via same services; no synthetic balances.
+- [x] Mission 01 stages 1–4: V39 shell, two local view profiles, three phase selectors each, compact navigation, guarded status/catalogue/risk integration; no operational profile assignment.
+- [ ] Owner visual and source preview acceptance; mission 02 independent accounts, internal account creation, slot assignment and conflict/migration tests.
 - [ ] Safe settings/account CRUD/selection, model/strategy configuration; auth/authorization, local-only initial access, credential redaction and no order enablement.
 - [ ] API/UI contract and error/refresh/reconnection tests, resource usage and latency comparison, owner verification and v2.2.0 release.
 

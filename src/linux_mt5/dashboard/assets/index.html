@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Sides Trades | Linux-MT5</title><link rel="stylesheet" href="/app.css"><script defer src="/app.js"></script></head>
+<body>
+<aside class="dashboard-sidebar" aria-label="Dashboard navigation">
+<button class="sidebar-toggle" id="sidebar-toggle" aria-expanded="true" title="Collapse sidebar"><span class="nav-icon">☰</span><span class="nav-label">Dashboard</span></button>
+<button data-tab="Overview" aria-current="page" title="Overview"><span class="nav-icon">▦</span><span class="nav-label">Overview</span></button>
+<button data-tab="Accounts" title="Accounts"><span class="nav-icon">◎</span><span class="nav-label">Accounts</span></button>
+<button data-tab="Strategies" title="Strategies"><span class="nav-icon">◇</span><span class="nav-label">Strategies</span></button>
+<button data-tab="History" title="History &amp; Reports"><span class="nav-icon">◷</span><span class="nav-label">History &amp; Reports</span></button>
+<button id="settings-toggle" aria-expanded="false" title="Settings"><span class="nav-icon">⚙</span><span class="nav-label">Settings</span><span class="nav-label menu-arrow">▸</span></button>
+<div id="settings-menu" class="settings-menu" hidden>
+<button data-tab="Time Manager" title="Time Manager"><span class="nav-icon">◷</span><span class="nav-label">Time Manager</span></button>
+<button data-tab="Performance" title="Performance"><span class="nav-icon">≋</span><span class="nav-label">Performance</span></button>
+<button data-tab="Services" title="Services"><span class="nav-icon">▣</span><span class="nav-label">Services</span></button>
+<button data-tab="General Settings" title="General Settings"><span class="nav-icon">⚙</span><span class="nav-label">General Settings</span></button>
+</div></aside>
+<div class="container">
+<header><div><div class="brand">Two Sides Trades</div><small>Linux-MT5 · Management</small></div>
+<div class="header-actions"><button class="secondary" id="refresh">Refresh</button><button class="secondary" id="layout-lock" aria-pressed="false">🔓 Lock Layout</button>
+<div id="profiles39" aria-label="Profile view"><button class="profile39" data-profile="yellow" aria-pressed="true">profile Yellow</button><button class="profile39" data-profile="blue" aria-pressed="false">profile Blue</button></div></div></header>
+<div class="heading mode-heading"><div id="execution-modes" aria-label="Execution modes">
+<button class="secondary" disabled>One-Side User</button><button class="secondary auto-mode" aria-pressed="true" disabled>Full Automatic</button><button class="secondary" disabled>Full Manual</button><button class="secondary" disabled>One-Side Agent</button>
+</div><div id="phases39" aria-label="Phase view"><button class="phase39" data-phase="1" aria-pressed="true">Phase 01</button><button class="phase39" data-phase="2" aria-pressed="false">Phase 02</button><button class="phase39" data-phase="3" aria-pressed="false">Phase 03</button></div></div>
+<p class="scope" id="scope" role="status">Read-only host runtime. Profile and phase selection is a local view, not a trading assignment.</p>
+<main class="layout" id="overview">
+<div class="role-column personal"><section class="role personal"><div class="role-title">PERSONAL</div><div class="slot-preview"><small>Account Slot</small><span>Not assigned in this profile</span><button class="secondary" disabled>Lock Account</button></div></section><div id="personal-runtime"></div></div>
+<div class="splitter left" tabindex="0" role="separator" aria-label="Resize PERSONAL column" aria-orientation="vertical"></div>
+<section class="center-stack">
+<div class="panel-heading compact route-panel"><div id="day-route" class="route"><span class="step" id="view-label">profile Yellow · Phase 01</span><span class="line"></span><small>Chain state unavailable</small></div></div>
+<section id="chart-box"><div class="chart-tools"><button id="chart-toggle" class="chart-toggle" aria-expanded="true" aria-controls="chart-body">▾ Market Chart</button><select id="symbol" aria-label="Symbol" disabled><option>XAUUSD</option><option>EURUSD</option><option>GBPUSD</option></select><select id="timeframe" aria-label="Timeframe" disabled><option>M1</option><option>M5</option><option>M15</option><option>H1</option></select><small class="feed">Feed unavailable</small></div><div id="chart-body" class="standard-resize"><div class="chart-resize chart-unavailable">Market feed and account-specific positions are not connected.</div></div></section>
+<section id="sessions37"><div class="ts-head"><button id="ts-toggle" class="chart-toggle" aria-expanded="true" aria-controls="ts-body">▾ Trading Sessions</button><span id="ts-status">Clock unknown</span><button class="secondary" id="time-page">⚙</button></div><div id="ts-body" class="standard-resize"><p id="clock">Clock evidence unavailable.</p><small>Session timeline and entry permission will come from the validated time service.</small></div></section>
+<section class="chain"><div class="panel-heading planned-heading"><button id="planned-toggle" class="chart-toggle" aria-expanded="true" aria-controls="chain-content">▾ Planned Trades</button><div class="controls"><button class="start" disabled>▶ Start Chain</button><button class="secondary" disabled>Next Trade</button><button class="secondary" disabled>Reset</button><button class="secondary" disabled>Exit</button></div></div><div id="planned-mini"><span>Next Trade —</span><span>Planning unavailable</span></div><div id="chain-content" class="standard-resize"><div class="empty">No authenticated profile/phase chain is connected.</div></div></section>
+</section>
+<div class="splitter right" tabindex="0" role="separator" aria-label="Resize PROP column" aria-orientation="vertical"></div>
+<div class="role-column prop"><section class="role prop"><div class="role-title">PROP</div><div class="slot-preview"><small>Account Slot</small><span>Not assigned in this profile</span><button class="secondary" disabled>Lock Account</button></div></section><div id="prop-runtime"></div></div>
+</main>
+<section class="tab-placeholder" id="tab-placeholder" hidden><div class="panel-heading"><h2 id="tab-title"></h2><button class="secondary" id="catalogue-refresh">Load catalogue</button></div><div id="subtabs" class="subtabs"></div><div id="tab-content"></div></section>
+<footer id="status39"><span id="health" role="status">Connecting…</span><span>CPU —</span><span>RAM —</span><span id="latency">HTTP —</span><span id="footer-clock">Clock unknown</span><span>Order submission unavailable</span></footer>
+</div></body></html>

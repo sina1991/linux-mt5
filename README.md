@@ -58,4 +58,4 @@ trade --backend mt5 mt5 terminal status PROP
 
 ## Dashboard development preview (2.2.0a1)
 
-See [DASHBOARD](docs/DASHBOARD.md). Optional loopback-only read-only preview; not part of the stable installer or trading runtime.
+See [DASHBOARD](docs/DASHBOARD.md). V39 Mission 01 shell, optional loopback-only read-only preview; not part of the stable installer or trading runtime.

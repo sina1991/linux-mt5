@@ -1,0 +1,61 @@
+// Dependency-free browser-logic harness. It tests the actual packaged JS against
+// a minimal DOM contract; it is not a CSS/real-browser visual test.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const root=path.join(__dirname,'../src/linux_mt5/dashboard/assets');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+class Node {
+ constructor(tag='div',attributes={}) {
+  this.tagName=tag;this.attrs=attributes;this.children=[];this.handlers={};this.textContent='';this.hidden=false;this.disabled=false;
+  this.dataset={};for(const [k,v] of Object.entries(attributes))if(k.startsWith('data-'))this.dataset[k.slice(5)]=v;
+  this.classList={values:new Set((attributes.class||'').split(' ')),contains:key=>this.classList.values.has(key),toggle:(key,flag)=>{if(flag===undefined)flag=!this.classList.values.has(key);flag?this.classList.values.add(key):this.classList.values.delete(key);return flag;}};
+  this.style={setProperty:()=>{}};this.clientWidth=1300;
+ }
+ append(...children){this.children.push(...children);}
+ replaceChildren(...children){this.children=children;}
+ get firstElementChild(){return this.children[0];}
+ get lastElementChild(){return this.children.at(-1);}
+ setAttribute(k,v){this.attrs[k]=v;}
+ removeAttribute(k){delete this.attrs[k];}
+ addEventListener(k,f){this.handlers[k]=f;}
+ click(){this.handlers.click?.({});}
+ querySelector(s){return this.children.find(x=>x.tagName===s)||(s==='details'?null:new Node());}
+ querySelectorAll(s){return this.children.filter(x=>x.tagName===s);}
+ getBoundingClientRect(){return {width:245,left:0,right:1300};}
+}
+const all=[],byId=new Map();
+for(const m of html.matchAll(/<([a-z][\w-]*)([^<>]*)>/gi)){
+ const attrs=Object.fromEntries([...m[2].matchAll(/([\w-]+)="([^"]*)"/g)].map(a=>[a[1],a[2]]));
+ const n=new Node(m[1],attrs);all.push(n);if(attrs.id)byId.set(attrs.id,n);
+}
+const get=id=>byId.get(id);
+const select=s=>s.startsWith('[data-')?all.filter(n=>Object.hasOwn(n.attrs,s.slice(1,-1))):s==='.splitter'?all.filter(n=>n.attrs.class?.startsWith('splitter')):[];
+const phase=n=>select('[data-phase]').find(x=>x.dataset.phase===String(n));
+const profile=n=>select('[data-profile]').find(x=>x.dataset.profile===n);
+const tab=n=>select('[data-tab]').find(x=>x.dataset.tab===n);
+const doc={body:new Node(),hidden:false,getElementById:get,createElement:t=>new Node(t),querySelectorAll:select,querySelector:()=>new Node(),addEventListener:()=>{}};
+const payload={roles:{personal:{account:{balance:450,verified:true,stale:false}},prop:{account:{balance:6000,verified:true,stale:false}}},clock:{clock_health:'unknown'},observed_unix:1};
+let calls=[];
+const ctx={document:doc,location:{hash:'#test',pathname:'/'},history:{replaceState(){}},sessionStorage:{setItem(){},getItem(){return 'test';}},performance:{now:()=>1},setTimeout(){},
+ fetch:async(p,opts)=>{
+  calls.push([p,opts]);
+  const data=p==='/api/status'?payload:{accounts:{available:true,items:[{Name:'<script>unsafe</script>'}]}};
+  return {ok:true,json:async()=>({ok:true,data})};
+ }};
+
+vm.runInNewContext(fs.readFileSync(path.join(root,'app.js'),'utf8'),ctx);
+assert.equal(profile('yellow').attrs['aria-pressed'],'true');
+phase(2).click();profile('blue').click();assert.equal(phase(1).attrs['aria-pressed'],'true');
+phase(3).click();profile('yellow').click();assert.equal(phase(2).attrs['aria-pressed'],'true');
+get('layout-lock').click();assert.equal(get('layout-lock').attrs['aria-pressed'],'true');
+get('settings-toggle').click(); // actual markup starts hidden; harness only tests routing below.
+tab('Time Manager').click();assert.equal(get('tab-title').textContent,'Time Manager');
+tab('History').click();assert.equal(get('tab-title').textContent,'History & Reports');assert.equal(get('subtabs').children.length,2);
+tab('Accounts').click();assert.equal(get('subtabs').children.length,2);
+assert.equal(get('tab-content').children[0].children.length,4);
+assert.ok(get('tab-content').children[0].children.every(b=>b.disabled));
+tab('Overview').click();assert.equal(get('overview').hidden,false);assert.equal(get('tab-placeholder').hidden,true);
+get('chart-toggle').click();assert.equal(get('chart-body').hidden,true);
+setImmediate(()=>{assert.ok(calls.every(([p,o])=>p==='/api/status'&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});

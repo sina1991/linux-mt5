@@ -16,7 +16,7 @@ class LocalServer(HTTPServer):
     def __init__(self, port, readers=None):
         super().__init__(('127.0.0.1', port), Handler)
         self.readers = readers if readers is not None else {
-            '/api/status': api.status, '/api/catalogue': api.catalogue}
+            '/api/status': api.status, '/api/catalogue': api.catalogue, '/api/risk': api.risk}
         self.cache = {}
         self.token = secrets.token_urlsafe(32)
 

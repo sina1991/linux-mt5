@@ -16,3 +16,6 @@ mt5-dashboard = "linux_mt5.dashboard.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"linux_mt5.dashboard" = ["assets/*.html", "assets/*.css", "assets/*.js"]
