@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## Unreleased — v2.1.x
+
+- A2-0027: compact agent onboarding, canonical CLI scope and sequential dashboard roadmap; reduce repeated historical summaries, preserve specialist guides and generated API index. No application, deployment, launcher or trading policy change.
+
 ## 2.0.0 — Stable Core
 
 - A2-0026: Version-only promotion of the validated 1.0.1 candidate, merge of the public launcher without rewriting history, release documentation and CI coverage for main/release/development. Legacy repair/resume remain pinned to their original candidate. No trading behavior or authorization change.

@@ -5,7 +5,7 @@
 - [.github/workflows/startup-docs.yml](../.github/workflows/startup-docs.yml) — startup-docs
 - [.github/workflows/tests.yml](../.github/workflows/tests.yml) — آزمون خودکار GitHub
 - [.gitignore](../.gitignore) — موارد خارج از Git
-- [AGENTS.md](../AGENTS.md) — Linux MT5 — استاندارد توسعه
+- [AGENTS.md](../AGENTS.md) — Linux-MT5 — agent rules
 - [CHANGELOG.md](../CHANGELOG.md) — Linux-MT5 changelog
 - [README.md](../README.md) — Linux-MT5 — v2.0.0 Stable Core
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
@@ -47,21 +47,22 @@
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
 - [docs/CHANGELOG.md](CHANGELOG.md) — تاریخچه تغییرات
+- [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.0.0
-- [docs/MODULES.md](MODULES.md) — نقشهٔ مسئولیت ماژول‌ها
-- [docs/NEXT-AGENT.md](NEXT-AGENT.md) — دستور شروع ایجنت بعدی Linux MT5
-- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — وضعیت توسعه
+- [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
+- [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.1.x CLI, then v2.2.x dashboard
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0027)
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
 - [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر
 - [docs/RC9-ACCOUNTS.md](RC9-ACCOUNTS.md) — RC9.2 — ناظر اختیاری حساب‌های دمو
 - [docs/RC9-DEMO.md](RC9-DEMO.md) — RC9 — پیش‌بررسی دو دموی مجاز
-- [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — ۷. مراحل پیشنهادی باقی‌مانده تا انتشار پایدار Linux MT5
+- [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — Remaining stages and release gates
 - [docs/STARTUP-COORDINATION.md](STARTUP-COORDINATION.md) — Stage 10.1.2-B/C — هماهنگی شروع ترمینال
-- [docs/TASKS.md](TASKS.md) — کارهای پروژه
+- [docs/TASKS.md](TASKS.md) — Current work checklist
 - [docs/TERMINAL-DESIRED-STATE.md](TERMINAL-DESIRED-STATE.md) — مدیریت مستقل وضعیت مطلوب ترمینال — A2-0006
 - [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
 - [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay سه‌فاز آفلاین (schema 1.0 و مدل قیمت‌محور 2.0)

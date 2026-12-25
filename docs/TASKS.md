@@ -1,89 +1,30 @@
-# کارهای پروژه
+# Current work checklist
 
-**A2-0026 — v2.0.0 Stable Core:** مرجع اجرایی نامزد `307f41b444d21fe5f189ccdb297b4179bd75e906` (develop/v1.0.1) با CI موفق Simulator contracts `51702064669` و اسناد `51702064741` اعتبارسنجی شد. مالک گزارش نصب کامل تک‌فرمانی روی Ubuntu خام و reboot تازه (boot `e95fc416-e4d4-47c2-b028-22e886eeb1cb`) را ارائه کرد: هر دو ناظر active، احراز هویت DEMO مستقل، `persistent_worker_live`، `stale=false`، `dry_run=true`، `trading_authorized=false`. آزمون audit قیمت `QUOTE_STALE` داد؛ وضعیت حساب جداگانه موفق بود. UTC/offset مستقل و اجرای سفارش هنوز تأیید نشده‌اند. نسخه 2.0.0 فقط شماره نسخه، ادغام launcher و مستندات این مبنا را تثبیت می‌کند؛ runtime معاملاتی تغییر نکرده است. شاهد VPS برای SHA نامزد است، نه نصب جداگانه SHA انتشار. Tag v1.0.0 بدون تغییر می‌ماند.
+Current truth: [PROJECT_STATE](PROJECT_STATE.md). Acceptance and sequence: [NEXT-AGENT](NEXT-AGENT.md), [CLI-V2](CLI-V2.md), [release gates](REMAINING-STAGES.md). Older checklists are preserved at immutable v2.0.0 and in Git.
 
-**نقشه توسعه مصوب:** v2.0.0 هسته مدیریت پایدار؛ `develop/v2.1` برای CLI واحد `mt5` و مدیریت مستقل حساب، مدل، استراتژی، وضعیت و گزارش با قراردادهای نسخه‌دار؛ v2.1.0 پس از CI و آزمون عملی؛ `develop/v2.2` پس از آن برای داشبورد سبک مبتنی بر همان Core، بدون Web/VNC در مسیر اجرا. مرز هر ماژول، Worker مستقل هر حساب، قفل و رسید پایدار، کنترل ریسک و زمان و fail-closed حفظ می‌شوند. تاخیر داخلی از شبکه/بروکر جدا با P50/P95/P99/Max و CPU/RSS سنجیده شود؛ هیچ ادعای latency واقعی سفارش بدون شاهد.
+## Completed
+- [x] v2.0.0 Stable Core published; main/release tag verified, v1.0.0 preserved.
+- [x] Owner fresh install/reboot of 1.0.1 candidate, both DEMO status connections verified; exact-release VPS upgrade not performed.
+- [x] Develop branch v2.1 created at stable core.
+- [x] Compact onboarding and CLI/dashboard development contract (A2-0027, documentation only).
 
+## v2.1.x — in scope, not implemented yet
+- [ ] Inventory existing commands, capabilities, public compatibility and baseline benchmarks.
+- [ ] Thin `mt5` entrypoint and presentation; standard text/JSON/help, meaningful exit status, install/upgrade/rollback.
+- [ ] System/terminal/time/watchdog status, lifecycle, logs, backup; live view bounded and interruptible.
+- [ ] Account book list/add/edit/remove/select/reference/status/balance/equity/margin/positions/orders/history/verify, safe guards, encrypted credentials.
+- [ ] Model catalogue/config/status/simulation and dry-run lifecycle; single/twoside/mirror capability checks; no invented execution semantics.
+- [ ] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
+- [ ] Isolated service tests, CLI contracts, privilege/failure tests, integration/legacy regression, benchmark deltas and exact candidate CI.
+- [ ] Owner read-only DEMO VPS validation, release approval; publish v2.1.0.
 
-> سوابق مأموریت‌های قبلی در ادامه تاریخی‌اند؛ وضعیت جاری در A2-0026 مشخص است.
+## v2.2.x — gated on v2.1.0
+- [ ] Create separate development branch from v2.1.0.
+- [ ] Read-only status, balance/equity, health, role/account, model/strategy view via same services; no synthetic balances.
+- [ ] Safe settings/account CRUD/selection, model/strategy configuration; auth/authorization, local-only initial access, credential redaction and no order enablement.
+- [ ] API/UI contract and error/refresh/reconnection tests, resource usage and latency comparison, owner verification and v2.2.0 release.
 
-**A2-0025 — رفع توقف راه‌اندازی پس از reboot:** در میزبان آزمون، Wine و Python آماده بودند اما هر دو START helper با TERMINAL_BUSY خارج شدند و رسید جاری بدون پردازه باقی ماند. کنترل status خواندنی پس از START اکنون در بازه محدود به قفل فرصت می‌دهد؛ شروع و بازیابی mutation تکرار نمی‌شوند. Watchdog اکنون missing معتبر با exit 3 را می‌پذیرد و واحد activating را inactive تلقی نمی‌کند. آزمون واقعی reboot اصلاح هنوز باز است.
-
-**A2-0024 — ادامه ثبت حساب:** در آزمون زنده SHA `b559490160ed3063bc0f1b51e31e80774b8c4204` نصب Wine11، Python و دو slot انجام شد. نخستین اتصال PROP هنگام نصب ناموفق و سپس با هویت صحیح احراز شد. تلاش ادامه خطای BRIDGE_CONFIG داد؛ دو مسیر محیط CLI متغیرهای Bridge و State را نداشتند. اصلاح محیط، انتظار محدود اتصال با گزارش علت مجاز و ادامه دو رکورد اولیه بدون ورودی مجدد اضافه شد. PERSONAL، اجرای کامل نصب اصلاح‌شده و reboot هنوز تأیید نشده‌اند.
-
-**A2-0023 — فرم اولیه و نصب کم‌صدا:** تمام ورودی‌های Linux و دو فایل Nano قبل از نصب سنگین دریافت می‌شوند؛ نام Unicode، رمز و Login اعتبارسنجی می‌شوند؛ رمز فقط در /run و سپس ciphertext نگهداری می‌شود. انتخاب حساب بدون prompt دیرهنگام، درصد پیشرفت مرحله‌ای و log خصوصی اضافه شد. شواهد VPS واقعی همچنان بازند.
-
-
-**A2-0022 — نصب یک‌فرمانی:** تلاش 824f666 در mt5-vendor-setup با کد 1 متوقف شد، با وجود WINDOWS_OK. بررسی PE چهار فایل مستقل از exit code، استفاده از استخراج معتبر قبلی و ادامه pre-account همان VPS اضافه شد. دستور عمومی main/install.sh بدون پارامتر است؛ SHA در launcher پین می‌شود. اجرای عملی روی VPS هنوز تأیید نشده است.
-
-
-**A2-0021 — اصلاح Provision:** نخستین آزمون VPS نامزد a69964d پس از نصب وابستگی‌ها و CLI، در Provision متوقف شد. Wine 9 فقط برای استخراج MT5 در prefix ایزوله و WineHQ 11 برای محیط اصلی استفاده می‌شود؛ ادامه نصب نیمه‌تمام تنها قبل از ایجاد حساب‌ها و حالت پروژه مجاز است. علت دقیق خروج Wine و نتیجه اجرای اصلاح روی VPS هنوز تأیید نشده است.
-
-
-**A2-0020 / v1.0.1 — Fresh Installation:** مرجع پایدار مدیریت v1.0.0 در SHA `f63751e78f150879a6e5803e00bc8ba016f66a47` ثابت است. شاخه توسعه `develop/v1.0.1` برای نصب تک‌فرمانی، WineHQ 11، حساب‌های متنی با رمزگذاری و هماهنگی cold boot است. A2 مسئول توسعه، CI و انتشار؛ مالک پروژه مسئول اجرای نصب روی VPS و ارسال شواهد است. هیچ Tag پایدار قبل از تأیید VPS/reboot ساخته نمی‌شود. [راهنمای نصب](FRESH-INSTALL.md). مطالب مأموریت‌های قبلی شواهد تاریخی هستند.
-
-- [ ] A2: CI exact SHA و تحویل نامزد.
-- [ ] مالک: نصب واقعی VPS خام، دو موجودی و reboot.
-- [ ] A2-0026: CI دقیق SHA ادغام، Tag و انتشار v2.0.0؛ v1.0.1 فقط نامزد تاریخی است.
-
-
-**A2-0008 / 10.1.12 / Stage 8 — Coordinated Deployment:** با تأیید A1، Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` به‌صورت Fast-forward در `feat/rc9-2-project-standard` ادغام شد. توسعهٔ نصب هماهنگ فقط در `feat/coordinated-deployment` است و ادغام/استقرار آن هنوز مجاز نیست. [قرارداد مهاجرت و اجرای A3](COORDINATED-DEPLOYMENT.md)؛ نصب SHA-pinned، backup، journal و gateهای برگشت. هیچ وضعیت CI یا Broker متصل بدون شاهد اعلام نشود. مطالب تاریخی A2-0007 دربارهٔ ممنوعیت ادغام با این تصمیم A1 جایگزین شده‌اند.
-
-- [x] A2-0007: ادغام Fast-forward مصوب A1 در شاخهٔ توسعه.
-- [ ] A2-0008: تأیید مستقل A1 برای شاخهٔ deployment بعد از CI؛ اجرای عملی A3 و gate سازگاری rollback باقی می‌ماند.
-
-
-**A2-0007 / 10.1.11 — Time Manager:** توسعه روی شاخهٔ مستقل `feat/time-manager`؛ [راهنمای زمان](TIME-MANAGER.md). قرارداد tick_offset_minutes مستقل هر حساب، مشاهده UTC با شاهد مستقل و TTL، نمونه‌های advancing tick و کنترل fail-closed ورود جدید اضافه شده‌اند. عدد 120 فقط نامزد تنظیم اولیه است؛ UTC مطلق VPS و قرارداد timestamp واقعی Broker هنوز به تأیید A3 نیاز دارند. ادغام و استقرار غیرمجاز؛ Stage 6 ناقص و A2-0006 با تأیید A1 در شاخهٔ توسعه به صورت fast-forward تا `bc0937141aee15b5476fe5b75e11d390b8a49662` ادغام شد.
-
-- [ ] 10.1.11: Time Manager شاخه مستقل؛ بازبینی A1 و اعتبارسنجی زنده A3 قبل از هر ادغام/استقرار. این وضعیت بر برنامه تاریخی شروع‌نشده مقدم است.
-**A2-0006 — Terminal Desired State:** شاخهٔ مستقل `feat/terminal-desired-state` دارای سیاست مستقل enabled، desired_running، autostart، watchdog_recovery و hold محدود به Boot ID در کنار receipt هویت فرایند است. توقف CLI پیش‌فرض دائمی است؛ توقف موقت و ExecStop سرویس قصد دائمی را تغییر نمی‌دهند. بدون سیاست صریح راه‌اندازی خودکار یا اتصال ناظر مجاز نیست. [راهنما](TERMINAL-DESIRED-STATE.md). ادغام انجام شد. استقرار به مجوز A1 و اعتبارسنجی زنده A3 نیاز دارد؛ Stage 6 و Clock Health خارج از دامنه‌اند.
-
-- [x] A2-0006: تأیید A1 و ادغام در توسعه با CI موفق 51437510528 و 51437510567؛ آزمون آفلاین و آزمون زنده دو شاهد مستقل‌اند.
-- [ ] A3: مهاجرت سیاست هر نقش و reboot کنترل‌شده پس از مجوز استقرار.
-
-
-**A2-0005 / 10.1.2-D — وضعیت مصوب A1:** توسعهٔ Startup Coordination با Fast-forward به `feat/rc9-2-project-standard` پذیرفته شد (مبنای تاییدشده: `b041d7c464e3ad166a042a2fa73d9bbca1742ca5`). اعتبارسنجی آفلاین در [CI استاندارد 51423901587](https://github.com/sina1991/linux-mt5/actions/runs/51423901587) و [تولید مستندات 51423901478](https://github.com/sina1991/linux-mt5/actions/runs/51423901478) موفق بود: 407 آزمون در هر نسخه Python 3.11–3.13، شامل 22 تست Startup و اجرای مجموعهٔ 43 تست آداپتور. تأیید زنده VPS توسط A3 هنوز باز است و استقرار مجاز نیست. Stage 6 شبیه‌سازی ناقص و متوقف است؛ Clock Health صرفاً برنامه‌ریزی شده و آغاز توسعهٔ آن یا ادامهٔ Stage 6 نیازمند مأموریت جداگانه است. این وضعیت بر یادداشت‌های تاریخی مراحل B/C مقدم است.
-
-- [x] 10.1.2-D: ادغام توسعهٔ Startup با تأیید A1 و حفظ تاریخچه.
-- [ ] 10.1.2: اعتبارسنجی زنده A3 پس از مجوز جداگانه؛ تا آن زمان استقرار ممنوع.
-- [ ] Clock Health: برنامه‌ریزی شده، شروع نشده.
-- [ ] Stage 6: تکمیل شبیه‌سازی در مأموریت جداگانه؛ فعلاً متوقف.
-
-
-A2-0004: CI استاندارد در d3310a1 (51422482285) سبز بود. پوشش تکمیلی reconnect، watchdog هنگام ایجاد، timeout و سنجش قفل در SHA بعدی باید جداگانه اعتبارسنجی شود؛ A3 و تصمیم رفتار توقف در reboot هنوز بازند.
-
-**A2-0004 / 10.1.2-C:** کنترل PID گرم بدون enumeration کامل، احراز دوباره در نسل اتصال جدید، و حفظ receipt نامعلوم. تأیید CI و آزمون زنده A3 مستقل‌اند.
-
-[مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.
-
-[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
-
-- [ ] LMT5-S06: تکمیل مدل قیمت، Risk، Pair Supervisor، چهار حالت Dry Run و آزمون‌های خطا.
-
-[بررسی تسویه و پایان زنجیرهٔ ناموفق، بخش ۷](RC6-OPERATIONS.md) با phase resolve اضافه شد. فقط رد قطعی دوطرفه یا جبران تأییدشده با رد قطعی طرف مقابل قابل بایگانی است. آزمون روی بروکر باز است.
-
-
-آزمون قطع فرایند در چهار نقطه، بازیابی اجرای چندبخشی و حفظ رزرو تا تسویه در [راهنمای بازیابی](RC6-OPERATIONS.md) ثبت شده‌اند. آزمون متصل سفارش و تسویهٔ دستی مغایرت باز است.
-
-
-## انجام شده
-
-- [x] [مرحلهٔ ۵، کلیدهای ناظر و مقایسهٔ نصب](RC9-ACCOUNTS.md) در آزمون آفلاین بررسی شد. پیش از نصب روی VPS از install.py check استفاده کنید.
-
-
-- [x] [مرحلهٔ ۴، پایش مستقل ترمینال](terminal-lifecycle.md) در آزمون آفلاین تأیید شد. تایمرها پیش‌فرض خاموش‌اند. پیش از فعال‌سازی، وضعیت سرویس‌های کاربر و مالکیت هر دو نقش را روی VPS بررسی کنید.
-
-
-- [x] [مرحلهٔ ۳، آزمون زمان ورود و خروج](RC8-LATENCY.md) در شبیه‌ساز اجرا شد. اعتبارسنجی روی MT5 و بررسی تأخیرهای نادر روی VPS باز است.
-
-- [x] RC7 مشاهدهٔ دستی مستقل و RC8 ابزار اندازه‌گیری آفلاین
-- [x] RC9.1 اتصال دو دمو و بازیابی Worker طبق گزارش VPS
-- [x] انتقال ناظر اختیاری و آزمون‌ها به شاخهٔ توسعه، فهرست و راهنمای به‌روزرسانی
-
-## به ترتیب بررسی
-- [ ] بازبینی تغییرات شاخه و مقایسهٔ نصب روی میزبان آزمایشی با بستهٔ اولیه. مهاجرت مسیرهای legacy و مقایسهٔ hash واحدها.
-- [ ] تکرار آزمون credential و دو نقش، قطع بروکر، رمز نامعتبر، crash ترمینال و reboot مجاز. ثبت P95 مستقل از cache.
-- [ ] اعتبارسنجی قطع بروکر و مغایرت تسویه در محیط مجاز. سپس فقط با مجوز جدا، چهار حالت دمو و سه فاز.
-- [ ] بررسی معیارهای انتشار، PR و Tag پایدار بعد از تأیید.
-
-[چک‌لیست تفصیلی تاریخی و معیارهای پذیرش](REMAINING-STAGES.md) · [دستور تحویل](NEXT-AGENT.md)
+## Independent blockers / explicitly out of scope
+- [ ] Qualifying independent UTC attestation and per-account advancing-tick/offset validation.
+- [ ] Broker execution permission, live order latency, live pair/recovery/partial execution, emergency behavior: no connected order test until independently approved.
+- [ ] Forced live crash, exactly tagged release fresh install/upgrade where required: owner-only separate review; don't infer from fixtures.

@@ -1,106 +1,20 @@
-# دستور شروع ایجنت بعدی Linux MT5
+# Next agent — v2.1.x CLI, then v2.2.x dashboard
 
-**A2-0026 — v2.0.0 Stable Core:** مرجع اجرایی نامزد `307f41b444d21fe5f189ccdb297b4179bd75e906` (develop/v1.0.1) با CI موفق Simulator contracts `51702064669` و اسناد `51702064741` اعتبارسنجی شد. مالک گزارش نصب کامل تک‌فرمانی روی Ubuntu خام و reboot تازه (boot `e95fc416-e4d4-47c2-b028-22e886eeb1cb`) را ارائه کرد: هر دو ناظر active، احراز هویت DEMO مستقل، `persistent_worker_live`، `stale=false`، `dry_run=true`، `trading_authorized=false`. آزمون audit قیمت `QUOTE_STALE` داد؛ وضعیت حساب جداگانه موفق بود. UTC/offset مستقل و اجرای سفارش هنوز تأیید نشده‌اند. نسخه 2.0.0 فقط شماره نسخه، ادغام launcher و مستندات این مبنا را تثبیت می‌کند؛ runtime معاملاتی تغییر نکرده است. شاهد VPS برای SHA نامزد است، نه نصب جداگانه SHA انتشار. Tag v1.0.0 بدون تغییر می‌ماند.
+**Role: A2. Manager: A1. Repo: `sina1991/linux-mt5`.** Start on the latest `develop/v2.1` HEAD (ancestor `5ac410ad856276f009fa718f0bbc1c5836364fac`, tag `v2.0.0`). Do not reset to the tag. A2 owns implementation, local tests, CI, Git and release preparation; the owner handles VPS commands. A3/A4 are not required.
 
-**نقشه توسعه مصوب:** v2.0.0 هسته مدیریت پایدار؛ `develop/v2.1` برای CLI واحد `mt5` و مدیریت مستقل حساب، مدل، استراتژی، وضعیت و گزارش با قراردادهای نسخه‌دار؛ v2.1.0 پس از CI و آزمون عملی؛ `develop/v2.2` پس از آن برای داشبورد سبک مبتنی بر همان Core، بدون Web/VNC در مسیر اجرا. مرز هر ماژول، Worker مستقل هر حساب، قفل و رسید پایدار، کنترل ریسک و زمان و fail-closed حفظ می‌شوند. تاخیر داخلی از شبکه/بروکر جدا با P50/P95/P99/Max و CPU/RSS سنجیده شود؛ هیچ ادعای latency واقعی سفارش بدون شاهد.
+## Read only what is needed
+1. `AGENTS.md` (all) → `PROJECT_STATE.md` (all) → this document; inspect branch/SHA/diff.
+2. `CLI-V2.md` (contract for the current phase) → `TASKS.md` (checklist) → relevant `MODULES.md` rows. README quickstart; `REMAINING-STAGES.md` for gates.
+3. Find source/tests using `rg -n 'function_or_command' src deploy tests`. Read affected functions and tests before changing them. For the handbook, list headings with `rg -n '^#{1,3} ' docs/AGENT_HANDBOOK.md`; select only relevant chapter or generated file entry. Consult relevant sections of `ARCHITECTURE.md`, `contracts.md`, and operational docs via module map. Do not paste the whole repo/handbook, duplicate reports, API blobs, CI logs or scan all old commits. Review exact changed files (`git diff --stat`, `git diff -- <path>`), targeted CI failures; run full regression once per delivery, not for each small edit. Reuse earlier accepted evidence only for unchanged components; exact-SHA CI remains mandatory.
 
+## Execute in order
+- **Stage 1 — foundation:** audit real commands/contracts, measure baseline warm/read-only and simulator paths; add thin `mt5` console entrypoint/router with independent management services and versioned JSON, text and help. Use existing runtime/user boundary and fixed credential helpers. Keep existing three CLIs compatible, install the new executable through existing deployment machinery.
+- **Stage 2 — account/system:** implement the system, account, terminal, time, watchdog, logs, backup and live status contract. Reuse authenticated worker status; do not make a quote-stale audit equivalent to missing broker connection. Safe editable numbered account book and explicit role selection; reject ambiguous alias/login, unsafe removal/active exposure, invalid credentials, partial failures. No plaintext secrets in persistent files or args. Show capabilities honestly; Reserve has no active broker session unless selected.
+- **Stage 3 — model/strategy:** build independent persisted model catalogue and strategy registry/routing with contract validation, stable IDs, config/runtime state and explicit capabilities. Existing Immediate/Spike logic/fixtures unchanged. Unsupported algorithms/modes or model types must fail closed; define and get approval for new trading logic rather than inventing it. Only simulator/dry-run and read-only broker operations here. Do not activate real/demo order send.
+- **2.1 release candidate:** integrated offline tests, no hot-path regression, docs/help/one-line installer and upgrade/migration/rollback, exact-SHA CI; owner validates read-only CLI on VPS. After owner approval publish `v2.1.0` stable (use `2.1.0rcN` for candidates; later compatible fixes use 2.1.x). Do not cut over `main` before stable gate. Preserve `v2.0.0`.
+- **2.2 dashboard:** create `develop/v2.2` from verified v2.1.0 tag only after promotion. Read-only lightweight status/account/model/strategy panels first; then safe account/configuration actions via same management service API, exact permissions, validation and confirmation. No dashboard dependency into core/trade execution. Default local access, no public exposure or additional server setup without owner approval. Do not add a heavy frontend or VNC. Test API, views, credentials redaction, refresh/reconnect, performance, owner validation; publish v2.2.0 only after approval.
 
-> سوابق مأموریت‌های قبلی در ادامه تاریخی‌اند؛ وضعیت جاری در A2-0026 مشخص است.
+## Delivery
+Work autonomously within the approved scope: implement real code, focused tests then integration, benchmark, update canonical docs/index, commit/push using available repository capabilities; do not just propose work or ask owner to fix code. Report blockers concretely. Update TASKS/PROJECT_STATE and NEXT-AGENT with verified SHA before handoff. Do not claim skipped tests passed, publish without release gate, run VPS/real broker actions, or invent fake data. No generic repeated reports.
 
-**A2-0025 — رفع توقف راه‌اندازی پس از reboot:** در میزبان آزمون، Wine و Python آماده بودند اما هر دو START helper با TERMINAL_BUSY خارج شدند و رسید جاری بدون پردازه باقی ماند. کنترل status خواندنی پس از START اکنون در بازه محدود به قفل فرصت می‌دهد؛ شروع و بازیابی mutation تکرار نمی‌شوند. Watchdog اکنون missing معتبر با exit 3 را می‌پذیرد و واحد activating را inactive تلقی نمی‌کند. آزمون واقعی reboot اصلاح هنوز باز است.
-
-**A2-0024 — ادامه ثبت حساب:** در آزمون زنده SHA `b559490160ed3063bc0f1b51e31e80774b8c4204` نصب Wine11، Python و دو slot انجام شد. نخستین اتصال PROP هنگام نصب ناموفق و سپس با هویت صحیح احراز شد. تلاش ادامه خطای BRIDGE_CONFIG داد؛ دو مسیر محیط CLI متغیرهای Bridge و State را نداشتند. اصلاح محیط، انتظار محدود اتصال با گزارش علت مجاز و ادامه دو رکورد اولیه بدون ورودی مجدد اضافه شد. PERSONAL، اجرای کامل نصب اصلاح‌شده و reboot هنوز تأیید نشده‌اند.
-
-**A2-0023 — فرم اولیه و نصب کم‌صدا:** تمام ورودی‌های Linux و دو فایل Nano قبل از نصب سنگین دریافت می‌شوند؛ نام Unicode، رمز و Login اعتبارسنجی می‌شوند؛ رمز فقط در /run و سپس ciphertext نگهداری می‌شود. انتخاب حساب بدون prompt دیرهنگام، درصد پیشرفت مرحله‌ای و log خصوصی اضافه شد. شواهد VPS واقعی همچنان بازند.
-
-
-**A2-0022 — نصب یک‌فرمانی:** تلاش 824f666 در mt5-vendor-setup با کد 1 متوقف شد، با وجود WINDOWS_OK. بررسی PE چهار فایل مستقل از exit code، استفاده از استخراج معتبر قبلی و ادامه pre-account همان VPS اضافه شد. دستور عمومی main/install.sh بدون پارامتر است؛ SHA در launcher پین می‌شود. اجرای عملی روی VPS هنوز تأیید نشده است.
-
-
-**A2-0021 — اصلاح Provision:** نخستین آزمون VPS نامزد a69964d پس از نصب وابستگی‌ها و CLI، در Provision متوقف شد. Wine 9 فقط برای استخراج MT5 در prefix ایزوله و WineHQ 11 برای محیط اصلی استفاده می‌شود؛ ادامه نصب نیمه‌تمام تنها قبل از ایجاد حساب‌ها و حالت پروژه مجاز است. علت دقیق خروج Wine و نتیجه اجرای اصلاح روی VPS هنوز تأیید نشده است.
-
-
-**A2-0020 / v1.0.1 — Fresh Installation:** مرجع پایدار مدیریت v1.0.0 در SHA `f63751e78f150879a6e5803e00bc8ba016f66a47` ثابت است. شاخه توسعه `develop/v1.0.1` برای نصب تک‌فرمانی، WineHQ 11، حساب‌های متنی با رمزگذاری و هماهنگی cold boot است. A2 مسئول توسعه، CI و انتشار؛ مالک پروژه مسئول اجرای نصب روی VPS و ارسال شواهد است. هیچ Tag پایدار قبل از تأیید VPS/reboot ساخته نمی‌شود. [راهنمای نصب](FRESH-INSTALL.md). مطالب مأموریت‌های قبلی شواهد تاریخی هستند.
-
-
-**A2-0008 / 10.1.12 / Stage 8 — Coordinated Deployment:** با تأیید A1، Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` به‌صورت Fast-forward در `feat/rc9-2-project-standard` ادغام شد. توسعهٔ نصب هماهنگ فقط در `feat/coordinated-deployment` است و ادغام/استقرار آن هنوز مجاز نیست. [قرارداد مهاجرت و اجرای A3](COORDINATED-DEPLOYMENT.md)؛ نصب SHA-pinned، backup، journal و gateهای برگشت. هیچ وضعیت CI یا Broker متصل بدون شاهد اعلام نشود. مطالب تاریخی A2-0007 دربارهٔ ممنوعیت ادغام با این تصمیم A1 جایگزین شده‌اند.
-
-پس از این مأموریت ابتدا گزارش CI همان SHA جدید، سلامت مستقل PROP/PERSONAL، نبود exposure/receipt نامعلوم و سازگاری کامل rollback را بررسی کنید؛ بدون تأیید A1 هیچ نصب VPS انجام نشود.
-
-
-**A2-0007 / 10.1.11 — Time Manager:** توسعه روی شاخهٔ مستقل `feat/time-manager`؛ [راهنمای زمان](TIME-MANAGER.md). قرارداد tick_offset_minutes مستقل هر حساب، مشاهده UTC با شاهد مستقل و TTL، نمونه‌های advancing tick و کنترل fail-closed ورود جدید اضافه شده‌اند. عدد 120 فقط نامزد تنظیم اولیه است؛ UTC مطلق VPS و قرارداد timestamp واقعی Broker هنوز به تأیید A3 نیاز دارند. ادغام و استقرار غیرمجاز؛ Stage 6 ناقص و A2-0006 با تأیید A1 در شاخهٔ توسعه به صورت fast-forward تا `bc0937141aee15b5476fe5b75e11d390b8a49662` ادغام شد.
-**A2-0006 — Terminal Desired State:** شاخهٔ مستقل `feat/terminal-desired-state` دارای سیاست مستقل enabled، desired_running، autostart، watchdog_recovery و hold محدود به Boot ID در کنار receipt هویت فرایند است. توقف CLI پیش‌فرض دائمی است؛ توقف موقت و ExecStop سرویس قصد دائمی را تغییر نمی‌دهند. بدون سیاست صریح راه‌اندازی خودکار یا اتصال ناظر مجاز نیست. [راهنما](TERMINAL-DESIRED-STATE.md). ادغام انجام شد. استقرار به مجوز A1 و اعتبارسنجی زنده A3 نیاز دارد؛ Stage 6 و Clock Health خارج از دامنه‌اند.
-
-
-**A2-0005 / 10.1.2-D — وضعیت مصوب A1:** توسعهٔ Startup Coordination با Fast-forward به `feat/rc9-2-project-standard` پذیرفته شد (مبنای تاییدشده: `b041d7c464e3ad166a042a2fa73d9bbca1742ca5`). اعتبارسنجی آفلاین در [CI استاندارد 51423901587](https://github.com/sina1991/linux-mt5/actions/runs/51423901587) و [تولید مستندات 51423901478](https://github.com/sina1991/linux-mt5/actions/runs/51423901478) موفق بود: 407 آزمون در هر نسخه Python 3.11–3.13، شامل 22 تست Startup و اجرای مجموعهٔ 43 تست آداپتور. تأیید زنده VPS توسط A3 هنوز باز است و استقرار مجاز نیست. Stage 6 شبیه‌سازی ناقص و متوقف است؛ Clock Health صرفاً برنامه‌ریزی شده و آغاز توسعهٔ آن یا ادامهٔ Stage 6 نیازمند مأموریت جداگانه است. این وضعیت بر یادداشت‌های تاریخی مراحل B/C مقدم است.
-
-مأموریت بعدی فقط با دستور A1: اعتبارسنجی A3 روی SHA دقیق تحویل A2-0005. بدون مجوز، deploy، reboot، اجرای سفارش یا شروع توسعهٔ جدید انجام نشود.
-
-
-A2-0004: CI استاندارد در d3310a1 (51422482285) سبز بود. پوشش تکمیلی reconnect، watchdog هنگام ایجاد، timeout و سنجش قفل در SHA بعدی باید جداگانه اعتبارسنجی شود؛ A3 و تصمیم رفتار توقف در reboot هنوز بازند.
-
-**A2-0004 / 10.1.2-C:** کنترل PID گرم بدون enumeration کامل، احراز دوباره در نسل اتصال جدید، و حفظ receipt نامعلوم. تأیید CI و آزمون زنده A3 مستقل‌اند.
-
-[مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.
-
-[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) تحویل جزئی است؛ مدل قیمت، اجرای دوطرفهٔ مستقل و تأیید کامل مرحله باز است. هیچ ارتباطی با Broker ندارد.
-
-[مرحلهٔ ۵، کلیدهای ناظر و مقایسهٔ نصب](RC9-ACCOUNTS.md) در آزمون آفلاین بررسی شد. پیش از نصب روی VPS از install.py check استفاده کنید.
-
-
-[مرحلهٔ ۴، پایش مستقل ترمینال](terminal-lifecycle.md) در آزمون آفلاین تأیید شد. تایمرها پیش‌فرض خاموش‌اند. پیش از فعال‌سازی، وضعیت سرویس‌های کاربر و مالکیت هر دو نقش را روی VPS بررسی کنید.
-
-
-[مرحلهٔ ۳، آزمون زمان ورود و خروج](RC8-LATENCY.md) در شبیه‌ساز اجرا شد. اعتبارسنجی روی MT5 و بررسی تأخیرهای نادر روی VPS باز است.
-
-
-[بررسی تسویه و پایان زنجیرهٔ ناموفق، بخش ۷](RC6-OPERATIONS.md) با phase resolve اضافه شد. فقط رد قطعی دوطرفه یا جبران تأییدشده با رد قطعی طرف مقابل قابل بایگانی است. آزمون روی بروکر باز است.
-
-
-آزمون قطع فرایند در چهار نقطه، بازیابی اجرای چندبخشی و حفظ رزرو تا تسویه در [راهنمای بازیابی](RC6-OPERATIONS.md) ثبت شده‌اند. آزمون متصل سفارش و تسویهٔ دستی مغایرت باز است.
-
-
-[وضعیت](PROJECT_STATE.md) · [دفترچه](AGENT_HANDBOOK.md) · [معماری](ARCHITECTURE.md) · [ماژول‌ها](MODULES.md) · [فایل‌ها](FILE_INDEX.md) · [مراحل](TASKS.md) · [تاریخچه](CHANGELOG.md) · [استقرار](DEPLOYMENT.md) · [تست](TESTING.md)
-
-[ادغام ابزار حساب‌ها](RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.
-
-شاهد استقرار RC9: دو فرایند Portable با WineHQ stable 11.0 شناسایی شدند؛ Wine 9 برای MT5 جدید کافی نبود. محدودیت oneshot سرویس ترمینال، NTP و آزمون‌های متصل در راهنمای ubuntu-operations ثبت شده‌اند. شاهد اتصال و بازیابی Worker در [گزارش میزبان](RC9-ACCOUNTS.md) آمده است. بازیابی سفارش مبهم و reboot بازند.
-
-در Wine 9 از numpy<2 استفاده کنید؛ ترکیب Windows Python 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 برای import محلی تأیید شد. آزمون حساب متصل همچنان جداست.
-
-اصلاح استقرار محلی: Wine32 و معماری i386 باید پیش از ساخت Prefix برای bootstrapper نصب Windows Python آماده باشند. شواهد استقرار و آزمون متصل را جدا ثبت کنید؛ این اصلاح تأیید بروکر یا مجوز معامله نیست.
-
-[پیش‌بررسی RC9](RC9-DEMO.md) آمادهٔ آزمون است. [اتصال دمو در RC9.1](RC9-ACCOUNTS.md) گزارش شده است. آزمون سفارش باز است.
-
-
-این متن را می‌توان مستقیم به ایجنت بعدی داد. شاخهٔ کار [feat/rc9-2-project-standard](https://github.com/sina1991/linux-mt5/tree/feat/rc9-2-project-standard) است. نسخهٔ تحویل 1.0.0rc9 و مبنای ورود به این مرحله 49606bf5fe49f5e2a1fc92d9f97001432ddfe2b2 است. آخرین HEAD را مبنا قرار بده و به کامیت قبلی reset نکن.
-
-## ۱. مأموریت و اولویت
-
-در مخزن sina1991/linux-mt5 ابتدا [AGENTS.md](../AGENTS.md)، [README](../README.md)، [معماری](ARCHITECTURE.md)، [قراردادها](contracts.md)، [دفترچه](AGENT_HANDBOOK.md)، [RC6](RC6-OPERATIONS.md) و [چک‌لیست](REMAINING-STAGES.md) را بخوان. از محل تغییر، آزمون و شواهد همان بخش شروع کن. به زبان فارسی گزارش بده.
-
-
-[گزارش آزمون RC8](RC8-LATENCY.md) در بخش ۵، میانهٔ ورود گرم ۱٫۲۰ میلی‌ثانیه در ۶۰۰ نمونه و ۱٫۵۱ در ۱۰هزار جفت را ثبت کرده است. جهش تطبیق خروج تا ۱۰۱ میلی‌ثانیه در شبیه‌ساز نیازمند بررسی است.
-
-[RC7](RC7-MANUAL.md) در محدودهٔ آفلاین پیاده شده است. آزمون‌های test_manual و استقلال گزارش‌ها را حفظ کن. پیوند تیکت دستی به معنی مجوز مدیریت سفارش نیست. مسیرهای manual فقط مجاز به خواندن از MT5 و نوشتن دفتر مشاهدات دستی هستند. [RC8](RC8-LATENCY.md) اندازه‌گیری محلی و زمان‌سنجی هر طرف را اضافه کرده است. روی نسخهٔ جدید تست مهاجرت دفتر و رزرو و test_latency را حفظ کن. بیشینهٔ تأخیر خروج را در چند اجرای مستقل تکرار و اثر WAL، زمان‌بندی پردازنده و بار VPS را جدا اندازه بگیر. نتیجهٔ شبیه‌ساز را به اجرای بروکر تعمیم نده. اگر دسترسی مجاز وجود دارد آزمون Ubuntu مرحلهٔ RC5 و دو دمو در RC9 را جداگانه ثبت کن. نبود محیط متصل مانع توسعهٔ آفلاین نیست.
-
-## ۲. قراردادهای لازم
-
-- کنترلرهای Prop و Personal فقط سفارش، وضعیت و تیکت خود را می‌بینند. حدود SL و TP در هر درخواست ورود اجرایی مستقل‌اند. تصمیم بین دو حساب فقط در units/pair_supervisor.py است. Coordinator فرمان‌ها را از طریق کنترلرها اجرا می‌کند. در این واحدها کد بررسی مستقیم حساب مقابل اضافه نکن.
-- خروج عادی تأییدشده با SL یا TP در حالت independent موجب خروج طرف دیگر نمی‌شود. در رد قطعی و اجرای ناقص، فقط طرف مدیریت‌شده و احرازشده را جبران کن. خروج اضطراری و توقف ورودی جدا بمانند. هر چهار حالت dry_run و signal-only را حفظ کن.
-- تغییر سیاست خروج، مسیرهای قبلی، سقف خطر، پیش‌فرض الگوریتم، قواعد سه فاز، رسیدها، کنترل خبر و زمان‌بندی را با آزمون رگرسیون بررسی کن. شناسهٔ جدید برای عبور از review نساز.
-- فقط در همان شاخه تغییر بده. تغییر سرویس VPS و معاملهٔ واقعی مجاز نیست. دمو تنها با دسترسی و مجوز صریح. اطلاعات حساس، فایل تنظیمات شخصی و دفتر معاملاتی را منتشر نکن.
-
-## ۳. بررسی اولیه و تحویل
-
-```bash
-clear
-git status --short --branch
-git rev-parse HEAD
-./trade --version
-python3 scripts/update_handbook.py --check
-PYTHONPATH=src python3 -m unittest discover -s tests -v
-PYTHONPATH=src python3 benchmarks/pair_latency.py
-```
-
-پس از تغییر، تست واحد و یکپارچه را اجرا کن، مرز ماژول‌ها را بیازما، README، CHANGELOG، قراردادها، دفترچه، این دستور و مراحل باقیمانده را به‌روز کن. فهرست را با python3 scripts/update_handbook.py بساز و با --check تأیید کن. git diff --check، Commit، Push و CI همان SHA را بررسی کن. گزارش فارسی شامل SHA قبل و بعد، لینک CI، تعداد تست، تأخیر تفکیک‌شده، فرمان نصب، نقص‌های باز و کار بعدی باشد. تا تأیید معیارها تگ پایدار v1.0.0 منتشر نکن.
+User-facing reports in Persian, concise: stage, verified SHA/branch, tests+CI links, latency deltas/method, open issues and one next action. Preserve stable installation command and existing operator systems.

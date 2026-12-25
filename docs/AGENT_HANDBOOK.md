@@ -1,67 +1,8 @@
 # دفترچه توسعه و تحویل Linux MT5
 
-**A2-0026 — v2.0.0 Stable Core:** مرجع اجرایی نامزد `307f41b444d21fe5f189ccdb297b4179bd75e906` (develop/v1.0.1) با CI موفق Simulator contracts `51702064669` و اسناد `51702064741` اعتبارسنجی شد. مالک گزارش نصب کامل تک‌فرمانی روی Ubuntu خام و reboot تازه (boot `e95fc416-e4d4-47c2-b028-22e886eeb1cb`) را ارائه کرد: هر دو ناظر active، احراز هویت DEMO مستقل، `persistent_worker_live`، `stale=false`، `dry_run=true`، `trading_authorized=false`. آزمون audit قیمت `QUOTE_STALE` داد؛ وضعیت حساب جداگانه موفق بود. UTC/offset مستقل و اجرای سفارش هنوز تأیید نشده‌اند. نسخه 2.0.0 فقط شماره نسخه، ادغام launcher و مستندات این مبنا را تثبیت می‌کند؛ runtime معاملاتی تغییر نکرده است. شاهد VPS برای SHA نامزد است، نه نصب جداگانه SHA انتشار. Tag v1.0.0 بدون تغییر می‌ماند.
+> مرجع تخصصی؛ برای شروع کار ابتدا [AGENTS.md](../AGENTS.md)، [وضعیت](PROJECT_STATE.md)، [دستور ایجنت](NEXT-AGENT.md) و [نقشه ماژول‌ها](MODULES.md) را بخوانید. این دفترچه را کامل بارگذاری نکنید: با فهرست فصل‌ها یا `rg -n` بخش مرتبط را بیابید. فصل ۱۲ فهرست خودکار API از سورس است؛ شماره خطوط و امضاها راهنما هستند، نه جایگزین خواندن تابع و تست هدف.
 
-**نقشه توسعه مصوب:** v2.0.0 هسته مدیریت پایدار؛ `develop/v2.1` برای CLI واحد `mt5` و مدیریت مستقل حساب، مدل، استراتژی، وضعیت و گزارش با قراردادهای نسخه‌دار؛ v2.1.0 پس از CI و آزمون عملی؛ `develop/v2.2` پس از آن برای داشبورد سبک مبتنی بر همان Core، بدون Web/VNC در مسیر اجرا. مرز هر ماژول، Worker مستقل هر حساب، قفل و رسید پایدار، کنترل ریسک و زمان و fail-closed حفظ می‌شوند. تاخیر داخلی از شبکه/بروکر جدا با P50/P95/P99/Max و CPU/RSS سنجیده شود؛ هیچ ادعای latency واقعی سفارش بدون شاهد.
-
-
-> سوابق مأموریت‌های قبلی در ادامه تاریخی‌اند؛ وضعیت جاری در A2-0026 مشخص است.
-
-**A2-0025 — رفع توقف راه‌اندازی پس از reboot:** در میزبان آزمون، Wine و Python آماده بودند اما هر دو START helper با TERMINAL_BUSY خارج شدند و رسید جاری بدون پردازه باقی ماند. کنترل status خواندنی پس از START اکنون در بازه محدود به قفل فرصت می‌دهد؛ شروع و بازیابی mutation تکرار نمی‌شوند. Watchdog اکنون missing معتبر با exit 3 را می‌پذیرد و واحد activating را inactive تلقی نمی‌کند. آزمون واقعی reboot اصلاح هنوز باز است.
-
-**A2-0024 — ادامه ثبت حساب:** در آزمون زنده SHA `b559490160ed3063bc0f1b51e31e80774b8c4204` نصب Wine11، Python و دو slot انجام شد. نخستین اتصال PROP هنگام نصب ناموفق و سپس با هویت صحیح احراز شد. تلاش ادامه خطای BRIDGE_CONFIG داد؛ دو مسیر محیط CLI متغیرهای Bridge و State را نداشتند. اصلاح محیط، انتظار محدود اتصال با گزارش علت مجاز و ادامه دو رکورد اولیه بدون ورودی مجدد اضافه شد. PERSONAL، اجرای کامل نصب اصلاح‌شده و reboot هنوز تأیید نشده‌اند.
-
-**A2-0023 — فرم اولیه و نصب کم‌صدا:** تمام ورودی‌های Linux و دو فایل Nano قبل از نصب سنگین دریافت می‌شوند؛ نام Unicode، رمز و Login اعتبارسنجی می‌شوند؛ رمز فقط در /run و سپس ciphertext نگهداری می‌شود. انتخاب حساب بدون prompt دیرهنگام، درصد پیشرفت مرحله‌ای و log خصوصی اضافه شد. شواهد VPS واقعی همچنان بازند.
-
-
-**A2-0022 — نصب یک‌فرمانی:** تلاش 824f666 در mt5-vendor-setup با کد 1 متوقف شد، با وجود WINDOWS_OK. بررسی PE چهار فایل مستقل از exit code، استفاده از استخراج معتبر قبلی و ادامه pre-account همان VPS اضافه شد. دستور عمومی main/install.sh بدون پارامتر است؛ SHA در launcher پین می‌شود. اجرای عملی روی VPS هنوز تأیید نشده است.
-
-
-**A2-0021 — اصلاح Provision:** نخستین آزمون VPS نامزد a69964d پس از نصب وابستگی‌ها و CLI، در Provision متوقف شد. Wine 9 فقط برای استخراج MT5 در prefix ایزوله و WineHQ 11 برای محیط اصلی استفاده می‌شود؛ ادامه نصب نیمه‌تمام تنها قبل از ایجاد حساب‌ها و حالت پروژه مجاز است. علت دقیق خروج Wine و نتیجه اجرای اصلاح روی VPS هنوز تأیید نشده است.
-
-
-**A2-0020 / v1.0.1 — Fresh Installation:** مرجع پایدار مدیریت v1.0.0 در SHA `f63751e78f150879a6e5803e00bc8ba016f66a47` ثابت است. شاخه توسعه `develop/v1.0.1` برای نصب تک‌فرمانی، WineHQ 11، حساب‌های متنی با رمزگذاری و هماهنگی cold boot است. A2 مسئول توسعه، CI و انتشار؛ مالک پروژه مسئول اجرای نصب روی VPS و ارسال شواهد است. هیچ Tag پایدار قبل از تأیید VPS/reboot ساخته نمی‌شود. [راهنمای نصب](FRESH-INSTALL.md). مطالب مأموریت‌های قبلی شواهد تاریخی هستند.
-
-
-**A2-0008 — Coordinated Deployment:** با مجوز A1 Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` در development ادغام شد. شاخهٔ deployment مستقل و هنوز بدون مجوز نصب/ادغام است. [راهنما](COORDINATED-DEPLOYMENT.md). آزمون آفلاین جایگزین شواهد A3 نیست.
-
-
-**A2-0007 / 10.1.11 — Time Manager:** توسعه روی شاخهٔ مستقل `feat/time-manager`؛ [راهنمای زمان](TIME-MANAGER.md). قرارداد tick_offset_minutes مستقل هر حساب، مشاهده UTC با شاهد مستقل و TTL، نمونه‌های advancing tick و کنترل fail-closed ورود جدید اضافه شده‌اند. عدد 120 فقط نامزد تنظیم اولیه است؛ UTC مطلق VPS و قرارداد timestamp واقعی Broker هنوز به تأیید A3 نیاز دارند. ادغام و استقرار غیرمجاز؛ Stage 6 ناقص و A2-0006 با تأیید A1 در شاخهٔ توسعه به صورت fast-forward تا `bc0937141aee15b5476fe5b75e11d390b8a49662` ادغام شد.
-
-`bridge/time_policy.py` توابع خالص و مستقل از I/O؛ `clock_observation.py` ساعت تزریق‌پذیر و Boot ID؛ `time_manager.py` تنظیمات و شواهد SQLite؛ Bridge/Worker و Chain فقط در ورود جدید مصرف می‌کنند. clock observation و raw/normalized tick تشخیص را از اجرای معامله جدا می‌کنند.
-**A2-0006 — Terminal Desired State:** شاخهٔ مستقل `feat/terminal-desired-state` دارای سیاست مستقل enabled، desired_running، autostart، watchdog_recovery و hold محدود به Boot ID در کنار receipt هویت فرایند است. توقف CLI پیش‌فرض دائمی است؛ توقف موقت و ExecStop سرویس قصد دائمی را تغییر نمی‌دهند. بدون سیاست صریح راه‌اندازی خودکار یا اتصال ناظر مجاز نیست. [راهنما](TERMINAL-DESIRED-STATE.md). ادغام انجام شد. استقرار به مجوز A1 و اعتبارسنجی زنده A3 نیاز دارد؛ Stage 6 و Clock Health خارج از دامنه‌اند.
-
-`terminal_policy.py` منطق خالص انتقال و مجوز؛ `desired_state.py` رکورد نسخه‌دار در Store.states؛ `Terminals` هماهنگی زیر قفل executor سپس transport؛ `startup.ready_terminal` و `watchdog.check_terminal` مصرف‌کنندهٔ سیاست. جدول terminal_processes مستقل است.
-
-
-**A2-0005 / 10.1.2-D — وضعیت مصوب A1:** توسعهٔ Startup Coordination با Fast-forward به `feat/rc9-2-project-standard` پذیرفته شد (مبنای تاییدشده: `b041d7c464e3ad166a042a2fa73d9bbca1742ca5`). اعتبارسنجی آفلاین در [CI استاندارد 51423901587](https://github.com/sina1991/linux-mt5/actions/runs/51423901587) و [تولید مستندات 51423901478](https://github.com/sina1991/linux-mt5/actions/runs/51423901478) موفق بود: 407 آزمون در هر نسخه Python 3.11–3.13، شامل 22 تست Startup و اجرای مجموعهٔ 43 تست آداپتور. تأیید زنده VPS توسط A3 هنوز باز است و استقرار مجاز نیست. Stage 6 شبیه‌سازی ناقص و متوقف است؛ Clock Health صرفاً برنامه‌ریزی شده و آغاز توسعهٔ آن یا ادامهٔ Stage 6 نیازمند مأموریت جداگانه است. این وضعیت بر یادداشت‌های تاریخی مراحل B/C مقدم است.
-
-
-A2-0004: CI استاندارد در d3310a1 (51422482285) سبز بود. پوشش تکمیلی reconnect، watchdog هنگام ایجاد، timeout و سنجش قفل در SHA بعدی باید جداگانه اعتبارسنجی شود؛ A3 و تصمیم رفتار توقف در reboot هنوز بازند.
-
-**A2-0004 / 10.1.2-C:** کنترل PID گرم بدون enumeration کامل، احراز دوباره در نسل اتصال جدید، و حفظ receipt نامعلوم. تأیید CI و آزمون زنده A3 مستقل‌اند.
-
-[مرحلهٔ 10.1.2-B — هماهنگی شروع ترمینال](STARTUP-COORDINATION.md): تحویل میانی A2-0003 روی fix/rc9-startup-coordination؛ تأیید CI و آزمون زنده A3 جداگانه لازم است. مرحله ۶ حفظ شده و ناقص است.
-
-[مرحلهٔ ۶، Replay آفلاین سه فاز](THREE-PHASE-SIMULATION.md) اکنون schema 1.0 رویداد بسته‌شده و schema 2.0 مدل قیمت‌محور OHLC، spread/slippage، fill/recovery و گزارش را دارد؛ هر دو فقط دادهٔ مصنوعی مصرف می‌کنند و با Broker ارتباط ندارند.
-
-`phase simulate` پیش از ساخت Trading Store/Bridge اجرا می‌شود. schema 1.0 از closed-pair observation و schema 2.0 از `market_simulation` برای OHLC، spread، slippage، commission/swap، دو حالت dry-run مستقل، partial و unknown/recovery استفاده می‌کند. unresolved partial/unknown در `review` متوقف می‌شود. `simulation_store` SQLite مستقل و cursor تراکنشی دارد؛ `simulation_report` JSON/CSV فقط‌خواندنی می‌دهد. آزمون‌ها در `tests/test_simulation.py` و `tests/test_market_simulation.py` هستند.
-
-[وضعیت](PROJECT_STATE.md) · [معماری](ARCHITECTURE.md) · [ماژول‌ها](MODULES.md) · [فایل‌ها](FILE_INDEX.md) · [مراحل](TASKS.md) · [تاریخچه](CHANGELOG.md) · [استقرار](DEPLOYMENT.md) · [تست](TESTING.md)
-
-[ادغام ابزار حساب‌ها](RC9-ACCOUNTS.md) — شاهد دو دمو مربوط به RC9.1 میزبان است. نصب مجدد، تست متصل RC9.2 و تأیید چهار مسیر سفارش بازند.
-
-شاهد استقرار RC9: دو فرایند Portable با WineHQ stable 11.0 شناسایی شدند؛ Wine 9 برای MT5 جدید کافی نبود. محدودیت oneshot سرویس ترمینال، NTP و آزمون‌های متصل در راهنمای ubuntu-operations ثبت شده‌اند. شاهد اتصال و بازیابی Worker در [گزارش میزبان](RC9-ACCOUNTS.md) آمده است. بازیابی سفارش مبهم و reboot بازند.
-
-پیش‌نیاز Windows در ops/runtime.py به numpy<2 محدود است: NumPy 2.4.6 روی Wine 9 هنگام import در ucrtbase.crealf متوقف شد. import با Windows Python 3.11.9، NumPy 1.26.4 و MetaTrader5 5.0.6231 موفق شد؛ این شاهد اتصال بروکر نیست. tests/test_ops.py محدودیت نصب binary را بررسی می‌کند.
-
-[RC8 · اندازه‌گیری تأخیر](RC8-LATENCY.md) · [RC7 · راهنمای معاملهٔ دستی](RC7-MANUAL.md) · [راهنمای RC6](RC6-OPERATIONS.md) · [دستور ایجنت بعدی](NEXT-AGENT.md) · [مراحل باز](REMAINING-STAGES.md)
-
-نسخه 1.0.0rc9 — شاخه feat/rc9-2-project-standard
-
-[۷. مراحل پیشنهادی باقی‌مانده برای ایجنت بعدی](REMAINING-STAGES.md)
-
-این دفترچه راهنمای معماری، قرارداد، مسیر ویرایش و نقاط آزمون است. فهرست انتهایی از سورس تولید می‌شود و شماره خطوط و امضای توابع را ثبت می‌کند. برای تغییر رفتار، متن همین فصل‌ها و آزمون مرتبط باید با کد همگام بماند. برای اطمینان از صحت تغییرات، ایجنت باید همان تابع هدف را پیش از اصلاح باز کند؛ هیچ دفترچه‌ای جای بررسی کد تغییرکرده را به‌طور کامل نمی‌گیرد.
+**مبنای ثابت:** v2.0.0 Stable Core. قیود فعلی، شواهد و نسخه‌های بعدی در PROJECT_STATE و CLI-V2 ثبت می‌شوند؛ بر گزارش‌های قدیمی داخل فصل‌ها مقدم‌اند. سوابق قبلی در [تگ ثابت](https://github.com/sina1991/linux-mt5/tree/v2.0.0) و [CHANGELOG](../CHANGELOG.md) محفوظ‌اند. فصل‌های تخصصی و فهرست API در ادامه حفظ شده‌اند.
 
 ## فهرست فصل‌ها
 
@@ -82,7 +23,7 @@ A2-0004: CI استاندارد در d3310a1 (51422482285) سبز بود. پوش�
 
 پلتفرم Python با هشت واحد مستقل در سطح Package، هدف اجرای مدیریت‌شده MT5 و زنجیره سه فاز است. Backend پیش‌فرض Simulator است. مرجع Legacy مخزن trading-2sides در commit b0eaf0228d95330513a1efb48c1dd5ec208d8881 و مرجع نسخه پایه linux-mt5 در commit 267eac6819a1d48e192fcf5cd2f4a60e4deed588 است. قواعد انتقال و فایل‌های Golden در docs/legacy-baseline.md، docs/legacy-signals.md و tests/fixtures/legacy قرار دارند.
 
-وضعیت واقعی نسخه در docs/release-candidate.md و docs/roadmap.md نگهداری می‌شود. در این نسخه، Pair V2 با Worker ساختگی آزمایش شده است. اتصال آنلاین تضمین‌شده، خودکارسازی کامل زنجیره و تأیید دو حساب Demo هنوز باز است.
+وضعیت واقعی نسخه در docs/PROJECT_STATE.md و docs/TASKS.md نگهداری می‌شود. در این نسخه، Pair V2 با Worker ساختگی آزمایش شده است. اتصال آنلاین تضمین‌شده، خودکارسازی کامل زنجیره و تأیید دو حساب Demo هنوز باز است.
 
 ## فصل ۲ — قرارداد و CLI
 
