@@ -3,11 +3,19 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # A downloaded script has no checkout next to it. Keep the existing local CLI
 # install/update/rollback interface for development and coordinated upgrades.
-if [[ "${1:-}" == --fresh || ! -f "$root/scripts/deploy.py" ]]; then
+if [[ "${1:-}" == --fresh || "${1:-}" == --resume-accounts || ! -f "$root/scripts/deploy.py" ]]; then
   [[ ${EUID} -eq 0 ]] || { echo "Run the fresh installer with sudo." >&2; exit 2; }
-  [[ $# -le 2 && "${1:---fresh}" == --fresh ]] || exit 2
+  mode="${1:---fresh}"
+  [[ $# -le 2 && ( "$mode" == --fresh || "$mode" == --resume-accounts ) ]] || exit 2
+  if [[ "$mode" == --resume-accounts ]]; then
+    [[ $# -eq 1 && -f /var/lib/linux-mt5-fresh/sha &&
+       "$(cat /var/lib/linux-mt5-fresh/sha)" == b559490160ed3063bc0f1b51e31e80774b8c4204 &&
+       -x /usr/local/sbin/mt5-account ]] || {
+      echo "Resume requires the known interrupted A2-0023 installation." >&2; exit 2;
+    }
+  fi
   # Public entrypoint pins the reviewed installer; the operator supplies no SHA.
-  ref="${2:-b559490160ed3063bc0f1b51e31e80774b8c4204}"
+  ref="${2:-fded7574d8d33e8dd5cf45da30f5ff70a541812d}"
   [[ "$ref" =~ ^([a-f0-9]{40}|v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "Expected a release tag or exact commit SHA." >&2; exit 2; }
   . /etc/os-release
   [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && "$(uname -m)" == x86_64 ]] || { echo "Expected Ubuntu 24.04 amd64" >&2; exit 2; }
@@ -36,6 +44,12 @@ if [[ "${1:-}" == --fresh || ! -f "$root/scripts/deploy.py" ]]; then
   else
     chmod 0755 "$work"
     mv "$work" "$target"
+  fi
+  if [[ "$mode" == --resume-accounts ]]; then
+    # Use the verified candidate control plane only; do not reinstall or change
+    # running helper payloads, the installed release pointer, or the host marker.
+    python3 -I "$target/deploy/accounts/manager.py" book resume-initial
+    exit
   fi
   bash "$target/scripts/fresh_install.sh"
   exit
