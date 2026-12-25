@@ -3,6 +3,7 @@ import fcntl
 import json
 import os
 import resource
+import select
 import signal
 import sys
 from pathlib import Path
@@ -16,12 +17,52 @@ from linux_mt5.management.accounts import rpc
 from linux_mt5.units.data import Store
 
 
+CONTROL_DIRECTORY=Path('/run/linux-mt5-profile-control')
+CONTROL_OWNER=0
+
+
+def control_allows_entry(profile,marker):
+    # Missing, replaced, corrupt or unreadable control is a stop, never
+    # permission. Only root can update the directory and marker.
+    try:
+        p=CONTROL_DIRECTORY/(profile+'.json')
+        if (p.is_symlink() or p.stat().st_uid!=CONTROL_OWNER or p.stat().st_mode & 0o777!=0o644
+                or CONTROL_DIRECTORY.is_symlink() or CONTROL_DIRECTORY.stat().st_uid!=CONTROL_OWNER
+                or CONTROL_DIRECTORY.stat().st_mode & 0o777!=0o755):
+            return False
+        return json.loads(p.read_text())==marker and marker['intent']=='run'
+    except (OSError,ValueError,TypeError,KeyError):
+        return False
+
+
+class SupervisorWatch:
+    """Fail closed if the original supervisor exits or cannot be watched."""
+    def __init__(self,pid):
+        self.fd=None
+        self.poller=select.poll()
+        try:
+            if type(pid) is not int or pid<=1:
+                return
+            self.fd=os.pidfd_open(pid)
+            self.poller.register(self.fd,select.POLLIN)
+        except (OSError,AttributeError,TypeError):
+            self.close()
+
+    def stopped(self):
+        return self.fd is None or bool(self.poller.poll(0))
+
+    def close(self):
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd=None
+
+
 def main():
     require(os.geteuid()!=0,'NON_ROOT_RUNTIME_REQUIRED','Do not execute the runtime as root.')
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     request=json.loads(sys.stdin.buffer.read(65537))
-    require(isinstance(request,dict) and set(request)=={'ticket','action','cycles'},'PROFILE_REQUEST','Invalid runtime request.')
+    require(isinstance(request,dict) and set(request)=={'ticket','action','cycles','control','supervisor_pid'},'PROFILE_REQUEST','Invalid runtime request.')
     ticket=request['ticket']
     stopping=False
     def stop(*_):
@@ -34,6 +75,12 @@ def main():
     require(not home.is_symlink(),'PROFILE_LEDGER_UNSAFE','Invalid profile ledger.')
     profile=ticket['context']['profile']
     require(profile in ('blue','yellow'),'INVALID_PROFILE','Invalid profile.')
+    watch=SupervisorWatch(request['supervisor_pid']) if request['action'] in ('start','resume') else None
+    def pause_requested():
+        nonlocal stopping
+        if watch is not None:
+            stopping=stopping or watch.stopped() or not control_allows_entry(profile,request['control'])
+        return stopping
     with os.fdopen(os.open(home/('runtime-'+profile+'.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         store=Store(home)
@@ -52,9 +99,10 @@ def main():
             if request['action']=='resolve':
                 return run.resolve_failed()
             return run.run(lambda:rpc(ticket['market_role'],'engine_market'),
-                           cycles=request['cycles'],stopping=lambda:stopping,close=request['action']=='close')
+                           cycles=request['cycles'],stopping=pause_requested,close=request['action']=='close')
         finally:
             store.close()
+            if watch is not None:watch.close()
 
 
 if __name__=='__main__':

@@ -213,7 +213,8 @@ function renderPhasePlanning(){
  const execution=executions?.[currentProfile]??accountConfig.execution?.active;
  if(execution?.context?.profile===currentProfile){
   info.append(el('span','Execution fence · '+execution.run_id.slice(0,8)+' · '+execution.state));
-  target.replaceChildren(info,note('Owner runtime session · configuration locked'));return;
+  if(execution.session_intent)info.append(el('span',execution.session_intent==='pause'?'Pause requested · awaiting settlement':'Session entry intent · run'));
+  target.replaceChildren(info,note('Owner runtime session · configuration locked'),el('code','mt5-account --machine engine pause --profile '+currentProfile));return;
  }
  if(phase!==p.active_phase){
   actions.append(button('Activate Phase 0'+phase,()=>{if(confirm('Activate this phase configuration? This is not a verified target or order.'))profileAction('phase-activate',{phase});}));

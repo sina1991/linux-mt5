@@ -19,6 +19,8 @@ import profile_plan
 from profiles import AdminError, require
 
 LOCK_DIRECTORY=Path('/run/linux-mt5-account-admin')
+CONTROL_DIRECTORY=Path('/run/linux-mt5-profile-control')
+CONTROL_OWNER=0
 
 
 def path():
@@ -72,12 +74,68 @@ def protected(profile):
     return profile in load()['active']
 
 
+def control_path(profile):
+    require(profile in profile_plan.PROFILES,'INVALID_PROFILE')
+    return CONTROL_DIRECTORY/(profile+'.json')
+
+
+def read_control(profile,run_id):
+    p=control_path(profile)
+    if not p.exists() and not p.is_symlink():
+        return None
+    require(not CONTROL_DIRECTORY.is_symlink() and CONTROL_DIRECTORY.stat().st_uid==CONTROL_OWNER
+            and CONTROL_DIRECTORY.stat().st_mode & 0o777==0o755,'PROFILE_CONTROL_UNSAFE')
+    require(not p.is_symlink() and p.stat().st_uid==CONTROL_OWNER and p.stat().st_mode & 0o777==0o644,
+            'PROFILE_CONTROL_UNSAFE')
+    value=json.loads(p.read_text())
+    require(isinstance(value,dict) and set(value)=={'run_id','token','intent'}
+            and re.fullmatch('[a-f0-9]{32}',value['token'])
+            and value['intent'] in ('run','pause'),'PROFILE_CONTROL_UNSAFE')
+    return value if value['run_id']==run_id else None
+
+
+def open_control(admin,ticket):
+    profile=ticket['context']['profile']
+    CONTROL_DIRECTORY.mkdir(mode=0o755,exist_ok=True)
+    # The administrative process uses umask 077; explicitly set read-only
+    # access for the unprivileged runtime on a newly created directory.
+    require(not CONTROL_DIRECTORY.is_symlink() and CONTROL_DIRECTORY.stat().st_uid==CONTROL_OWNER
+            and CONTROL_DIRECTORY.stat().st_mode & 0o777 in (0o700,0o755),'PROFILE_CONTROL_UNSAFE')
+    CONTROL_DIRECTORY.chmod(0o755)
+    value=dict(run_id=ticket['run_id'],token=uuid.uuid4().hex,intent='run')
+    admin.atomic(control_path(profile),(json.dumps(value)+'\n').encode(),0o644,0)
+    return value
+
+
+def request_pause(admin,data,profile=None):
+    profile=select_run(data,profile)
+    active=data['active'][profile]
+    require(active['state']=='held','PROFILE_FINISH_REQUIRED')
+    marker=read_control(profile,active['ticket']['run_id'])
+    require(marker is not None,'PROFILE_SESSION_NOT_RUNNING')
+    if marker['intent']!='pause':
+        marker['intent']='pause'
+        admin.atomic(control_path(profile),(json.dumps(marker)+'\n').encode(),0o644,0)
+    return dict(profile=profile,run_id=marker['run_id'],pause_requested=True,
+                exposure_verified=False,trading_authorized=False)
+
+
+def close_control(profile,marker):
+    if marker is not None:
+        current=read_control(profile,marker['run_id'])
+        if current and current['token']==marker['token']:
+            control_path(profile).unlink()
+
+
 def public():
     data=load()
     runs={profile:dict(run_id=active['ticket']['run_id'],context=active['ticket']['context'],
         state=active['state'],backend=active['ticket']['backend'],
         reason=(active['result'] or {}).get('error') or (active['result'] or {}).get('reason'))
         for profile,active in data['active'].items()}
+    for profile,run in runs.items():
+        marker=read_control(profile,run['run_id'])
+        run['session_intent']=marker['intent'] if marker else None
     return dict(active=next(iter(runs.values())) if len(runs)==1 else None,
         runs=runs, completed_runs=len(data['history']), balances=data['balances'],
         broker_execution_authorized=False)
@@ -263,10 +321,10 @@ def supervisor_lock(profile):
             yield
 
 
-def launch(admin,ticket,action,cycles):
+def launch(admin,ticket,action,cycles,control=None):
     command=['/usr/sbin/runuser','-u','linux-mt5','--','/usr/bin/python3','-I',
              str(admin.LIB/'profile_runtime.py')]
-    payload=json.dumps(dict(ticket=ticket,action=action,cycles=cycles),allow_nan=False)
+    payload=json.dumps(dict(ticket=ticket,action=action,cycles=cycles,control=control,supervisor_pid=os.getpid()),allow_nan=False)
     return admin.decoded(subprocess.run(command,input=payload,capture_output=True,text=True,env=admin.SAFE_ENV))
 
 
@@ -290,6 +348,9 @@ def run(args,admin):
     if args.engine_action=='status':
         with admin.config_lock():
             return public()
+    if args.engine_action=='pause':
+        with admin.config_lock():
+            return request_pause(admin,load(),args.profile)
     with admin.config_lock():
         profile=args.profile if args.engine_action=='start' else select_run(load(),args.profile)
     with supervisor_lock(profile):
@@ -309,16 +370,19 @@ def run(args,admin):
                     require(action=='finish','PROFILE_FINISH_REQUIRED')
                     return finish(admin,catalogue,data,profile)
             ticket=data['active'][profile]['ticket']
+            marker=open_control(admin,ticket) if action in ('start','resume') else None
         # A long run holds only the supervisor lock, not the catalogue lock.
         # Errors/interruption deliberately retain the durable execution fence.
         try:
-            result=launch(admin,ticket,action,args.cycles)
+            result=launch(admin,ticket,action,args.cycles,marker)
         except Exception as error:
             with admin.config_lock():
+                close_control(profile,marker)
                 data=load()
                 data['active'][profile]['result']=dict(error=admin.safe_error(error))
                 persist(admin,data)
             raise
         with admin.config_lock():
+            close_control(profile,marker)
             data=load()
             return record_result(admin,catalogue_load(),data,result,action,profile)

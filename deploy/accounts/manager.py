@@ -115,6 +115,7 @@ def main():
     sub.add_parser('catalogue-v2')
     engine=sub.add_parser('engine').add_subparsers(dest='engine_action',required=True)
     engine.add_parser('status')
+    q=engine.add_parser('pause');q.add_argument('--profile',choices=('blue','yellow'))
     q=engine.add_parser('start');q.add_argument('profile',choices=('blue','yellow'));q.add_argument('--market-role',choices=ROLES,required=True)
     q.add_argument('--cycles',type=int,default=0)
     for action in ('resume','close','finish','resolve'):

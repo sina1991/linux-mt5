@@ -68,6 +68,55 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(runtime.chain.step(lanes,execute=True)['status'],'passed')
         return state,runtime.proof()
 
+    def test_pause_control_is_scoped_latched_and_rotated(self):
+        import os
+        import profile_runtime as runtime
+        directory=Path(self.enterContext(tempfile.TemporaryDirectory()))/'control'
+        for module in (engine,runtime):
+            self.enterContext(patch.object(module,'CONTROL_DIRECTORY',directory))
+            self.enterContext(patch.object(module,'CONTROL_OWNER',os.getuid()))
+        def atomic(p,data,mode,*_):
+            p.write_bytes(data);p.chmod(mode)
+        self.admin.atomic.side_effect=atomic
+        state=self.prepare()
+        ticket=state['active']['blue']['ticket']
+        with self.assertRaisesRegex(AdminError,'PROFILE_SESSION_NOT_RUNNING'):
+            engine.request_pause(self.admin,state,'blue')
+        marker=engine.open_control(self.admin,ticket)
+        self.assertTrue(runtime.control_allows_entry('blue',marker))
+        self.assertFalse(runtime.control_allows_entry('yellow',marker))
+        self.assertEqual(engine.public()['runs']['blue']['session_intent'],'run')
+        self.assertTrue(engine.request_pause(self.admin,state,'blue')['pause_requested'])
+        self.assertTrue(engine.request_pause(self.admin,state,'blue')['pause_requested'])
+        self.assertFalse(runtime.control_allows_entry('blue',marker))
+        self.assertEqual(engine.public()['runs']['blue']['session_intent'],'pause')
+        new=engine.open_control(self.admin,ticket)
+        self.assertFalse(runtime.control_allows_entry('blue',marker))
+        self.assertTrue(runtime.control_allows_entry('blue',new))
+        engine.close_control('blue',marker)
+        self.assertTrue(runtime.control_allows_entry('blue',new))
+        engine.close_control('blue',new)
+        self.assertFalse(runtime.control_allows_entry('blue',new))
+
+    def test_supervisor_exit_stops_entry(self):
+        import subprocess
+        import sys
+        import profile_runtime as runtime
+        child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])
+        watch=runtime.SupervisorWatch(child.pid)
+        try:
+            if watch.fd is not None:
+                self.assertFalse(watch.stopped())
+            child.terminate();child.wait(timeout=5)
+            self.assertTrue(watch.stopped())
+        finally:
+            watch.close()
+            if child.poll() is None:
+                child.kill();child.wait()
+        with patch.object(runtime.os,'pidfd_open',side_effect=OSError):
+            watch=runtime.SupervisorWatch(12345)
+            self.assertTrue(watch.stopped())
+
     def test_execution_fence_blocks_configuration_and_duplicate_start(self):
         state=self.prepare()
         self.assertEqual(engine.public()['active']['context']['accounts'],self.accounts)

@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a7 — Profile pause and supervisor loss (Mission 04, partial)
+
+- Root-only per-profile pause request, latched fail-closed entry gate, pidfd supervisor exit detection, and read-only dashboard intent. Reconciliation continues for pending pairs; no broker permission, service autostart, or web mutation added.
+
 ## 2.2.0a6 — Management and monitoring (Mission 05)
 
 - On-demand ledger history/reports, fixed service inventory and redacted events, host clock diagnostics, CPU/RAM and HTTP latency, browser refresh preference, CLI monitoring and verified staged restore including internal ledger. No new order or lifecycle permission.

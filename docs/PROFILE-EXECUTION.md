@@ -1,4 +1,4 @@
-# Profile execution — Mission 04 (a4, partial)
+# Profile execution — Mission 04 (a7, partial)
 
 This is an isolated **local cash-account** execution implementation, not broker order activation. The existing stable RC9.1 root profiles still require dry_run=true, and policy requires order_execution_authorized=false. The original broker execution engine, Time Manager, risk policy, credentials, and stable installer remain unchanged. Current launcher explicitly rejects external and mixed slots; it does not switch accounts or attempt to place any broker order.
 
@@ -21,6 +21,8 @@ mt5-account --machine engine status
 mt5-account --machine engine start blue --market-role prop --cycles 1 < owner-config.json
 # Explicitly resume the same pinned ticket, not a new order replay:
 mt5-account --machine engine resume --profile blue
+# From a separate root shell, latch no fresh entry and drain a pending pair:
+mt5-account --machine engine pause --profile blue
 # Request no fresh entry and close a confirmed pending pair at fresh local quotes:
 mt5-account --machine engine close --profile blue
 # For a completely resolved rejected pair only:
@@ -32,6 +34,12 @@ mt5-account --machine engine finish --profile blue
 a5 allows two foreground local runs with disjoint locked accounts. The global supervisor lock is shared during runtime and exclusive during maintenance; per-profile locks and root journal writes are serialized independently. --profile may be omitted only when exactly one run is held. A legacy single-run journal is read and written in its original shape; concurrent journals use schema 2. The account catalogue includes each held run and active-phase routing/host binding/ciphertext presence (not connectivity or trade permission).
 
 With a positive --cycles, the session returns after that number of iterations; a pending pair holds the fence. Without it, the foreground runtime continues until terminal phase state or interruption. A paused/ended session never restarts automatically. A feed failure or interruption may leave exposure unresolved; inspect and explicitly resume/close/resolve, do not edit the database or root journal. If the owner account or runtime loses integrity, the root proof is not an independent security attestation. Current production lifecycle supervision and connected acceptance are not delivered.
+
+### a7 — safe foreground pause
+
+A separate root shell can request pause for exactly one held profile, without taking its running supervisor lock. The request is idempotent and only changes a root-owned, read-only-to-runtime control marker in /run. The exact run ID and per-session token prevent stale or wrong-profile controls from authorizing entries. Missing, invalid or replaced marker, signal or unavailable/exited supervisor pidfd latches no new entry. Pending exposure continues reconciliation/protective exits at verified quotes; an already-dispatching pair may need the existing compensation path. Pause is a request, not proof of empty exposure; the dashboard displays intent, not confirmed session liveness. Only explicit owner resume creates a new token. No per-cycle process is spawned. A dead parent cannot authorize new entry through its pidfd, but the child may be killed by the OS or fail to reconcile; the execution fence remains durable and the owner must review it. No daemon or automatic restart is installed. Linux pidfd support is required for new entries; failure is fail-closed.
+
+Offline gate benchmark: 5,000 warm marker checks plus pidfd polling, real temporary files and fixture ownership, on the development host. P50 0.022 ms, P95 0.071 ms, P99 0.496 ms, Max 3.201 ms; CPU 0.2085 s, wall 0.2085 s, peak process RSS 23,616 KiB. Saturated microbenchmark, not end-to-end entry latency, idle CPU, or connected VPS evidence. Tests cover two-profile scope, stale tokens, missing markers, supervisor exit, and pause with pending exposure.
 
 ## Deployment and next gate
 

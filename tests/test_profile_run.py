@@ -87,6 +87,19 @@ class ProfileRunTests(unittest.TestCase):
         result=self.run.run(lambda:self.fail('unexpected feed'),stopping=lambda:True)
         self.assertEqual(result['count'],0)
 
+    def test_pause_drains_pending_pair_without_new_entry(self):
+        self.assertEqual(self.step()['status'],'paired')
+        self.now+=1
+        calls=[]
+        def feed():
+            calls.append(1)
+            return self.market(bid=2006.51,ask=2006.52,allowed=False)
+        proof=self.run.run(feed,cycles=2,stopping=lambda:True)
+        self.assertEqual(proof['status'],'passed')
+        self.assertTrue(proof['exposure_empty'])
+        self.assertEqual(len(calls),1)
+        self.assertEqual(len([v for v in self.store.events() if v['kind']=='local.opened']),2)
+
     def test_changed_ticket_and_market_identity(self):
         changed=dict(self.ticket,spec=dict(self.ticket['spec'],strategy='immediate'))
         with self.assertRaisesRegex(TradeError,'Run configuration changed'):
