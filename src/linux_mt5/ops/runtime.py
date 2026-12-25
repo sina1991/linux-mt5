@@ -82,15 +82,17 @@ def provision(args,prefix,config):
         raise ValueError('Refusing to modify an unmanaged Wine prefix')
     prefix.mkdir(mode=0o700,parents=True,exist_ok=True)
     (prefix/'.linux-mt5-prefix').touch()
-    env=dict(os.environ,WINEPREFIX=str(prefix),WINEARCH='win64')
-    def run(*cmd):
-        subprocess.run(cmd,check=True,env=env,timeout=1200)
-    run('wineboot','-u')
+    env=dict(os.environ,WINEPREFIX=str(prefix),WINEARCH='win64',WINEDLLOVERRIDES='mscoree,mshtml=')
+    def run(*cmd, timeout=1200):
+        print('Provision:', ' '.join(cmd), flush=True)
+        subprocess.run(cmd,check=True,env=env,timeout=timeout)
+    run('wineboot','-u',timeout=300)
+    run('wine','cmd','/c','echo','WINDOWS_OK',timeout=90)
     if not (prefix/'drive_c/LinuxMT5Python/python.exe').is_file():
         run('wine',str(python),'/quiet','InstallAllUsers=0','TargetDir=C:\\LinuxMT5Python',
             'Include_pip=1','Include_test=0','Include_launcher=0','Shortcuts=0')
     # NumPy 2 Windows wheels call crealf, absent from Ubuntu Wine 9's UCRT.
-    run('wine',PYTHON,'-m','pip','install','--only-binary=:all:','numpy<2','MetaTrader5')
+    run('wine',PYTHON,'-m','pip','install','--only-binary=:all:','numpy==1.26.4','MetaTrader5==5.0.6231')
     run('wine',PYTHON,'-c','import MetaTrader5 as mt; print(mt.__version__)')
     if setup:
         run('wine',str(setup))

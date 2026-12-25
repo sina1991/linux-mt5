@@ -1,7 +1,7 @@
 # Linux MT5 — استاندارد توسعه
 
 ## ۱. مرجع
-GitHub و تاریخچهٔ sina1991/linux-mt5 مرجع هستند. ChatGPT مسئول تحلیل، طراحی، کد، آزمون، مستندات و ثبت است. نصب و تأیید VPS با کاربر است. ZIP فقط برای پشتیبان یا توزیع مستقل استفاده شود.
+GitHub و تاریخچهٔ sina1991/linux-mt5 مرجع هستند. A1 مالک تصمیم است؛ A2 در همین محیط مسئول تحلیل، طراحی، کد، آزمون، CI، مستندات، ثبت و انتشار پس از تأیید است. A3/A4 مستقل نداریم؛ نصب و تأیید VPS با مالک است. ZIP فقط برای پشتیبان یا توزیع مستقل استفاده شود.
 
 ## ۲. شروع
 ابتدا git remote -v، git branch --show-current، git status --short و git log -3 --oneline را بررسی کن. پس از این فایل، docs/PROJECT_STATE.md، فهرست docs/AGENT_HANDBOOK.md و فصل مرتبط، docs/TASKS.md و git diff را بخوان. وابستگی‌ها را از docs/MODULES.md پیدا کن. فقط مسیرهای مرتبط را باز کن. در تغییر حساس کد و آزمون را شخصاً بررسی و راهنمای قدیمی را اصلاح کن.
@@ -74,3 +74,7 @@ Codex و RTK اختیاری‌اند. اجرای واقعی VPS از CI و آز�
 - A2-0008: Time Manager integration is approved and fast-forwarded to development at 07f7ce844eae6226fd8d1835de88eefe39edbd9d. Coordinated deployment is a separate unmerged branch. Read docs/COORDINATED-DEPLOYMENT.md. Do not retry an interrupted phase automatically, do not overwrite explicit account offsets, preserve reservations/unknown receipts, and require independent PROP/PERSONAL exposure evidence before any host mutation. No VPS actions by A2.
 
 - Terminal user units must use the fixed credential-backed system start/stop helpers. Keep host-encrypted LoadCredentialEncrypted, exact polkit unit allowlists, and the CLI lifecycle/exposure/boot-scope gates; never restore password PassEnvironment or plaintext credential files. Validate helper units and installer rendering offline.
+
+- A2-0020: v1.0.0 immutable; develop/v1.0.1 fresh-install candidate. Read docs/FRESH-INSTALL.md. Do not tag stable before actual fresh VPS installation and reboot evidence.
+
+- A2-0026: v2.0.0 Stable Core reference; do not rewrite stable tags. Develop v2.1.x unified CLI independently from existing management/execution; v2.2.x dashboard consumes the same contracts and must not enter the execution hot path. Benchmark P50/P95/P99/max, CPU/RSS and distinguish internal latency from broker/network. Keep entry authorization off and UTC gate closed until separate evidence and authorization.

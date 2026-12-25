@@ -6,7 +6,7 @@ from profiles import require
 
 def call(role,action):
     require(role in ('personal','prop'),'UNKNOWN_ROLE')
-    require(action in ('status','audit','snapshot','health'),'READ_ONLY_OPERATION_REQUIRED')
+    require(action in ('status','audit','exposure','snapshot','health'),'READ_ONLY_OPERATION_REQUIRED')
     path=Path('/run/linux-mt5-account-'+role)/'control.sock'
     s=path.stat();require(stat.S_ISSOCK(s.st_mode) and s.st_uid==pwd.getpwnam('linux-mt5').pw_uid and stat.S_IMODE(s.st_mode)==0o600,'UNSAFE_ACCOUNT_SOCKET')
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:

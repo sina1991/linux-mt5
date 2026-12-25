@@ -14,8 +14,13 @@ if [[ "${1:-}" == --fresh || "${1:-}" == --resume-accounts || "${1:-}" == --repa
       echo "Resume requires the known interrupted A2-0023 installation." >&2; exit 2;
     }
   fi
-  # Public entrypoint pins the reviewed installer; the operator supplies no SHA.
-  ref="${2:-307f41b444d21fe5f189ccdb297b4179bd75e906}"
+  # Stable installs use the published immutable release tag. The legacy repair
+  # paths retain their original reviewed candidate pin.
+  if [[ "$mode" == --resume-accounts || "$mode" == --repair-boot ]]; then
+    ref=307f41b444d21fe5f189ccdb297b4179bd75e906
+  else
+    ref="${2:-v2.0.0}"
+  fi
   [[ "$ref" =~ ^([a-f0-9]{40}|v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "Expected a release tag or exact commit SHA." >&2; exit 2; }
   . /etc/os-release
   [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && "$(uname -m)" == x86_64 ]] || { echo "Expected Ubuntu 24.04 amd64" >&2; exit 2; }
@@ -67,7 +72,8 @@ case "${1:-install}" in
     # The amd64 Python installer uses a 32-bit bootstrapper under Wine 9.
     sudo dpkg --add-architecture i386
     sudo apt-get update
-    sudo apt-get install -y python3 python3-venv wine wine64 wine32:i386 xvfb xauth x11-utils ca-certificates dbus-user-session
+    sudo apt-get install -y python3 python3-venv xvfb xauth x11-utils ca-certificates dbus-user-session
+    [[ "$(wine --version)" == wine-11.0 ]] || { echo "WineHQ 11.0 required; use --fresh for automated dependencies." >&2; exit 2; }
     python3 "$root/scripts/deploy.py" install
     "$HOME/.local/bin/mt5-admin" units
     if [[ " $* " != *" --interactive "* ]]; then

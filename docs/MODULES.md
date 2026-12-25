@@ -1,5 +1,15 @@
 ## A2-0012 — مرز ماژول‌های Simulation و Stress
 
+**A2-0026 — v2.0.0 Stable Core:** مرجع اجرایی نامزد `307f41b444d21fe5f189ccdb297b4179bd75e906` (develop/v1.0.1) با CI موفق Simulator contracts `51702064669` و اسناد `51702064741` اعتبارسنجی شد. مالک گزارش نصب کامل تک‌فرمانی روی Ubuntu خام و reboot تازه (boot `e95fc416-e4d4-47c2-b028-22e886eeb1cb`) را ارائه کرد: هر دو ناظر active، احراز هویت DEMO مستقل، `persistent_worker_live`، `stale=false`، `dry_run=true`، `trading_authorized=false`. آزمون audit قیمت `QUOTE_STALE` داد؛ وضعیت حساب جداگانه موفق بود. UTC/offset مستقل و اجرای سفارش هنوز تأیید نشده‌اند. نسخه 2.0.0 فقط شماره نسخه، ادغام launcher و مستندات این مبنا را تثبیت می‌کند؛ runtime معاملاتی تغییر نکرده است. شاهد VPS برای SHA نامزد است، نه نصب جداگانه SHA انتشار. Tag v1.0.0 بدون تغییر می‌ماند.
+
+
+> سوابق مأموریت‌های قبلی در ادامه تاریخی‌اند؛ وضعیت جاری در A2-0026 مشخص است.
+
+**A2-0020 / v1.0.1 — Fresh Installation:** مرجع پایدار مدیریت v1.0.0 در SHA `f63751e78f150879a6e5803e00bc8ba016f66a47` ثابت است. شاخه توسعه `develop/v1.0.1` برای نصب تک‌فرمانی، WineHQ 11، حساب‌های متنی با رمزگذاری و هماهنگی cold boot است. A2 مسئول توسعه، CI و انتشار؛ مالک پروژه مسئول اجرای نصب روی VPS و ارسال شواهد است. هیچ Tag پایدار قبل از تأیید VPS/reboot ساخته نمی‌شود. [راهنمای نصب](FRESH-INSTALL.md). مطالب مأموریت‌های قبلی شواهد تاریخی هستند.
+
+مسیر bootstrap در install.sh و scripts/fresh_install.sh از runtime.provision مستقل است. account_book.py فقط control plane ادمین را صدا می‌زند؛ watchdog_systemd.py فقط read-only CLI و systemctl ثابت را صدا می‌زند. Wine daemon مشترک در سرویس user مستقل است.
+
+
 `units/simulation.py` مسیر فرمان؛ `units/simulation_policy.py` انتخاب schema و dispatch سیاست؛ `units/market_simulation.py` مدل خالص قیمت/کندل، spread، slippage، fill/recovery و PnL فرضی؛ `units/simulation_store.py` SQLite مستقل؛ `units/simulation_report.py` گزارش فقط‌خواندنی است. مسیر قیمت‌محور پیش از ساخت Trading Store و Bridge فراخوانی می‌شود و هیچ دستور سفارش/Terminal ندارد.
 
 `benchmarks/pair_latency.py` تأخیر اجرای ترتیبی جفت با دو leg موازی را می‌سنجد؛ `benchmarks/pair_concurrency.py` چند Pair مستقل را با حساب‌های موقت SIM هم‌زمان dispatch و بسته می‌کند. این دو ابزار هیچ وابستگی یا ارتباطی با broker runtime ندارند.

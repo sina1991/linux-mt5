@@ -25,7 +25,7 @@ def render(user, group, uid, home, display):
         raise ValueError('Unsafe runtime parameters')
     paths = [HERE / (name + '.py') for name in (
         'audit_adapter', 'bridge_admin', 'credential_run', 'live_validate',
-        'manager', 'switches', 'persistent_service', 'profiles', 'rpc_client', 'check_systemd_credentials', 'start_preflight')]
+        'manager', 'account_book', 'watchdog_systemd', 'switches', 'persistent_service', 'profiles', 'rpc_client', 'check_systemd_credentials', 'start_preflight')]
     paths.append(HERE.parents[1] / 'scripts/rc9_preflight.py')
     paths.extend(HERE/name for name in ('linux-mt5-terminal-start-PROP.service', 'linux-mt5-terminal-start-PERSONAL.service', 'linux-mt5-terminal-stop-PROP.service', 'linux-mt5-terminal-stop-PERSONAL.service', 'linux-mt5-terminal.rules'))
     for path in paths + [HERE / 'mt5-account'] + list(HERE.glob('linux-mt5-account-*.service')):
@@ -83,7 +83,20 @@ def ensure_library_directory(path=LIB):
     """Create the root-owned helper payload directory on a fresh host."""
     if path.is_symlink():
         raise SystemExit('Untrusted destination: '+str(path))
-    path.mkdir(mode=0o755, parents=True, exist_ok=True)
+    parent = path.parent
+    if not parent.exists():
+        parent.mkdir(mode=0o755, parents=True)
+        parent.chmod(0o755)  # mkdir obeys the installer's private umask
+    if parent.is_symlink() or (parent.stat().st_mode & 0o022):
+        raise SystemExit('Untrusted helper parent: '+str(parent))
+    if parent.stat().st_mode & 0o055 != 0o055:
+        # Only repair the known root-owned directory created by the old installer.
+        if parent == Path('/usr/local/libexec') and parent.stat().st_uid == 0 and stat.S_IMODE(parent.stat().st_mode) == 0o700:
+            parent.chmod(0o755)
+        else:
+            raise SystemExit('Helper parent is not traversable: '+str(parent))
+    path.mkdir(mode=0o755, exist_ok=True)
+    path.chmod(0o755)
 
 
 def main():

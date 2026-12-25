@@ -1,8 +1,8 @@
 # Managed by linux-mt5
 [Unit]
 Description=Linux MT5 terminal@
-Wants=linux-mt5-xvfb.service
-After=linux-mt5-xvfb.service
+Requires=linux-mt5-xvfb.service linux-mt5-wine-runtime.service
+After=linux-mt5-xvfb.service linux-mt5-wine-runtime.service
 [Service]
 UMask=0077
 NoNewPrivileges=true
@@ -21,8 +21,8 @@ ExecStart=/usr/bin/systemctl --system start linux-mt5-terminal-start-%i.service
 ExecStartPost=/usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/start_preflight.py --owned %i
 ExecStop=/usr/bin/systemctl --system start linux-mt5-terminal-stop-%i.service
 KillMode=control-group
-TimeoutStartSec=180
-TimeoutStopSec=120
+TimeoutStartSec=510
+TimeoutStopSec=390
 
 [Install]
 WantedBy=default.target

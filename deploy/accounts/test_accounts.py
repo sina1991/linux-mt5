@@ -93,13 +93,13 @@ class Contracts(unittest.TestCase):
     with patch.object(credential_run,'environment'), \
          patch.object(credential_run,'profile',return_value=p), \
          patch.object(credential_run,'load',side_effect=load), \
-         patch.object(credential_run,'run_terminal',side_effect=[ready,ready] if action=='terminal-start' else [stopped]) as run, \
+         patch.object(credential_run,'run_terminal',side_effect=[stopped,ready,ready] if action=='terminal-start' else [stopped]) as run, \
          patch.object(credential_run,'notify_ready') as notify, \
          patch.object(credential_run,'stop_start_unit') as stop_unit, \
          patch.object(sys,'argv',['credential_run.py',role,action]):
-     self.assertEqual(0,credential_run.main())
+     self.assertEqual(0,credential_run.dispatch(role,action))
     if action=='terminal-start':
-     self.assertEqual(run.call_count,2)
+     self.assertEqual(run.call_count,3)
      notify.assert_called_once_with(role)
      stop_unit.assert_not_called()
     else:
@@ -130,7 +130,7 @@ class Contracts(unittest.TestCase):
         patch.object(credential_run,'notify_ready') as notify, \
         patch.object(sys,'argv',['credential_run.py',role,'terminal-start']):
     with self.assertRaisesRegex(profiles.AdminError,'TERMINAL_START_UNCONFIRMED'):
-     credential_run.main()
+     credential_run.dispatch(role,'terminal-start')
    notify.assert_not_called()
 
  def test_stop_start_unit_is_role_scoped(self):
@@ -239,3 +239,16 @@ class LifecycleGuard(unittest.TestCase):
    b.request('PROP','probe')
    call.assert_called_once_with('PROP','probe',None,expected_process=identity)
   with self.assertRaises(profiles.AdminError):b.terminal_request('test','terminal_start')
+
+
+class ProbeDiagnosticTests(unittest.TestCase):
+ def test_verify_preserves_only_allowlisted_failure(self):
+  from linux_mt5.contracts import TradeError
+  p=fixture()
+  for failure,expected in [('MT5_CONNECT','MT5_CONNECT'),('IDENTITY_MISMATCH','IDENTITY_MISMATCH'),
+                           ('fixture password','CONNECTION_UNVERIFIED')]:
+   b=SimpleNamespace(config={},last_probe_failure=failure)
+   with patch.object(credential_run,'match_bridge'),patch.object(credential_run,'BrokerAccounts') as accounts:
+    accounts.return_value.status.side_effect=TradeError('CONNECTION_UNVERIFIED','private detail')
+    with self.assertRaises(Exception) as caught:credential_run.verify(b,p)
+    self.assertEqual(profiles.safe_error(caught.exception),expected)

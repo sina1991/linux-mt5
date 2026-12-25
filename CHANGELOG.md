@@ -1,4 +1,27 @@
-# Unreleased — RC9.2
+# Linux-MT5 changelog
+
+## 2.0.0 — Stable Core
+
+- A2-0026: Version-only promotion of the validated 1.0.1 candidate, merge of the public launcher without rewriting history, release documentation and CI coverage for main/release/development. Legacy repair/resume remain pinned to their original candidate. No trading behavior or authorization change.
+- Owner-reported clean Ubuntu 24.04 one-command install and successful post-reboot independent DEMO account status on candidate `307f41b444d21fe5f189ccdb297b4179bd75e906`; quote/clock validation and live execution remain open. No new VPS deployment.
+
+## 1.0.1 (historical candidate)
+
+- A2-0025: wait for transient read-only lifecycle status contention, handle valid watchdog missing exit 3, distinguish activating units, and provide scoped boot repair for the known failed fresh host.
+
+- A2-0024: pass Bridge configuration and state explicitly to clean runtime environments; bounded first-connection retries with safe diagnostics and noninteractive resume from the two saved encrypted records.
+
+- A2-0023: collect Linux password and the two role-specific Nano forms before heavy installation; encrypted initial catalogue, no late input, phase progress and private logs.
+
+- A2-0022: one-line main launcher, PE validation of the four extracted MT5 binaries, safe reuse of the interrupted pre-account extraction. Vendor exit 1 is not considered success unless all four binaries are validated before and after Wine shutdown.
+
+- A2-0021: separate the proven manual Wine9 MT5 setup sequence from Wine11 production provisioning; report each stage, allow guarded pre-account repair of the failed candidate. VPS result pending.
+
+- نصب کامل headless روی Ubuntu 24.04 با WineHQ 11 و پین Python packages.
+- Account Book شماره‌دار، credential رمزگذاری‌شده مستقل، انتخاب DEMO و موجودی احرازشده.
+- اصلاح umask libexec، warm runtime، هماهنگی cold start، watchdog credential-backed و exposure مستقل از quote.
+- نصب و reboot نامزد در A2-0026 توسط مالک گزارش شد؛ شواهد فوق را ببینید.
+
 
 ## A2-0012 (development branch; offline simulation and stress CI passed)
 

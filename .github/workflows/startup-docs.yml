@@ -1,7 +1,7 @@
 name: Startup documentation generation
 on:
   push:
-    branches: [fix/rc9-startup-coordination, feat/rc9-2-project-standard, feat/time-manager, feat/terminal-desired-state, feat/coordinated-deployment, feat/final-validation, fix/a2-0014-release-blockers]
+    branches: [main, release/v2.0.0, "develop/v2.*", develop/v1.0.1, fix/rc9-startup-coordination, feat/rc9-2-project-standard, feat/time-manager, feat/terminal-desired-state, feat/coordinated-deployment, feat/final-validation, fix/a2-0014-release-blockers]
 permissions:
   contents: read
 jobs:

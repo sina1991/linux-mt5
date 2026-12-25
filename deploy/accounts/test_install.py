@@ -63,6 +63,20 @@ class Installer(unittest.TestCase):
             self.assertTrue(target.is_dir())
             self.assertEqual(0o755, target.stat().st_mode & 0o777)
 
+    def test_private_umask_does_not_hide_helper_parent(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as home:
+            target = Path(home)/'libexec/linux-mt5-accounts'
+            original=os.umask(0o077)
+            try:
+                ensure_library_directory(target)
+            finally:
+                os.umask(original)
+            self.assertEqual(target.parent.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(target.stat().st_mode & 0o777, 0o755)
+
     def test_library_directory_symlink_rejected(self):
         import tempfile
         from pathlib import Path
