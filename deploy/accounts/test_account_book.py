@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+import tempfile
 from unittest.mock import patch, Mock
 import account_book as book
 from profiles import AdminError
@@ -19,6 +20,69 @@ class CatalogueTests(unittest.TestCase):
              patch.object(book.subprocess,'run') as run:
             book.runtime(admin,'/usr/bin/systemctl','--user','show')
         self.assertEqual(run.call_args.kwargs['cwd'],book.HOME)
+
+    def test_initial_nano_form_with_unicode_and_colon_password(self):
+        raw='Name     : "نام آزمایشی"\nServer   : "MetaQuotes-Demo"\nLogin    : "00123456"\nPassword : "abc: $! quote"\n'
+        record,password=book.parse_initial(raw,'prop')
+        self.assertEqual(record['Name'],'نام آزمایشی')
+        self.assertEqual(record['Login'],'123456')
+        self.assertEqual(record['Role'],'Prop')
+        self.assertEqual(record['Password'],'[encrypted]')
+        self.assertEqual(password,'abc: $! quote')
+        self.assertNotIn(password,book.format_record(record))
+        self.assertEqual(book.INITIAL_ROLES,('prop','personal'))
+        for invalid in (book.INITIAL_TEMPLATE, raw+'Login: 42\n',raw.replace('00123456','abc')):
+            with self.assertRaises(AdminError):
+                book.parse_initial(invalid,'prop')
+
+    def test_prepare_nano_in_order_and_remove_plaintext(self):
+        admin=Mock()
+        admin.SAFE_ENV={'PATH':'/usr/bin'}
+        passwords={'PROP':'prop:secret','PERSONAL':'personal:secret'}
+        editor_calls=[]
+        def atomic(path,data,*args):
+            path.write_bytes(data)
+        def editor(argv,**kwargs):
+            path=Path(argv[-1])
+            role=path.stem
+            editor_calls.append(role)
+            self.assertEqual(path.read_text(),book.INITIAL_TEMPLATE)
+            login='111' if role=='PROP' else '222'
+            path.write_text(f'Name: "{role}"\nServer: "Demo"\nLogin: "{login}"\nPassword: "{passwords[role]}"\n')
+            return SimpleNamespace(returncode=0)
+        admin.atomic.side_effect=atomic
+        admin.encrypt.side_effect=[b'encrypted-prop',b'encrypted-personal']
+        with tempfile.TemporaryDirectory() as root:
+            folder=Path(root)
+            with patch.object(book,'initial_directory',return_value=folder), \
+                 patch.object(book,'private_read',side_effect=lambda path,binary=False: path.read_bytes()), \
+                 patch.object(book.subprocess,'run',side_effect=editor), \
+                 patch('builtins.open',unittest.mock.mock_open()):
+                result=book.prepare_initial(folder,admin)
+            self.assertEqual(result['prepared'],2)
+            self.assertEqual(editor_calls,['PROP','PERSONAL'])
+            self.assertEqual({name.name for name in folder.iterdir()},{'1.cred','2.cred','initial.json'})
+            self.assertEqual(json.loads((folder/'initial.json').read_text())['1']['Role'],'Prop')
+            self.assertNotIn(passwords['PROP'],(folder/'initial.json').read_text())
+            self.assertNotIn(passwords['PERSONAL'],(folder/'initial.json').read_text())
+            self.assertEqual(admin.encrypt.call_args_list[0].args,({'credential_id':'mt5-book-1'},passwords['PROP']))
+            self.assertEqual(admin.encrypt.call_args_list[1].args,({'credential_id':'mt5-book-2'},passwords['PERSONAL']))
+
+    def test_initial_install_selects_two_roles_without_later_prompt(self):
+        accounts={'1':dict(self.fixture(),Role='Prop',Login='1'),
+                  '2':dict(self.fixture(),Role='Personal',Login='2')}
+        admin=Mock()
+        with tempfile.TemporaryDirectory() as root, \
+             patch.object(book,'BASE',Path(root)), \
+             patch.object(book,'directory'), \
+             patch.object(book,'import_initial') as importer, \
+             patch.object(book,'records',return_value=accounts), \
+             patch.object(book,'select',side_effect=[{'role':'prop'},{'role':'personal'}]) as select, \
+             patch('builtins.input',side_effect=AssertionError('unexpected prompt')):
+            result=book.run(SimpleNamespace(book_action='install-initial',directory='/run/fixture'),admin)
+        importer.assert_called_once_with('/run/fixture',admin)
+        self.assertEqual([call.args[1:] for call in select.call_args_list],[('1','prop'),('2','personal')])
+        self.assertEqual(len(result['accounts']),2)
 
     def test_round_trip(self):
         data=book.parse(book.format_record(self.fixture()))

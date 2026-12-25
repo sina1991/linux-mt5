@@ -30,6 +30,19 @@ class FreshInstallerTests(unittest.TestCase):
         self.assertNotIn('skip-exposure',installer)
         self.assertNotIn('dry-run off',installer)
 
+    def test_prompts_finish_before_dependencies_and_install_is_quiet(self):
+        installer=(ROOT/'scripts/fresh_install.sh').read_text()
+        steps=['passwd "$user" </dev/tty','book prepare-initial "$inputs" </dev/tty',
+               'exec >>"$log" 2>&1 </dev/null','stage=dependencies','apt-get update',
+               'book install-initial "$inputs"','stage=final-verification',
+               'progress 100 "Installation verified"']
+        start=0
+        for step in steps:
+            start=installer.index(step,start)+len(step)
+        self.assertIn('mktemp -d /run/linux-mt5-input.',installer)
+        self.assertIn("trap 'rm -rf -- \"$inputs\"' EXIT",installer)
+        self.assertNotIn('mt5-account book setup',installer)
+
     def test_runtime_user_changes_directory_and_clears_root_environment(self):
         installer=(ROOT/'scripts/fresh_install.sh').read_text()
         start=installer.index('as_user() {')

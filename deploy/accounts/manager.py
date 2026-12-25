@@ -114,6 +114,8 @@ def main():
     book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
     for action in ('setup','list','add'):
         book.add_parser(action)
+    for action in ('prepare-initial','install-initial'):
+        book.add_parser(action).add_argument('directory')
     book.add_parser('password').add_argument('number')
     select=book.add_parser('select');select.add_argument('number');select.add_argument('role',choices=ROLES)
 

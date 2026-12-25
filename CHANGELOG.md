@@ -2,6 +2,8 @@
 
 ## 1.0.1 (candidate)
 
+- A2-0023: collect Linux password and the two role-specific Nano forms before heavy installation; encrypted initial catalogue, no late input, phase progress and private logs.
+
 - A2-0022: one-line main launcher, PE validation of the four extracted MT5 binaries, safe reuse of the interrupted pre-account extraction. Vendor exit 1 is not considered success unless all four binaries are validated before and after Wine shutdown.
 
 - A2-0021: separate the proven manual Wine9 MT5 setup sequence from Wine11 production provisioning; report each stage, allow guarded pre-account repair of the failed candidate. VPS result pending.

@@ -12,14 +12,20 @@ if [[ "${1:-}" == --fresh || ! -f "$root/scripts/deploy.py" ]]; then
   [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && "$(uname -m)" == x86_64 ]] || { echo "Expected Ubuntu 24.04 amd64" >&2; exit 2; }
   export DEBIAN_FRONTEND=noninteractive
   umask 022
-  apt-get update
-  apt-get install -y --no-install-recommends git ca-certificates curl
+  log="$(mktemp /var/log/linux-mt5-install.XXXXXXXX.log)"
+  export LINUX_MT5_INSTALL_LOG="$log"
+  echo "[  0%] Preparing installer..."
+  trap 'printf "Installer bootstrap failed. Log: %s\n" "$log" >&2' ERR
+  if ! command -v git >/dev/null || ! command -v python3 >/dev/null || ! command -v nano >/dev/null || ! command -v sudo >/dev/null; then
+    apt-get update >>"$log" 2>&1
+    apt-get install -y --no-install-recommends git ca-certificates curl python3 nano sudo >>"$log" 2>&1
+  fi
   install -d -m 0755 /opt/linux-mt5
   work="$(mktemp -d /opt/linux-mt5/.checkout.XXXXXXXX)"
   trap 'rm -rf -- "$work"' EXIT
   git -C "$work" init -q
   git -C "$work" remote add origin https://github.com/sina1991/linux-mt5.git
-  git -C "$work" fetch --depth 1 origin "$ref"
+  git -C "$work" fetch --depth 1 origin "$ref" >>"$log" 2>&1
   git -C "$work" checkout -q --detach FETCH_HEAD
   sha="$(git -C "$work" rev-parse HEAD)"
   [[ ! "$ref" =~ ^[a-f0-9]{40}$ || "$sha" == "$ref" ]] || exit 2

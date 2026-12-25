@@ -127,6 +127,107 @@ def add(admin, role=None):
     return number
 
 
+
+INITIAL_ROLES = ('prop','personal')
+INITIAL_FIELDS = ('Name', 'Server', 'Login', 'Password')
+INITIAL_TEMPLATE = ''.join(f'{key:<9}: ""\n' for key in INITIAL_FIELDS)
+
+
+def parse_initial(text, role):
+    """Parse the transient Nano form; no password is copied to the catalogue."""
+    require(role in ROLES, 'UNKNOWN_ROLE')
+    values = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        key, sep, value = line.partition(':')
+        key, value = key.strip(), value.strip()
+        require(sep and key in INITIAL_FIELDS and key not in values, 'INVALID_ACCOUNT_FILE')
+        if value.startswith('"') and value.endswith('"') and len(value) >= 2:
+            value = value[1:-1]
+        values[key] = value
+    require(set(values)==set(INITIAL_FIELDS), 'INVALID_ACCOUNT_FILE')
+    password = values.pop('Password')
+    require(0 < len(password) <= 1024 and not any(c in password for c in '\x00\r\n'),
+            'INVALID_PASSWORD_INPUT')
+    data = parse(format_record(dict(values, Type='Forex Hedged USD', Password='[encrypted]',
+                                   Role=ROLE_NAMES[role])))
+    # Reject surrogate escapes or unencodable strings before installation.
+    password.encode('utf-8')
+    return data, password
+
+
+def initial_directory(path):
+    path = Path(path)
+    require(path.parent == Path('/run') and path.name.startswith('linux-mt5-input.')
+            and not path.is_symlink() and path.is_dir() and path.stat().st_uid == 0
+            and path.stat().st_mode & 0o777 == 0o700, 'UNSAFE_INITIAL_INPUT_DIRECTORY')
+    return path
+
+
+def prepare_initial(path, admin):
+    """Collect both initial accounts on the real TTY and encrypt immediately."""
+    path = initial_directory(path)
+    prepared = {}
+    with open('/dev/tty', 'r+b', buffering=0) as tty:
+        for index, role in enumerate(INITIAL_ROLES, 1):
+            # Fixed catalogue numbers for the initial two roles.
+            number = str(index)
+            form = path / (role.upper()+'.txt')
+            admin.atomic(form, INITIAL_TEMPLATE.encode('utf-8'), 0o600, 0)
+            try:
+                while True:
+                    print(f'Edit {role.upper()} account; Ctrl+X, Y, Enter to save.', flush=True)
+                    env = dict(admin.SAFE_ENV, TERM=os.environ.get('TERM','xterm'), LC_ALL='C.UTF-8')
+                    result = subprocess.run(['/usr/bin/nano','--ignorercfiles','--restricted',str(form)],
+                                            stdin=tty, stdout=tty, stderr=tty, env=env)
+                    require(result.returncode == 0, 'NANO_INPUT_CANCELLED')
+                    try:
+                        data, password = parse_initial(private_read(form, binary=True).decode('utf-8'),role)
+                        require(all(metadata(value)!=metadata(data) and
+                                    (value['Login'],value['Server'].casefold())!=(data['Login'],data['Server'].casefold())
+                                    for value in prepared.values()), 'DUPLICATE_CATALOGUE_IDENTITY')
+                    except (AdminError, UnicodeError):
+                        print(f'{role.upper()}: invalid or incomplete fields; correct the form.', flush=True)
+                        continue
+                    ciphertext = admin.encrypt({'credential_id':credential_name(number)},password)
+                    del password
+                    admin.atomic(path/(number+'.cred'),ciphertext,0o600,0)
+                    prepared[number] = data
+                    break
+            finally:
+                form.unlink(missing_ok=True)
+    admin.atomic(path/'initial.json',(json.dumps(prepared)+'\n').encode(),0o600,0)
+    return {'prepared':len(prepared),'trading_authorized':False}
+
+
+def import_initial(path, admin):
+    """Import the two pre-encrypted records without prompting or changing identities."""
+    path = initial_directory(path)
+    prepared = json.loads(private_read(path/'initial.json'))
+    require(isinstance(prepared,dict) and set(prepared)=={'1','2'},'INVALID_INITIAL_ACCOUNTS')
+    current = records()
+    require(set(current)<=set(prepared),'EXISTING_ACCOUNT_REVIEW_REQUIRED')
+    checked = {}
+    for index, role in enumerate(INITIAL_ROLES,1):
+        number = str(index)
+        value = parse(format_record(prepared[number]))
+        require(value['Role']==ROLE_NAMES[role] and value['Password']=='[encrypted]','INVALID_INITIAL_ACCOUNTS')
+        proposed = new_profile(number,value,role)
+        if number in current:
+            require(metadata(current[number])==metadata(value),'EXISTING_ACCOUNT_REVIEW_REQUIRED')
+        if (BASE/'accounts'/f'{role}.json').exists():
+            require(identity(admin.profile(role))==identity(proposed),'EXISTING_ACCOUNT_REVIEW_REQUIRED')
+        ciphertext = private_read(path/(number+'.cred'), binary=True)
+        require(bool(ciphertext),'CATALOGUE_CREDENTIAL_UNAVAILABLE')
+        checked[number] = (value,ciphertext)
+    require((checked['1'][0]['Login'],checked['1'][0]['Server'].casefold()) !=
+            (checked['2'][0]['Login'],checked['2'][0]['Server'].casefold()),'DUPLICATE_CATALOGUE_IDENTITY')
+    for number,(value,ciphertext) in checked.items():
+        admin.atomic(cipher_path(number),ciphertext,0o600,0)
+        admin.atomic(binding_path(number),(json.dumps(metadata(value))+'\n').encode(),0o600,0)
+        admin.atomic(path_for(number),format_record(value).encode(),0o600,0)
+
 def runtime(admin, *args):
     uid = os.stat(HOME).st_uid
     command = ['/usr/sbin/runuser','-u','linux-mt5','--','/usr/bin/env',
@@ -263,7 +364,12 @@ def select(admin, number, role):
 
 
 def run(args, admin):
+    if args.book_action == 'prepare-initial':
+        return prepare_initial(args.directory,admin)
     directory()
+    initial = args.book_action == 'install-initial'
+    if initial:
+        import_initial(args.directory,admin)
     if args.book_action == 'list':
         return {'accounts':[dict(number=n,**{k:v for k,v in value.items() if k != 'Password'})
                             for n,value in records().items()]}
@@ -276,7 +382,7 @@ def run(args, admin):
         return {'number':args.number,'credential_updated':True,'verified':False}
     if args.book_action == 'select':
         return select(admin,args.number,args.role)
-    require(args.book_action == 'setup','UNKNOWN_BOOK_ACTION')
+    require(args.book_action == 'setup' or initial,'UNKNOWN_BOOK_ACTION')
     results = []
     for role in ('prop','personal'):
         items = records()
@@ -286,7 +392,10 @@ def run(args, admin):
             require(number in items and identity(profile)==metadata(items[number]),'ACCOUNT_SELECTION_REVIEW_REQUIRED')
         else:
             choices = [n for n,v in items.items() if v['Role'].lower()==role]
-            if choices:
+            if initial:
+                require(len(choices)==1,'INVALID_INITIAL_ACCOUNTS')
+                number = choices[0]
+            elif choices:
                 print(f'{role.upper()} saved accounts: '+', '.join(choices),flush=True)
                 number = input('Account number (Enter to add): ').strip() or add(admin,role)
             else:

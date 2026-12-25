@@ -8,7 +8,11 @@ user=linux-mt5
 home=/home/linux-mt5
 stage=preflight
 export DEBIAN_FRONTEND=noninteractive
-fail() { printf '\nINSTALL FAILED at %s (line %s, exit %s). No trading authorization granted.\n' "$stage" "$1" "$2" >&2; }
+log="${LINUX_MT5_INSTALL_LOG:-$(mktemp /var/log/linux-mt5-install.XXXXXXXX.log)}"
+[[ "$log" == /var/log/linux-mt5-install.*.log && -f "$log" && ! -L "$log" && "$(stat -c '%u:%a' "$log")" == 0:600 ]]
+exec 3>&1 4>&2
+progress() { printf '[%3d%%] %s\n' "$1" "$2" >&3; }
+fail() { printf '\nINSTALL FAILED at %s (line %s, exit %s). Log: %s. No trading authorization granted.\n' "$stage" "$1" "$2" "$log" >&4; }
 trap 'fail "$LINENO" "$?"' ERR
 [[ $EUID -eq 0 && -t 0 ]] || { echo "Root and interactive SSH terminal required." >&2; exit 2; }
 . /etc/os-release
@@ -46,22 +50,6 @@ as_user() {
   # inherit root's Wine/Python settings; reproduce the owner's user session.
   runuser -u "$user" -- env -i HOME="$home" USER="$user" LOGNAME="$user" LANG=C.UTF-8 PATH="$home/.local/bin:/usr/local/bin:/usr/bin:/bin" XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" DISPLAY=:97 XAUTHORITY="$home/.config/linux-mt5/Xauthority" WINEPREFIX="$home/.local/share/linux-mt5/wine" WINEDLLOVERRIDES='mscoree,mshtml=' /bin/bash -c 'cd "$HOME" && exec "$@"' linux-mt5 "$@"
 }
-stage=dependencies
-dpkg --add-architecture i386
-apt-get update
-apt-get install -y --no-install-recommends python3 python3-venv sudo dbus-user-session polkitd xvfb xauth x11-utils ca-certificates curl git util-linux
-install -d -m 0755 /etc/apt/keyrings
-curl -fsSL --retry 4 https://dl.winehq.org/wine-builds/winehq.key -o /etc/apt/keyrings/linux-mt5-winehq.key
-chmod 0644 /etc/apt/keyrings/linux-mt5-winehq.key
-cat > /etc/apt/sources.list.d/linux-mt5-winehq.sources <<'SOURCES'
-Types: deb
-URIs: https://dl.winehq.org/wine-builds/ubuntu
-Suites: noble
-Components: main
-Architectures: amd64 i386
-Signed-By: /etc/apt/keyrings/linux-mt5-winehq.key
-SOURCES
-apt-get update
 install_wine11() {
   apt-get install -y --install-recommends winehq-stable=11.0.0.0~noble-1 wine-stable=11.0.0.0~noble-1 wine-stable-amd64=11.0.0.0~noble-1 wine-stable-i386:i386=11.0.0.0~noble-1
   [[ "$(wine --version)" == wine-11.0 ]]
@@ -107,15 +95,44 @@ extract_mt5_source() {
 }
 
 stage=runtime-user
+progress 2 "Set Linux password"
 if ! id "$user" >/dev/null 2>&1; then
-  useradd -m -U -s /bin/bash "$user"
-  usermod -aG sudo "$user"
+  useradd -m -U -s /bin/bash "$user" >>"$log" 2>&1
+  usermod -aG sudo "$user" >>"$log" 2>&1
 fi
 if [[ "$(passwd -S "$user" | awk '{print $2}')" == L || "$(passwd -S "$user" | awk '{print $2}')" == NP ]]; then
-  echo "Set the initial Linux password (enter your chosen password twice)."
-  passwd "$user"
+  passwd "$user" </dev/tty >/dev/tty 2>&1
 fi
 [[ "$(getent passwd "$user" | cut -d: -f6)" == "$home" && "$(id -u "$user")" -ne 0 && "$(id -gn "$user")" == "$user" ]]
+stage=initial-account-input
+progress 5 "Enter PROP and PERSONAL accounts"
+inputs="$(mktemp -d /run/linux-mt5-input.XXXXXXXX)"
+trap 'rm -rf -- "$inputs"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+systemd-creds setup >>"$log" 2>&1
+python3 -I "$root/deploy/accounts/manager.py" book prepare-initial "$inputs" </dev/tty
+progress 10 "Account information collected and encrypted"
+# No more interactive commands; write detailed output only to the private log.
+exec >>"$log" 2>&1 </dev/null
+stage=dependencies
+progress 10 "Installing system dependencies..."
+dpkg --add-architecture i386
+apt-get update
+apt-get install -y --no-install-recommends python3 python3-venv sudo dbus-user-session polkitd xvfb xauth x11-utils ca-certificates curl git util-linux
+install -d -m 0755 /etc/apt/keyrings
+curl -fsSL --retry 4 https://dl.winehq.org/wine-builds/winehq.key -o /etc/apt/keyrings/linux-mt5-winehq.key
+chmod 0644 /etc/apt/keyrings/linux-mt5-winehq.key
+cat > /etc/apt/sources.list.d/linux-mt5-winehq.sources <<'SOURCES'
+Types: deb
+URIs: https://dl.winehq.org/wine-builds/ubuntu
+Suites: noble
+Components: main
+Architectures: amd64 i386
+Signed-By: /etc/apt/keyrings/linux-mt5-winehq.key
+SOURCES
+apt-get update
+progress 30 "System dependencies installed"
 uid="$(id -u "$user")"
 loginctl enable-linger "$user"
 systemctl start "user@$uid.service"
@@ -126,6 +143,7 @@ if [[ ! -e "$home/.ssh/authorized_keys" && -s /root/.ssh/authorized_keys ]]; the
   install -m 0600 -o "$user" -g "$user" /root/.ssh/authorized_keys "$home/.ssh/authorized_keys"
 fi
 stage=cli
+progress 35 "Preparing CLI and headless display..."
 if [[ "$repair" == true || ! -e "$home/.local/opt/linux-mt5/current" ]]; then
   as_user python3 "$root/scripts/deploy.py" install
 fi
@@ -156,6 +174,7 @@ download() {
 stage=provision-check
 if ! as_user mt5-admin doctor >/dev/null; then
   stage=installer-download
+  progress 40 "Downloading verified MT5 and Python installers..."
   download python-amd64.exe https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe 5ee42c4eee1e6b4464bb23722f90b45303f79442df63083f05322f1785f5fdde
   download mt5setup.exe https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe a879492dd9d7b168d0538edd1c0dc5604ca43dc0951825b3501818e8b18f4c93
   install -d -m 0700 -o "$user" -g "$user" "$home/installers"
@@ -181,14 +200,17 @@ if ! as_user mt5-admin doctor >/dev/null; then
       done
     fi
     stage=wine9-installer-runtime
+    progress 45 "Preparing isolated MT5 installer..."
     install_wine9
     extract_mt5_source
   fi
   stage=mt5-source-validation
   validate_source
   stage=wine11-production-runtime
+  progress 55 "MT5 source validated; installing Wine 11..."
   install_wine11
   stage=managed-python-and-slots
+  progress 65 "Installing Windows Python and two terminals..."
   as_user mt5-admin provision --python-installer "$home/installers/python-amd64.exe" --python-sha256 5ee42c4eee1e6b4464bb23722f90b45303f79442df63083f05322f1785f5fdde --terminal-source "$source"
 else
   stage=wine11-production-runtime
@@ -201,19 +223,23 @@ if [[ ! -e /etc/linux-mt5/accounts/prop.json && ! -e /etc/linux-mt5/accounts/per
   as_user timeout 60 wineserver -w
 fi
 stage=adapter
+progress 75 "Installing account adapter and services..."
 if ! python3 -I "$root/deploy/accounts/install.py" check --user "$user" | python3 -c 'import json,sys; sys.exit(not json.load(sys.stdin)["all_matched"])'; then
   python3 -I "$root/deploy/accounts/install.py" install --user "$user" --display :97
 fi
 as_user systemctl --user enable --now linux-mt5-xvfb.service linux-mt5-wine-runtime.service
 stage=accounts
+progress 85 "Connecting and verifying both DEMO accounts..."
 for writer in monitor paper pair-watch; do
   [[ "$(as_user systemctl --user show -p ActiveState --value "linux-mt5-$writer.service")" == inactive ]]
   [[ "$(as_user systemctl --user show -p UnitFileState --value "linux-mt5-$writer.service")" == disabled ]]
 done
-mt5-account book setup
+mt5-account book install-initial "$inputs"
+rm -rf -- "$inputs"
 stage=final-verification
-clear || true
+progress 95 "Verifying installation and startup services..."
 echo "Linux-MT5 v1.0.1 | SHA $sha"
+summary=()
 wine --version
 as_user trade --version
 as_user mt5-admin doctor
@@ -221,7 +247,10 @@ python3 -I "$root/deploy/accounts/install.py" check --user "$user" | python3 -c 
 for role in PROP PERSONAL; do
   as_user trade --backend mt5 mt5 terminal status "$role" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not(d["ok"] and d["data"].get("lifecycle_status")=="running_managed"))'
   mt5-account exposure "${role,,}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not d.get("ok"))'
-  mt5-account status "${role,,}" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("observed",{}); print(json.dumps(d)); sys.exit(not(d.get("ok") and o.get("verified") and o.get("connected") and o.get("trade_mode")==0 and o.get("dry_run") is True and d.get("stale") is False and d.get("trading_authorized") is False))'
+  account="$(mt5-account status "${role,,}")"
+  printf '%s\n' "$account"
+  account_line="$(printf '%s\n' "$account" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("observed",{}); sys.exit(1) if not(d.get("ok") and o.get("verified") and o.get("connected") and o.get("trade_mode")==0 and o.get("dry_run") is True and d.get("stale") is False and d.get("trading_authorized") is False) else None; print("Connected | Login: {} | Balance: {} {}".format(o["login"],o["balance"],o["currency"]))')"
+  summary+=("$role: $account_line")
   as_user systemctl --user is-enabled "linux-mt5-terminal@$role.service"
   as_user systemctl --user is-active "linux-mt5-terminal@$role.service"
   as_user systemctl --user is-enabled "linux-mt5-watchdog@$role.timer"
@@ -229,8 +258,15 @@ for role in PROP PERSONAL; do
   as_user /usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/start_preflight.py --owned "$role"
   systemctl is-active "linux-mt5-account-${role,,}.service"
   systemctl is-enabled "linux-mt5-account-${role,,}.service"
-  as_user trade --backend mt5 time show "$role"
+  timing="$(as_user trade --backend mt5 time show "$role")"
+  printf '%s\n' "$timing"
+  time_line="$(printf '%s\n' "$timing" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("data",{}); print("Clock: {} | Entry gate: {}".format(o.get("clock_health","unknown"),o.get("entry_blocking_reason") or "none"))')"
+  summary+=("$role time: $time_line")
 done
 mt5-account list
 timedatectl status
-echo "PASS: fresh management installation and authenticated reads. Reboot verification still required; no trading authorized."
+progress 100 "Installation verified"
+clear >&3 || true
+printf 'Linux-MT5 v1.0.1 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
+printf '%s\n' "${summary[@]}" >&3
+printf 'Terminal, observer and Watchdog: active and enabled\nTrading authorization: OFF\nLog: %s\nReboot verification still required.\n' "$log" >&3

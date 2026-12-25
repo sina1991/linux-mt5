@@ -1,5 +1,8 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+**A2-0023 — فرم اولیه و نصب کم‌صدا:** تمام ورودی‌های Linux و دو فایل Nano قبل از نصب سنگین دریافت می‌شوند؛ نام Unicode، رمز و Login اعتبارسنجی می‌شوند؛ رمز فقط در /run و سپس ciphertext نگهداری می‌شود. انتخاب حساب بدون prompt دیرهنگام، درصد پیشرفت مرحله‌ای و log خصوصی اضافه شد. شواهد VPS واقعی همچنان بازند.
+
+
 **A2-0022 — نصب یک‌فرمانی:** تلاش 824f666 در mt5-vendor-setup با کد 1 متوقف شد، با وجود WINDOWS_OK. بررسی PE چهار فایل مستقل از exit code، استفاده از استخراج معتبر قبلی و ادامه pre-account همان VPS اضافه شد. دستور عمومی main/install.sh بدون پارامتر است؛ SHA در launcher پین می‌شود. اجرای عملی روی VPS هنوز تأیید نشده است.
 
 
@@ -1575,19 +1578,20 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `304bdd2160dc6c07f896ead74e30110ff112ae09f03860bf8ec50c11f8f15657`
+SHA256: `df991773f0160425431a332d38e4e5da977b95191b8b6b632793baa2d814678c`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–150
+- `FreshInstallerTests` — L10–163
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
 - `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L15–22
 - `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L24–31
-- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L33–49
-- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L51–68
-- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L70–118
-- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L120–138
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L140–150
+- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L33–44
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L46–62
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L64–81
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L83–131
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L133–151
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L153–163
 
 ### `tests/test_guard.py`
 
@@ -2317,7 +2321,7 @@ Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 
 ### `deploy/accounts/account_book.py`
 
-SHA256: `9d979881cf14bec12575bef492da0beb101c3da779817369fcd9e8ff38229a9d`
+SHA256: `4a0a088941808dbd666316758c78d754a1eca12c48fd000a0e28f9b08939a533`
 
 Private editable account catalogue and explicit DEMO role selection.
 
@@ -2334,14 +2338,18 @@ Private editable account catalogue and explicit DEMO role selection.
 - `capture_password(number, value, admin)` — L95–100
 - `role_cipher(number, value, role, admin)` — L103–111
 - `add(admin, role=None)` — L114–127
-- `runtime(admin, *args)` — L130–138
-- `user_unit(admin, *args)` — L141–143
-- `trade(admin, *args)` — L146–150
-- `new_profile(number, value, role)` — L153–159
-- `allow_identity(admin, profile)` — L162–172
-- `verified_status(admin, role)` — L175–188
-- `select(admin, number, role)` — L191–262
-- `run(args, admin)` — L265–311
+- `parse_initial(text, role)` — L136–157 — Parse the transient Nano form; no password is copied to the catalogue.
+- `initial_directory(path)` — L160–165
+- `prepare_initial(path, admin)` — L168–201 — Collect both initial accounts on the real TTY and encrypt immediately.
+- `import_initial(path, admin)` — L204–229 — Import the two pre-encrypted records without prompting or changing identities.
+- `runtime(admin, *args)` — L231–239
+- `user_unit(admin, *args)` — L242–244
+- `trade(admin, *args)` — L247–251
+- `new_profile(number, value, role)` — L254–260
+- `allow_identity(admin, profile)` — L263–273
+- `verified_status(admin, role)` — L276–289
+- `select(admin, number, role)` — L292–363
+- `run(args, admin)` — L366–420
 
 ### `deploy/accounts/audit_adapter.py`
 
@@ -2407,7 +2415,7 @@ Read-only bounded latency, persistence and credential re-authentication checks.
 
 ### `deploy/accounts/manager.py`
 
-SHA256: `2289272167cde8abaebeabc27f4629f4f65614164fe229c7ca04a25e612b9721`
+SHA256: `010e66d72a3d06ac03db661a68a3e8e1a897bf0564213a17d5c8a73f5d656e57`
 
 Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 
@@ -2423,7 +2431,7 @@ Administrative RC9.1 control plane. Never runs Wine or imports runtime code as r
 - `encrypt(p, password)` — L76–81
 - `passwords(roles)` — L83–102
 - `summary(role)` — L104–107
-- `main()` — L109–216
+- `main()` — L109–218
 
 ### `deploy/accounts/persistent_service.py`
 
@@ -2484,18 +2492,21 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_account_book.py`
 
-SHA256: `e6544967905b9fed29e435af6a5f5178773bee7732f8935d0b73a84d42badab9`
+SHA256: `1a65372b07996aae2946c7e75267c386cb300601837a674110c7445a96c7c40e`
 
 Offline account catalogue contract and protected credential routing.
 
-- `CatalogueTests` — L11–64
-- `CatalogueTests.fixture(self)` — L12–14
-- `CatalogueTests.test_runtime_commands_use_runtime_home(self)` — L16–21
-- `CatalogueTests.test_round_trip(self)` — L23–29
-- `CatalogueTests.test_malformed_and_plaintext_rejected(self)` — L31–37
-- `CatalogueTests.test_number_path_traversal_rejected(self)` — L39–42
-- `CatalogueTests.test_identity_change_requires_new_password(self)` — L44–56
-- `CatalogueTests.test_balance_not_accepted_without_live_identity(self)` — L58–64
+- `CatalogueTests` — L12–128
+- `CatalogueTests.fixture(self)` — L13–15
+- `CatalogueTests.test_runtime_commands_use_runtime_home(self)` — L17–22
+- `CatalogueTests.test_initial_nano_form_with_unicode_and_colon_password(self)` — L24–36
+- `CatalogueTests.test_prepare_nano_in_order_and_remove_plaintext(self)` — L38–69
+- `CatalogueTests.test_initial_install_selects_two_roles_without_later_prompt(self)` — L71–85
+- `CatalogueTests.test_round_trip(self)` — L87–93
+- `CatalogueTests.test_malformed_and_plaintext_rejected(self)` — L95–101
+- `CatalogueTests.test_number_path_traversal_rejected(self)` — L103–106
+- `CatalogueTests.test_identity_change_requires_new_password(self)` — L108–120
+- `CatalogueTests.test_balance_not_accepted_without_live_identity(self)` — L122–128
 
 ### `deploy/accounts/test_accounts.py`
 
