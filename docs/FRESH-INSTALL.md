@@ -2,7 +2,7 @@
 
 نسخه مرجع v1.0.0 روی `f63751e78f150879a6e5803e00bc8ba016f66a47` بدون تغییر می‌ماند. نسخه 2.0.0 مرجع مدیریت DEMO است. **A2-0026 — v2.0.0 Stable Core:** مرجع اجرایی نامزد `307f41b444d21fe5f189ccdb297b4179bd75e906` (develop/v1.0.1) با CI موفق Simulator contracts `51702064669` و اسناد `51702064741` اعتبارسنجی شد. مالک گزارش نصب کامل تک‌فرمانی روی Ubuntu خام و reboot تازه (boot `e95fc416-e4d4-47c2-b028-22e886eeb1cb`) را ارائه کرد: هر دو ناظر active، احراز هویت DEMO مستقل، `persistent_worker_live`، `stale=false`، `dry_run=true`، `trading_authorized=false`. آزمون audit قیمت `QUOTE_STALE` داد؛ وضعیت حساب جداگانه موفق بود. UTC/offset مستقل و اجرای سفارش هنوز تأیید نشده‌اند. نسخه 2.0.0 فقط شماره نسخه، ادغام launcher و مستندات این مبنا را تثبیت می‌کند؛ runtime معاملاتی تغییر نکرده است. شاهد VPS برای SHA نامزد است، نه نصب جداگانه SHA انتشار. Tag v1.0.0 بدون تغییر می‌ماند.
 
-> نسخه 2.1.0 ابزار mt5 را ارائه می‌کند. ارتقای هماهنگ rc1 تا rc3، rollback از rc3 به rc2 و سلامت هر دو حساب پس از آن توسط مالک تأیید شده است. نصب خام دقیق نسخه نهایی روی VPS هنوز اجرا نشده؛ تا انتشار رسمی، دستور عمومی main همان v2.0.0 را نصب می‌کند.
+> نسخه 2.1.0 ابزار mt5 را ارائه می‌کند. ارتقای هماهنگ rc1 تا rc3، rollback از rc3 به rc2 و سلامت هر دو حساب پس از آن توسط مالک تأیید شده است. نسخه پایدار v2.1.0 منتشر شده و نصب‌کننده main همین نسخه را نصب می‌کند. مالک نصب خام و reboot همین SHA را در ۲۵ دسامبر ۲۰۲۶ تأیید کرد.
 
 ## نصب روی Ubuntu خام
 
@@ -84,6 +84,13 @@ Role می‌تواند Prop، Personal یا Reserve باشد. Password فیلد 
 ## ترمیم محدود آزمون reboot ناموفق
 
 روی میزبان آزمون قبلی A2-0023 که هر دو ترمینال پس از reboot با رسید معتبر همان boot و inventory خالی مانده‌اند، launcher main گزینه `--repair-boot` دارد. این مسیر ابتدا فایل‌های نصب‌شده قبلی، دو حساب DEMO، writerهای خاموش و دو رسید را کنترل می‌کند. فقط observerها و تایمرهای read-only موقتاً متوقف و adapter اصلاح می‌شود؛ سپس هر نقش از START helper با بودجه watchdog بازیابی می‌شود. هیچ receipt، تنظیم حساب، Credential، Wine، CLI یا marker اصلی overwrite نمی‌شود (صرفاً فایل‌های adapter جایگزین می‌شوند). در خطا ادامه متوقف می‌شود؛ اگر observer یا timer متوقف شده باشد، پیش از هر اقدام جدید وضعیت بررسی شود. این مسیر ادعای نصب یکپارچه SHA جدید نیست. این مسیر تاریخی است: reboot بعد از ترمیم و سپس نصب خام و reboot نامزد توسط مالک گزارش شدند.
+
+## شاهد نصب خام و بازیابی v2.1.0 — ۲۵ دسامبر ۲۰۲۶
+
+- نصب تک‌فرمانی روی VPS جدید: Installation PASS؛ marker نصب برابر `042c35494ca90f6589c9ea0465ab0731dc3f2a3f`، Wine 11.0 و CLI 2.1.0. هر دو حساب DEMO تأیید شده‌اند.
+- Doctor در نشست SSH معمولی display=false نشان داد؛ پس از `eval "$(mt5-admin env)"`، display=true و runtime_ready=true. فیلد broker_verified در Doctor عمداً false است؛ شاهد broker از verify حساب می‌آید.
+- پس از reboot اولیه، هر دو Terminal/Observer/Watchdog فعال و enabled بودند ولی snapshot و مالکیت هنوز تأیید نشده بود. سپس بدون دستور restart، دو verify متوالی موفق شد؛ connected=true، verified=true، stale=false، dry_run=true، trade_mode=0، terminal_ownership_verified=true. وضعیت کش‌شده و terminal status نیز هر دو نقش را تأیید کرد.
+- NTP=yes، NTPSynchronized=yes؛ مستقل از آن CLOCK_EVIDENCE_MISSING باقی مانده و هیچ معامله‌ای مجاز نشده است. زمان دقیق آماده‌شدن از boot اندازه‌گیری نشده؛ این شاهد بازیابی واقعی است، نه آزمون همه شرایط خرابی.
 
 ## خروجی پایانی و تأیید reboot
 

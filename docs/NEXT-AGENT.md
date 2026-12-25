@@ -12,7 +12,7 @@
 - Read [DASHBOARD](DASHBOARD.md) and current tests. Initial alpha is read-only status and catalogue over the existing management service, loopback token authenticated. No new runtime or hot-path work.
 - Validate alpha locally/CI and owner VPS separately; measure dashboard CPU/RSS and shared service latency with/without polling; verify reconnect, stale and permission behavior.
 - Add settings/account/model configuration only through existing validated management contracts, explicit authorization/confirmation and no credential or order routes without review. Keep UI opt-in and lightweight. Preserve stable installation/rollback.
-- Owner is validating a fresh v2.1.0 install separately. Capture evidence and fix genuine install issues on a compatible branch; do not install alpha by default.
+- Owner fresh v2.1.0 install/reboot validated on exact stable SHA; see PROJECT_STATE and FRESH-INSTALL. Keep warm-up and Doctor environment limitations explicit; do not install alpha by default. Next: owner read-only dashboard source preview via loopback SSH tunnel; do not replace stable CLI or restart runtime.
 - Publish v2.2.0 only after complete scope, exact CI, owner validation and separate approval.
 
 ## Delivery

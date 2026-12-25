@@ -8,7 +8,7 @@ Current truth: [PROJECT_STATE](PROJECT_STATE.md). Acceptance and sequence: [NEXT
 - [x] Develop branch v2.1 created at stable core.
 - [x] Compact onboarding and CLI/dashboard development contract (A2-0027, documentation only).
 
-## v2.1.x — 2.1.0 release preparation
+## v2.1.x — 2.1.0 published
 
 Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-V2-IMPLEMENTATION.md).
 - [x] Inventory existing commands, capabilities, public compatibility and baseline benchmarks.
@@ -39,9 +39,9 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [ ] Safe settings/account CRUD/selection, model/strategy configuration; auth/authorization, local-only initial access, credential redaction and no order enablement.
 - [ ] API/UI contract and error/refresh/reconnection tests, resource usage and latency comparison, owner verification and v2.2.0 release.
 
-- [ ] Owner fresh installation of exact published v2.1.0 on clean VPS.
+- [x] Owner fresh installation and reboot of exact published v2.1.0 on clean VPS; authenticated DEMO status and terminal ownership restored without restart.
 
 ## Independent blockers / explicitly out of scope
 - [ ] Qualifying independent UTC attestation and per-account advancing-tick/offset validation.
 - [ ] Broker execution permission, live order latency, live pair/recovery/partial execution, emergency behavior: no connected order test until independently approved.
-- [ ] Forced live crash, exactly tagged release fresh install/upgrade where required: owner-only separate review; don't infer from fixtures.
+- [ ] Forced live crash or exact-tag upgrade where required: owner-only separate review; do not infer from fresh install or fixtures.
