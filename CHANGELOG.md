@@ -1,5 +1,7 @@
 # Linux-MT5 changelog
 
+**2.3.0a1 · develop/v2.3** — [30nA shared login](docs/SHARED-LOGIN.md) adds optional owner-only read access via a systemd socket. Local access remains independent. VPS acceptance pending. Release information below applies to 2.2.0.
+
 ## 2.2.0 — Management and profile execution
 
 [v2.2.0 software distribution](docs/RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.

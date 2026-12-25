@@ -38,8 +38,13 @@ const tab=n=>select('[data-tab]').find(x=>x.dataset.tab===n);
 const doc={body:new Node(),hidden:false,getElementById:get,createElement:t=>new Node(t),querySelectorAll:select,querySelector:()=>new Node(),addEventListener:()=>{}};
 const payload={roles:{personal:{account:{balance:450,verified:true,stale:false}},prop:{account:{balance:6000,verified:true,stale:false}}},clock:{clock_health:'unknown'},observed_unix:1};
 let calls=[];
-const ctx={document:doc,location:{hash:'#test',pathname:'/'},history:{replaceState(){}},sessionStorage:{setItem(){},getItem(){return 'test';}},performance:{now:()=>1},setTimeout(){},
+const shared=process.argv.includes('--shared');
+const ctx={document:doc,location:{hash:shared?'':'#test',pathname:shared?'/linux-mt5/':'/'},history:{replaceState(){}},sessionStorage:{setItem(){},getItem(){return 'test';}},performance:{now:()=>1},setTimeout(){},
  fetch:async(p,opts)=>{
+  if(shared){
+   if(!p.startsWith('/linux-mt5/')||opts.headers.Authorization)throw Error('Invalid shared request');
+   p=p.slice('/linux-mt5'.length);
+  }
   calls.push([p,opts]);
   const data=p==='/api/status'?payload:{accounts:{available:true,items:[{Name:'<script>unsafe</script>'}]}};
   return {ok:true,json:async()=>({ok:true,data})};
@@ -72,4 +77,4 @@ profile('blue').click();
 assert.ok(get('active-phase-label').textContent.includes('Active: Phase 03'));
 assert.equal(calls.length,beforeCalls);
 
-setImmediate(()=>{for(const key of ['exposure','reports','services','performance','time','history'])assert.ok(calls.some(([p])=>p==='/api/monitor/'+key),key);assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue','/api/monitor/time','/api/monitor/history','/api/monitor/exposure','/api/monitor/reports','/api/monitor/performance','/api/monitor/services','/api/risk'].includes(p)&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});
+setImmediate(()=>{for(const key of ['exposure','reports','services','performance','time','history'])assert.ok(calls.some(([p])=>p==='/api/monitor/'+key),key);assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue','/api/monitor/time','/api/monitor/history','/api/monitor/exposure','/api/monitor/reports','/api/monitor/performance','/api/monitor/services','/api/risk'].includes(p)&&(shared?!o.headers.Authorization:o.headers.Authorization==='Bearer test')));console.log('V39 DOM contract passed');});

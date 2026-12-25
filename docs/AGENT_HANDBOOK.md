@@ -1,5 +1,7 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+**2.3.0a1 · develop/v2.3** — [30nA shared login](SHARED-LOGIN.md) adds optional owner-only read access via a systemd socket. Local access remains independent. VPS acceptance pending. Release information below applies to 2.2.0.
+
 [v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
 
 [Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
@@ -232,7 +234,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `32e04f85bf32cb898e78e6afcb84449eb112b7179db944c9b29a7c8e3982ac7d`
+SHA256: `5a39c1ae8242626b10cceae2748a8ba8c663d92f262dc1b13fff0e2fcb5543c5`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -674,23 +676,23 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `66dc2144263eafa2385c367d3a3c47c2fe7321f61ad7aacfb51ae6986844d9a8`
+SHA256: `d4515dbc1ae045289375819955a5a89ce9313549618b36ff983a66785aa0b3f7`
 
 Loopback-only, opt-in preview. No daemon or runtime integration.
 
-- `LocalServer` — L17–52
-- `LocalServer.__init__(self, port, readers=None, writer=None)` — L18–30
-- `LocalServer.read(self, path)` — L32–47
-- `LocalServer.get_request(self)` — L49–52
-- `Handler` — L55–141
-- `Handler.log_message(self, *args)` — L56–57
-- `Handler.reply(self, status, content_type, body)` — L59–70
-- `Handler.allowed_origin(self, post=False)` — L72–79
-- `Handler.authenticated(self)` — L81–84
-- `Handler.do_GET(self)` — L86–99
-- `Handler.do_POST(self)` — L101–136
-- `Handler.do_PUT(self)` — L138–139
-- `main()` — L144–158
+- `LocalServer` — L20–65
+- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None)` — L21–43
+- `LocalServer.read(self, path)` — L45–60
+- `LocalServer.get_request(self)` — L62–65
+- `Handler` — L68–161
+- `Handler.log_message(self, *args)` — L69–70
+- `Handler.reply(self, status, content_type, body)` — L72–83
+- `Handler.allowed_origin(self, post=False)` — L85–97
+- `Handler.authenticated(self)` — L99–104
+- `Handler.do_GET(self)` — L106–119
+- `Handler.do_POST(self)` — L121–156
+- `Handler.do_PUT(self)` — L158–159
+- `main()` — L164–189
 
 ### `src/linux_mt5/dashboard/api.py`
 
@@ -1816,7 +1818,7 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_dashboard.py`
 
-SHA256: `458085de387c23fae6fe2e62a65fca2853c7d82e6e37c33dc130f6b99c4d8773`
+SHA256: `8d10a885d9633e70b8200ae4efd19fd0ee5c74ccfbdbfa6442f5e62e483f6292`
 
 Read-only local HTTP and service-projection contracts.
 
@@ -1825,20 +1827,22 @@ Read-only local HTTP and service-projection contracts.
 - `ProjectionTests.test_status_is_redacted_and_fail_closed(self)` — L34–49
 - `ProjectionTests.test_risk_is_configuration_only(self)` — L51–56
 - `ProjectionTests.test_catalogue_denial_and_redaction(self)` — L58–66
-- `ViewTests` — L69–98
+- `ViewTests` — L69–99
 - `ViewTests.test_v39_shell_and_no_prototype_runtime(self)` — L70–93
-- `ViewTests.test_js_behavior(self)` — L96–98
-- `HTTPTests` — L101–151
-- `HTTPTests.setUp(self)` — L102–117
-- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L119–128
-- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L130–144
-- `HTTPTests.test_assets_and_generic_error(self)` — L146–151
-- `AccountHTTPTests` — L154–195
-- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L155–195
+- `ViewTests.test_js_behavior(self)` — L96–99
+- `HTTPTests` — L102–152
+- `HTTPTests.setUp(self)` — L103–118
+- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L120–129
+- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L131–145
+- `HTTPTests.test_assets_and_generic_error(self)` — L147–152
+- `AccountHTTPTests` — L155–196
+- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L156–196
+- `SharedLoginTests` — L199–220
+- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L200–220
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `885e98d5956d880c1fa804c88a7cf80ec1448675802e9ac6ecda58280ea41330`
+SHA256: `717064c58488bda9791563d8b605b572387bca054d1b39e1c8aa9ee3f104b948`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 

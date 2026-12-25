@@ -74,7 +74,7 @@ class FreshInstallerTests(unittest.TestCase):
         self.assertIn('== '+version+' ]]',installer)
         self.assertIn('Linux-MT5 v'+version+' | Installation: PASS',installer)
         bootstrap=(ROOT/'install.sh').read_text()
-        stable_pin = '2.1.0' if 'a' in version else version
+        stable_pin = '2.2.0' if 'a' in version else version
         self.assertIn('ref="${2:-v'+stable_pin+'}"',bootstrap)
         self.assertIn('ref=307f41b444d21fe5f189ccdb297b4179bd75e906',bootstrap)
         self.assertIn('wine-11.0',bootstrap)

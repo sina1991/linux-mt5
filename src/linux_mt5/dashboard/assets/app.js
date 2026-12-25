@@ -4,12 +4,15 @@ const $=id=>document.getElementById(id);
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);if(cls)node.className=cls;return node;}
 const show=v=>v===null||v===undefined?'Unknown':v===true?'Yes':v===false?'No':String(v);
 const money=(v,c)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+(c?' '+c:''):'Unknown';
-let token=location.hash.slice(1);
+const shared=location.pathname==='/linux-mt5/';
+let token=shared?'':location.hash.slice(1);
+if(!shared){
 try{
  if(token)sessionStorage.setItem('mt5-preview-token',token);
  else token=sessionStorage.getItem('mt5-preview-token')||'';
 }catch(e){/* A fragment can still authenticate when browser storage is disabled. */}
 if(location.hash)history.replaceState(null,'',location.pathname);
+}
 let currentProfile='yellow',currentPage='Overview',currentSub='',statusData=null,catalogueData=null,riskData=null;
 const monitoringData={}, monitoringPending=new Set(), httpSamples=[];
 let refreshSeconds=5;
@@ -142,6 +145,7 @@ async function loadAccounts(){
 async function change(request){
  if(changing||!accountConfig)return false;changing=true;
  try{
+  if(shared)throw Error('Read-only session');
   const response=await fetch('/api/accounts',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(request)});
   const body=await response.json();if(!response.ok||!body.ok)throw Error(body.error?.code||'ACCOUNT_OPERATION_FAILED');
   accountEditor=null;message(request.action==='create'?'Internal account created. Select mt5-linux in Add Account.':request.action==='engine-pause'?'Pause requested. Pending exposure is not yet verified empty.':request.action==='engine-launch'?'Background launch requested; verify service status.':'Saved. No runtime binding changed.');
@@ -349,7 +353,11 @@ for(const [id,body,label] of [['chart-toggle','chart-body','Market Chart'],['ts-
  $(id).addEventListener('click',()=>{const section=$(body);section.hidden=!section.hidden;$(id).setAttribute('aria-expanded',String(!section.hidden));$(id).textContent=(section.hidden?'▸':'▾')+' '+label;});
 }
 async function read(path){
- const response=await fetch(path,{cache:'no-store',headers:{Authorization:'Bearer '+token}});
+ const response=await fetch(shared?'/linux-mt5'+path:path,{cache:'no-store',headers:shared?{}:{Authorization:'Bearer '+token}});
+ if(shared && (response.redirected||[401,403].includes(response.status))){
+  document.body.hidden=true;location.replace('/projects/');
+  throw Error('Access denied');
+ }
  const body=await response.json();if(!response.ok||!body.ok)throw Error('Unavailable');return body.data;
 }
 let pending=false,loadingCatalogue=false,loadingRisk=false;

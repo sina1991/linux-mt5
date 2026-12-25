@@ -1,5 +1,8 @@
 """Loopback-only, opt-in preview. No daemon or runtime integration."""
 import argparse
+import os
+import socket
+from socketserver import BaseServer
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import secrets
@@ -15,8 +18,18 @@ ASSETS = {'/': ('text/html; charset=utf-8', view.HTML),
 
 
 class LocalServer(HTTPServer):
-    def __init__(self, port, readers=None, writer=None):
-        super().__init__(('127.0.0.1', port), Handler)
+    def __init__(self, port, readers=None, writer=None, *, listener=None, owner=None):
+        self.owner = owner
+        if listener is None:
+            if owner is not None:
+                raise ValueError('Shared login requires a Unix listener')
+            super().__init__(('127.0.0.1', port), Handler)
+        else:
+            if (listener.family != socket.AF_UNIX or not owner or not owner.isascii()
+                    or not owner.isprintable() or owner.strip() != owner or writer is not None):
+                raise ValueError('Invalid shared login configuration')
+            BaseServer.__init__(self, listener.getsockname(), Handler)
+            self.socket = listener
         self.readers = readers if readers is not None else {
             '/api/status': api.status, '/api/catalogue': api.catalogue, '/api/risk': api.risk,
             '/api/monitor/exposure': api.exposure,
@@ -70,6 +83,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def allowed_origin(self, post=False):
+        if self.server.owner is not None:
+            subjects = self.headers.get_all('X-MT5-Subject', [])
+            return (not post and self.headers.get_all('Host') == ['localhost']
+                    and len(subjects) == 1 and subjects[0].isascii()
+                    and secrets.compare_digest(subjects[0], self.server.owner))
         port = self.server.server_port
         return not (len(self.headers.get_all('Host', [])) != 1
                 or self.headers['Host'] not in (f'127.0.0.1:{port}', f'localhost:{port}')
@@ -79,6 +97,8 @@ class Handler(BaseHTTPRequestHandler):
                     (f'http://127.0.0.1:{port}',f'http://localhost:{port}'))
 
     def authenticated(self):
+        if self.server.owner is not None:
+            return self.allowed_origin()
         credential = self.headers.get('Authorization', '')
         return (len(self.headers.get_all('Authorization', [])) == 1 and credential.isascii()
                 and secrets.compare_digest(credential, 'Bearer '+self.server.token))
@@ -145,11 +165,22 @@ def main():
     parser = argparse.ArgumentParser(description='Linux-MT5 dashboard (loopback only; no order submission)')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--manage-accounts',action='store_true',help='Opt in to the fixed installed catalogue helper')
+    parser.add_argument('--shared-login',action='store_true',help='Read-only 30nA systemd socket')
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error('port must be between 1024 and 65535')
     if not runtime_user():
         parser.error('run as the linux-mt5 runtime user')
+    if args.shared_login:
+        if (args.manage_accounts or os.getenv('LISTEN_PID') != str(os.getpid())
+                or os.getenv('LISTEN_FDS') != '1' or not os.getenv('MT5_LOGIN_SUBJECT')):
+            parser.error('One systemd socket and a configured owner are required. Read-only mode only.')
+        with socket.socket(fileno=3) as listener:
+            if listener.getsockname() != '/run/linux-mt5-dashboard.sock':
+                parser.error('Unexpected dashboard listener')
+            with LocalServer(None, listener=listener, owner=os.environ['MT5_LOGIN_SUBJECT']) as server:
+                server.serve_forever()
+        return
     with LocalServer(args.port,writer=api.account_change if args.manage_accounts else None) as server:
         print(f'Linux-MT5 dashboard: http://127.0.0.1:{args.port}/#{server.token}', flush=True)
         try:

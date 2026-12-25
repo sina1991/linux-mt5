@@ -82,7 +82,7 @@ class ViewTests(unittest.TestCase):
                          ['yellow','blue'])
         self.assertEqual([a['data-phase'] for _,a in parser.attrs if 'data-phase' in a],
                          ['1','2','3'])
-        self.assertEqual([a['src'] for tag,a in parser.attrs if tag=='script'], ['/app.js'])
+        self.assertEqual([a['src'] for tag,a in parser.attrs if tag=='script'], ['app.js'])
         self.assertFalse(any(k.startswith('on') or k=='style' for _,a in parser.attrs for k in a))
         self.assertIn('History &amp; Reports', view.HTML)
         self.assertIn('Not assigned in this profile', view.HTML)
@@ -96,6 +96,7 @@ class ViewTests(unittest.TestCase):
     def test_js_behavior(self):
         script=Path(__file__).with_name('dashboard_dom_check.js')
         subprocess.run(['node',str(script)],check=True,timeout=10)
+        subprocess.run(['node',str(script),'--shared'],check=True,timeout=10)
 
 
 class HTTPTests(unittest.TestCase):
@@ -193,3 +194,27 @@ class AccountHTTPTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 worker.join()
+
+
+class SharedLoginTests(unittest.TestCase):
+    def test_owner_only_on_unix_socket(self):
+        import socket
+        listener, peer=socket.socketpair()
+        with listener, peer:
+            with self.assertRaises(ValueError):
+                LocalServer(None,listener=listener,owner='owner',writer=lambda:None)
+            with self.assertRaises(ValueError):
+                LocalServer(0,owner='owner')
+            with LocalServer(None,{'/api/status':lambda: {}},listener=listener,owner='owner') as srv:
+                for method,uri,subjects,status in [
+                    ('GET','/',[],403),('GET','/api/status',['other'],403),
+                    ('GET','/api/status',['owner','owner'],403),
+                    ('GET','/api/status',['owner'],200),('GET','/',['owner'],200),
+                    ('POST','/api/accounts',['owner'],405)]:
+                    client,server=socket.socketpair()
+                    with client,server:
+                        client.settimeout(3)
+                        headers=''.join('X-MT5-Subject: '+value+'\r\n' for value in subjects)
+                        client.sendall(f'{method} {uri} HTTP/1.0\r\nHost: localhost\r\n{headers}\r\n'.encode())
+                        srv.finish_request(server, None)
+                        self.assertEqual(int(client.recv(256).split()[1]),status)

@@ -80,6 +80,7 @@
 - [docs/RC9-DEMO.md](RC9-DEMO.md) — RC9 — پیش‌بررسی دو دموی مجاز
 - [docs/RELEASE-2.2.md](RELEASE-2.2.md) — Linux-MT5 v2.2.0
 - [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — Remaining stages and release gates
+- [docs/SHARED-LOGIN.md](SHARED-LOGIN.md) — ورود مشترک 30nA برای داشبورد
 - [docs/STARTUP-COORDINATION.md](STARTUP-COORDINATION.md) — Stage 10.1.2-B/C — هماهنگی شروع ترمینال
 - [docs/TASKS.md](TASKS.md) — Current work checklist
 - [docs/TERMINAL-DESIRED-STATE.md](TERMINAL-DESIRED-STATE.md) — مدیریت مستقل وضعیت مطلوب ترمینال — A2-0006
