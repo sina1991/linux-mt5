@@ -5,7 +5,7 @@
 | Stable CLI | [v2.1.0](https://github.com/sina1991/linux-mt5/releases/tag/v2.1.0), `042c35494ca90f6589c9ea0465ab0731dc3f2a3f` |
 | Stable branch | main; public installation pinned to v2.1.0 |
 | Prior stable | v2.0.0 / `5ac410ad856276f009fa718f0bbc1c5836364fac`; v1.0.0 unchanged |
-| Active development | develop/v2.2, created from exact v2.1.0 tag; 2.2.0a7 dashboard preview |
+| Active development | develop/v2.2, created from exact v2.1.0 tag; 2.2.0a8 dashboard preview |
 
 - Owner approved v2.1.0 publication on 25 Dec 2026. Exact final [contracts CI](https://github.com/sina1991/linux-mt5/actions/runs/51746495565) and [documentation CI](https://github.com/sina1991/linux-mt5/actions/runs/51746495624): 7 jobs passed. Local 528 core (527 pass, 1 real-systemd skip); 86 adapter passed.
 - Owner exact-tag v2.1.0 fresh Ubuntu VPS install and reboot: PASS on 25 Dec 2026. Installed marker matched stable SHA; Wine 11.0, runtime_ready=true with documented environment. Both DEMO accounts authenticated before and after reboot; terminal/observer/watchdog active and terminal ownership_verified=true. Early post-boot snapshots were unavailable, then fresh verification succeeded without a service restart. Host NTP=yes and NTPSynchronized=yes; independent clock evidence remains missing, history/entry gates unchanged. No trading authorized. Previous VPS last observed rc2 after verified rc3 rollback.
@@ -17,6 +17,7 @@
 
 - Mission 03 (stages 10–15, 2.2.0a3): two saved profiles, one active phase each, independent view, locked-pair planning chain creation, guarded manual/cross-profile continuation and archive, durable audit history, private automatic advancement and existing-policy settlement verifier. No live engine publisher connected yet; no terminal/credential/strategy policy changes. Exact a3 CI passed (51814398682 and 51814398611); VPS acceptance pending; [Dashboard](DASHBOARD.md).
 
+- Mission 04 a8: root-only explicit transient per-profile systemd sessions, one-shot claim, authenticated dashboard pause with session CAS, fixed service inventory and shared observed external binding readiness. No external/mixed dispatch or automatic restarts.
 - Mission 04 a7: root-only per-profile pause and pidfd supervisor exit gate; pending pair reconciliation is not interrupted; dashboard shows requested intent. Existing external/mixed execution gates unchanged.
 - Mission 05 a6 (owner reordered ahead of remaining 04): shared read-only telemetry, recent ledger history/reports, fixed service inventory, clock diagnostics, journal metadata, browser refresh preference and staging-only restore including local ledger. Owner CLI lifecycle and coordinated backup remain authoritative. See [MONITORING](MONITORING.md); exact CI and VPS acceptance separate.
 - Mission 04 a5: independent Blue/Yellow owner runtime fences and concurrent local sessions; read-only external/mixed slot and credential-presence readiness; actual broker dispatch still blocked. Legacy idle journal format retained for rollback.

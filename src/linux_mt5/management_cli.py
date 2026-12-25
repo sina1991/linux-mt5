@@ -65,6 +65,7 @@ def command_parser():
             q.add_argument('role',choices=accounts.ROLES)
     profile=groups.add_parser('profile',help='Persistent planning profiles; no execution').add_subparsers(dest='action',required=True)
     profile.add_parser('list')
+    profile.add_parser('readiness')
     for action in ('activate','prepare','bind','transfer','archive'):
         q=profile.add_parser(action)
         q.add_argument('profile',choices=('blue','yellow'))
@@ -142,6 +143,7 @@ def dispatch(a):
         catalogue=accounts.catalogue_request({'action':'list'})
         require('profile_plan' in catalogue,'PROFILE_HELPER_UNAVAILABLE')
         if action=='list':return catalogue['profile_plan']
+        if action=='readiness':return accounts.catalogue_observed(catalogue)['execution']
         request=dict(action='phase-activate' if action=='activate' else 'chain-'+action,
                      profile=a.profile,revision=catalogue['revision'],
                      profile_revision=catalogue['profile_plan']['revision'])

@@ -169,6 +169,10 @@ class AccountHTTPTests(unittest.TestCase):
                 self.assertEqual(len(calls),1)
                 self.assertEqual(post(payload={'action':'phase-activate','profile':'blue','phase':2})[0],200)
                 self.assertEqual(calls[-1]['action'],'phase-activate')
+                self.assertEqual(post(payload={'action':'engine-pause','profile':'blue'})[0],200)
+                self.assertEqual(calls[-1]['action'],'engine-pause')
+                self.assertEqual(post(payload={'action':'background-start'})[0],400)
+                self.assertEqual(post(payload={'action':'background-resume'})[0],400)
             finally:
                 server.shutdown()
                 worker.join()

@@ -1,4 +1,4 @@
-# Profile execution — Mission 04 (a7, partial)
+# Profile execution — Mission 04 (a8, partial)
 
 This is an isolated **local cash-account** execution implementation, not broker order activation. The existing stable RC9.1 root profiles still require dry_run=true, and policy requires order_execution_authorized=false. The original broker execution engine, Time Manager, risk policy, credentials, and stable installer remain unchanged. Current launcher explicitly rejects external and mixed slots; it does not switch accounts or attempt to place any broker order.
 
@@ -13,7 +13,7 @@ This is an isolated **local cash-account** execution implementation, not broker 
 
 ## Owner commands (development candidate only)
 
-The session is foreground and explicitly started. No autostart, dashboard start/stop, or automatic restart is installed. **Do not use these commands on existing stable deployments**. Inspect and validate the exact candidate first, then use the coordinated maintenance workflow. Root reads a JSON specification using the existing Chain input contract minus phase, run_id, account aliases and exit policy (all pinned by the supervisor), plus the existing configured risk_percent as a decimal string. The config must contain the actual current ledger balances, explicit volumes/grids and ISO trading day; calendar validity and armed_at must be valid Unix UTC seconds. See phase_policy.normalize, Chain and tests/test_profile_run.py; the test fixture is not a production config.
+The foreground or transient background session is explicitly started by root. No boot autostart, dashboard launch or automatic restart is installed. **Do not use these commands on existing stable deployments**. Inspect and validate the exact candidate first, then use the coordinated maintenance workflow. Root reads a JSON specification using the existing Chain input contract minus phase, run_id, account aliases and exit policy (all pinned by the supervisor), plus the existing configured risk_percent as a decimal string. The config must contain the actual current ledger balances, explicit volumes/grids and ISO trading day; calendar validity and armed_at must be valid Unix UTC seconds. See phase_policy.normalize, Chain and tests/test_profile_run.py; the test fixture is not a production config.
 
 ```bash
 mt5-account --machine engine status
@@ -33,7 +33,7 @@ mt5-account --machine engine finish --profile blue
 
 a5 allows two foreground local runs with disjoint locked accounts. The global supervisor lock is shared during runtime and exclusive during maintenance; per-profile locks and root journal writes are serialized independently. --profile may be omitted only when exactly one run is held. A legacy single-run journal is read and written in its original shape; concurrent journals use schema 2. The account catalogue includes each held run and active-phase routing/host binding/ciphertext presence (not connectivity or trade permission).
 
-With a positive --cycles, the session returns after that number of iterations; a pending pair holds the fence. Without it, the foreground runtime continues until terminal phase state or interruption. A paused/ended session never restarts automatically. A feed failure or interruption may leave exposure unresolved; inspect and explicitly resume/close/resolve, do not edit the database or root journal. If the owner account or runtime loses integrity, the root proof is not an independent security attestation. Current production lifecycle supervision and connected acceptance are not delivered.
+With a positive --cycles, the session returns after that number of iterations; a pending pair holds the fence. Without it, the foreground runtime continues until terminal phase state or interruption. A paused/ended session never restarts automatically. A feed failure or interruption may leave exposure unresolved; inspect and explicitly resume/close/resolve, do not edit the database or root journal. If the owner account or runtime loses integrity, the root proof is not an independent security attestation. Foreground supervision is supported; a8 adds explicitly requested transient services, not automatic availability.
 
 ### a7 — safe foreground pause
 
@@ -41,11 +41,30 @@ A separate root shell can request pause for exactly one held profile, without ta
 
 Offline gate benchmark: 5,000 warm marker checks plus pidfd polling, real temporary files and fixture ownership, on the development host. P50 0.022 ms, P95 0.071 ms, P99 0.496 ms, Max 3.201 ms; CPU 0.2085 s, wall 0.2085 s, peak process RSS 23,616 KiB. Saturated microbenchmark, not end-to-end entry latency, idle CPU, or connected VPS evidence. Tests cover two-profile scope, stale tokens, missing markers, supervisor exit, and pause with pending exposure.
 
+### a8 — owner transient background supervision
+
+Root can explicitly queue a fixed systemd transient unit per profile, independently of the SSH session. No new installed unit, enablement, automatic restart or order permission is added. Commands are for the coordinated a8 candidate only; the same pinned JSON input and time gates apply:
+
+```bash
+mt5-account --machine engine background-start blue --market-role prop < owner-config.json
+mt5-account --machine engine background-resume --profile blue
+mt5-account --machine engine status
+mt5 monitor services --json
+mt5 profile readiness --json
+mt5-account --machine engine pause --profile blue
+```
+
+Submission receipt means requested, not running or verified. The fixed units are linux-mt5-profile-run-blue.service and linux-mt5-profile-run-yellow.service. Root holds the ticket before submission; one queued token is claimed under the supervisor/configuration locks before launch. A stale/restarted unit cannot claim the token again. A timeout/failure revokes that token but preserves the ticket; unresolved exposure retains the existing review fence. A pause before claim cannot permit fresh entries. Do not use systemctl stop/restart or reboot as a pause: the OS may terminate a pending reconciliation. The owner must explicitly review and resume or resolve after interruption; do not edit the journal.
+
+The opt-in authenticated account-management dashboard can request pause using the profile, run ID and hashed session revision (compare-and-swap); it cannot launch/resume, close positions, publish settlements or authorize orders. Read-only mode still has no mutation route. Service inventory includes the two fixed units, and shared profile readiness adds verified observer snapshot and terminal ownership evidence for mapped external accounts, distinct from broker permission and exposure; no extra hot-path RPC. Missing/mismatched observer stays unverified.
+
+Offline benchmark: 500 fresh marker creation/claim/removal cycles, real atomic temporary writes with file/directory fsync (fixture owner), P50 0.250 ms, P95 1.389 ms, P99 2.436 ms, Max 3.058 ms; CPU 0.211 s, wall 0.212 s, RSS 22,472 KiB. Control-plane only; no systemd launch, broker or VPS timing. Tests mock systemd submission and exercise durable ticket, duplicate claim, stale browser CAS, failed submission, pause and existing settlement. Actual systemd service lifecycle still requires owner VPS evidence.
+
 ## Deployment and next gate
 
 The coordinated deployment gate rejects a held execution ticket, unresolved local ledger or concurrent profile supervisor. The new ledger is included in backup. Before any local runtime initializes its ledger, compatible older rollback can remove the additive helper files without touching account data. After local initialization, rollback to a version lacking the ledger contract is blocked; do not delete the ledger. Stable main/tag and installer entrypoint remain intact.
 
-Still open: external and mixed operational lane identity binding to credential-backed terminals (read-only host mapping implemented), global external account ownership between pairs, owner-authorized broker execution/publisher wiring (management/phase_progress.py already verifies broker receipts), cross-backend local/broker risk and price contracts, always-on runtime lifecycle and explicit dashboard controls, all connected latency/partial/recovery tests and release approval. No real order or VPS modification was performed by A2.
+Still open: external and mixed operational lane identity binding to credential-backed terminals (read-only host mapping implemented), global external account ownership between pairs, owner-authorized broker execution/publisher wiring (management/phase_progress.py already verifies broker receipts), cross-backend local/broker risk and price contracts, actual transient systemd acceptance, dashboard launch/resume controls, all connected latency/partial/recovery tests and release approval. No real order or VPS modification was performed by A2.
 
 ## Evidence (offline)
 

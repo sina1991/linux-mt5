@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "linux-mt5"
-version = "2.2.0a7"
+version = "2.2.0a8"
 description = "Modular trading CLI with a persistent simulator backend"
 requires-python = ">=3.11"
 dependencies = []

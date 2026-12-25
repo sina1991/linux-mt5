@@ -77,7 +77,7 @@ class MonitoringTests(unittest.TestCase):
         self.assertEqual(service.call_count,2)
         self.assertTrue(all(item['memory_bytes']==1024 for item in data['items']))
         self.assertTrue(all(item['cpu_usage_ns']==12345 for item in data['items']))
-        self.assertEqual(len(data['items']),10)
+        self.assertEqual(len(data['items']),12)
         self.assertFalse(data['trading_authorized'])
 
     def test_local_ledger_backup_and_staging(self):

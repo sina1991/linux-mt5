@@ -37,3 +37,5 @@ Keep dependency direction and independent state. No new CLI or Dashboard imports
 Mission 04 a5: account adapter profile_engine owns per-profile fences and read-only route readiness; profile_runtime owns per-profile local runtime locks; coordinated deployment holds the shared maintenance gate exclusively.
 
 Mission 04 a7: profile_engine owns root per-session pause control markers; profile_runtime owns fail-closed pidfd/marker gating; ProfileRun continues existing pending-pair reconciliation. Dashboard exposes intent only.
+
+Mission 04 a8: profile_engine submits fixed transient per-profile systemd units with one-shot claim; catalogue_v2 exposes revision-bound pause only; management/accounts projects authenticated observer readiness; monitoring includes fixed unit names. No hot-path process or dashboard launch.

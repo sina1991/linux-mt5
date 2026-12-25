@@ -142,3 +142,43 @@ def catalogue_request(request):
         return value
     except (OSError,ValueError,subprocess.TimeoutExpired):
         raise ManagementError('ADMIN_HELPER_UNAVAILABLE_OR_PERMISSION_REQUIRED') from None
+
+def catalogue_observed(value):
+    """Project authenticated host snapshots into role-free route readiness.
+
+    Only the existing fixed observers are read; one snapshot per mapped role.
+    No exposure, authorization, account switch or live execution is inferred.
+    """
+    observations={}
+    for record in value['accounts']:
+        role=record.get('host_binding')
+        if role in ROLES and record.get('kind')=='broker':
+            record.update(verified=False,balance=None,currency=None)
+            record.pop('observed_unix',None)
+            record.pop('balance_source',None)
+            try:
+                observed=observe(role,'snapshot',expected=record)
+                record.update(verified=True,balance=observed['balance'],currency=observed['currency'],
+                              observed_unix=observed['observed_unix'],balance_source='authenticated_snapshot')
+                observations[record['number']]=(role,observed)
+            except (ManagementError,KeyError):
+                pass
+    for route in value.get('execution',{}).get('readiness',{}).values():
+        route['blockers']=[code for code in route['blockers'] if code not in
+                           ('BROKER_OBSERVER_UNVERIFIED','BROKER_TERMINAL_OWNERSHIP_UNVERIFIED')]
+        for binding in route['bindings'].values():
+            if binding['kind']!='broker':
+                continue
+            mapped=observations.get(binding['number'])
+            verified=mapped is not None and mapped[0]==binding['host_role']
+            evidence=mapped[1] if verified else {}
+            ownership=verified and evidence.get('terminal_ownership_verified') is True
+            binding.update(observer_verified=verified,terminal_ownership_verified=ownership,
+                           observed_unix=evidence.get('observed_unix'),observation_source=evidence.get('source'))
+            if not verified:
+                route['blockers'].append('BROKER_OBSERVER_UNVERIFIED')
+            elif not ownership:
+                route['blockers'].append('BROKER_TERMINAL_OWNERSHIP_UNVERIFIED')
+        route['blockers']=list(dict.fromkeys(route['blockers']))
+        route['broker_execution_authorized']=False
+    return value

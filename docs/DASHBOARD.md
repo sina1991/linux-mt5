@@ -115,3 +115,6 @@ See [Profile execution](PROFILE-EXECUTION.md) for executable owner-only runtime 
 ## Mission 05 a6
 
 See [Monitoring](MONITORING.md). History & Reports and the existing four settings screens now expose shared read-only management telemetry. Owner lifecycle and staged recovery use CLI, with no new web mutation route.
+
+### a8 execution control
+The opt-in authenticated account management mode permits only revision-bound Pause Entries for a held run; the server verifies the exact session revision. No launch, resume, order, close or settlement mutation. Fixed background service status is available under Services; route readiness shows authenticated observer/ownership blockers separately from broker authorization.

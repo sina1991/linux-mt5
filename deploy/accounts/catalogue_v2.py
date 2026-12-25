@@ -158,6 +158,14 @@ def run(request, admin):
     plans=profile_plan.load(state['slots'])
     if action in profile_plan.ACTIONS:
         return profile_plan.configure(request,admin,state['slots'],state['revision'])
+    if action == 'engine-pause':
+        from profile_engine import request_pause
+        schema(request,('revision','profile','run_id','session_revision'))
+        revision(request,state)
+        require(request['profile'] in profile_plan.PROFILES and isinstance(request['run_id'],str)
+                and isinstance(request['session_revision'],str),'INVALID_CATALOGUE_REQUEST')
+        from profile_engine import load as execution_load
+        return request_pause(admin,execution_load(),request['profile'],request['run_id'],request['session_revision'])
     if action == 'list':
         from profile_engine import public as execution_status, readiness
         execution=execution_status()

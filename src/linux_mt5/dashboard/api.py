@@ -71,17 +71,7 @@ def account_configuration():
     from ..units.phase_policy import defaults
     value = accounts.catalogue_request({'action':'list'})
     value['phase_policy']={str(n):defaults(n) for n in (1,2,3)}
-    # A configured host binding is not itself proof of a connected account.
-    for record in value['accounts']:
-        role=record.get('host_binding')
-        if role in ROLES and record.get('kind')=='broker':
-            try:
-                observed=accounts.observe(role,'snapshot',expected=record)
-                record.update(verified=True, balance=observed['balance'],currency=observed['currency'],
-                              observed_unix=observed['observed_unix'],balance_source='authenticated_snapshot')
-            except (ManagementError, KeyError):
-                pass
-    return value
+    return accounts.catalogue_observed(value)
 
 
 def account_change(request):

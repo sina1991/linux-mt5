@@ -98,6 +98,102 @@ class EngineTests(unittest.TestCase):
         engine.close_control('blue',new)
         self.assertFalse(runtime.control_allows_entry('blue',new))
 
+    def background_fixture(self,prepare=True):
+        import os
+        from contextlib import nullcontext
+        directory=Path(self.enterContext(tempfile.TemporaryDirectory()))/'control'
+        self.enterContext(patch.object(engine,'CONTROL_DIRECTORY',directory))
+        self.enterContext(patch.object(engine,'CONTROL_OWNER',os.getuid()))
+        self.enterContext(patch.object(engine,'supervisor_lock',side_effect=lambda _:nullcontext()))
+        self.enterContext(patch.object(engine,'deployment_idle'))
+        self.admin.config_lock.side_effect=nullcontext
+        def atomic(p,data,mode,*_):
+            p.write_bytes(data);p.chmod(mode)
+        self.admin.atomic.side_effect=atomic
+        return self.prepare()['active']['blue']['ticket'] if prepare else None
+
+    def test_background_start_pins_config_without_running_inline(self):
+        import io,json
+        from types import SimpleNamespace
+        self.background_fixture(prepare=False)
+        args=SimpleNamespace(engine_action='background-start',profile='blue',market_role='prop',cycles=1)
+        with patch('sys.stdin',SimpleNamespace(buffer=io.BytesIO(json.dumps(self.spec).encode()))), \
+                patch.object(engine,'submit_background',return_value={'launch_requested':True}) as submit, \
+                patch.object(engine,'launch') as launch:
+            result=engine.run(args,self.admin)
+        self.assertTrue(result['launch_requested'])
+        launch.assert_not_called()
+        ticket=engine.load()['active']['blue']['ticket']
+        self.assertEqual(ticket['market_role'],'prop')
+        self.assertEqual(ticket['context']['accounts'],self.accounts)
+        self.assertEqual(submit.call_args.args[2]['run_id'],ticket['run_id'])
+        self.assertEqual(submit.call_args.args[2]['launch'],'queued')
+
+    def test_background_single_claim_and_dashboard_pause(self):
+        from types import SimpleNamespace
+        ticket=self.background_fixture()
+        args=SimpleNamespace(engine_action='background-resume',profile='blue',cycles=0)
+        self.admin.SAFE_ENV={}
+        with patch.object(engine.subprocess,'run',return_value=SimpleNamespace(returncode=0)) as run:
+            result=engine.run(args,self.admin)
+        self.assertTrue(result['launch_requested'])
+        self.assertFalse(result['trading_authorized'])
+        command=run.call_args.args[0]
+        self.assertIn('--unit=linux-mt5-profile-run-blue.service',command)
+        self.assertIn('--property=Restart=no',command)
+        self.assertIn('service-run',command)
+        marker=engine.read_control('blue',ticket['run_id'])
+        self.assertEqual(marker['launch'],'queued')
+        revision=engine.public()['runs']['blue']['session_revision']
+        with self.assertRaisesRegex(AdminError,'PROFILE_SESSION_CHANGED_REFRESH'):
+            self.f.call('engine-pause',revision=v2.load()['revision'],profile='blue',
+                        run_id=ticket['run_id'],session_revision='wrong')
+        self.f.call('engine-pause',revision=v2.load()['revision'],profile='blue',
+                    run_id=ticket['run_id'],session_revision=revision)
+        child=SimpleNamespace(engine_action='service-run',profile='blue',cycles=0,
+                              run_id=ticket['run_id'],token=marker['token'])
+        # Paused queued service can reconcile but cannot enter. One claim
+        # only, even after an interrupted supervisor without cleanup.
+        claimed=engine.service_marker(self.admin,'blue',ticket,child)
+        self.assertEqual(claimed['intent'],'pause')
+        self.assertEqual(claimed['launch'],'claimed')
+        with self.assertRaisesRegex(AdminError,'PROFILE_SESSION_CHANGED_REFRESH'):
+            engine.service_marker(self.admin,'blue',ticket,child)
+        replacement=engine.open_control(self.admin,ticket,background=True)
+        with self.assertRaisesRegex(AdminError,'PROFILE_SESSION_CHANGED_REFRESH'):
+            self.f.call('engine-pause',revision=v2.load()['revision'],profile='blue',
+                        run_id=ticket['run_id'],session_revision=revision)
+        self.assertEqual(engine.read_control('blue',ticket['run_id']),replacement)
+
+    def test_background_failed_submit_retains_fence_and_revokes_marker(self):
+        from types import SimpleNamespace
+        ticket=self.background_fixture()
+        args=SimpleNamespace(engine_action='background-resume',profile='blue',cycles=0)
+        self.admin.SAFE_ENV={}
+        with patch.object(engine.subprocess,'run',return_value=SimpleNamespace(returncode=1)):
+            with self.assertRaisesRegex(AdminError,'PROFILE_BACKGROUND_SUBMIT_FAILED'):
+                engine.run(args,self.admin)
+        self.assertIsNone(engine.read_control('blue',ticket['run_id']))
+        self.assertTrue(engine.protected('blue'))
+
+    def test_background_worker_consumes_and_publishes(self):
+        from types import SimpleNamespace
+        ticket=self.background_fixture()
+        marker=engine.open_control(self.admin,ticket,background=True)
+        args=SimpleNamespace(engine_action='service-run',profile='blue',cycles=1,
+                             run_id=ticket['run_id'],token=marker['token'])
+        proof=dict(run_id=ticket['run_id'],context=ticket['context'],status='active',count=0,
+                   balances={self.accounts['prop']:'6000.00',self.accounts['personal']:'10000.00'},
+                   fingerprint='a'*64,settlement=None,trading_authorized=False,exposure_empty=True)
+        with patch.object(engine,'launch',return_value=proof) as launch:
+            result=engine.run(args,self.admin)
+        self.assertEqual(launch.call_args.args[-1]['launch'],'claimed')
+        self.assertFalse(result['execution_fence_released'])
+        self.assertIsNone(engine.read_control('blue',ticket['run_id']))
+        self.assertTrue(engine.protected('blue'))
+        with self.assertRaisesRegex(AdminError,'PROFILE_SESSION_CHANGED_REFRESH'):
+            engine.run(args,self.admin)
+
     def test_supervisor_exit_stops_entry(self):
         import subprocess
         import sys

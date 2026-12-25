@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a8 — Owner background sessions and authenticated pause (Mission 04, partial)
+
+- Fixed per-profile transient systemd supervisor, one-shot launch token, explicit resume only, authenticated dashboard pause with session CAS, service inventory and shared read-only observer binding readiness. No broker dispatch authorization or dashboard launch.
+
 ## 2.2.0a7 — Profile pause and supervisor loss (Mission 04, partial)
 
 - Root-only per-profile pause request, latched fail-closed entry gate, pidfd supervisor exit detection, and read-only dashboard intent. Reconciliation continues for pending pairs; no broker permission, service autostart, or web mutation added.

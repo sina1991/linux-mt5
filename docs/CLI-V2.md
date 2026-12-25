@@ -48,3 +48,5 @@ Mission 03 introduces `mt5 profile list --json` plus `profile activate BLUE_OR_Y
 Mission 05 a6: shared read-only `mt5 monitor history|reports|services|performance|time|events --json`; `mt5 restore SOURCE DESTINATION` verifies and restores only into a new staging directory. See [Monitoring](MONITORING.md).
 
 Mission 04 a7: root-only `mt5-account --machine engine pause --profile blue|yellow` requests pause of the held local foreground session. It does not assert empty exposure or authorize orders. See [Profile execution](PROFILE-EXECUTION.md).
+
+Mission 04 a8: root-only `mt5-account --machine engine background-start PROFILE --market-role ROLE` (same pinned JSON stdin) and `background-resume --profile PROFILE` request fixed transient services. No autorestart. `mt5 profile readiness --json` adds observed binding evidence, not execution permission. Authenticated dashboard can request pause only.

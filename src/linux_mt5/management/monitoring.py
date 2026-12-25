@@ -212,6 +212,7 @@ def services():
         units.extend([(f'linux-mt5-terminal@{role.upper()}.service', True),
                       (f'linux-mt5-account-{role}.service', False),
                       (f'linux-mt5-watchdog@{role.upper()}.timer', True)])
+    units.extend((f'linux-mt5-profile-run-{profile}.service',False) for profile in ('blue','yellow'))
     results = {}
     for user in (True,False):
         results.update(service_group([unit for unit,scope in units if scope==user],user))

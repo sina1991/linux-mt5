@@ -32,6 +32,29 @@ class InterfaceTests(unittest.TestCase):
             self.assertEqual(self.invoke('profile','verified-pass','blue')[0],2)
             adapter.assert_not_called()
 
+    def test_profile_readiness_uses_authenticated_observation_not_authorization(self):
+        record=dict(number='1',kind='broker',host_binding='prop',Login='123',Server='Example')
+        binding=dict(number='1',kind='broker',host_role='prop')
+        value=dict(accounts=[record],profile_plan={},execution={'readiness':{'blue':{
+            'bindings':{'prop':binding},'blockers':['BROKER_EXECUTION_NOT_AUTHORIZED'],
+            'configuration_ready':False}}})
+        observed=dict(balance=1,currency='USD',observed_unix=123,source='cached_snapshot',
+                      terminal_ownership_verified=True)
+        with patch.object(accounts,'catalogue_request',return_value=value),patch.object(accounts,'observe',return_value=observed) as observe:
+            code,result=self.invoke('profile','readiness')
+            self.assertEqual(code,0)
+            observe.assert_called_once_with('prop','snapshot',expected=record)
+            route=result['data']['readiness']['blue']
+            self.assertTrue(route['bindings']['prop']['observer_verified'])
+            self.assertTrue(route['bindings']['prop']['terminal_ownership_verified'])
+            self.assertFalse(route['broker_execution_authorized'])
+        from linux_mt5.management.errors import ManagementError
+        with patch.object(accounts,'observe',side_effect=ManagementError('IDENTITY_MISMATCH')):
+            route=accounts.catalogue_observed(value)['execution']['readiness']['blue']
+            self.assertFalse(route['bindings']['prop']['observer_verified'])
+            self.assertIn('BROKER_OBSERVER_UNVERIFIED',route['blockers'])
+            self.assertFalse(route['broker_execution_authorized'])
+
     def test_strategy_catalogue_labels(self):
         code,value=self.invoke('strategy','list')
         self.assertEqual(code,0)

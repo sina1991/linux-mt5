@@ -224,7 +224,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `296508777066d2f944f046d1624e59388319407b04ae94aea59b12991e64f736`
+SHA256: `15bb862a23fdb5d86243c3cf8e1787ef35a4c4dc2a9b499b105061ccd7659dff`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -666,7 +666,7 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `6bdbc3a888d428047bdfe35d6492ef15a5c8f2e109a1451ce4950a6f711ccf9a`
+SHA256: `f4f42474c9c83775d78d8ff80919175d6f9fa93b6bbc844b00413b381bce7a7a`
 
 Loopback-only, opt-in preview. No daemon or runtime integration.
 
@@ -686,7 +686,7 @@ Loopback-only, opt-in preview. No daemon or runtime integration.
 
 ### `src/linux_mt5/dashboard/api.py`
 
-SHA256: `40a693b02502141ee37f1bab3cf6b5f45bce97eb52a2f6ba636be073dc652427`
+SHA256: `a6fc831df4950362f4741a6c8cb51410514bf413936ed454d72c302395c7050c`
 
 Explicit display projections: no credential, identity or execution payloads.
 
@@ -695,8 +695,8 @@ Explicit display projections: no credential, identity or execution payloads.
 - `section(read, key, keys)` — L45–49
 - `catalogue()` — L52–61
 - `risk()` — L64–67 — Only existing configured policy; never evaluate or authorize an entry.
-- `account_configuration()` — L70–84
-- `account_change(request)` — L87–88
+- `account_configuration()` — L70–74
+- `account_change(request)` — L77–78
 
 ### `src/linux_mt5/dashboard/view.py`
 
@@ -714,7 +714,7 @@ Shared management API. No dependency from the trading execution path.
 
 ### `src/linux_mt5/management/accounts.py`
 
-SHA256: `ab9ce10411dd1c6626f19341030d9542cb921af647cf22f92b194e10f48a6470`
+SHA256: `878521fa445d4b1df01f2608ed10a107e6179c269717191ad71bc60acfbcd050`
 
 Read-only warm observer transport and fixed privileged account helper.
 
@@ -725,6 +725,7 @@ Read-only warm observer transport and fixed privileged account helper.
 - `account_read(ref, action)` — L105–112
 - `list_accounts()` — L114–125
 - `catalogue_request(request)` — L128–144 — Fixed root adapter, JSON on stdin only; never prompt or log secrets.
+- `catalogue_observed(value)` — L146–184 — Project authenticated host snapshots into role-free route readiness.
 
 ### `src/linux_mt5/management/errors.py`
 
@@ -753,7 +754,7 @@ Model-bound offline replays/preview; no credentials, broker or order client.
 
 ### `src/linux_mt5/management/monitoring.py`
 
-SHA256: `6023add768606b6d0f59e68b3fd7c770b3d31498f84e8da3714fa3d18612bb1f`
+SHA256: `a39e0494af35339ef0f5ae8392e8af5c7704babd6d5e49ef1514e849ab4aeacb`
 
 On-demand management telemetry and bounded ledger projections, never dispatch.
 
@@ -768,9 +769,9 @@ On-demand management telemetry and bounded ledger projections, never dispatch.
 - `memory_sample()` — L129–142
 - `performance()` — L145–162 — A short on-demand host-wide sample; not per-process or trading latency.
 - `service_group(units, user)` — L165–203 — One bounded systemd request per manager; never expose arbitrary fields.
-- `services()` — L206–219 — Fixed inventory; no arbitrary unit names or lifecycle mutations.
-- `clock()` — L222–223
-- `events()` — L226–232 — Only existing redacted journal metadata; permission failure stays explicit.
+- `services()` — L206–220 — Fixed inventory; no arbitrary unit names or lifecycle mutations.
+- `clock()` — L223–224
+- `events()` — L227–233 — Only existing redacted journal metadata; permission failure stays explicit.
 
 ### `src/linux_mt5/management/phase_progress.py`
 
@@ -830,18 +831,18 @@ Bounded management queries; no Bridge, Store or order execution client.
 
 ### `src/linux_mt5/management_cli.py`
 
-SHA256: `d55b8804abb048340dcd73c353002593ccf7eb9b0692f99108766a993899718b`
+SHA256: `e891a6b42537268ea651d72bd172fe941b2c2b8a32ff53d34b829ff99694812b`
 
 Unified CLI v2.1: presentation only; management services remain independent.
 
 - `Parser` — L14–17
 - `Parser.error(self, message)` — L15–17
-- `command_parser()` — L20–105
-- `normalize(argv)` — L108–121
-- `dispatch(a)` — L124–183
-- `render(data, json_mode)` — L186–204
-- `render_status(data, json_mode, full=False)` — L207–222
-- `main(argv=None)` — L225–266
+- `command_parser()` — L20–106
+- `normalize(argv)` — L109–122
+- `dispatch(a)` — L125–185
+- `render(data, json_mode)` — L188–206
+- `render_status(data, json_mode, full=False)` — L209–224
+- `main(argv=None)` — L227–268
 
 ### `src/linux_mt5/ops/__init__.py`
 
@@ -1749,7 +1750,7 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_dashboard.py`
 
-SHA256: `16c86c71b30c146de7f47d9eb57d611d998775a09ab36836ccc4d8ead01693c6`
+SHA256: `23aa9b5fcc8182e2cf48749ee92667c95a58dd21b8c1196fbc43ff8d0664945f`
 
 Read-only local HTTP and service-projection contracts.
 
@@ -1765,8 +1766,8 @@ Read-only local HTTP and service-projection contracts.
 - `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L104–113
 - `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L115–129
 - `HTTPTests.test_assets_and_generic_error(self)` — L131–136
-- `AccountHTTPTests` — L139–174
-- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L140–174
+- `AccountHTTPTests` — L139–178
+- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L140–178
 
 ### `tests/test_fresh_install.py`
 
@@ -1907,21 +1908,22 @@ SHA256: `31471716a03aa3aca663f189075424d6d8b78b282595d31302e01bccffbe942b`
 
 ### `tests/test_management_cli.py`
 
-SHA256: `ff97b6b63438b618d0c9a1904b547a95e7da2220585b57de89e9c05b3881a5e5`
+SHA256: `4374236eae61f41b97c5e71de2d2e2799c37b8e3e18a58ce2565e8436790b35b`
 
 Offline v2.1 management interface and privilege/fail-closed contracts.
 
-- `InterfaceTests` — L16–102
+- `InterfaceTests` — L16–125
 - `InterfaceTests.invoke(self, *args)` — L17–20
 - `InterfaceTests.test_profile_commands_share_catalogue_revision_and_no_execution(self)` — L22–33
-- `InterfaceTests.test_strategy_catalogue_labels(self)` — L35–42
-- `InterfaceTests.test_invalid_args_and_no_order(self)` — L44–51
-- `InterfaceTests.test_ref_first_and_role(self)` — L53–57
-- `InterfaceTests.test_account_data_requires_authenticated_fresh_status(self)` — L59–72
-- `InterfaceTests.test_unknown_not_connected_or_synthetic_balance(self)` — L74–81
-- `InterfaceTests.test_lifecycle_routes_only_observer(self)` — L83–88
-- `InterfaceTests.test_no_read_mutation(self)` — L90–93
-- `InterfaceTests.test_account_admin_fixed_argv(self)` — L95–102
+- `InterfaceTests.test_profile_readiness_uses_authenticated_observation_not_authorization(self)` — L35–56
+- `InterfaceTests.test_strategy_catalogue_labels(self)` — L58–65
+- `InterfaceTests.test_invalid_args_and_no_order(self)` — L67–74
+- `InterfaceTests.test_ref_first_and_role(self)` — L76–80
+- `InterfaceTests.test_account_data_requires_authenticated_fresh_status(self)` — L82–95
+- `InterfaceTests.test_unknown_not_connected_or_synthetic_balance(self)` — L97–104
+- `InterfaceTests.test_lifecycle_routes_only_observer(self)` — L106–111
+- `InterfaceTests.test_no_read_mutation(self)` — L113–116
+- `InterfaceTests.test_account_admin_fixed_argv(self)` — L118–125
 
 ### `tests/test_management_rc2.py`
 
@@ -2021,7 +2023,7 @@ Exercise the reporting and policy components independently of the trading runtim
 
 ### `tests/test_monitoring.py`
 
-SHA256: `17c08c6e6bd1df16934b194edbf2c17038bfa429e7066987b0ef494c10f01ed1`
+SHA256: `e19497557cbbc395334f3b41033db7d0c8e6e2540fa0b9770cc55f8142815218`
 
 Management-only telemetry, scoped ledger reports and staged recovery.
 
@@ -2682,7 +2684,7 @@ Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 
 ### `deploy/accounts/catalogue_v2.py`
 
-SHA256: `b7f6753623bdb49d26e5e39afee0d458c5c7a85301e48017cef975a383583aeb`
+SHA256: `0a2c8dd3869c0581f5bee1b8296b103699fc5ab4d94f22efaa586ed76ad8128d`
 
 Role-free catalogue and durable planning slots. No runtime switches or orders.
 
@@ -2699,7 +2701,7 @@ Role-free catalogue and durable planning slots. No runtime switches or orders.
 - `write_record(admin, number, value)` — L122–125
 - `protected(number, value, roles)` — L128–134
 - `revision(request, state)` — L137–139
-- `run(request, admin)` — L142–266
+- `run(request, admin)` — L142–274
 
 ### `deploy/accounts/check_systemd_credentials.py`
 
@@ -2747,7 +2749,7 @@ Read-only bounded latency, persistence and credential re-authentication checks.
 
 ### `deploy/accounts/manager.py`
 
-SHA256: `a49e52bdda9b491057f03606ea051f64e43715dfb1ce567e6064eb5d12c9e84b`
+SHA256: `132465b6e34974cfd7e7e133dfbdc73054fb81c896125868ea0072fd13f12ca5`
 
 Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 
@@ -2763,7 +2765,7 @@ Administrative RC9.1 control plane. Never runs Wine or imports runtime code as r
 - `encrypt(p, password)` — L76–81
 - `passwords(roles)` — L83–102
 - `summary(role)` — L104–107
-- `main()` — L109–256
+- `main()` — L109–259
 
 ### `deploy/accounts/model_book.py`
 
@@ -2790,30 +2792,34 @@ Independent read-only socket service; retains one warm worker per account.
 
 ### `deploy/accounts/profile_engine.py`
 
-SHA256: `1029e654621b66cbcf3edf6f0d25173465881b7b2b5f8b0ed4af06173f3da3b9`
+SHA256: `af0dabf674f780b0f61b2ef81a5366c8e15580ba91f6d0b60e2b976f5e29a3e7`
 
 Owner-only execution fence and trusted runtime publication.
 
-- `path()` — L26–27
-- `initial()` — L30–31
-- `load()` — L34–62
-- `persist(admin, data)` — L65–70
-- `protected(profile)` — L73–74
-- `control_path(profile)` — L77–79
-- `read_control(profile, run_id)` — L82–94
-- `open_control(admin, ticket)` — L97–107
-- `request_pause(admin, data, profile=None)` — L110–120
-- `close_control(profile, marker)` — L123–127
-- `public()` — L130–141
-- `select_run(data, profile=None)` — L144–149
-- `readiness(catalogue, plans, records, roles)` — L152–202 — Read-only mapping of independent slots to existing host identities.
-- `prepare(admin, catalogue, profile, source, request)` — L205–252 — Pin owner-supplied existing Chain config and exact current slot identities.
-- `finish(admin, catalogue, data, profile=None)` — L255–275 — Commit a previously persisted, trusted result, idempotently after a crash.
-- `record_result(admin, catalogue, data, result, action, profile=None)` — L278–303
-- `supervisor_lock(profile)` — L307–321
-- `launch(admin, ticket, action, cycles, control=None)` — L324–328
-- `deployment_idle()` — L331–342
-- `run(args, admin)` — L345–388 — Root-only CLI operations; no sudo rule or web route exposes this port.
+- `path()` — L27–28
+- `initial()` — L31–32
+- `load()` — L35–63
+- `persist(admin, data)` — L66–71
+- `protected(profile)` — L74–75
+- `control_path(profile)` — L78–80
+- `read_control(profile, run_id)` — L83–96
+- `open_control(admin, ticket, background=False)` — L99–110
+- `marker_revision(marker)` — L113–114
+- `request_pause(admin, data, profile=None, expected_run=None, expected_token=None)` — L117–129
+- `close_control(profile, marker)` — L132–136
+- `public()` — L139–153
+- `select_run(data, profile=None)` — L156–161
+- `readiness(catalogue, plans, records, roles)` — L164–214 — Read-only mapping of independent slots to existing host identities.
+- `prepare(admin, catalogue, profile, source, request)` — L217–264 — Pin owner-supplied existing Chain config and exact current slot identities.
+- `finish(admin, catalogue, data, profile=None)` — L267–287 — Commit a previously persisted, trusted result, idempotently after a crash.
+- `record_result(admin, catalogue, data, result, action, profile=None)` — L290–315
+- `supervisor_lock(profile)` — L319–333
+- `launch(admin, ticket, action, cycles, control=None)` — L336–340
+- `service_unit(profile)` — L343–345
+- `submit_background(admin, profile, marker, cycles)` — L348–361 — Fixed transient unit, no boot enablement or automatic restart.
+- `service_marker(admin, profile, ticket, args)` — L364–372
+- `deployment_idle()` — L375–386
+- `run(args, admin)` — L389–449 — Root-only launch operations; catalogue may request pause, never launch.
 
 ### `deploy/accounts/profile_plan.py`
 
@@ -3020,25 +3026,30 @@ SHA256: `c80bc0de68473d17cc3b38366e49dd6359da8b68f26078e2e27ccaba72788438`
 
 ### `deploy/accounts/test_profile_engine.py`
 
-SHA256: `60c71deeae5cbbbb4860a91b872a599725608242c10e5e5152a9ef79117a73d7`
+SHA256: `50c36b998ae3c1b3298399ead0ef3783c1900c05a12c3a8830d0afbcbc8dc475`
 
 Owner execution fencing, local runtime settlement and atomic publication.
 
-- `EngineTests` — L17–242
+- `EngineTests` — L17–338
 - `EngineTests.setUp(self)` — L18–38
 - `EngineTests.action(self, action, **kw)` — L40–42
 - `EngineTests.prepare(self)` — L44–45
 - `EngineTests.run_to_pass(self)` — L47–69
 - `EngineTests.test_pause_control_is_scoped_latched_and_rotated(self)` — L71–99
-- `EngineTests.test_supervisor_exit_stops_entry(self)` — L101–118
-- `EngineTests.test_execution_fence_blocks_configuration_and_duplicate_start(self)` — L120–133
-- `EngineTests.test_runtime_proof_auto_advances_and_updates_balance(self)` — L135–147
-- `EngineTests.test_publication_recovery_after_profile_write(self)` — L149–159
-- `EngineTests.test_two_profiles_independent_and_legacy_serialization(self)` — L161–185
-- `EngineTests.test_supervisor_per_profile_and_exclusive_maintenance(self)` — L187–204
-- `EngineTests.test_external_route_stays_blocked(self)` — L206–221
-- `EngineTests.test_completed_partial_run_cannot_reset_same_phase(self)` — L223–231
-- `EngineTests.test_wrong_result_and_explicit_empty_finish(self)` — L233–242
+- `EngineTests.background_fixture(self, prepare=True)` — L101–113
+- `EngineTests.test_background_start_pins_config_without_running_inline(self)` — L115–130
+- `EngineTests.test_background_single_claim_and_dashboard_pause(self)` — L132–166
+- `EngineTests.test_background_failed_submit_retains_fence_and_revokes_marker(self)` — L168–177
+- `EngineTests.test_background_worker_consumes_and_publishes(self)` — L179–195
+- `EngineTests.test_supervisor_exit_stops_entry(self)` — L197–214
+- `EngineTests.test_execution_fence_blocks_configuration_and_duplicate_start(self)` — L216–229
+- `EngineTests.test_runtime_proof_auto_advances_and_updates_balance(self)` — L231–243
+- `EngineTests.test_publication_recovery_after_profile_write(self)` — L245–255
+- `EngineTests.test_two_profiles_independent_and_legacy_serialization(self)` — L257–281
+- `EngineTests.test_supervisor_per_profile_and_exclusive_maintenance(self)` — L283–300
+- `EngineTests.test_external_route_stays_blocked(self)` — L302–317
+- `EngineTests.test_completed_partial_run_cannot_reset_same_phase(self)` — L319–327
+- `EngineTests.test_wrong_result_and_explicit_empty_finish(self)` — L329–338
 
 ### `deploy/accounts/test_profile_plan.py`
 

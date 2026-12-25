@@ -116,9 +116,12 @@ def main():
     engine=sub.add_parser('engine').add_subparsers(dest='engine_action',required=True)
     engine.add_parser('status')
     q=engine.add_parser('pause');q.add_argument('--profile',choices=('blue','yellow'))
-    q=engine.add_parser('start');q.add_argument('profile',choices=('blue','yellow'));q.add_argument('--market-role',choices=ROLES,required=True)
-    q.add_argument('--cycles',type=int,default=0)
-    for action in ('resume','close','finish','resolve'):
+    for action in ('start','background-start'):
+        q=engine.add_parser(action);q.add_argument('profile',choices=('blue','yellow'));q.add_argument('--market-role',choices=ROLES,required=True)
+        q.add_argument('--cycles',type=int,default=0)
+    q=engine.add_parser('service-run',help=argparse.SUPPRESS);q.add_argument('--profile',choices=('blue','yellow'),required=True)
+    q.add_argument('--run-id',required=True);q.add_argument('--token',required=True);q.add_argument('--cycles',type=int,default=0)
+    for action in ('resume','background-resume','close','finish','resolve'):
         q=engine.add_parser(action);q.add_argument('--profile',choices=('blue','yellow'));q.add_argument('--cycles',type=int,default=0)
     book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
     for action in ('setup','list','add','resume-initial'):

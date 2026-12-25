@@ -1,11 +1,12 @@
 """Owner-only execution fence and trusted runtime publication.
 
-The fixed catalogue helper can only read this journal. No public request can
+The fixed catalogue helper can read this journal or request pause. No public request can
 publish a pass or launch an execution session. Root never imports trading
 runtime code; the fixed child runs as linux-mt5 with no credentials.
 """
 from contextlib import contextmanager
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -88,13 +89,14 @@ def read_control(profile,run_id):
     require(not p.is_symlink() and p.stat().st_uid==CONTROL_OWNER and p.stat().st_mode & 0o777==0o644,
             'PROFILE_CONTROL_UNSAFE')
     value=json.loads(p.read_text())
-    require(isinstance(value,dict) and set(value)=={'run_id','token','intent'}
+    require(isinstance(value,dict) and set(value) in ({'run_id','token','intent'},{'run_id','token','intent','launch'})
+            and value.get('launch') in (None,'queued','claimed')
             and re.fullmatch('[a-f0-9]{32}',value['token'])
             and value['intent'] in ('run','pause'),'PROFILE_CONTROL_UNSAFE')
     return value if value['run_id']==run_id else None
 
 
-def open_control(admin,ticket):
+def open_control(admin,ticket,background=False):
     profile=ticket['context']['profile']
     CONTROL_DIRECTORY.mkdir(mode=0o755,exist_ok=True)
     # The administrative process uses umask 077; explicitly set read-only
@@ -103,16 +105,23 @@ def open_control(admin,ticket):
             and CONTROL_DIRECTORY.stat().st_mode & 0o777 in (0o700,0o755),'PROFILE_CONTROL_UNSAFE')
     CONTROL_DIRECTORY.chmod(0o755)
     value=dict(run_id=ticket['run_id'],token=uuid.uuid4().hex,intent='run')
+    if background:value['launch']='queued'
     admin.atomic(control_path(profile),(json.dumps(value)+'\n').encode(),0o644,0)
     return value
 
 
-def request_pause(admin,data,profile=None):
+def marker_revision(marker):
+    return hashlib.sha256(marker['token'].encode()).hexdigest()
+
+
+def request_pause(admin,data,profile=None,expected_run=None,expected_token=None):
     profile=select_run(data,profile)
     active=data['active'][profile]
     require(active['state']=='held','PROFILE_FINISH_REQUIRED')
+    require(expected_run is None or expected_run==active['ticket']['run_id'],'PROFILE_SESSION_CHANGED_REFRESH')
     marker=read_control(profile,active['ticket']['run_id'])
     require(marker is not None,'PROFILE_SESSION_NOT_RUNNING')
+    require(expected_token is None or expected_token==marker_revision(marker),'PROFILE_SESSION_CHANGED_REFRESH')
     if marker['intent']!='pause':
         marker['intent']='pause'
         admin.atomic(control_path(profile),(json.dumps(marker)+'\n').encode(),0o644,0)
@@ -136,6 +145,9 @@ def public():
     for profile,run in runs.items():
         marker=read_control(profile,run['run_id'])
         run['session_intent']=marker['intent'] if marker else None
+        run['session_revision']=marker_revision(marker) if marker else None
+        run['background_unit']=service_unit(profile)
+        run['background_launch']=marker.get('launch') if marker else None
     return dict(active=next(iter(runs.values())) if len(runs)==1 else None,
         runs=runs, completed_runs=len(data['history']), balances=data['balances'],
         broker_execution_authorized=False)
@@ -328,6 +340,38 @@ def launch(admin,ticket,action,cycles,control=None):
     return admin.decoded(subprocess.run(command,input=payload,capture_output=True,text=True,env=admin.SAFE_ENV))
 
 
+def service_unit(profile):
+    require(profile in profile_plan.PROFILES,'INVALID_PROFILE')
+    return 'linux-mt5-profile-run-'+profile+'.service'
+
+
+def submit_background(admin,profile,marker,cycles):
+    """Fixed transient unit, no boot enablement or automatic restart."""
+    unit=service_unit(profile)
+    command=['/usr/bin/systemd-run','--quiet','--collect','--unit='+unit,
+             '--service-type=exec','--property=Restart=no','--property=UMask=0077',
+             '--property=LimitCORE=0','--property=NoNewPrivileges=yes',
+             '--property=StandardOutput=null','--property=StandardError=null',
+             '/usr/local/sbin/mt5-account','--machine','engine','service-run',
+             '--profile',profile,'--run-id',marker['run_id'],'--token',marker['token'],
+             '--cycles',str(cycles)]
+    result=subprocess.run(command,capture_output=True,text=True,env=admin.SAFE_ENV,timeout=20)
+    require(result.returncode==0,'PROFILE_BACKGROUND_SUBMIT_FAILED')
+    return dict(profile=profile,run_id=marker['run_id'],unit=unit,launch_requested=True,
+                exposure_verified=False,trading_authorized=False)
+
+
+def service_marker(admin,profile,ticket,args):
+    marker=read_control(profile,ticket['run_id'])
+    require(marker is not None and args.run_id==ticket['run_id']
+            and args.token==marker['token'] and marker.get('launch')=='queued','PROFILE_SESSION_CHANGED_REFRESH')
+    # Claim once before starting the runtime. An interrupted or restarted
+    # systemd unit cannot silently resume the same queued authorization.
+    marker['launch']='claimed'
+    admin.atomic(control_path(profile),(json.dumps(marker)+'\n').encode(),0o644,0)
+    return marker
+
+
 def deployment_idle():
     workspace=Path('/var/lib/linux-mt5-deployment')
     require(not workspace.is_symlink(),'DEPLOYMENT_REVIEW_REQUIRED')
@@ -343,22 +387,25 @@ def deployment_idle():
 
 
 def run(args,admin):
-    """Root-only CLI operations; no sudo rule or web route exposes this port."""
+    """Root-only launch operations; catalogue may request pause, never launch."""
     from catalogue_v2 import load as catalogue_load
-    if args.engine_action=='status':
+    requested=args.engine_action
+    if requested=='status':
         with admin.config_lock():
             return public()
-    if args.engine_action=='pause':
+    if requested=='pause':
         with admin.config_lock():
             return request_pause(admin,load(),args.profile)
+    background=requested in ('background-start','background-resume')
+    start=requested in ('start','background-start')
     with admin.config_lock():
-        profile=args.profile if args.engine_action=='start' else select_run(load(),args.profile)
+        profile=args.profile if start else select_run(load(),args.profile)
     with supervisor_lock(profile):
         with admin.config_lock():
             catalogue=catalogue_load()
-            action=args.engine_action
+            action='start' if start else 'resume' if requested in ('background-resume','service-run') else requested
             data=load()
-            if action=='start':
+            if start:
                 deployment_idle()
                 import sys
                 body=sys.stdin.buffer.read(16385)
@@ -369,20 +416,34 @@ def run(args,admin):
                 if data['active'][profile]['state']=='finalizing':
                     require(action=='finish','PROFILE_FINISH_REQUIRED')
                     return finish(admin,catalogue,data,profile)
+                if background or requested=='service-run':
+                    deployment_idle()
             ticket=data['active'][profile]['ticket']
-            marker=open_control(admin,ticket) if action in ('start','resume') else None
-        # A long run holds only the supervisor lock, not the catalogue lock.
-        # Errors/interruption deliberately retain the durable execution fence.
-        try:
-            result=launch(admin,ticket,action,args.cycles,marker)
-        except Exception as error:
+            marker=(service_marker(admin,profile,ticket,args) if requested=='service-run' else
+                    open_control(admin,ticket,background=background) if action in ('start','resume') else None)
+        if not background:
+            # Long session holds only the supervisor lock. Errors deliberately
+            # retain the durable execution fence.
+            try:
+                result=launch(admin,ticket,action,args.cycles,marker)
+            except Exception as error:
+                with admin.config_lock():
+                    close_control(profile,marker)
+                    data=load()
+                    data['active'][profile]['result']=dict(error=admin.safe_error(error))
+                    persist(admin,data)
+                raise
             with admin.config_lock():
                 close_control(profile,marker)
                 data=load()
-                data['active'][profile]['result']=dict(error=admin.safe_error(error))
-                persist(admin,data)
-            raise
+                return record_result(admin,catalogue_load(),data,result,action,profile)
+    # Release the supervisor lock before systemd starts its fixed child.
+    # A queued child must match the exact ticket and token, even after races.
+    try:
+        return submit_background(admin,profile,marker,args.cycles)
+    except Exception:
         with admin.config_lock():
+            # A timeout may mean the unit actually started. Removing only
+            # this token blocks entries without killing a pending pair.
             close_control(profile,marker)
-            data=load()
-            return record_result(admin,catalogue_load(),data,result,action,profile)
+        raise
