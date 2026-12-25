@@ -8,7 +8,7 @@
 | `mt5 status [--live] [--interval 1] [--json]` | Aggregate verified runtime/account/service/clock status; cached or stale visibly labelled; live view read-only, bounded polling, Ctrl+C; no implicit login/start/order |
 | `mt5 start`, `mt5 stop`, `mt5 restart` | Explicit managed lifecycle, per-role independence, normal exposure checks, preserve desired/manual stop/boot hold; operational services only, not trading activation |
 | `mt5 doctor`, `mt5 logs`, `mt5 backup` | Existing diagnostic/snapshot/log mechanisms, finite/redacted output, backup destination validation; no root bypass |
-| `mt5 terminal status`, `mt5 watchdog status`, `mt5 time status` | Existing independent ownership, health and clock gates; distinguish unavailable/unknown/active |
+| `mt5 terminal status`, `mt5 watchdog status`, `mt5 time status` / `diagnose` | Existing independent ownership, health and clock gates; distinguish unavailable/unknown/active |
 | `mt5 risk status`, `mt5 simulator status`, `mt5 report list` | Read-only existing risk/simulator/report contracts; exact capability from source or explicit unsupported; no ledger writes on status |
 
 ## Account book and broker reads
@@ -32,6 +32,8 @@
 Approved strategy catalogue names for discovery: `immediate`, `spike`, `range-breakout`, `failed-breakout`, `ma-pullback`, `manual`. Existing Immediate/Spike logic unchanged. Additional strategy semantics require precise approved specification and tests before advertising runnable implementation. Manual signal selection is display-only, never an implicit execution command. `demo`/`live` are future explicit execution modes under separate authorization and evidence; reject in this delivery. Simulation and dry-run cannot convert to authorized orders; use isolated ledgers, do not overwrite existing receipts.
 
 Options: `--symbol`, `--timeframe`, `--volume`, `--prop`, `--personal`, `--account`, `--strategy`, `--type`, `--mode`, `--interval`, `--json`; strict types, reject unused/conflicting values; do not accept arbitrary raw executable/input. `--live` means live display only, not live trading. Preserve legacy flags and JSON schema independently. Document actual examples using safe simulated/demo-read context; no confidential identifiers.
+
+rc2 extends the management presentation with `mt5 terminal start/stop --role ROLE --confirm-quiesced` (existing credential-backed systemd wrappers only, no automatic quiesce or trade enablement). Named offline twoside replay uses `model REF start --mode simulation --input FILE --run NAME`, explicit step/run/pause/resume/stop/report and no daemon. Single/twoside Immediate/Spike dry-run uses explicit synthetic signal snapshot, not broker dispatch. Other mappings remain unavailable rather than fabricated. See actual examples and privilege requirements in CLI-V2-IMPLEMENTATION.
 
 ## Implementation and verification
 - Fresh process CLI can call bounded admin IPC or fixed argv where OS privilege requires it; no per-tick shell, extra process/bridge/Wine startup or CLI invocation by hot loop. Existing runtime UID, encrypted service helpers, dedicated allowlists and warm observers preserved; shared API layer without web dependency.

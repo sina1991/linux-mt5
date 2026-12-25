@@ -8,16 +8,20 @@ Current truth: [PROJECT_STATE](PROJECT_STATE.md). Acceptance and sequence: [NEXT
 - [x] Develop branch v2.1 created at stable core.
 - [x] Compact onboarding and CLI/dashboard development contract (A2-0027, documentation only).
 
-## v2.1.x — development candidate 2.1.0rc1
+## v2.1.x — development candidate 2.1.0rc2
 
 Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-V2-IMPLEMENTATION.md).
 - [x] Inventory existing commands, capabilities, public compatibility and baseline benchmarks.
 - [x] Thin `mt5` entrypoint and presentation; standard text/JSON/help, meaningful exit status, install/upgrade/rollback.
-- [ ] System status, observer lifecycle, metadata logs, backup, clock/watchdog and live view implemented; full terminal ownership/lifecycle still open.
-- [ ] Account book/observer commands implemented; verify connected DEMO and bounded history/rows; editing/retirement limited to never-selected records.
-- [ ] Model config catalogue created with protected bindings, stable IDs; simulation/dry-run start/stop remains explicitly unsupported pending approved mapping.
+- [x] Compact system status, observer lifecycle, metadata logs, backup, clock/watchdog and live view; guarded terminal wrapper start/stop and current-boot ownership from fresh authenticated observer.
+- [ ] Verify rc2 terminal/watchdog discovery and ownership without exports, guarded maintenance lifecycle on owner VPS.
+- [x] rc1 owner VPS read-only DEMO balances and coordinated upgrade completed. Account book/observer commands; protected records permit name-only edits, retirement remains guarded.
+- [ ] Validate rc2 connected DEMO positions/orders/history and expected failures, catalogue privilege and account management with disposable records.
+- [x] Model configuration, synthetic two-sided named offline replay (start/step/run/pause/resume/stop/report), synchronous signal-only preview; root catalogue remains configuration-only.
+- [ ] Owner accepts bounded modes; additional single/mirror simulation and automatic strategy-to-price replay need defined semantics if required. No background/live scheduling.
 - [x] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
-- [ ] Isolated service tests, CLI contracts, privilege/failure tests, integration/legacy regression, benchmark deltas and exact candidate CI.
+- [x] Isolated service tests, CLI contracts, privilege/failure tests, full local regression, benchmark deltas and generated docs for rc2.
+- [ ] Check CI for exact published candidate SHA (contracts, Pair Stress, Windows/Ubuntu and docs).
 - [ ] Owner read-only DEMO VPS validation, release approval; publish v2.1.0.
 
 ## v2.2.x — gated on v2.1.0

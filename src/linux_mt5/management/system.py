@@ -3,6 +3,9 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import stat
+import pwd
+import time
 from ..contracts import TradeError
 import subprocess
 
@@ -18,10 +21,31 @@ CONFIG = HOME/'.config/linux-mt5'
 STATE = Path(os.environ.get('LINUX_MT5_HOME', HOME/'.local/state/linux-mt5'))
 
 
-def systemctl(user, *args):
+def user_bus_environment():
+    """Use only the current non-root user's canonical, private runtime bus."""
+    env = os.environ.copy()
+    uid = os.geteuid()
+    if uid == 0:
+        return env
+    directory = Path('/run/user') / str(uid)
+    try:
+        info = directory.lstat()
+        bus = (directory/'bus').lstat()
+        if (stat.S_ISDIR(info.st_mode) and info.st_uid == uid
+                and stat.S_IMODE(info.st_mode) == 0o700
+                and stat.S_ISSOCK(bus.st_mode) and bus.st_uid == uid):
+            env.update(XDG_RUNTIME_DIR=str(directory),
+                       DBUS_SESSION_BUS_ADDRESS='unix:path='+str(directory/'bus'))
+    except OSError:
+        pass
+    return env
+
+
+def systemctl(user, *args, timeout=10):
     try:
         return subprocess.run(['/usr/bin/systemctl', '--user' if user else '--system', *args],
-                              capture_output=True,text=True,timeout=10)
+                              capture_output=True,text=True,timeout=timeout,
+                              env=user_bus_environment() if user else None)
     except (OSError, subprocess.TimeoutExpired):
         raise ManagementError('SYSTEMD_UNAVAILABLE') from None
 
@@ -29,18 +53,78 @@ def systemctl(user, *args):
 def service_state(unit, user=True):
     try:
         result = systemctl(user,'show',unit,'--property=LoadState,ActiveState,SubState,UnitFileState')
-        fields = dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
-        require(result.returncode == 0 and fields.get('LoadState') == 'loaded', 'SERVICE_UNAVAILABLE')
+        fields = {}
+        for line in result.stdout.splitlines():
+            key,sep,value=line.partition('=')
+            require(sep and key not in fields,'SERVICE_UNAVAILABLE')
+            fields[key]=value
+        require(result.returncode == 0 and fields.get('LoadState') == 'loaded'
+                and fields.get('ActiveState') in ('active','inactive','failed','activating','deactivating',
+                                                  'reloading','maintenance','refreshing'),
+                'SERVICE_UNAVAILABLE')
         return {'unit':unit, 'state':fields.get('ActiveState'), 'substate':fields.get('SubState'),
                 'enablement':fields.get('UnitFileState')}
     except ManagementError as error:
         return {'unit':unit, 'state':'unknown','error':error.code}
 
 
-def terminal_status():
-    # Systemd readiness is not proof of Windows process ownership.
-    return {'roles':{role:service_state('linux-mt5-terminal@'+role.upper()+'.service') for role in ROLES},
-            'ownership_verified':False}
+def terminal_status(snapshots=None):
+    roles = {}
+    for role in ROLES:
+        service = service_state('linux-mt5-terminal@'+role.upper()+'.service')
+        try:
+            account = (observe(role, 'snapshot') if snapshots is None else snapshots.get(role, {}))
+        except ManagementError:
+            account = {}
+        stamp = account.get('observed_unix')
+        verified = (service.get('state') == 'active'
+                    and account.get('terminal_ownership_verified') is True
+                    and account.get('stale') is False
+                    and type(stamp) in (float, int) and 0 <= time.time()-stamp <= 5)
+        service.update(ownership_verified=verified,
+                       ownership_source='authenticated_observer_snapshot' if verified else None,
+                       ownership_observed_unix=stamp if verified else None)
+        roles[role] = service
+    return {'roles':roles,'ownership_verified':all(v['ownership_verified'] for v in roles.values())}
+
+
+def runtime_user():
+    try:
+        return os.geteuid()!=0 and os.geteuid()==pwd.getpwnam('linux-mt5').pw_uid
+    except KeyError:
+        return False
+
+
+def terminal_lifecycle(action, role):
+    """Use existing credential-backed wrapper; operator quiesces writers first."""
+    require(action in ('start','stop') and role in ROLES,'INVALID_LIFECYCLE')
+    require(runtime_user(),'RUNTIME_USER_REQUIRED')
+    suffix=role.upper()
+    for unit,user in [('linux-mt5-account-'+role+'.service',False),
+                      ('linux-mt5-watchdog@'+suffix+'.timer',True),
+                      ('linux-mt5-watchdog@'+suffix+'.service',True),
+                      *((unit,True) for unit in ('linux-mt5-monitor.service','linux-mt5-paper.service',
+                                                 'linux-mt5-pair-watch.service'))]:
+        require(service_state(unit,user).get('state') == 'inactive','QUIESCE_SERVICES_FIRST')
+    unit='linux-mt5-terminal@'+suffix+'.service'
+    expected='inactive' if action=='start' else 'active'
+    require(service_state(unit).get('state')==expected,'TERMINAL_REVIEW_REQUIRED')
+    # The existing helper owns exposure checking, shutdown holds and receipt writes.
+    try:
+        result=systemctl(True,action,unit,timeout=540)
+    except ManagementError:
+        raise ManagementError('TERMINAL_LIFECYCLE_UNCONFIRMED') from None
+    require(result.returncode==0,'TERMINAL_LIFECYCLE_UNCONFIRMED')
+    state=service_state(unit)
+    require(state.get('state')==('active' if action=='start' else 'inactive'),
+            'TERMINAL_LIFECYCLE_UNCONFIRMED')
+    start=service_state('linux-mt5-terminal-start-'+suffix+'.service',False)
+    require(start.get('state')==('active' if action=='start' else 'inactive'),
+            'TERMINAL_LIFECYCLE_UNCONFIRMED')
+    # 'active' is the wrapper and system START cgroup, not a fresh Windows
+    # inventory. The credential helper verifies exposure/identity internally.
+    return {'role':role,'action':action,'service':state,'start_helper':start,
+            'trading_authorized':False,'ownership_verified':False}
 
 
 def watchdog_status():
@@ -55,8 +139,25 @@ def time_status():
         result = tm_clock(json.loads(row[0]) if row else None, ClockObservation().observe(),
                           tm_thresholds(config.get('clock_policy')))
         return result
-    except (OSError, ValueError, sqlite3.Error, TradeError):
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, TradeError):
         raise ManagementError('CLOCK_EVIDENCE_UNAVAILABLE') from None
+
+
+def time_diagnose():
+    """Report host synchronization claims separately from independent evidence."""
+    try:
+        clock=time_status()
+    except ManagementError as error:
+        clock={'clock_health':'unknown','blocking_reason':error.code}
+    try:
+        result=subprocess.run(['/usr/bin/timedatectl','show','--property=NTPSynchronized,NTP'],
+                              capture_output=True,text=True,timeout=5)
+        fields=dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
+        host={key:fields.get(key) if result.returncode==0 else None for key in ('NTPSynchronized','NTP')}
+    except (OSError,subprocess.TimeoutExpired):
+        host={'NTPSynchronized':None,'NTP':None}
+    return {'clock':clock,'host_sync_claim':host,'independent_attestation_created':False,
+            'trading_authorized':False}
 
 
 def status():
@@ -70,7 +171,7 @@ def status():
         clock = time_status()
     except Exception:
         clock = {'state':'unknown','error':'CLOCK_EVIDENCE_UNAVAILABLE'}
-    return dict(accounts=accounts, terminals=terminal_status(), watchdog=watchdog_status(), clock=clock,
+    return dict(accounts=accounts, terminals=terminal_status(accounts), watchdog=watchdog_status(), clock=clock,
                 observers={r:service_state('linux-mt5-account-'+r+'.service',False) for r in ROLES},
                 trading_authorized=False)
 
@@ -117,6 +218,19 @@ def reports():
         except Exception:
             rows.append({'id':path.stem,'status':'unavailable','backend':'simulator'})
     return {'reports':rows,'broker_verified':False}
+
+
+def simulation(action, ref=None, source=None):
+    if action=='status':
+        return reports() | {'execution':False}
+    from ..units.simulation import dispatch
+    from ..units.strategy_engine import read_request
+    scenario=read_request(source) if action=='create' else None
+    if scenario is not None:
+        require(isinstance(scenario,dict) and 0<len(scenario.get('events',[]))<=100,
+                'SIMULATION_INPUT')
+    data=dispatch(STATE,ref,action,scenario)
+    return data | {'execution':False,'broker_verified':False}
 
 
 def logs():

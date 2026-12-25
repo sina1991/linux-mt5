@@ -31,10 +31,10 @@ class ServiceTests(unittest.TestCase):
    r=s.query('snapshot');self.assertFalse(r['ok']);self.assertTrue(r['stale']);self.assertEqual(r['error'],'SNAPSHOT_STALE')
  def test_live_query_reuses_worker_and_releases_config(self):
   s,p=self.setup_service();worker=object();s.workers={'terminal':worker}
-  b=SimpleNamespace(config={},workers={},close=lambda:None)
+  b=SimpleNamespace(config={},workers={},close=lambda:None,ownership_observed=True)
   with patch.object(ps,'profile',return_value=p),patch.object(ps,'permitted'),patch.object(ps,'match_bridge'),patch.object(ps,'bridge',return_value=b),patch.object(ps,'verify',return_value={'connected':True,'login':p['login']}) as verify:
    for _ in range(2):
-    r=s.query('status');self.assertEqual(r['source'],'persistent_worker_live');self.assertFalse(r['stale'])
+    r=s.query('status');self.assertEqual(r['source'],'persistent_worker_live');self.assertFalse(r['stale']);self.assertTrue(r['terminal_ownership_verified'])
     self.assertIs(s.workers['terminal'],worker);self.assertEqual(b.workers,{})
    self.assertEqual(verify.call_count,2)
    self.assertEqual(0,b.readiness_timeout)

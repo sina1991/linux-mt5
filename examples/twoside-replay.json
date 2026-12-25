@@ -1,0 +1,64 @@
+{
+  "schema_version": "2.0",
+  "market": {
+    "tick_size": "0.00001",
+    "contract_size": "100000",
+    "spread_ticks": 2,
+    "slippage_ticks": 1,
+    "commission_per_lot": "0",
+    "swap_per_lot_per_day": "0"
+  },
+  "events": [
+    {
+      "type": "approve",
+      "phase": 1,
+      "config": {
+        "schema_version": "1.0",
+        "run_id": "phase-1",
+        "profile": "five-pairs",
+        "day": "2026-12-24",
+        "base_balance": "6000",
+        "personal_base": "200",
+        "currency": "USD",
+        "symbol": "EURUSD",
+        "prop": {
+          "volume": "0.80",
+          "stop_cash": "120",
+          "minimum": "0.01",
+          "step": "0.01",
+          "maximum": "100"
+        },
+        "personal": {
+          "volume": "0.10",
+          "minimum": "0.01",
+          "step": "0.01",
+          "maximum": "100"
+        }
+      },
+      "accounts": {
+        "prop": "SIM_PROP",
+        "personal": "SIM_PERSONAL"
+      },
+      "daily_pairs": 5
+    },
+    {
+      "type": "pair",
+      "pair_id": "pair-1",
+      "day": "2026-12-24",
+      "entry_price": "1.10000",
+      "side": "buy",
+      "bars": [
+        {
+          "open": "1.10000",
+          "high": "1.20000",
+          "low": "1.10000",
+          "close": "1.20000"
+        }
+      ],
+      "modes": {
+        "prop": false,
+        "personal": false
+      }
+    }
+  ]
+}

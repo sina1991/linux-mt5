@@ -45,3 +45,23 @@ class ModelTests(unittest.TestCase):
     def test_active_account_guard(self):
         with self.assertRaisesRegex(AdminError,'ACTIVE_ACCOUNT_PROTECTED'):
             book.change_unselected(Mock(),'1',{}, {}, {'1':'prop'},'remove')
+
+    def test_selected_identity_can_only_change_display_name(self):
+        value=dict(Name='Previous',Type='Forex Hedged USD',Server='Demo',Login='123',
+                   Password='[encrypted]',Role='Prop')
+        admin=Mock()
+        items={'1':value}
+        with patch.object(models,'referenced',return_value=True),patch.object(book,'read_json',return_value={}), \
+             patch.object(book,'form',return_value=dict(value,Name='Updated')):
+            result=book.change_unselected(admin,'1',value,items,{'1':'prop'},'edit')
+            self.assertFalse(result['identity_changed'])
+            self.assertEqual(result['active_role'],'prop')
+            admin.atomic.assert_called_once()
+        for update,code in [(dict(value,Role='Reserve'),'PROTECTED_ACCOUNT_NAME_ONLY'),
+                            (dict(value,Login='456'),'ACCOUNT_IDENTITY_IMMUTABLE_ADD_NEW')]:
+            admin.reset_mock()
+            with patch.object(models,'referenced',return_value=True),patch.object(book,'read_json',return_value={}), \
+                 patch.object(book,'form',return_value=update):
+                with self.assertRaisesRegex(AdminError,code):
+                    book.change_unselected(admin,'1',value,items,{'1':'prop'},'edit')
+            admin.atomic.assert_not_called()

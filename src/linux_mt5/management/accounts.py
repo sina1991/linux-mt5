@@ -78,7 +78,8 @@ def observe(role, action='status', *, expected=None, transport=None):
                 and observed.get('server') == expected['Server'], 'IDENTITY_MISMATCH')
     data = {k: observed[k] for k in FIELDS if k in observed}
     data.update(role=role, source=response.get('source'), observed_unix=stamp, stale=False,
-                trading_authorized=False)
+                trading_authorized=False,
+                terminal_ownership_verified=response.get('terminal_ownership_verified') is True)
     if action in ('positions','orders','history'):
         rows = response.get(action)
         require(isinstance(rows,list), 'ACCOUNT_DATA_UNAVAILABLE')

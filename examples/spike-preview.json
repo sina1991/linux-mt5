@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "strategy": "spike",
+  "scope": "phase1-run-001",
+  "symbol": "XAUUSD",
+  "armed_at": 1798027140,
+  "bars": [
+    {
+      "openTime": "2026-12-23T11:59:00+00:00",
+      "isOpen": false,
+      "open": 2000,
+      "high": 2005,
+      "low": 1999,
+      "close": 2004
+    }
+  ],
+  "order": {
+    "account_id": "SIM_PROP",
+    "symbol": "XAUUSD",
+    "volume": ".10",
+    "sl": "50",
+    "tp": "100",
+    "unit": "cash"
+  },
+  "personal_account": "SIM_PERSONAL"
+}

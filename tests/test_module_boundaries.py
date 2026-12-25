@@ -124,3 +124,13 @@ class ManagementBoundary(unittest.TestCase):
                         self.assertNotIn('management',node.module or '',path.name)
                     elif isinstance(node,ast.Import):
                         self.assertTrue(all('management' not in alias.name for alias in node.names),path.name)
+
+    def test_model_replay_direct_dependencies_are_offline(self):
+        path=Path(__file__).resolve().parents[1]/'src/linux_mt5/management/models.py'
+        allowed={'errors','contracts','units.legacy_signals','units.strategy_engine',
+                 'units.simulation','units.simulation_policy'}
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node,ast.ImportFrom) and node.level:
+                self.assertIn(node.module,allowed)
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
+                self.assertNotIn(node.func.attr,('request','terminal_request','send','order_send','Popen'))

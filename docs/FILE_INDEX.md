@@ -50,7 +50,7 @@
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
 - [docs/CHANGELOG.md](CHANGELOG.md) — تاریخچه تغییرات
-- [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0rc1 — unified CLI development handoff
+- [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0rc2 — unified CLI development handoff
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
@@ -58,7 +58,7 @@
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.0.0
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.1.x CLI, then v2.2.x dashboard
-- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0028)
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0029)
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
 - [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر
@@ -88,6 +88,9 @@
 - [docs/terminal-lifecycle.md](terminal-lifecycle.md) — مدیریت فرایندهای Terminal
 - [docs/ubuntu-operations.md](ubuntu-operations.md) — راهنمای عملیاتی RC5 روی Ubuntu 24.04 amd64
 - [docs/verification.md](verification.md) — گزارش اعتبارسنجی محلی v0.1.0
+- [examples/README.md](../examples/README.md) — Synthetic CLI inputs (no broker)
+- [examples/spike-preview.json](../examples/spike-preview.json) — spike-preview
+- [examples/twoside-replay.json](../examples/twoside-replay.json) — twoside-replay
 - [install.sh](../install.sh) — نصب و بازگشت
 - [mt5](../mt5) — mt5
 - [mt5-admin](../mt5-admin) — مدیریت استقرار
@@ -132,6 +135,7 @@
 - [src/linux_mt5/management/__init__.py](../src/linux_mt5/management/__init__.py) — Shared management API. No dependency from the trading execution path.
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.
 - [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
+- [src/linux_mt5/management/models.py](../src/linux_mt5/management/models.py) — Model-bound offline replays/preview; no credentials, broker or order client.
 - [src/linux_mt5/management/strategies.py](../src/linux_mt5/management/strategies.py) — Discovery and signal-only tests; no execution or account dependencies.
 - [src/linux_mt5/management/system.py](../src/linux_mt5/management/system.py) — Bounded management queries; no Bridge, Store or order execution client.
 - [src/linux_mt5/management_cli.py](../src/linux_mt5/management_cli.py) — Unified CLI v2.1: presentation only; management services remain independent.
@@ -216,6 +220,7 @@
 - [tests/test_legacy_signals.py](../tests/test_legacy_signals.py) — آزمون load, rows, specification, ParityTests
 - [tests/test_live_bars.py](../tests/test_live_bars.py) — آزمون LiveBarsTests
 - [tests/test_management_cli.py](../tests/test_management_cli.py) — Offline v2.1 management interface and privilege/fail-closed contracts.
+- [tests/test_management_rc2.py](../tests/test_management_rc2.py) — Management-only regression for bus discovery, evidence, and offline previews.
 - [tests/test_manual.py](../tests/test_manual.py) — Read-only manual trade workflows with a fake terminal and real SQLite.
 - [tests/test_market_simulation.py](../tests/test_market_simulation.py) — Price-driven three-phase simulation, execution faults and recovery regression.
 - [tests/test_module_boundaries.py](../tests/test_module_boundaries.py) — Exercise the reporting and policy components independently of the trading runtime.

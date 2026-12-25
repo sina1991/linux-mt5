@@ -7,7 +7,7 @@ import sys
 import time
 
 from . import __version__
-from .management import accounts, system, strategies
+from .management import accounts, system, strategies, models
 from .management.errors import ManagementError, require
 
 
@@ -24,6 +24,7 @@ def command_parser():
     groups.add_parser('version')
     status=groups.add_parser('status',help='Read cached account/system status; --live polls display only')
     status.add_argument('--live',action='store_true')
+    status.add_argument('--full',action='store_true',help='Expanded text; JSON is always complete')
     status.add_argument('--interval',type=float)
     status.add_argument('--count',type=int,help='Bound live refresh count')
     for name in ('start','stop','restart'):
@@ -36,6 +37,18 @@ def command_parser():
                          ('risk','status'),('simulator','status'),('report','list')]:
         q=groups.add_parser(name).add_subparsers(dest='action',required=True)
         q.add_parser(action)
+        if name=='terminal':
+            for operation in ('start','stop'):
+                t=q.add_parser(operation,help='Existing guarded terminal wrapper; quiesce observers/watchdogs/writers first')
+                t.add_argument('--role',choices=accounts.ROLES,required=True)
+                t.add_argument('--confirm-quiesced',action='store_true',required=True)
+        if name=='time':
+            q.add_parser('diagnose')
+        if name=='simulator':
+            for operation in ('create','run','step','pause','resume','stop','report','history'):
+                t=q.add_parser(operation)
+                t.add_argument('simulation_id')
+                if operation=='create':t.add_argument('--input',required=True)
     book=groups.add_parser('account').add_subparsers(dest='action',required=True)
     for action in ('list','add'):
         book.add_parser(action)
@@ -55,11 +68,18 @@ def command_parser():
     q.add_argument('--symbol',required=True)
     q.add_argument('--timeframe',default='M1')
     q.add_argument('--volume',default='0.01')
-    for action in ('config','status','remove','start','stop'):
+    for action in ('config','status','remove','start','stop','step','run','pause','resume','report','history'):
         q=model.add_parser(action)
         q.add_argument('reference')
         if action=='start':
             q.add_argument('--mode',choices=('simulation','dry-run'),required=True)
+            q.add_argument('--input',required=True,help='Explicit offline scenario or signal snapshot; no broker access')
+            q.add_argument('--now',type=float)
+            q.add_argument('--run',help='Named persisted replay; if omitted, run a synchronous preview')
+        if action=='status':
+            q.add_argument('--run')
+        if action in ('stop','step','run','pause','resume','report','history'):
+            q.add_argument('--run',required=True)
     strategy=groups.add_parser('strategy').add_subparsers(dest='action',required=True)
     strategy.add_parser('list')
     for action in ('info','config','test'):
@@ -79,7 +99,7 @@ def normalize(argv):
     # Accept both the documented ref-first and action-first forms. Explicit
     # name: references escape a name identical to a command keyword.
     ref_actions={'account':('status','balance','equity','margin','positions','orders','history','verify'),
-                 'model':('config','status','start','stop'), 'strategy':('info','config','test')}
+                 'model':('config','status','start','stop','step','run','pause','resume','report','history'), 'strategy':('info','config','test')}
     if len(args)>=3 and args[0] in ref_actions and args[2] in ref_actions[args[0]]:
         actions=ref_actions[args[0]]+('list','add','edit','remove','select','create')
         if args[1] not in actions:
@@ -96,11 +116,11 @@ def dispatch(a):
     if op=='doctor':return system.doctor()
     if op=='backup':return system.backup(a.destination)
     if op=='logs':return system.logs()
-    if op=='terminal':return system.terminal_status()
+    if op=='terminal':return system.terminal_status() if action=='status' else system.terminal_lifecycle(action,a.role)
     if op=='watchdog':return system.watchdog_status()
-    if op=='time':return system.time_status()
+    if op=='time':return system.time_diagnose() if action=='diagnose' else system.time_status()
     if op=='report':return system.reports()
-    if op=='simulator':return system.reports() | {'execution':False}
+    if op=='simulator':return system.simulation(action,getattr(a,'simulation_id',None),getattr(a,'input',None))
     if op=='risk':return system.risk_status()
     if op=='account':
         if action=='list':return accounts.list_accounts()
@@ -120,9 +140,19 @@ def dispatch(a):
                 value=getattr(a,option)
                 if value is not None:args.extend(['--'+option,value])
             return accounts.admin(*args,interactive=True)
-        args=['model',action,a.reference]
-        if action=='start':args.extend(['--mode',a.mode])
-        return accounts.admin(*args,interactive=action in ('remove','start','stop'))
+        model=accounts.admin('model','config',a.reference)
+        if action=='config':return model
+        if action=='remove':
+            models.ensure_removable(system.STATE,model)
+            return accounts.admin('model','remove','id:'+model['id'],interactive=True)
+        if action=='start':
+            if a.run is not None:
+                require(a.mode=='simulation' and a.now is None,'MODEL_PREVIEW_UNSUPPORTED')
+                return models.replay(system.STATE,model,'start',a.run,a.input)
+            return models.preview(model,a.mode,a.input,a.now)
+        if action=='status' and a.run is None:
+            return model | {'offline_replays':models.replays(system.STATE,model),'background':False}
+        return models.replay(system.STATE,model,action,a.run)
     raise ManagementError('UNSUPPORTED_OPERATION')
 
 
@@ -145,6 +175,24 @@ def render(data, json_mode):
                     lines(item,level+1)
             else:print(pad+str(value))
         lines(data)
+
+
+def render_status(data, json_mode, full=False):
+    if json_mode or full:
+        return render(data,json_mode)
+    for role, account in data['accounts'].items():
+        if account.get('verified') is True:
+            print(f"{role.upper()}: Balance {account.get('balance')} | Equity {account.get('equity')} {account.get('currency')} | verified")
+        else:
+            print(f"{role.upper()}: unknown ({account.get('error','UNVERIFIED')})")
+        terminal=data['terminals']['roles'][role]
+        watchdog=data['watchdog']['roles'][role]
+        observer=data['observers'][role]
+        ownership='verified' if terminal.get('ownership_verified') else 'unverified'
+        print(f"  Terminal {terminal['state']} ({ownership}) | Observer {observer['state']} | Watchdog {watchdog['state']}")
+    print('Clock: '+str(data['clock'].get('clock_health','unknown'))+
+          (' ('+str(data['clock']['blocking_reason'])+')' if data['clock'].get('blocking_reason') else ''))
+    print('Trading authorized: False',flush=True)
 
 
 def main(argv=None):
@@ -170,13 +218,14 @@ def main(argv=None):
                     (count is None or 1<=count<=10000),'INVALID_POLL_OPTIONS')
             if parsed.live:
                 while True:
-                    render(dispatch(parsed),json_mode)
+                    render_status(dispatch(parsed),json_mode,parsed.full)
                     if count is not None:
                         count-=1
                         if count==0:break
                     time.sleep(interval)
                 return 0
-        render(dispatch(parsed),json_mode)
+        if parsed.group=='status':render_status(dispatch(parsed),json_mode,parsed.full)
+        else:render(dispatch(parsed),json_mode)
         return 0
     except KeyboardInterrupt:
         return 130

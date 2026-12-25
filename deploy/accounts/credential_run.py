@@ -22,6 +22,7 @@ PROBE_FAILURE_CODES = frozenset({
 class ObserverBridge(Bridge):
     readiness_timeout = None
     last_probe_failure = None
+    ownership_observed = False
 
     def request(self, account_id, operation, payload=None, **options):
         require(operation in ('probe','configuration','exposure','positions','observer_orders','observer_history'),'RC91_READ_ONLY')
@@ -29,9 +30,14 @@ class ObserverBridge(Bridge):
         wait = startup_wait(45) if self.readiness_timeout is None else self.readiness_timeout
         if operation == 'probe':
             self.last_probe_failure = None
+            self.ownership_observed = False
         with managed_attachment(self, entry, wait) as expected:
             result = super().request(account_id,operation,payload,expected_process=expected,**options)
             if operation == 'probe' and isinstance(result,dict):
+                # managed_attachment verified current boot, receipt, PID and creation time.
+                # The worker also validates expected_process on the probe.
+                self.ownership_observed = bool(expected and result.get('connected') is True
+                                               and 'failure' not in result)
                 failure = result.get('failure')
                 if isinstance(failure,str) and failure in PROBE_FAILURE_CODES:
                     self.last_probe_failure = failure

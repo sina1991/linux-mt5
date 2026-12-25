@@ -27,7 +27,8 @@ class AccountService:
             match_bridge(p,b.config);observed=verify(b,p)
             result={'ok':True,'profile':{k:p[k] for k in ('alias','login','server','dry_run','enabled','authentication')},
                     'observed':observed,'master_permission_observed':True,'trading_authorized':False,
-                    'source':'persistent_worker_live','observed_unix':time.time(),'stale':False}
+                    'source':'persistent_worker_live','observed_unix':time.time(),'stale':False,
+                    'terminal_ownership_verified':getattr(b,'ownership_observed',False) is True}
             if action=='exposure':
                 exposure=b.request(p['alias'],'exposure')
                 require(exposure.get('state')=='exposure' and type(exposure.get('positions')) is int

@@ -1,4 +1,4 @@
-# Current project state (A2-0028)
+# Current project state (A2-0029)
 
 | Item | Reference |
 |---|---|
@@ -14,7 +14,16 @@
 - Headless Xvfb, WineHQ 11, Windows Python 3.11.9, NumPy 1.26.4, MetaTrader5 5.0.6231; two portable slots, shared warm Wine infrastructure, role-specific encrypted credentials, observers and watchdogs. Installer uses Wine 9 only for isolated vendor extraction, not production runtime.
 - Independent UTC attestation and advancing-tick offset validation remain open (`CLOCK_EVIDENCE_MISSING`, 120 minutes is configured initial value, not attested). No new broker entry authorized; no real orders, credential changes or VPS installation by developer.
 
+## Owner VPS evidence — rc1, 25 Dec 2026
+
+- Exact SHA `a7c24685ab7a33cf28d64f1028f0329f1738f05d`: coordinated upgrade from installed 1.0.1 completed all 9 stages; 48 backup files, ciphertext preserved, zero migration changes, CLI/adapter/units checks passed. Both accounts authenticated DEMO, zero exposure before maintenance, no order permission. Both terminals, observers and watchdog timers active after owner restart. Balance/equity read live through persistent workers; no credential values collected.
+- rc1 terminal/watchdog display recovered after setting XDG_RUNTIME_DIR/D-Bus manually. CLI ownership was false by design; CLOCK_EVIDENCE_MISSING remains. Two shell command-substitution syntax errors were reported during startup but services became active; origin not established. rc2 addresses CLI-specific deficiencies; no rc2 VPS deployment or connected rollback yet.
+- rc1 exact-SHA CI: [contracts](https://github.com/sina1991/linux-mt5/actions/runs/51715845017) and [docs](https://github.com/sina1991/linux-mt5/actions/runs/51715845025) passed.
+
+## rc2 local evidence
+- 525 core tests (524 passed, one real-systemd skip); 86 account-adapter tests passed. Offline CLI examples (signal, simulation/create/run/report), Bash syntax and generated indexes passed. Comparative warm Pair and client-adaptation benchmarks are in [CLI implementation](CLI-V2-IMPLEMENTATION.md). Exact-SHA CI is authoritative and must be checked on the current HEAD; no rc2 VPS evidence yet.
+
 ## Available now
-- Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. Unified `mt5` development candidate 2.1.0rc1 is implemented in part; dashboard not started. See [actual behavior and gaps](CLI-V2-IMPLEMENTATION.md). Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.
+- Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. Unified `mt5` development candidate 2.1.0rc2 includes automatic current-UID D-Bus, positive fresh observer ownership, guarded wrapper lifecycle, compact status and independent offline model replays; dashboard not started. See [actual behavior and gaps](CLI-V2-IMPLEMENTATION.md). Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.
 - Detailed behavior: [module map](MODULES.md), [targeted API handbook](AGENT_HANDBOOK.md), [contracts](contracts.md), [fresh install](FRESH-INSTALL.md), [coordinated upgrade](COORDINATED-DEPLOYMENT.md).
 - Release scope and pending work: [CLI contract](CLI-V2.md), [tasks](TASKS.md), [gates](REMAINING-STAGES.md). All pre-v2.0.0 historical mission reports and older documents are preserved at [stable tag](https://github.com/sina1991/linux-mt5/tree/v2.0.0), root CHANGELOG and Git history. Do not reread them unless diagnosing a relevant regression.

@@ -20,6 +20,14 @@ jobs:
       - run: python -m unittest discover -s deploy/accounts -v
       - run: mt5 --version
       - run: mt5 strategy list --json
+      - name: Unified CLI offline examples
+        run: |
+          bash -n scripts/fresh_install.sh
+          export LINUX_MT5_HOME="$(mktemp -d)"
+          mt5 strategy spike test --input examples/spike-preview.json --now 1798027205 --json
+          mt5 simulator create demo --input examples/twoside-replay.json --json
+          mt5 simulator run demo --json
+          mt5 simulator report demo --json
       - run: trade --version
       - run: trade mt5 health
   windows-process:

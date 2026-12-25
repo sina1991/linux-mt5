@@ -1,6 +1,6 @@
 # Remaining stages and release gates
 
-Candidate 2.1.0rc1 is development-only; open items and actual behavior are in [CLI implementation](CLI-V2-IMPLEMENTATION.md).
+Candidate 2.1.0rc2 is development-only; open items and actual behavior are in [CLI implementation](CLI-V2-IMPLEMENTATION.md).
 
 See [TASKS](TASKS.md) for active checklist and [NEXT-AGENT](NEXT-AGENT.md) for development sequence. Only current gates here; RC-era plan remains available at v2.0.0.
 
@@ -11,7 +11,7 @@ See [TASKS](TASKS.md) for active checklist and [NEXT-AGENT](NEXT-AGENT.md) for d
 | Safety | No secret leakage, no role ambiguity, no account replacement/removal with unresolved exposure/receipts, no live/demo orders enabled, manual stop/boot holds preserved; partition/partial/unknown fail closed |
 | Performance | Comparable before/after warm read-only and simulator measurements, p50/p95/p99/max, CPU/RSS, throughput and leg skew where relevant. Report sample size, shared resources and broker/network separately; no unjustified regression or hard realtime promise |
 | Release artifact | Consistent package/CLI/banner version and installer/upgrade/rollback docs; local focused and full regressions; exact SHA CI both workflows including Pair Stress; no generated-doc drift |
-| v2.1.0 promotion | Owner runs documented CLI checks on DEMO VPS, confirms results and approves publication. Exact tagged runtime validation as required; never run broker orders. Keep `main` and previous tags until gates pass |
+| v2.1.0 promotion | Owner runs exact rc2 coordinated upgrade/rollback and documented CLI checks on DEMO VPS, confirms results and approves publication. Exact tagged runtime validation as required; never run broker orders. Keep `main` and previous tags until gates pass |
 | v2.2.0 promotion | v2.1 stable ancestor; lightweight UI + shared management API, auth and privacy, no public exposure by default, error/refresh tests, resource benchmarks, owner acceptance and CI |
 
 UTC and independent offset validation are separate from read-only management readiness. Keep `CLOCK_EVIDENCE_MISSING` entry gate closed; stale quote does not itself invalidate a fresh authenticated account balance. Protective exits/reconciliation remain independent of entry gate. Release labels describe management readiness, not authorized or verified live trading.

@@ -20,12 +20,16 @@ def dispatch(home, simulation_id, action, scenario=None):
         if action=='export-csv':
             return dict(simulation_id=simulation_id,csv=export_csv(state))
         return state
-    require(action in ('run','step','pause','resume'),'SIMULATION_INPUT','Unknown simulation action.')
+    require(action in ('run','step','pause','resume','stop'),'SIMULATION_INPUT','Unknown simulation action.')
     while True:
         with database(home,simulation_id,write=True) as db:
             scenario,state = read_run(db)
             terminal = state['status'] in ('failed','ended','exhausted','completed','stopped','scenario_exhausted','review')
-            if action in ('pause','resume'):
+            if action=='stop':
+                # Explicit offline cancellation; keep all events/results already committed.
+                if not terminal:
+                    state.update(status='stopped',stop_reason='OPERATOR_STOP',paused=False)
+            elif action in ('pause','resume'):
                 require(not terminal,'SIMULATION_TRANSITION','Simulation is terminal.')
                 state['paused'] = action=='pause'
             elif not terminal and not state['paused']:

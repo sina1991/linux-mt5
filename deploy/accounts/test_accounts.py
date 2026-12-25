@@ -236,8 +236,13 @@ class LifecycleGuard(unittest.TestCase):
    self.assertEqual(0,args[2])
    yield identity
   with patch.object(credential_run,'managed_attachment',ready),patch.object(credential_run.Bridge,'request') as call:
+   call.return_value={'connected':True}
    b.request('PROP','probe')
+   self.assertTrue(b.ownership_observed)
    call.assert_called_once_with('PROP','probe',None,expected_process=identity)
+   call.return_value={'connected':False,'failure':'MT5_CONNECT'}
+   b.request('PROP','probe')
+   self.assertFalse(b.ownership_observed)
   with self.assertRaises(profiles.AdminError):b.terminal_request('test','terminal_start')
 
 

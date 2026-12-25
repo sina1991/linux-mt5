@@ -202,14 +202,17 @@ def add_form(admin):
 
 
 def change_unselected(admin, number, value, items, roles, action):
-    require(number not in roles,'ACTIVE_ACCOUNT_PROTECTED')
-    # Model catalogue changes and account mutations share the admin lock.
+    # No selected/historical/model-referenced identity can be retired or
+    # rebound. A display-name edit alone cannot change an active binding.
+    if action!='edit':
+        require(number not in roles,'ACTIVE_ACCOUNT_PROTECTED')
     from model_book import referenced
-    require(not referenced(number),'ACCOUNT_REFERENCED_BY_MODEL')
+    model_ref=referenced(number)
     policy=read_json(BASE/'policy.json')
+    historical=False
     for permitted_ids in policy.get('authorized_demo_identities',{}).values():
         if isinstance(permitted_ids,dict): permitted_ids=[permitted_ids]
-        require(metadata(value) not in permitted_ids,'HISTORICAL_ACCOUNT_PROTECTED')
+        historical=historical or metadata(value) in permitted_ids
     if action=='edit':
         updated = form(admin,value)
         require(all(n==number or (v['Login'],v['Server'].casefold())!=(updated['Login'],updated['Server'].casefold())
@@ -217,9 +220,16 @@ def change_unselected(admin, number, value, items, roles, action):
         # Identity edits are intentionally rejected: the old credential could
         # otherwise be associated with an unresolved historical receipt.
         require(metadata(updated)==metadata(value),'ACCOUNT_IDENTITY_IMMUTABLE_ADD_NEW')
+        protected=number in roles or model_ref or historical
+        if protected:
+            require(all(updated[k]==value[k] for k in ('Type','Role')),
+                    'PROTECTED_ACCOUNT_NAME_ONLY')
         updated['Password']='[encrypted]'
         admin.atomic(path_for(number),format_record(updated).encode(),0o600,0)
-        return {'number':number,'edited':True,'verified':False}
+        return {'number':number,'edited':True,'identity_changed':False,
+                'active_role':roles.get(number),'verified':False}
+    require(not model_ref,'ACCOUNT_REFERENCED_BY_MODEL')
+    require(not historical,'HISTORICAL_ACCOUNT_PROTECTED')
     require(input('Retire unselected account [yes/NO]: ')=='yes','CONFIRMATION_REQUIRED')
     # Retain ID and metadata for audit; never reuse IDs or resurrect credentials.
     retired=BOOK/('retired-account-'+number+'.txt')
