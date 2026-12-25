@@ -149,15 +149,33 @@ def time_diagnose():
         clock=time_status()
     except ManagementError as error:
         clock={'clock_health':'unknown','blocking_reason':error.code}
+    keys=('NTPSynchronized','NTP')
+    host=dict.fromkeys(keys)
+    error=None
     try:
-        result=subprocess.run(['/usr/bin/timedatectl','show','--property=NTPSynchronized,NTP'],
+        # timedatectl accepts repeated property selectors; a comma-joined
+        # selector can silently produce no matching properties.
+        result=subprocess.run(['/usr/bin/timedatectl','show','--no-pager',
+                               '--property=NTPSynchronized','--property=NTP'],
                               capture_output=True,text=True,timeout=5)
-        fields=dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
-        host={key:fields.get(key) if result.returncode==0 else None for key in ('NTPSynchronized','NTP')}
-    except (OSError,subprocess.TimeoutExpired):
-        host={'NTPSynchronized':None,'NTP':None}
-    return {'clock':clock,'host_sync_claim':host,'independent_attestation_created':False,
-            'trading_authorized':False}
+        if result.returncode:
+            error='HOST_SYNC_QUERY_FAILED'
+        else:
+            fields={}
+            for line in result.stdout.splitlines():
+                key,sep,value=line.partition('=')
+                if key in keys:
+                    # Reject duplicate or malformed data rather than guessing.
+                    fields[key]=value if sep and key not in fields and value in ('yes','no') else None
+            host={key:fields.get(key) for key in keys}
+            if any(value is None for value in host.values()):
+                error='HOST_SYNC_QUERY_INCOMPLETE'
+    except subprocess.TimeoutExpired:
+        error='HOST_SYNC_QUERY_TIMEOUT'
+    except OSError:
+        error='HOST_SYNC_QUERY_UNAVAILABLE'
+    return {'clock':clock,'host_sync_claim':host,'host_sync_error':error,
+            'independent_attestation_created':False,'trading_authorized':False}
 
 
 def status():

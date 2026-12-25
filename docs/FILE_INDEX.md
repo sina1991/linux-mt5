@@ -50,7 +50,7 @@
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — معماری و مرز واحدها
 - [docs/CHANGELOG.md](CHANGELOG.md) — تاریخچه تغییرات
-- [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0rc2 — unified CLI development handoff
+- [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0rc3 — unified CLI development handoff
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
@@ -58,7 +58,7 @@
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.0.0
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.1.x CLI, then v2.2.x dashboard
-- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0030)
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0031)
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
 - [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر

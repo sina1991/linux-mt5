@@ -224,7 +224,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `b0fd3bcce5d0fa7b36c42b2176ee2f3c6df0f5660bbb5bac332bb66d2854b629`
+SHA256: `4f28831cabd4fe83f91c45630a453c19af19fa4d231291853c1d67189a111711`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -714,7 +714,7 @@ Discovery and signal-only tests; no execution or account dependencies.
 
 ### `src/linux_mt5/management/system.py`
 
-SHA256: `be9973957edfa9772f97463eb4814acbe5d1b88aab5cc8a960350ddb1013fe84`
+SHA256: `5ec579f92fa2c43d583bfe482dbe3ef7f0860a15bde7c5993f4fb947a0131e8d`
 
 Bounded management queries; no Bridge, Store or order execution client.
 
@@ -726,15 +726,15 @@ Bounded management queries; no Bridge, Store or order execution client.
 - `terminal_lifecycle(action, role)` — L98–127 — Use existing credential-backed wrapper; operator quiesces writers first.
 - `watchdog_status()` — L130–131
 - `time_status()` — L134–143
-- `time_diagnose()` — L146–160 — Report host synchronization claims separately from independent evidence.
-- `status()` — L163–176
-- `lifecycle(action, role)` — L179–185
-- `doctor()` — L188–189
-- `backup(destination)` — L192–193
-- `risk_status()` — L196–206
-- `reports()` — L209–220
-- `simulation(action, ref=None, source=None)` — L223–233
-- `logs()` — L236–248
+- `time_diagnose()` — L146–178 — Report host synchronization claims separately from independent evidence.
+- `status()` — L181–194
+- `lifecycle(action, role)` — L197–203
+- `doctor()` — L206–207
+- `backup(destination)` — L210–211
+- `risk_status()` — L214–224
+- `reports()` — L227–238
+- `simulation(action, ref=None, source=None)` — L241–251
+- `logs()` — L254–266
 
 ### `src/linux_mt5/management_cli.py`
 
@@ -1780,11 +1780,11 @@ Offline v2.1 management interface and privilege/fail-closed contracts.
 
 ### `tests/test_management_rc2.py`
 
-SHA256: `ea9a24505a8dd56214ea3624230c398ea938edf1dc4185d38423fe34a3b2bda2`
+SHA256: `0cdd17d9adb7c6f0190b840cb1633f12a08a47e5e6c65973e2b7a50e25acbc8c`
 
 Management-only regression for bus discovery, evidence, and offline previews.
 
-- `RC2Tests` — L20–144
+- `RC2Tests` — L20–176
 - `RC2Tests.test_bus_only_current_uid(self)` — L21–29
 - `RC2Tests.test_ownership_requires_fresh_positive_observer_and_unit(self)` — L31–39
 - `RC2Tests.test_terminal_mutation_blocked_if_observer_active(self)` — L41–45
@@ -1792,10 +1792,13 @@ Management-only regression for bus discovery, evidence, and offline previews.
 - `RC2Tests.test_preview_uses_real_signal_and_matches_model(self)` — L53–62
 - `RC2Tests.test_simulation_matches_existing_engine_and_reports_detached(self)` — L64–81
 - `RC2Tests.test_persisted_model_start_step_pause_resume_stop_and_reports(self)` — L83–105
-- `RC2Tests.test_clock_sync_claim_is_not_attestation(self)` — L107–114
-- `RC2Tests.test_named_model_cli_uses_existing_simulator_and_never_admin_dispatch(self)` — L116–127
-- `RC2Tests.test_terminal_requires_explicit_ack(self)` — L129–132
-- `RC2Tests.test_compact_text_does_not_repeat_private_login(self)` — L134–144
+- `RC2Tests.test_clock_sync_claim_is_not_attestation(self)` — L107–116
+- `RC2Tests.test_clock_unsynchronized_host_report_is_not_attestation(self)` — L118–125
+- `RC2Tests.test_clock_query_failure_and_incomplete_output(self)` — L127–138
+- `RC2Tests.test_clock_query_timeout_and_unavailable(self)` — L140–146
+- `RC2Tests.test_named_model_cli_uses_existing_simulator_and_never_admin_dispatch(self)` — L148–159
+- `RC2Tests.test_terminal_requires_explicit_ack(self)` — L161–164
+- `RC2Tests.test_compact_text_does_not_repeat_private_login(self)` — L166–176
 
 ### `tests/test_manual.py`
 

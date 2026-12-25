@@ -1,4 +1,4 @@
-# Current project state (A2-0030)
+# Current project state (A2-0031)
 
 | Item | Reference |
 |---|---|
@@ -27,10 +27,15 @@
 - Exact deployed SHA `3573a60594e6a983bbdd292983dcb562ab00bd84`: all nine coordinated journal steps completed; 51 backup files, ciphertext preserved, zero migration changes, local checks passed. No rollback performed. systemd credential host-key storage on unencrypted media was reported; do not infer full-disk encryption.
 - Owner verified both DEMO accounts empty/dry-run before shutdown; safely stopped both terminals sequentially after observers/watchdogs paused, restored terminals, observers and watchdogs. Runtime CLI 2.1.0rc2, compact status and private D-Bus discovery worked without exports; both ownership claims verified. Live broker identity and balances verified on restart. No authorization or orders.
 - Authenticated observer-live benchmark: 59/60 successful; one PROP TERMINAL_BUSY. See implementation document for latency, client CPU/RSS and limits. Offline Spike signal and generic synthetic replay/report verified on VPS, phase passed and awaiting approval; no broker execution.
-- Host timedatectl reported NTP active but clock not synchronized, htpdate unit absent. CLI host sync claims unknown; reason not yet established. CLOCK_EVIDENCE_MISSING remains; no independent attestation, no clock changes or entry authorization.
-- Pending: connected CLI positions/orders/history and explicit failure behavior, safe catalogue/admin and named model tests, rollback acceptance, bounded-mode scope acceptance and owner stable approval. Dashboard remains gated.
+- Connected unified CLI Positions and Orders: both roles returned verified fresh empty lists from the persistent worker, correct DEMO identities/ownership, no authorization. History failed closed with HISTORY_TIME_UNVERIFIED for both roles; no history timestamp convention claimed.
+- Host timedatectl reported NTP=yes, NTPSynchronized=no; timesyncd active but packet count zero, htpdate absent. CLI host sync claims unknown with comma-joined selector. The rc3 change uses separate selectors; upstream network/sync failure cause remains unverified. CLOCK_EVIDENCE_MISSING remains; no independent attestation, no clock changes or entry authorization.
+- Pending: safe catalogue/admin and named model tests, rc3 read-only diagnostic verification, rollback, bounded-mode scope acceptance and owner stable approval. Dashboard remains gated.
+
+## rc3 development delta
+- Management-only `time diagnose` now uses repeated timedatectl property selectors, validates yes/no values and reports bounded host_sync_error on query failure, missing/duplicate/invalid properties, timeout or unavailable executable. No change to Time Manager, broker worker or execution hot path. The correction does not synchronize the VPS, attest UTC or authorize new entries.
+- rc3 local 528 core tests (527 passed, one real-systemd skip), 86 account-adapter tests passed; focused 14 management tests, Bash syntax and generated indexes passed. rc3 version metadata, installer checks and docs updated together; exact release-candidate CI and owner validation pending. Owner VPS still runs rc2.
 
 ## Available now
-- Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. Unified `mt5` development candidate 2.1.0rc2 includes automatic current-UID D-Bus, positive fresh observer ownership, guarded wrapper lifecycle, compact status and independent offline model replays; dashboard not started. See [actual behavior and gaps](CLI-V2-IMPLEMENTATION.md). Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.
+- Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. Unified `mt5` development candidate 2.1.0rc3 includes automatic current-UID D-Bus, positive fresh observer ownership, guarded wrapper lifecycle, compact status and independent offline model replays; dashboard not started. See [actual behavior and gaps](CLI-V2-IMPLEMENTATION.md). Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.
 - Detailed behavior: [module map](MODULES.md), [targeted API handbook](AGENT_HANDBOOK.md), [contracts](contracts.md), [fresh install](FRESH-INSTALL.md), [coordinated upgrade](COORDINATED-DEPLOYMENT.md).
 - Release scope and pending work: [CLI contract](CLI-V2.md), [tasks](TASKS.md), [gates](REMAINING-STAGES.md). All pre-v2.0.0 historical mission reports and older documents are preserved at [stable tag](https://github.com/sina1991/linux-mt5/tree/v2.0.0), root CHANGELOG and Git history. Do not reread them unless diagnosing a relevant regression.

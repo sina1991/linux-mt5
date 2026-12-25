@@ -107,11 +107,43 @@ class RC2Tests(unittest.TestCase):
     def test_clock_sync_claim_is_not_attestation(self):
         clock={'clock_health':'unknown','blocking_reason':'CLOCK_EVIDENCE_MISSING'}
         result=SimpleNamespace(returncode=0,stdout='NTPSynchronized=yes\nNTP=yes\n')
-        with patch.object(system,'time_status',return_value=clock),patch.object(system.subprocess,'run',return_value=result):
+        with patch.object(system,'time_status',return_value=clock),patch.object(system.subprocess,'run',return_value=result) as run:
             value=system.time_diagnose()
+        run.assert_called_once_with(['/usr/bin/timedatectl','show','--no-pager','--property=NTPSynchronized','--property=NTP'],capture_output=True,text=True,timeout=5)
         self.assertEqual(value['clock'],clock)
         self.assertEqual(value['host_sync_claim']['NTPSynchronized'],'yes')
+        self.assertIsNone(value['host_sync_error'])
         self.assertFalse(value['independent_attestation_created'])
+
+    def test_clock_unsynchronized_host_report_is_not_attestation(self):
+        clock={'clock_health':'unknown','blocking_reason':'CLOCK_EVIDENCE_MISSING'}
+        with patch.object(system,'time_status',return_value=clock),patch.object(system.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout='NTP=yes\nNTPSynchronized=no\n')):
+            value=system.time_diagnose()
+        self.assertEqual(value['host_sync_claim'],{'NTPSynchronized':'no','NTP':'yes'})
+        self.assertEqual(value['clock'],clock)
+        self.assertIsNone(value['host_sync_error'])
+        self.assertFalse(value['trading_authorized'])
+
+    def test_clock_query_failure_and_incomplete_output(self):
+        clock={'clock_health':'unknown','blocking_reason':'CLOCK_EVIDENCE_MISSING'}
+        for result,expected,host in (
+            (SimpleNamespace(returncode=0,stdout=''),'HOST_SYNC_QUERY_INCOMPLETE',{'NTPSynchronized':None,'NTP':None}),
+            (SimpleNamespace(returncode=0,stdout='NTP=yes\nNTPSynchronized=no\nNTPSynchronized=yes\n'),'HOST_SYNC_QUERY_INCOMPLETE',{'NTPSynchronized':None,'NTP':'yes'}),
+            (SimpleNamespace(returncode=1,stdout='NTP=yes\nNTPSynchronized=yes\n'),'HOST_SYNC_QUERY_FAILED',{'NTPSynchronized':None,'NTP':None}),
+        ):
+            with self.subTest(expected=expected),patch.object(system,'time_status',return_value=clock),patch.object(system.subprocess,'run',return_value=result):
+                value=system.time_diagnose()
+                self.assertEqual(value['host_sync_claim'],host)
+                self.assertEqual(value['host_sync_error'],expected)
+                self.assertFalse(value['independent_attestation_created'])
+
+    def test_clock_query_timeout_and_unavailable(self):
+        for exc,error in ((system.subprocess.TimeoutExpired('timedatectl',5),'HOST_SYNC_QUERY_TIMEOUT'),(OSError(),'HOST_SYNC_QUERY_UNAVAILABLE')):
+            with self.subTest(error=error),patch.object(system,'time_status',return_value={}),patch.object(system.subprocess,'run',side_effect=exc):
+                value=system.time_diagnose()
+                self.assertEqual(value['host_sync_error'],error)
+                self.assertEqual(value['host_sync_claim'],{'NTPSynchronized':None,'NTP':None})
+                self.assertFalse(value['trading_authorized'])
 
     def test_named_model_cli_uses_existing_simulator_and_never_admin_dispatch(self):
         model=dict(id='2',state='configured',execution=False,type='twoside',strategy='spike',symbol='EURUSD',timeframe='M1',volume='0.80')

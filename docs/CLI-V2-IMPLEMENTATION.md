@@ -1,4 +1,4 @@
-# v2.1.0rc2 — unified CLI development handoff
+# v2.1.0rc3 — unified CLI development handoff
 
 Development candidate only. Stable installer and tag v2.0.0 are unchanged.
 No connected order test, execution authorization or public release. Owner rc2 VPS upgrade completed; see evidence below.
@@ -103,10 +103,10 @@ Model config is root-owned; the offline replay DB is per-invoking-user state, in
 ## Boundaries and open work
 
 - Add/edit use the private Nano metadata form and hidden encrypted password capture for add. Protected selected/historical/model-referenced accounts permit **display-name-only** edits with unchanged identity, Type and Role; retirement is restricted to never-selected unreferenced records and retains ciphertext and stable ID. Identity changes require a separate new record and guarded selection; no fake reserve connectivity. Legacy CLI compatibility remains.
-- Orders/positions use read-only warm observer and never return fake empty data on broker failure; max 200 rows. History queries at most a 24h window and 200 rows, and requires configured UTC-native history; raw broker timestamps are not inferred offsets. Over-limit returns explicit error. Connected CLI positions/orders/history tests still required.
+- Orders/positions use read-only warm observer and never return fake empty data on broker failure; max 200 rows. History queries at most a 24h window and 200 rows, and requires configured UTC-native history; raw broker timestamps are not inferred offsets. Over-limit returns explicit error. Owner rc2 validated empty Positions/Orders on both DEMO roles; History returned HISTORY_TIME_UNVERIFIED for both. UTC-native history remains unverified.
 - Manual display-only, other catalogue strategies remain unimplemented pending approved specification. Existing Immediate/Spike signal provenance unchanged. Mirror configuration remains available; simulation is only defined for twoside and single/twoside signal preview. No automatic trading schedule, entry signal-to-price replay integration or credential access in model replay.
-- `--json` emits one versioned envelope per result; `schema_version: "2.1"`, `ok`, `data` or `error.code`. Exit 2 means command failure, Ctrl+C 130. Aggregate status may return a successful envelope with per-component unknown/stale errors; not a health certification. Help on action-first subcommands; ref-first accepted. Logs are bounded redacted metadata. Time diagnose separates host sync claims from independently attested UTC; it does not create evidence, change OS clock or revoke gates. Clock evidence and advancing tick offsets require independent VPS observations.
-- Before stable: owner validates exact rc2 coordinated upgrade and rollback, role snapshots and ownership without D-Bus exports, positions/orders/history expected failures or data, admin privilege/account metadata and named offline replay. Run owner-only read benchmarks, verify independent UTC if available (never fabricate), retain no-order authorization, and obtain release approval. Do not start dashboard before v2.1.0 publication.
+- `--json` emits one versioned envelope per result; `schema_version: "2.1"`, `ok`, `data` or `error.code`. Exit 2 means command failure, Ctrl+C 130. Aggregate status may return a successful envelope with per-component unknown/stale errors; not a health certification. Help on action-first subcommands; ref-first accepted. Logs are bounded redacted metadata. Time diagnose uses repeated timedatectl selectors in rc3; host_sync_claim remains nullable yes/no, and host_sync_error reports failed, incomplete, timed-out or unavailable query. It separates host sync claims from independently attested UTC; it does not create evidence, change OS clock or revoke gates. Clock evidence and advancing tick offsets require independent VPS observations.
+- Before stable: owner validates current candidate, coordinated upgrade/rollback, admin privilege/account metadata and named offline replay. rc2 owner upgrade, role snapshots and ownership without D-Bus exports, positions/orders and expected History failures already verified. Run owner-only read benchmarks, verify independent UTC if available (never fabricate), retain no-order authorization, and obtain release approval. Do not start dashboard before v2.1.0 publication.
 
 ## Installation and rollback
 
@@ -145,7 +145,7 @@ One PROP TERMINAL_BUSY counted as failure, source of contention not established.
 
 Owner isolated-state offline example: Spike returned signal/submitted=false/execution=false; generic replay cursor 2, phase passed, TARGET_REACHED, awaiting_approval; simulated PROP 6000 to 6480, PERSONAL 200 to 134.90 (net -65.10); report execution=false, broker_verified=false. These are fixture values, not live balances or strategy performance. Named model/catalogue checks still pending.
 
-Host status: NTP active, synchronized=no, htpdate.service absent. CLI host claims unknown and CLOCK_EVIDENCE_MISSING; no clock changes or independent attestation. Diagnose actual host query failure before claiming a CLI-specific root cause.
+Host status: NTP=yes, NTPSynchronized=no, timesyncd active, packet count zero, htpdate.service absent. Only the repeated-selector command showed these properties in the supplied VPS output; rc2 comma-joined diagnostic reports unknown. rc3 uses repeated selectors and reports query errors, with unit tests; owner exact-source verification pending. No network cause inferred, clock changes or independent attestation. CLOCK_EVIDENCE_MISSING remains.
 
 ## Historical rc1 local performance evidence (25 Dec 2026)
 

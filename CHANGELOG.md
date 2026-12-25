@@ -1,6 +1,10 @@
 # Linux-MT5 changelog
 
-## Unreleased — v2.1.0rc2
+## Unreleased — v2.1.0rc3
+
+- A2-0031: read-only clock diagnosis uses repeated timedatectl selectors, reports query failures and validates host sync values without attesting UTC, changing clock/system sync or authorizing entries. Owner rc2 CLI verified both empty Positions/Orders and expected HISTORY_TIME_UNVERIFIED. No execution-path changes; rc3 owner validation pending.
+
+## Development candidate — v2.1.0rc2
 
 - A2-0029: automatic canonical private D-Bus environment; compact status with full/JSON option; expose current-boot Windows ownership already verified by warm observer, fail closed for absent/stale evidence. Add explicit guarded terminal wrapper lifecycle, clock diagnosis without false attestation, protected display-name editing, bounded model signal previews and named offline two-sided simulation sessions with step/run/pause/resume/stop/report, CLI fixture examples and read-only benchmark. rc1 owner coordinated upgrade passed; exact rc2 owner VPS upgrade, ownership, read benchmark and generic offline replay passed (one read contention error); remaining connected CLI/admin/named-model checks, rollback and release approval pending. No new order permission, stable tag or public launcher change.
 
