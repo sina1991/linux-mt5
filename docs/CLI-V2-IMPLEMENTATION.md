@@ -1,7 +1,7 @@
 # v2.1.0rc2 — unified CLI development handoff
 
 Development candidate only. Stable installer and tag v2.0.0 are unchanged.
-No connected order test, rc2 VPS change, execution authorization or public release.
+No connected order test, execution authorization or public release. Owner rc2 VPS upgrade completed; see evidence below.
 
 ## Actual command surface
 
@@ -103,14 +103,14 @@ Model config is root-owned; the offline replay DB is per-invoking-user state, in
 ## Boundaries and open work
 
 - Add/edit use the private Nano metadata form and hidden encrypted password capture for add. Protected selected/historical/model-referenced accounts permit **display-name-only** edits with unchanged identity, Type and Role; retirement is restricted to never-selected unreferenced records and retains ciphertext and stable ID. Identity changes require a separate new record and guarded selection; no fake reserve connectivity. Legacy CLI compatibility remains.
-- Orders/positions use read-only warm observer and never return fake empty data on broker failure; max 200 rows. History queries at most a 24h window and 200 rows, and requires configured UTC-native history; raw broker timestamps are not inferred offsets. Over-limit returns explicit error. rc2 VPS tests still required.
+- Orders/positions use read-only warm observer and never return fake empty data on broker failure; max 200 rows. History queries at most a 24h window and 200 rows, and requires configured UTC-native history; raw broker timestamps are not inferred offsets. Over-limit returns explicit error. Connected CLI positions/orders/history tests still required.
 - Manual display-only, other catalogue strategies remain unimplemented pending approved specification. Existing Immediate/Spike signal provenance unchanged. Mirror configuration remains available; simulation is only defined for twoside and single/twoside signal preview. No automatic trading schedule, entry signal-to-price replay integration or credential access in model replay.
 - `--json` emits one versioned envelope per result; `schema_version: "2.1"`, `ok`, `data` or `error.code`. Exit 2 means command failure, Ctrl+C 130. Aggregate status may return a successful envelope with per-component unknown/stale errors; not a health certification. Help on action-first subcommands; ref-first accepted. Logs are bounded redacted metadata. Time diagnose separates host sync claims from independently attested UTC; it does not create evidence, change OS clock or revoke gates. Clock evidence and advancing tick offsets require independent VPS observations.
 - Before stable: owner validates exact rc2 coordinated upgrade and rollback, role snapshots and ownership without D-Bus exports, positions/orders/history expected failures or data, admin privilege/account metadata and named offline replay. Run owner-only read benchmarks, verify independent UTC if available (never fabricate), retain no-order authorization, and obtain release approval. Do not start dashboard before v2.1.0 publication.
 
 ## Installation and rollback
 
-Local/offline installer adds mt5 alongside unchanged legacy executables; package script and version match. Upgrade/rollback must use [coordinated deployment](COORDINATED-DEPLOYMENT.md); avoid clean bootstrap on existing host. rc1 SHA `a7c24685ab7a33cf28d64f1028f0329f1738f05d` owner upgrade completed all nine journal stages and restored two DEMO observers/terminals/watchdogs; both balances read live, zero exposure before maintenance, ciphertext preserved. Terminal/watchdog status required D-Bus exports, ownership was not exposed, clock evidence missing. rc2 changes not yet deployed. [Stable launcher](../install.sh) continues pointing to v2.0.0. Existing local CLI snapshot covers trading ledgers and config, not the private account book or isolated replay DBs. Coordinated deployment preserves those replay DBs in place; do not treat a CLI bundle as a full-host backup.
+Local/offline installer adds mt5 alongside unchanged legacy executables; package script and version match. Upgrade/rollback must use [coordinated deployment](COORDINATED-DEPLOYMENT.md); avoid clean bootstrap on existing host. rc1 SHA `a7c24685ab7a33cf28d64f1028f0329f1738f05d` owner upgrade completed all nine journal stages and restored two DEMO observers/terminals/watchdogs; both balances read live, zero exposure before maintenance, ciphertext preserved. Terminal/watchdog status required D-Bus exports, ownership was not exposed, clock evidence missing. rc2 exact SHA `3573a60594e6a983bbdd292983dcb562ab00bd84` owner upgrade completed all nine journal stages, 51 backup files, ciphertext preserved and zero migration changes. Both DEMO terminals/observers/watchdogs restored, ownership verified without D-Bus exports. No live rollback performed. [Stable launcher](../install.sh) continues pointing to v2.0.0. Existing local CLI snapshot covers trading ledgers and config, not the private account book or isolated replay DBs. Coordinated deployment preserves those replay DBs in place; do not treat a CLI bundle as a full-host backup.
 
 ## rc2 local performance (25 Dec 2026)
 
@@ -130,7 +130,22 @@ PYTHONPATH=src python3 benchmarks/management_read.py --mode observer-snapshot --
 PYTHONPATH=src python3 benchmarks/management_read.py --mode observer-live --role personal --count 30
 ```
 
-These modes measure authenticated cached or persistent-worker reads with at least 1.25s spacing, maximum 100 attempts, failures counted separately. No made-up server or broker latency; exact rc2 owner measurements pending.
+These modes measure authenticated cached or persistent-worker reads with at least 1.25s spacing, maximum 100 attempts, failures counted separately. No made-up server or broker latency.
+
+### Owner VPS rc2 — 25 Dec 2026
+
+Authenticated observer-live, 30 attempts per role, existing persistent worker, spaced requests:
+
+| Role | Success/attempts | P50 ms | P95 ms | P99 ms | Max ms | Client CPU % | Peak client RSS KiB | Success/s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| PROP | 29/30 | 56.051 | 68.872 | 71.220 | 71.220 | 0.0707 | 27368 | 0.7658 |
+| PERSONAL | 30/30 | 52.486 | 69.177 | 69.202 | 69.202 | 0.0776 | 27368 | 0.7936 |
+
+One PROP TERMINAL_BUSY counted as failure, source of contention not established. 59/60 successes; percentiles exclude the failure. CPU/RSS are client-only; neither order latency nor full server resources measured. No order authorized.
+
+Owner isolated-state offline example: Spike returned signal/submitted=false/execution=false; generic replay cursor 2, phase passed, TARGET_REACHED, awaiting_approval; simulated PROP 6000 to 6480, PERSONAL 200 to 134.90 (net -65.10); report execution=false, broker_verified=false. These are fixture values, not live balances or strategy performance. Named model/catalogue checks still pending.
+
+Host status: NTP active, synchronized=no, htpdate.service absent. CLI host claims unknown and CLOCK_EVIDENCE_MISSING; no clock changes or independent attestation. Diagnose actual host query failure before claiming a CLI-specific root cause.
 
 ## Historical rc1 local performance evidence (25 Dec 2026)
 

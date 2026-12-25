@@ -2,7 +2,7 @@
 
 ## Unreleased — v2.1.0rc2
 
-- A2-0029: automatic canonical private D-Bus environment; compact status with full/JSON option; expose current-boot Windows ownership already verified by warm observer, fail closed for absent/stale evidence. Add explicit guarded terminal wrapper lifecycle, clock diagnosis without false attestation, protected display-name editing, bounded model signal previews and named offline two-sided simulation sessions with step/run/pause/resume/stop/report, CLI fixture examples and read-only benchmark. rc1 owner coordinated upgrade passed; exact rc2 VPS/rollback and release approval pending. No new order permission, stable tag or public launcher change.
+- A2-0029: automatic canonical private D-Bus environment; compact status with full/JSON option; expose current-boot Windows ownership already verified by warm observer, fail closed for absent/stale evidence. Add explicit guarded terminal wrapper lifecycle, clock diagnosis without false attestation, protected display-name editing, bounded model signal previews and named offline two-sided simulation sessions with step/run/pause/resume/stop/report, CLI fixture examples and read-only benchmark. rc1 owner coordinated upgrade passed; exact rc2 owner VPS upgrade, ownership, read benchmark and generic offline replay passed (one read contention error); remaining connected CLI/admin/named-model checks, rollback and release approval pending. No new order permission, stable tag or public launcher change.
 
 ## 2.1.0rc1 (development candidate)
 

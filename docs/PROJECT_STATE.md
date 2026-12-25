@@ -1,4 +1,4 @@
-# Current project state (A2-0029)
+# Current project state (A2-0030)
 
 | Item | Reference |
 |---|---|
@@ -17,11 +17,18 @@
 ## Owner VPS evidence — rc1, 25 Dec 2026
 
 - Exact SHA `a7c24685ab7a33cf28d64f1028f0329f1738f05d`: coordinated upgrade from installed 1.0.1 completed all 9 stages; 48 backup files, ciphertext preserved, zero migration changes, CLI/adapter/units checks passed. Both accounts authenticated DEMO, zero exposure before maintenance, no order permission. Both terminals, observers and watchdog timers active after owner restart. Balance/equity read live through persistent workers; no credential values collected.
-- rc1 terminal/watchdog display recovered after setting XDG_RUNTIME_DIR/D-Bus manually. CLI ownership was false by design; CLOCK_EVIDENCE_MISSING remains. Two shell command-substitution syntax errors were reported during startup but services became active; origin not established. rc2 addresses CLI-specific deficiencies; no rc2 VPS deployment or connected rollback yet.
+- rc1 terminal/watchdog display recovered after setting XDG_RUNTIME_DIR/D-Bus manually. CLI ownership was false by design; CLOCK_EVIDENCE_MISSING remains. Two shell command-substitution syntax errors were reported during startup but services became active; origin not established. rc2 addresses CLI-specific deficiencies; see current owner evidence below.
 - rc1 exact-SHA CI: [contracts](https://github.com/sina1991/linux-mt5/actions/runs/51715845017) and [docs](https://github.com/sina1991/linux-mt5/actions/runs/51715845025) passed.
 
 ## rc2 local evidence
-- 525 core tests (524 passed, one real-systemd skip); 86 account-adapter tests passed. Offline CLI examples (signal, simulation/create/run/report), Bash syntax and generated indexes passed. Comparative warm Pair and client-adaptation benchmarks are in [CLI implementation](CLI-V2-IMPLEMENTATION.md). Exact-SHA CI is authoritative and must be checked on the current HEAD; no rc2 VPS evidence yet.
+- 525 core tests (524 passed, one real-systemd skip); 86 account-adapter tests passed. Offline CLI examples (signal, simulation/create/run/report), Bash syntax and generated indexes passed. Comparative warm Pair and client-adaptation benchmarks are in [CLI implementation](CLI-V2-IMPLEMENTATION.md). Exact rc2 SHA CI: [contracts](https://github.com/sina1991/linux-mt5/actions/runs/51741390546) and [docs](https://github.com/sina1991/linux-mt5/actions/runs/51741390547), all seven jobs passed.
+
+## Owner VPS evidence — rc2, 25 Dec 2026
+- Exact deployed SHA `3573a60594e6a983bbdd292983dcb562ab00bd84`: all nine coordinated journal steps completed; 51 backup files, ciphertext preserved, zero migration changes, local checks passed. No rollback performed. systemd credential host-key storage on unencrypted media was reported; do not infer full-disk encryption.
+- Owner verified both DEMO accounts empty/dry-run before shutdown; safely stopped both terminals sequentially after observers/watchdogs paused, restored terminals, observers and watchdogs. Runtime CLI 2.1.0rc2, compact status and private D-Bus discovery worked without exports; both ownership claims verified. Live broker identity and balances verified on restart. No authorization or orders.
+- Authenticated observer-live benchmark: 59/60 successful; one PROP TERMINAL_BUSY. See implementation document for latency, client CPU/RSS and limits. Offline Spike signal and generic synthetic replay/report verified on VPS, phase passed and awaiting approval; no broker execution.
+- Host timedatectl reported NTP active but clock not synchronized, htpdate unit absent. CLI host sync claims unknown; reason not yet established. CLOCK_EVIDENCE_MISSING remains; no independent attestation, no clock changes or entry authorization.
+- Pending: connected CLI positions/orders/history and explicit failure behavior, safe catalogue/admin and named model tests, rollback acceptance, bounded-mode scope acceptance and owner stable approval. Dashboard remains gated.
 
 ## Available now
 - Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. Unified `mt5` development candidate 2.1.0rc2 includes automatic current-UID D-Bus, positive fresh observer ownership, guarded wrapper lifecycle, compact status and independent offline model replays; dashboard not started. See [actual behavior and gaps](CLI-V2-IMPLEMENTATION.md). Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.

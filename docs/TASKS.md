@@ -14,14 +14,16 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Inventory existing commands, capabilities, public compatibility and baseline benchmarks.
 - [x] Thin `mt5` entrypoint and presentation; standard text/JSON/help, meaningful exit status, install/upgrade/rollback.
 - [x] Compact system status, observer lifecycle, metadata logs, backup, clock/watchdog and live view; guarded terminal wrapper start/stop and current-boot ownership from fresh authenticated observer.
-- [ ] Verify rc2 terminal/watchdog discovery and ownership without exports, guarded maintenance lifecycle on owner VPS.
+- [x] Verify rc2 terminal/watchdog discovery and ownership without exports, coordinated owner VPS upgrade with serial guarded stop/start and restored observers/watchdogs. Direct unified CLI lifecycle mutation not separately exercised.
 - [x] rc1 owner VPS read-only DEMO balances and coordinated upgrade completed. Account book/observer commands; protected records permit name-only edits, retirement remains guarded.
 - [ ] Validate rc2 connected DEMO positions/orders/history and expected failures, catalogue privilege and account management with disposable records.
 - [x] Model configuration, synthetic two-sided named offline replay (start/step/run/pause/resume/stop/report), synchronous signal-only preview; root catalogue remains configuration-only.
 - [ ] Owner accepts bounded modes; additional single/mirror simulation and automatic strategy-to-price replay need defined semantics if required. No background/live scheduling.
 - [x] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
 - [x] Isolated service tests, CLI contracts, privilege/failure tests, full local regression, benchmark deltas and generated docs for rc2.
-- [ ] Check CI for exact published candidate SHA (contracts, Pair Stress, Windows/Ubuntu and docs).
+- [x] Exact rc2 deployed SHA CI passed all seven jobs (contracts, Pair Stress, Windows/Ubuntu and docs). Recheck CI on subsequent commits.
+- [x] Owner rc2 VPS generic synthetic replay/report and Spike signal, authenticated observer-live benchmark (59/60; one TERMINAL_BUSY).
+- [ ] Owner named model replay, scoped admin/disposable catalogue and coordinated rollback validation; no automatic replay.
 - [ ] Owner read-only DEMO VPS validation, release approval; publish v2.1.0.
 
 ## v2.2.x — gated on v2.1.0

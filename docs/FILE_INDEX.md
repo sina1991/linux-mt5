@@ -58,7 +58,7 @@
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.0.0
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.1.x CLI, then v2.2.x dashboard
-- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0029)
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0030)
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
 - [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر
