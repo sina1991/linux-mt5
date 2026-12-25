@@ -1,5 +1,7 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+**A2-0025 — رفع توقف راه‌اندازی پس از reboot:** در میزبان آزمون، Wine و Python آماده بودند اما هر دو START helper با TERMINAL_BUSY خارج شدند و رسید جاری بدون پردازه باقی ماند. کنترل status خواندنی پس از START اکنون در بازه محدود به قفل فرصت می‌دهد؛ شروع و بازیابی mutation تکرار نمی‌شوند. Watchdog اکنون missing معتبر با exit 3 را می‌پذیرد و واحد activating را inactive تلقی نمی‌کند. آزمون واقعی reboot اصلاح هنوز باز است.
+
 **A2-0024 — ادامه ثبت حساب:** در آزمون زنده SHA `b559490160ed3063bc0f1b51e31e80774b8c4204` نصب Wine11، Python و دو slot انجام شد. نخستین اتصال PROP هنگام نصب ناموفق و سپس با هویت صحیح احراز شد. تلاش ادامه خطای BRIDGE_CONFIG داد؛ دو مسیر محیط CLI متغیرهای Bridge و State را نداشتند. اصلاح محیط، انتظار محدود اتصال با گزارش علت مجاز و ادامه دو رکورد اولیه بدون ورودی مجدد اضافه شد. PERSONAL، اجرای کامل نصب اصلاح‌شده و reboot هنوز تأیید نشده‌اند.
 
 **A2-0023 — فرم اولیه و نصب کم‌صدا:** تمام ورودی‌های Linux و دو فایل Nano قبل از نصب سنگین دریافت می‌شوند؛ نام Unicode، رمز و Login اعتبارسنجی می‌شوند؛ رمز فقط در /run و سپس ciphertext نگهداری می‌شود. انتخاب حساب بدون prompt دیرهنگام، درصد پیشرفت مرحله‌ای و log خصوصی اضافه شد. شواهد VPS واقعی همچنان بازند.
@@ -1580,20 +1582,21 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `0e551013f143bd5b2f4ccac41840617c2fdbffd128e96cc202c2debd90d08b8f`
+SHA256: `2c672cdb81955960d6063a7da5789eae6dbd7de469abf2b3083aa394a80d7639`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–167
+- `FreshInstallerTests` — L10–179
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
-- `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L15–22
-- `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L24–31
-- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L33–44
-- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L46–66
-- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L68–85
-- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L87–135
-- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L137–155
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L157–167
+- `FreshInstallerTests.test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self)` — L15–25
+- `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L27–34
+- `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L36–43
+- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L45–56
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L58–78
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L80–97
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L99–147
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L149–167
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L169–179
 
 ### `tests/test_guard.py`
 
@@ -2378,7 +2381,7 @@ SHA256: `fb03fc2b884a2ff971fcdf2d8c3b3319e0699a63010c4f605a2bc69a50830327`
 
 ### `deploy/accounts/credential_run.py`
 
-SHA256: `9067182216197579ad72fdc17dbf240f71e8ba71847a3a5817fbcf0ea3b2cd84`
+SHA256: `1bc4e51c91f55b1b871460e3ed554caecfa1eabc79b156976e728006b32744f8`
 
 Credential-to-environment adapter. All broker work remains unprivileged/read-only.
 
@@ -2389,11 +2392,11 @@ Credential-to-environment adapter. All broker work remains unprivileged/read-onl
 - `environment(wait=0)` — L47–64
 - `load(p)` — L66–74
 - `verify(b, p)` — L76–91
-- `run_terminal(role, action)` — L93–120
-- `notify_ready(role)` — L123–129
-- `stop_start_unit(role)` — L132–146
-- `main()` — L149–165
-- `dispatch(role, action)` — L168–268
+- `run_terminal(role, action)` — L93–135
+- `notify_ready(role)` — L138–144
+- `stop_start_unit(role)` — L147–161
+- `main()` — L164–180
+- `dispatch(role, action)` — L183–283
 
 ### `deploy/accounts/install.py`
 
@@ -2615,22 +2618,31 @@ No host services or credentials are accessed.
 
 ### `deploy/accounts/test_watchdog_systemd.py`
 
-SHA256: `ea14f6f14ae3727ebd2eeaf19be1b2660abeb53a7510f43de1da26b5cab81a2e`
+SHA256: `f91119ef0a841a8d324505166b8ec831ada0d1fab34e305eee237babc9b31dc8`
 
 Recovery routing remains credential-backed and honours persisted intent.
 
-- `response(data)` — L11–12
-- `RecoveryRouting` — L15–52
-- `RecoveryRouting.test_review_does_not_start(self)` — L16–19
-- `RecoveryRouting.test_manual_hold_does_not_start(self)` — L21–24
-- `RecoveryRouting.test_recovery_routes_through_correct_helper(self)` — L26–33
-- `RecoveryRouting.test_helper_consumes_recovery_budget(self)` — L35–43
-- `RecoveryRouting.test_new_boot_requires_persisted_autostart(self)` — L45–52
+- `response(data, code=0)` — L11–12
+- `unit(state)` — L15–16
+- `missing(intent=None)` — L19–22
+- `RecoveryRouting` — L25–101
+- `RecoveryRouting.test_review_does_not_start(self)` — L26–29
+- `RecoveryRouting.test_manual_hold_does_not_start(self)` — L31–35
+- `RecoveryRouting.test_recovery_routes_through_correct_helper(self)` — L37–46
+- `RecoveryRouting.test_boot_activation_not_mistaken_for_inactive(self)` — L48–52
+- `RecoveryRouting.test_exit_three_is_not_accepted_for_arbitrary_output(self)` — L54–59
+- `RecoveryRouting.test_busy_read_is_deferred_without_recovery_attempt(self)` — L61–65
+- `RecoveryRouting.test_helper_consumes_recovery_budget(self)` — L67–75
+- `RecoveryRouting.test_new_boot_requires_persisted_autostart(self)` — L77–84
+- `RecoveryRouting.test_final_status_contention_retries_only_read(self)` — L86–93
+- `RecoveryRouting.test_busy_mutation_never_retried(self)` — L95–101
 
 ### `deploy/accounts/watchdog_systemd.py`
 
-SHA256: `5e68a18b00e2f4945a20071a17c2370001f125ee5b112483b7ffb25e4d5702ca`
+SHA256: `3d79d81c5df26e312ca6421eb9b4961b3acb8449a6f08720fddcd7e90600d742`
 
 Route bounded watchdog recovery through the fixed credential-backed START unit.
 
-- `command(role, run=subprocess.run)` — L9–45
+- `query(role, action, run=subprocess.run)` — L15–36
+- `unit_state(unit, scope, run=subprocess.run)` — L39–50
+- `command(role, run=subprocess.run)` — L53–93

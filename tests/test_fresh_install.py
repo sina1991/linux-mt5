@@ -9,8 +9,20 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class FreshInstallerTests(unittest.TestCase):
     def test_public_shell_entrypoints_parse(self):
-        for name in ('install.sh','scripts/fresh_install.sh'):
+        for name in ('install.sh','scripts/fresh_install.sh','scripts/repair_boot.sh'):
             subprocess.run(['bash','-n',str(ROOT/name)],check=True)
+
+    def test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self):
+        repair=(ROOT/'scripts/repair_boot.sh').read_text()
+        self.assertIn('old_sha=b559490160ed3063bc0f1b51e31e80774b8c4204',repair)
+        self.assertIn('s.get("processes")==[]',repair)
+        self.assertIn('s["boot_id"]==s.get("record_boot_id")',repair)
+        self.assertLess(repair.index('check_absent\n'),repair.index('systemctl stop linux-mt5-account'))
+        self.assertLess(repair.rindex('check_absent\n'),repair.index('install.py" install'))
+        self.assertNotIn('terminal reset',repair)
+        self.assertNotIn('wineserver -k',repair)
+        self.assertNotIn('deploy.py" install',repair)
+        self.assertNotIn('systemctl --user stop "linux-mt5-terminal',repair)
 
     def test_ref_pin_and_existing_deployment_gate(self):
         bootstrap=(ROOT/'install.sh').read_text()

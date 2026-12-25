@@ -96,28 +96,43 @@ def run_terminal(role, action):
     if action=='stop':command.append('--shutdown')
     if action=='watchdog':command.append('--recover')
     failure='TERMINAL_STOP_UNCONFIRMED' if action=='stop' else 'TERMINAL_START_UNCONFIRMED'
-    try:
-        result=subprocess.run(command,env=os.environ.copy(),stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
-                               text=True,timeout=80,check=False)
-    except subprocess.TimeoutExpired:
-        require(False,failure)
-    if result.returncode:
+    env=os.environ.copy()
+    # START and watchdog acquire the existing coordinated lock with bounded wait.
+    # Do not repeat a lifecycle mutation, even when its outcome is ambiguous.
+    if action in ('start','watchdog'):
+        env['LINUX_MT5_STARTUP_WAIT']='45'
+    deadline=time.monotonic()+45
+    while True:
         try:
-            code=json.loads(result.stdout).get('error',{})
-            if isinstance(code,dict):code=code.get('code')
+            result=subprocess.run(command,env=env,stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                                   text=True,timeout=125 if action in ('start','watchdog') else 80,check=False)
+        except subprocess.TimeoutExpired:
+            require(False,failure)
+        if result.returncode:
+            try:
+                code=json.loads(result.stdout).get('error',{})
+                if isinstance(code,dict):code=code.get('code')
+            except (ValueError,TypeError):
+                code=None
+            # A monitor can take the per-terminal lock immediately after the
+            # launch receipt is committed. Retry ONLY the read-only status check.
+            if action=='status' and code=='TERMINAL_BUSY':
+                remaining=deadline-time.monotonic()
+                if remaining>0:
+                    time.sleep(min(.25,remaining))
+                    if time.monotonic()<deadline:
+                        continue
+            known={'TERMINAL_STOPPED','TERMINAL_CONTROL','TERMINAL_START_UNCONFIRMED',
+                   'TERMINAL_BUSY','TERMINAL_UNMANAGED','ACCOUNT_BUSY','EXPOSURE_UNVERIFIED',
+                   'TERMINAL_IDENTITY_UNVERIFIED','TERMINAL_STOP_UNCONFIRMED'}
+            require(False,code if isinstance(code,str) and code in known else failure)
+        try:
+            document=json.loads(result.stdout)
+            require(isinstance(document,dict) and document.get('ok') is True,failure)
+            return document.get('data',document)
         except (ValueError,TypeError):
-            code=None
-        known={'TERMINAL_STOPPED','TERMINAL_CONTROL','TERMINAL_START_UNCONFIRMED',
-               'TERMINAL_BUSY','TERMINAL_UNMANAGED','ACCOUNT_BUSY','EXPOSURE_UNVERIFIED',
-               'TERMINAL_IDENTITY_UNVERIFIED','TERMINAL_STOP_UNCONFIRMED'}
-        require(False,code if isinstance(code,str) and code in known else failure)
-    try:
-        document=json.loads(result.stdout)
-        require(isinstance(document,dict) and document.get('ok') is True,failure)
-        return document.get('data',document)
-    except (ValueError,TypeError):
-        require(False,failure)
+            require(False,failure)
 
 
 def notify_ready(role):
