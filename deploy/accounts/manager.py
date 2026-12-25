@@ -118,7 +118,7 @@ def main():
     q=engine.add_parser('start');q.add_argument('profile',choices=('blue','yellow'));q.add_argument('--market-role',choices=ROLES,required=True)
     q.add_argument('--cycles',type=int,default=0)
     for action in ('resume','close','finish','resolve'):
-        q=engine.add_parser(action);q.add_argument('--cycles',type=int,default=0)
+        q=engine.add_parser(action);q.add_argument('--profile',choices=('blue','yellow'));q.add_argument('--cycles',type=int,default=0)
     book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
     for action in ('setup','list','add','resume-initial'):
         book.add_parser(action)

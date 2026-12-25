@@ -32,3 +32,5 @@ Paths below are relative to `src/linux_mt5/` unless prefixed with `deploy/`, `sc
 Keep dependency direction and independent state. No new CLI or Dashboard imports in execution or broker hot paths. No shared global lock replacing account-independent controls; preserve required lock order and durability. New facade/API calls the same management services. Update module-boundary tests when adding modules.
 
 [Architecture](ARCHITECTURE.md) · [API index](AGENT_HANDBOOK.md) · [File index](FILE_INDEX.md)
+
+Mission 04 a5: account adapter profile_engine owns per-profile fences and read-only route readiness; profile_runtime owns per-profile local runtime locks; coordinated deployment holds the shared maintenance gate exclusively.

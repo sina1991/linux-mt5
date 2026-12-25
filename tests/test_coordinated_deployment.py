@@ -274,6 +274,9 @@ class CoordinatedDeploymentTests(unittest.TestCase):
             self.deploy.backup_preflight()
         with self.assertRaisesRegex(ValueError,"PROFILE_EXECUTION_HELD"):
             self.deploy.advance(authorized=True)
+        state.write_text('{"schema_version":2,"active":{"blue":{},"yellow":{}}}')
+        with self.assertRaisesRegex(ValueError,"PROFILE_EXECUTION_HELD"):
+            self.deploy.backup_preflight()
         state.write_text('{"schema_version":1,"active":null}')
         self.deploy.backup_preflight()
 

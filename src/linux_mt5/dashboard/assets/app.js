@@ -170,7 +170,8 @@ function renderPhasePlanning(){
  if(last)info.append(el('span','Verified pass recorded · chain '+last.chain_id.slice(0,8)));
  if(c&&phase===p.active_phase)info.append(el('span','Plan '+p.chain_id.slice(0,8)+' · '+c.status.replaceAll('_',' ')));
  const actions=el('div',undefined,'subtabs');
- const execution=accountConfig.execution?.active;
+ const executions=accountConfig.execution?.runs;
+ const execution=executions?.[currentProfile]??accountConfig.execution?.active;
  if(execution?.context?.profile===currentProfile){
   info.append(el('span','Execution fence · '+execution.run_id.slice(0,8)+' · '+execution.state));
   target.replaceChildren(info,note('Owner runtime session · configuration locked'));return;
@@ -192,9 +193,15 @@ function renderPhasePlanning(){
   actions.append(select,button('Continue in '+(other==='blue'?'Blue':'Yellow'),()=>{
     if(confirm('Move this configuration chain to the other profile? No trade is moved or marked passed.'))
       profileAction('chain-transfer',{destination:other,phase:Number(select.value)});
-  },!!plan.profiles[other].chain_id||execution?.context?.profile===other),button('Archive Plan',()=>{if(confirm('Archive this configuration chain? History is retained.'))profileAction('chain-archive');}));
+  },!!plan.profiles[other].chain_id||!!executions?.[other]||execution?.context?.profile===other),button('Archive Plan',()=>{if(confirm('Archive this configuration chain? History is retained.'))profileAction('chain-archive');}));
  }
- target.replaceChildren(info,actions,note('Full Automatic · configuration only · no execution'));
+ const readiness=accountConfig.execution?.readiness?.[currentProfile];
+ if(readiness?.phase===phase){
+  if(readiness.route)info.append(el('span','Route: '+readiness.route));
+  for(const reason of readiness.blockers??[])info.append(el('span',reason.replaceAll('_',' ')));
+ }
+ target.replaceChildren(info,actions,note(readiness?.configuration_ready?
+  'Full Automatic · owner runtime configuration ready':'Full Automatic · execution readiness required'));
 }
 function field(name,input){const label=el('label',name,'account-field');label.append(input);return label;}
 function input(value='',type='text'){const n=el('input');n.type=type;n.value=value;n.autocomplete='off';return n;}

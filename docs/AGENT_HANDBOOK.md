@@ -224,7 +224,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `2f0700e0c5d12e92f9ae9438fdb58c471a2f24112bc4525734e1335420d4d3aa`
+SHA256: `3ae96ee089d3c0a21a5905bb2b0568d5cd57aee4e03b1e8c21f709b5f5db7753`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -838,7 +838,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `a68c0eb918322d6b1eab81fdc8fa58741bbdcfb94c7a9b32f292c76da78bd426`
+SHA256: `cd2293fbdc3139169e4ac9fbf498b8f8bfbfda97cabb6c80a5eebb5b6c1f3042`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -847,7 +847,7 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `backup_database(src, dst)` — L61–73
 - `safe_copy(src, dst)` — L76–82
 - `render_isolated(source, destination, uid, group, home, display)` — L85–107 — Use actual account adapter renderer and user-unit templates, but never live paths.
-- `Coordinator` — L110–862 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator` — L110–863 — One maintenance stage per invocation; interrupted stages never auto-replay.
 - `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L112–148
 - `Coordinator.ensure_run_workspace(self)` — L150–163
 - `Coordinator.ledgers(self)` — L165–166
@@ -861,19 +861,19 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `Coordinator.check_maintenance_evidence(self)` — L257–277 — Require one boot and a sealed quiesce stage in the same journal.
 - `Coordinator.systemd_enablement_target(item, base)` — L280–302 — Resolve only matching project unit/template links within the same unit folder.
 - `Coordinator.profile_maintenance_lock(self)` — L305–321
-- `Coordinator.profile_execution_idle(self)` — L323–330
-- `Coordinator.backup_preflight(self)` — L332–392 — Read-only backup feasibility checks before any observers are stopped.
-- `Coordinator.watchdog_state(self, role)` — L394–397
-- `Coordinator.safety(self)` — L399–435
-- `Coordinator.stage(self)` — L437–450
-- `Coordinator.snapshot(self)` — L452–505 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
-- `Coordinator.command(self, *args)` — L507–511
-- `Coordinator.health(self)` — L513–558 — Compare installed executables, account adapter and unit files against source.
-- `Coordinator.advance(self, authorized=False)` — L560–625
-- `Coordinator.rollback(self, authorized=False)` — L627–740 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
-- `Coordinator._verify_interrupted(self, step)` — L742–846 — Check evidence of a finished interrupted stage, never execute it again.
-- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L848–862
-- `main(argv=None)` — L865–887
+- `Coordinator.profile_execution_idle(self)` — L323–331
+- `Coordinator.backup_preflight(self)` — L333–393 — Read-only backup feasibility checks before any observers are stopped.
+- `Coordinator.watchdog_state(self, role)` — L395–398
+- `Coordinator.safety(self)` — L400–436
+- `Coordinator.stage(self)` — L438–451
+- `Coordinator.snapshot(self)` — L453–506 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
+- `Coordinator.command(self, *args)` — L508–512
+- `Coordinator.health(self)` — L514–559 — Compare installed executables, account adapter and unit files against source.
+- `Coordinator.advance(self, authorized=False)` — L561–626
+- `Coordinator.rollback(self, authorized=False)` — L628–741 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator._verify_interrupted(self, step)` — L743–847 — Check evidence of a finished interrupted stage, never execute it again.
+- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L849–863
+- `main(argv=None)` — L866–888
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
@@ -1604,11 +1604,11 @@ SHA256: `b2cc3957cd2c070740daa742f90ecd9ad7e61daf4269830bf294e6bd84954f1a`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `100bbfa6ea44691de58c06a42c6d077b3bb896a796cc72953c7ae96645d1a538`
+SHA256: `c96818b14fd3d644d7f427c8cd978c563434ad88514adb764ad440a9fcaea88c`
 
 Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 
-- `CoordinatedDeploymentTests` — L18–736
+- `CoordinatedDeploymentTests` — L18–739
 - `CoordinatedDeploymentTests.setUp(self)` — L19–43
 - `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L45–53
 - `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L55–73
@@ -1622,28 +1622,28 @@ Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 - `CoordinatedDeploymentTests.test_fresh_install_read_only_plan(self)` — L183–189
 - `CoordinatedDeploymentTests.test_unknown_legacy_receipt_prevents_migration(self)` — L191–200
 - `CoordinatedDeploymentTests.test_completed_compatible_rollback_keeps_receipts_and_secrets(self)` — L202–267
-- `CoordinatedDeploymentTests.test_profile_execution_blocks_maintenance(self)` — L269–278
-- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L280–296
-- `CoordinatedDeploymentTests.test_systemd_template_instances_preserved_for_prop_personal_and_watchdogs(self)` — L298–323
-- `CoordinatedDeploymentTests.test_template_link_rejects_mismatched_target_escape_and_chain(self)` — L325–348
-- `CoordinatedDeploymentTests.test_live_quiesce_seal_rejects_stale_evidence_under_journal_lock(self)` — L350–370
-- `CoordinatedDeploymentTests.test_maintenance_evidence_bound_to_boot_window_and_journal(self)` — L372–401
-- `CoordinatedDeploymentTests.test_seal_rejects_invalid_exposure_and_preserves_journal(self)` — L403–413
-- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L415–421
-- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L423–427
-- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L429–459
-- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L461–473
-- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L475–481
-- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L483–496
-- `CoordinatedDeploymentTests.test_watchdog_not_found_requires_successful_systemd_query(self)` — L498–515
-- `CoordinatedDeploymentTests.test_quiesce_skips_verified_absent_watchdog_but_stops_loaded_active(self)` — L517–537
-- `CoordinatedDeploymentTests.test_bad_preflight_blocks_quiesce_before_journal_and_service_stop(self)` — L539–553
-- `CoordinatedDeploymentTests.test_absolute_systemd_template_and_unit_targets_trusted_only_inside_unit_root(self)` — L555–578
-- `CoordinatedDeploymentTests.test_absolute_systemd_target_outside_root_or_chained_is_rejected(self)` — L580–598
-- `CoordinatedDeploymentTests.test_legacy_rc9_receipt_inventory_and_migration_never_adopt(self)` — L600–624
-- `CoordinatedDeploymentTests.test_interrupted_migration_confirms_only_with_original_receipts(self)` — L626–652
-- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L654–658
-- `CoordinatedDeploymentTests.test_sequential_deployment_seals_run_evidence_recovers_and_preserves_legacy_bytes(self)` — L660–736
+- `CoordinatedDeploymentTests.test_profile_execution_blocks_maintenance(self)` — L269–281
+- `CoordinatedDeploymentTests.test_snapshot_preserves_enablement_links_and_skips_unrelated_symlinks(self)` — L283–299
+- `CoordinatedDeploymentTests.test_systemd_template_instances_preserved_for_prop_personal_and_watchdogs(self)` — L301–326
+- `CoordinatedDeploymentTests.test_template_link_rejects_mismatched_target_escape_and_chain(self)` — L328–351
+- `CoordinatedDeploymentTests.test_live_quiesce_seal_rejects_stale_evidence_under_journal_lock(self)` — L353–373
+- `CoordinatedDeploymentTests.test_maintenance_evidence_bound_to_boot_window_and_journal(self)` — L375–404
+- `CoordinatedDeploymentTests.test_seal_rejects_invalid_exposure_and_preserves_journal(self)` — L406–416
+- `CoordinatedDeploymentTests.test_snapshot_rejects_untrusted_app_enablement_link(self)` — L418–424
+- `CoordinatedDeploymentTests.test_health_never_claims_local_success_without_installed_files(self)` — L426–430
+- `CoordinatedDeploymentTests.test_health_checks_actual_source_and_detects_tampering(self)` — L432–462
+- `CoordinatedDeploymentTests.test_units_fail_closed_when_user_systemd_bus_unavailable(self)` — L464–476
+- `CoordinatedDeploymentTests.test_user_commands_bind_explicit_runtime_bus(self)` — L478–484
+- `CoordinatedDeploymentTests.test_incompatible_rc9_rollback_is_blocked(self)` — L486–499
+- `CoordinatedDeploymentTests.test_watchdog_not_found_requires_successful_systemd_query(self)` — L501–518
+- `CoordinatedDeploymentTests.test_quiesce_skips_verified_absent_watchdog_but_stops_loaded_active(self)` — L520–540
+- `CoordinatedDeploymentTests.test_bad_preflight_blocks_quiesce_before_journal_and_service_stop(self)` — L542–556
+- `CoordinatedDeploymentTests.test_absolute_systemd_template_and_unit_targets_trusted_only_inside_unit_root(self)` — L558–581
+- `CoordinatedDeploymentTests.test_absolute_systemd_target_outside_root_or_chained_is_rejected(self)` — L583–601
+- `CoordinatedDeploymentTests.test_legacy_rc9_receipt_inventory_and_migration_never_adopt(self)` — L603–627
+- `CoordinatedDeploymentTests.test_interrupted_migration_confirms_only_with_original_receipts(self)` — L629–655
+- `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L657–661
+- `CoordinatedDeploymentTests.test_sequential_deployment_seals_run_evidence_recovers_and_preserves_legacy_bytes(self)` — L663–739
 
 ### `tests/test_coordinator.py`
 
@@ -2636,7 +2636,7 @@ Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 
 ### `deploy/accounts/catalogue_v2.py`
 
-SHA256: `7dbc98efdb4347a34c8ffdc40418ada86688c7016c11e83f5f7927ac152d27f5`
+SHA256: `b7f6753623bdb49d26e5e39afee0d458c5c7a85301e48017cef975a383583aeb`
 
 Role-free catalogue and durable planning slots. No runtime switches or orders.
 
@@ -2653,7 +2653,7 @@ Role-free catalogue and durable planning slots. No runtime switches or orders.
 - `write_record(admin, number, value)` — L122–125
 - `protected(number, value, roles)` — L128–134
 - `revision(request, state)` — L137–139
-- `run(request, admin)` — L142–265
+- `run(request, admin)` — L142–266
 
 ### `deploy/accounts/check_systemd_credentials.py`
 
@@ -2701,7 +2701,7 @@ Read-only bounded latency, persistence and credential re-authentication checks.
 
 ### `deploy/accounts/manager.py`
 
-SHA256: `10829decc884e77719df8d945aca6bf7a6ba3f8867091cf3e7bd111448085587`
+SHA256: `e0b6272ecfb464cbe9a890fca5f5ee905eb332d1df95f667adbb602bbcf42f0e`
 
 Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 
@@ -2744,23 +2744,25 @@ Independent read-only socket service; retains one warm worker per account.
 
 ### `deploy/accounts/profile_engine.py`
 
-SHA256: `32d588bffeab4303cea693d95d98d1b99412382dacced26cea6d7187c6e268f7`
+SHA256: `9ae0ccbf2ac003df59f72b78bc369768aa8a928829adfbb78172f50e10b009f5`
 
 Owner-only execution fence and trusted runtime publication.
 
-- `path()` — L22–23
-- `initial()` — L26–27
-- `load()` — L30–47
-- `persist(admin, data)` — L50–51
-- `protected(profile)` — L54–56
-- `public()` — L59–67
-- `prepare(admin, catalogue, profile, source, request)` — L70–114 — Pin owner-supplied existing Chain config and exact current slot identities.
-- `finish(admin, catalogue, data)` — L117–136 — Commit a previously persisted, trusted result, idempotently after a crash.
-- `record_result(admin, catalogue, data, result, action)` — L139–163
-- `supervisor_lock()` — L167–175
-- `launch(admin, ticket, action, cycles)` — L178–182
-- `deployment_idle()` — L185–196
-- `run(args, admin)` — L199–236 — Root-only CLI operations; no sudo rule or web route exposes this port.
+- `path()` — L24–25
+- `initial()` — L28–29
+- `load()` — L32–60
+- `persist(admin, data)` — L63–68
+- `protected(profile)` — L71–72
+- `public()` — L75–83
+- `select_run(data, profile=None)` — L86–91
+- `readiness(catalogue, plans, records, roles)` — L94–144 — Read-only mapping of independent slots to existing host identities.
+- `prepare(admin, catalogue, profile, source, request)` — L147–194 — Pin owner-supplied existing Chain config and exact current slot identities.
+- `finish(admin, catalogue, data, profile=None)` — L197–217 — Commit a previously persisted, trusted result, idempotently after a crash.
+- `record_result(admin, catalogue, data, result, action, profile=None)` — L220–245
+- `supervisor_lock(profile)` — L249–263
+- `launch(admin, ticket, action, cycles)` — L266–270
+- `deployment_idle()` — L273–284
+- `run(args, admin)` — L287–324 — Root-only CLI operations; no sudo rule or web route exposes this port.
 
 ### `deploy/accounts/profile_plan.py`
 
@@ -2783,11 +2785,11 @@ Persistent profile/phase planning state, under the catalogue admin lock.
 
 ### `deploy/accounts/profile_runtime.py`
 
-SHA256: `f4035ee5ca6a1c15cd4c89b924498f155700ed9627f671e282d5fb880395581c`
+SHA256: `85734dba35cf63d62ea7a1af62633d8aa46b98c799794bb3323df434cbbfedc3`
 
 Unprivileged foreground profile runtime launched once per owner session.
 
-- `main()` — L19–55
+- `main()` — L19–57
 
 ### `deploy/accounts/profiles.py`
 
@@ -2962,11 +2964,11 @@ SHA256: `c80bc0de68473d17cc3b38366e49dd6359da8b68f26078e2e27ccaba72788438`
 
 ### `deploy/accounts/test_profile_engine.py`
 
-SHA256: `5a4e5b9599c1b0957dd8172427c10810ae380ee7bfab4b3e567d01a7b7fa13f9`
+SHA256: `a340b9b843bfcc1cbac22009ce4b65cbc1abb323083e3267c966ae71e64391ff`
 
 Owner execution fencing, local runtime settlement and atomic publication.
 
-- `EngineTests` — L17–141
+- `EngineTests` — L17–193
 - `EngineTests.setUp(self)` — L18–38
 - `EngineTests.action(self, action, **kw)` — L40–42
 - `EngineTests.prepare(self)` — L44–45
@@ -2974,9 +2976,11 @@ Owner execution fencing, local runtime settlement and atomic publication.
 - `EngineTests.test_execution_fence_blocks_configuration_and_duplicate_start(self)` — L71–84
 - `EngineTests.test_runtime_proof_auto_advances_and_updates_balance(self)` — L86–98
 - `EngineTests.test_publication_recovery_after_profile_write(self)` — L100–110
-- `EngineTests.test_external_route_stays_blocked(self)` — L112–120
-- `EngineTests.test_completed_partial_run_cannot_reset_same_phase(self)` — L122–130
-- `EngineTests.test_wrong_result_and_explicit_empty_finish(self)` — L132–141
+- `EngineTests.test_two_profiles_independent_and_legacy_serialization(self)` — L112–136
+- `EngineTests.test_supervisor_per_profile_and_exclusive_maintenance(self)` — L138–155
+- `EngineTests.test_external_route_stays_blocked(self)` — L157–172
+- `EngineTests.test_completed_partial_run_cannot_reset_same_phase(self)` — L174–182
+- `EngineTests.test_wrong_result_and_explicit_empty_finish(self)` — L184–193
 
 ### `deploy/accounts/test_profile_plan.py`
 

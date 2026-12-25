@@ -20,14 +20,16 @@ mt5-account --machine engine status
 # After owner review of configuration, ledger, source and time evidence:
 mt5-account --machine engine start blue --market-role prop --cycles 1 < owner-config.json
 # Explicitly resume the same pinned ticket, not a new order replay:
-mt5-account --machine engine resume
+mt5-account --machine engine resume --profile blue
 # Request no fresh entry and close a confirmed pending pair at fresh local quotes:
-mt5-account --machine engine close
+mt5-account --machine engine close --profile blue
 # For a completely resolved rejected pair only:
-mt5-account --machine engine resolve
+mt5-account --machine engine resolve --profile blue
 # Release an empty paused/finished ticket, or recover an interrupted publication:
-mt5-account --machine engine finish
+mt5-account --machine engine finish --profile blue
 ```
+
+a5 allows two foreground local runs with disjoint locked accounts. The global supervisor lock is shared during runtime and exclusive during maintenance; per-profile locks and root journal writes are serialized independently. --profile may be omitted only when exactly one run is held. A legacy single-run journal is read and written in its original shape; concurrent journals use schema 2. The account catalogue includes each held run and active-phase routing/host binding/ciphertext presence (not connectivity or trade permission).
 
 With a positive --cycles, the session returns after that number of iterations; a pending pair holds the fence. Without it, the foreground runtime continues until terminal phase state or interruption. A paused/ended session never restarts automatically. A feed failure or interruption may leave exposure unresolved; inspect and explicitly resume/close/resolve, do not edit the database or root journal. If the owner account or runtime loses integrity, the root proof is not an independent security attestation. Current production lifecycle supervision and connected acceptance are not delivered.
 
@@ -35,7 +37,7 @@ With a positive --cycles, the session returns after that number of iterations; a
 
 The coordinated deployment gate rejects a held execution ticket, unresolved local ledger or concurrent profile supervisor. The new ledger is included in backup. Before any local runtime initializes its ledger, compatible older rollback can remove the additive helper files without touching account data. After local initialization, rollback to a version lacking the ledger contract is blocked; do not delete the ledger. Stable main/tag and installer entrypoint remain intact.
 
-Still open: external and mixed lane identity mapping from catalogue to installed credential-backed terminals, global external account ownership between pairs, owner-authorized broker execution/publisher wiring (management/phase_progress.py already verifies broker receipts), cross-backend local/broker risk and price contracts, always-on runtime lifecycle and explicit dashboard controls, all connected latency/partial/recovery tests and release approval. No real order or VPS modification was performed by A2.
+Still open: external and mixed operational lane identity binding to credential-backed terminals (read-only host mapping implemented), global external account ownership between pairs, owner-authorized broker execution/publisher wiring (management/phase_progress.py already verifies broker receipts), cross-backend local/broker risk and price contracts, always-on runtime lifecycle and explicit dashboard controls, all connected latency/partial/recovery tests and release approval. No real order or VPS modification was performed by A2.
 
 ## Evidence (offline)
 

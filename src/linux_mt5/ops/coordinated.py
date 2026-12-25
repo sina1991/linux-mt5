@@ -326,7 +326,8 @@ class Coordinator:
             raise ValueError("PROFILE_EXECUTION_REVIEW")
         if path.exists():
             data=json.loads(path.read_text())
-            if data.get("schema_version")!=1 or "active" not in data or data["active"] is not None:
+            if not ((data.get("schema_version")==1 and "active" in data and data["active"] is None) or
+                    (data.get("schema_version")==2 and data.get("active")=={})):
                 raise ValueError("PROFILE_EXECUTION_HELD")
 
     def backup_preflight(self):

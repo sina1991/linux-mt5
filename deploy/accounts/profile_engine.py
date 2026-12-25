@@ -16,7 +16,9 @@ from pathlib import Path
 
 import account_book as book
 import profile_plan
-from profiles import require
+from profiles import AdminError, require
+
+LOCK_DIRECTORY=Path('/run/linux-mt5-account-admin')
 
 
 def path():
@@ -24,7 +26,7 @@ def path():
 
 
 def initial():
-    return dict(schema_version=1,active=None,history=[],balances={})
+    return dict(schema_version=2,active={},history=[],balances={})
 
 
 def load():
@@ -32,11 +34,18 @@ def load():
     if not p.exists() and not p.is_symlink():
         return initial()
     data=json.loads(book.private_read(p))
-    require(isinstance(data,dict) and set(data)==set(initial()) and data['schema_version']==1
+    # Read old journals without discarding held work. The next atomic write migrates.
+    if isinstance(data,dict) and data.get('schema_version')==1 and set(data)==set(initial()):
+        previous=data['active']
+        data.update(schema_version=2,active={} if previous is None else
+                    {previous['ticket']['context']['profile']:previous})
+    require(isinstance(data,dict) and set(data)==set(initial()) and data['schema_version']==2
             and isinstance(data['history'],list) and len(data['history'])<=10000
             and isinstance(data['balances'],dict),'PROFILE_EXECUTION_REVIEW')
-    active=data['active']
-    if active is not None:
+    require(isinstance(data['active'],dict) and set(data['active'])<=set(profile_plan.PROFILES),
+            'PROFILE_EXECUTION_REVIEW')
+    reserved=set()
+    for profile,active in data['active'].items():
         require(isinstance(active,dict) and set(active)=={'ticket','state','result'}
                 and active['state'] in ('held','finalizing')
                 and isinstance(active['ticket'],dict)
@@ -44,27 +53,95 @@ def load():
                 and re.fullmatch('[a-f0-9]{32}',active['ticket']['run_id'])
                 and profile_plan.valid_context(active['ticket']['context']['profile'],active['ticket']['context']['phase']),
                 'PROFILE_EXECUTION_REVIEW')
+        require(active['ticket']['context']['profile']==profile,'PROFILE_EXECUTION_REVIEW')
+        accounts=set(active['ticket']['context']['accounts'].values())
+        require(len(accounts)==2 and not reserved & accounts,'PROFILE_EXECUTION_REVIEW')
+        reserved.update(accounts)
     return data
 
 
 def persist(admin,data):
-    admin.atomic(path(),(json.dumps(data,sort_keys=True,allow_nan=False)+'\n').encode(),0o600,0)
+    # Preserve the a4 on-disk contract when idle/one run; an older rollback
+    # never has to interpret the concurrent format (maintenance blocks it).
+    serial=data if len(data['active'])>1 else dict(data,schema_version=1,
+                        active=next(iter(data['active'].values()),None))
+    admin.atomic(path(),(json.dumps(serial,sort_keys=True,allow_nan=False)+'\n').encode(),0o600,0)
 
 
 def protected(profile):
-    active=load()['active']
-    return bool(active and active['ticket']['context']['profile']==profile)
+    return profile in load()['active']
 
 
 def public():
     data=load()
-    active=data['active']
-    return dict(active=None if active is None else dict(
-        run_id=active['ticket']['run_id'],context=active['ticket']['context'],
+    runs={profile:dict(run_id=active['ticket']['run_id'],context=active['ticket']['context'],
         state=active['state'],backend=active['ticket']['backend'],
-        reason=(active['result'] or {}).get('error') or (active['result'] or {}).get('reason')),
-        completed_runs=len(data['history']), balances=data['balances'],
+        reason=(active['result'] or {}).get('error') or (active['result'] or {}).get('reason'))
+        for profile,active in data['active'].items()}
+    return dict(active=next(iter(runs.values())) if len(runs)==1 else None,
+        runs=runs, completed_runs=len(data['history']), balances=data['balances'],
         broker_execution_authorized=False)
+
+
+def select_run(data,profile=None):
+    if profile is None:
+        require(len(data['active'])==1,'PROFILE_SELECTION_REQUIRED' if data['active'] else 'PROFILE_NO_EXECUTION')
+        profile=next(iter(data['active']))
+    require(profile in data['active'],'PROFILE_NO_EXECUTION')
+    return profile
+
+
+def readiness(catalogue,plans,records,roles):
+    """Read-only mapping of independent slots to existing host identities.
+
+    This is planning/credential presence only, never broker connectivity or
+    permission evidence. No account switch, secret decryption or runtime call.
+    """
+    running=load()['active']
+    result={}
+    for profile,p in plans['profiles'].items():
+        chain=plans['chains'].get(p['chain_id'])
+        bindings={}
+        blockers=[]
+        if profile in running:
+            blockers.append('PROFILE_EXECUTION_HELD')
+        if not chain or chain['status']!='prepared':
+            blockers.append('PROFILE_CHAIN_REQUIRED')
+        for side in ('prop','personal'):
+            slot=catalogue['slots'].get(f"{profile}:{p['active_phase']}:{side}")
+            if not slot or not slot['locked']:
+                blockers.append('LOCK_BOTH_ACCOUNT_SLOTS')
+                continue
+            number=slot['number']
+            entry=records.get(number)
+            require(entry is not None,'CATALOGUE_REVIEW_REQUIRED')
+            local=number.startswith('local:')
+            connection=dict(number=number,kind='internal' if local else 'broker',
+                            host_role=None if local else roles.get(number),
+                            credential_present=None,identity_bound=None)
+            if local:
+                value=catalogue['internal'][number.split(':',1)[1]]
+                if value['currency']!='USD':
+                    blockers.append('PROFILE_LOCAL_ACCOUNT_REQUIRED')
+            else:
+                blockers.append('BROKER_EXECUTION_NOT_AUTHORIZED')
+                if connection['host_role'] is None:
+                    blockers.append('BROKER_HOST_BINDING_REQUIRED')
+                cipher,binding=book.cipher_path(number),book.binding_path(number)
+                try:
+                    connection['credential_present']=not cipher.is_symlink() and cipher.is_file() and cipher.stat().st_size>0
+                    connection['identity_bound']=json.loads(book.private_read(binding))==book.metadata(entry)
+                except (OSError,ValueError,AdminError):
+                    connection.update(credential_present=False,identity_bound=False)
+                if not connection['credential_present'] or not connection['identity_bound']:
+                    blockers.append('BROKER_CREDENTIAL_REVIEW_REQUIRED')
+            bindings[side]=connection
+        kinds={v['kind'] for v in bindings.values()}
+        route=('mixed' if len(kinds)>1 else next(iter(kinds))) if len(bindings)==2 else None
+        result[profile]=dict(phase=p['active_phase'],route=route,bindings=bindings,
+                            blockers=list(dict.fromkeys(blockers)),
+                            configuration_ready=not blockers,broker_execution_authorized=False)
+    return result
 
 
 def prepare(admin,catalogue,profile,source,request):
@@ -72,7 +149,7 @@ def prepare(admin,catalogue,profile,source,request):
     fields={'config','strategy','armed_at','daily_pairs','news_utc','news_valid_until','risk_percent'}
     require(isinstance(request,dict) and fields<=set(request)<=fields|{'personal_brackets'},'PROFILE_ENGINE_INPUT')
     data=load()
-    require(data['active'] is None,'PROFILE_EXECUTION_HELD')
+    require(profile not in data['active'],'PROFILE_EXECUTION_HELD')
     require(len(data['history'])<10000,'PROFILE_EXECUTION_HISTORY_LIMIT')
     plans=profile_plan.load(catalogue['slots'])
     p=plans['profiles'][profile]
@@ -85,6 +162,9 @@ def prepare(admin,catalogue,profile,source,request):
     require(not any(h['context']['chain_id']==cid and h['context']['phase']==c['phase']
                     and (h['count']>0 or h['status'] in ('ended','failed','exhausted','passed'))
                     for h in data['history']), 'PROFILE_PHASE_ALREADY_EXECUTED')
+    reserved={number for active in data['active'].values()
+              for number in active['ticket']['context']['accounts'].values()}
+    require(not reserved.intersection(c['binding'].values()),'ACCOUNT_RESERVED')
     accounts={}
     for number in c['binding'].values():
         # All external and mixed routes stay closed under the currently
@@ -109,14 +189,15 @@ def prepare(admin,catalogue,profile,source,request):
     ticket=dict(run_id=run_id,context=context,accounts=accounts,backend='local',mode='full_automatic',
                 spec=spec,market_role=source,market_identity={k:market[k] for k in ('login','server','terminal')},
                 risk_percent=request['risk_percent'])
-    data['active']=dict(ticket=ticket,state='held',result=None)
+    data['active'][profile]=dict(ticket=ticket,state='held',result=None)
     persist(admin,data)
     return data
 
 
-def finish(admin,catalogue,data):
+def finish(admin,catalogue,data,profile=None):
     """Commit a previously persisted, trusted result, idempotently after a crash."""
-    active=data['active']
+    profile=select_run(data,profile)
+    active=data['active'][profile]
     require(active and active['state']=='finalizing','PROFILE_EXECUTION_REVIEW')
     ticket=active['ticket'];result=active['result']
     require(result['run_id']==ticket['run_id'] and result['context']==ticket['context']
@@ -131,13 +212,14 @@ def finish(admin,catalogue,data):
     data['history'].append(dict(ticket=ticket,run_id=ticket['run_id'],context=ticket['context'],
                                 status=result['status'],count=result['count'],
                                 fingerprint=result['fingerprint'],settlement=result['settlement']))
-    data['active']=None
+    del data['active'][profile]
     persist(admin,data)
     return dict(result,execution_fence_released=True)
 
 
-def record_result(admin,catalogue,data,result,action):
-    active=data['active'];ticket=active['ticket']
+def record_result(admin,catalogue,data,result,action,profile=None):
+    profile=select_run(data,profile)
+    active=data['active'][profile];ticket=active['ticket']
     require(isinstance(result,dict) and result.get('run_id')==ticket['run_id']
             and result.get('trading_authorized') is False,'PROFILE_RUNTIME_RESPONSE')
     if result.get('exposure_empty') is not True:
@@ -157,22 +239,28 @@ def record_result(admin,catalogue,data,result,action):
     if result['status'] in ('passed','failed','ended','exhausted') or action=='finish':
         active.update(state='finalizing',result=result)
         persist(admin,data)
-        return finish(admin,catalogue,data)
+        return finish(admin,catalogue,data,profile)
     active['result']=dict(reason='OWNER_RESUME_REQUIRED')
     persist(admin,data)
     return dict(result,execution_fence_released=False)
 
 
 @contextmanager
-def supervisor_lock():
+def supervisor_lock(profile):
     # The same directory is initialized by manager.config_lock.
-    directory=Path('/run/linux-mt5-account-admin')
-    fd=os.open(directory/'profile-supervisor.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
-    with os.fdopen(fd,'a') as lock:
-        require(os.fstat(lock.fileno()).st_uid==0,'UNSAFE_ADMIN_LOCK')
-        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    directory=LOCK_DIRECTORY
+    require(profile in profile_plan.PROFILES,'INVALID_PROFILE')
+    # Maintenance takes the existing global lock exclusively. Each profile
+    # takes it shared and its own nonblocking exclusive supervisor lock.
+    with os.fdopen(os.open(directory/'profile-supervisor.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'a') as gate:
+        require(os.fstat(gate.fileno()).st_uid==0,'UNSAFE_ADMIN_LOCK')
+        try:fcntl.flock(gate,fcntl.LOCK_SH|fcntl.LOCK_NB)
         except BlockingIOError:require(False,'PROFILE_SUPERVISOR_BUSY')
-        yield
+        with os.fdopen(os.open(directory/('profile-supervisor-'+profile+'.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'a') as lock:
+            require(os.fstat(lock.fileno()).st_uid==0,'UNSAFE_ADMIN_LOCK')
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:require(False,'PROFILE_SUPERVISOR_BUSY')
+            yield
 
 
 def launch(admin,ticket,action,cycles):
@@ -203,8 +291,8 @@ def run(args,admin):
         with admin.config_lock():
             return public()
     with admin.config_lock():
-        pass
-    with supervisor_lock():
+        profile=args.profile if args.engine_action=='start' else select_run(load(),args.profile)
+    with supervisor_lock(profile):
         with admin.config_lock():
             catalogue=catalogue_load()
             action=args.engine_action
@@ -214,13 +302,13 @@ def run(args,admin):
                 import sys
                 body=sys.stdin.buffer.read(16385)
                 require(len(body)<=16384,'PROFILE_ENGINE_INPUT')
-                data=prepare(admin,catalogue,args.profile,args.market_role,json.loads(body))
+                data=prepare(admin,catalogue,profile,args.market_role,json.loads(body))
             else:
-                require(data['active'] is not None,'PROFILE_NO_EXECUTION')
-                if data['active']['state']=='finalizing':
+                select_run(data,profile)
+                if data['active'][profile]['state']=='finalizing':
                     require(action=='finish','PROFILE_FINISH_REQUIRED')
-                    return finish(admin,catalogue,data)
-            ticket=data['active']['ticket']
+                    return finish(admin,catalogue,data,profile)
+            ticket=data['active'][profile]['ticket']
         # A long run holds only the supervisor lock, not the catalogue lock.
         # Errors/interruption deliberately retain the durable execution fence.
         try:
@@ -228,9 +316,9 @@ def run(args,admin):
         except Exception as error:
             with admin.config_lock():
                 data=load()
-                data['active']['result']=dict(error=admin.safe_error(error))
+                data['active'][profile]['result']=dict(error=admin.safe_error(error))
                 persist(admin,data)
             raise
         with admin.config_lock():
             data=load()
-            return record_result(admin,catalogue_load(),data,result,action)
+            return record_result(admin,catalogue_load(),data,result,action,profile)

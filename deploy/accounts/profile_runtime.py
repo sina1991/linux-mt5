@@ -32,7 +32,9 @@ def main():
     home=STATE/'profile-local'
     home.mkdir(mode=0o700,parents=True,exist_ok=True)
     require(not home.is_symlink(),'PROFILE_LEDGER_UNSAFE','Invalid profile ledger.')
-    with os.fdopen(os.open(home/'runtime.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'a') as lock:
+    profile=ticket['context']['profile']
+    require(profile in ('blue','yellow'),'INVALID_PROFILE','Invalid profile.')
+    with os.fdopen(os.open(home/('runtime-'+profile+'.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),'a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         store=Store(home)
         try:

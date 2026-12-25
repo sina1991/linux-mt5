@@ -159,14 +159,15 @@ def run(request, admin):
     if action in profile_plan.ACTIONS:
         return profile_plan.configure(request,admin,state['slots'],state['revision'])
     if action == 'list':
-        from profile_engine import public as execution_status
+        from profile_engine import public as execution_status, readiness
         execution=execution_status()
+        execution['readiness']=readiness(state,plans,items,roles)
         schema(request,())
         registered = {v['Login'] for v in [*items.values(),*retired] if v['Server'].casefold()==SERVER}
         records=[public(n,v,roles,state) for n,v in sorted(items.items(),key=lambda x:(x[0].startswith('local:'), x[0] if x[0].startswith('local:') else int(x[0])))]
         for record in records:
             number=record['number']
-            if execution['active'] and number in execution['active']['context']['accounts'].values():
+            if any(number in run['context']['accounts'].values() for run in execution['runs'].values()):
                 record.update(balance=None,balance_source='local_execution_held')
             elif number in execution['balances']:
                 record.update(balance=execution['balances'][number],balance_source='local_closed_ledger')

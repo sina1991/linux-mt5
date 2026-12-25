@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a5 — Independent profile sessions (Mission 04, partial)
+
+- Per-profile owner execution locks and simultaneous disjoint local sessions, shared maintenance exclusion, backward-compatible journal, explicit profile CLI selector and read-only route, host binding and credential-presence readiness. External/mixed execution remains blocked; no dashboard launch permission added.
+
 ## 2.2.0a4 — Profile execution foundation (Mission 04, partial)
 
 - Owner-only Full Automatic local-account session, durable execution fence, independent local leg receipts and restart/reconciliation, verified local target publisher and explicit failed-pair resolution. Shared existing chain/strategy/risk/session policy; fixed authenticated read-only market RPC; no external order permissions or public execution API. Protected maintenance and local balance projections. External/mixed routing, production runtime lifecycle, dashboard start controls and connected validation remain open.

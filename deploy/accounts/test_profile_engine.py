@@ -46,7 +46,7 @@ class EngineTests(unittest.TestCase):
 
     def run_to_pass(self):
         state=self.prepare()
-        ticket=state['active']['ticket']
+        ticket=state['active']['blue']['ticket']
         home=self.enterContext(tempfile.TemporaryDirectory())
         store=Store(Path(home));self.addCleanup(store.close)
         runtime=ProfileRun(store,ticket)
@@ -99,7 +99,7 @@ class EngineTests(unittest.TestCase):
 
     def test_publication_recovery_after_profile_write(self):
         state,proof=self.run_to_pass()
-        state['active'].update(state='finalizing',result=proof)
+        state['active']['blue'].update(state='finalizing',result=proof)
         engine.persist(self.admin,state)
         # Simulate root supervisor crash after the phase file commits but
         # before the root execution fence is released.
@@ -109,6 +109,51 @@ class EngineTests(unittest.TestCase):
         events=plan.load(v2.load()['slots'])['events']
         self.assertEqual(sum(e['kind']=='verified_pass' for e in events),1)
 
+    def test_two_profiles_independent_and_legacy_serialization(self):
+        blue=self.prepare()
+        self.assertEqual(__import__('json').loads(engine.path().read_text())['schema_version'],1)
+        for side,amount in (('prop','6000.00'),('personal','10000.00')):
+            record=self.f.call('create',currency='USD',opening_balance=amount,revision=v2.load()['revision'])
+            n=self.f.add(login=record['Login'],server='mt5-linux',password='')
+            self.f.slot('assign',n,profile='yellow',side=side)
+            self.f.slot('lock',profile='yellow',side=side)
+        self.f.call('chain-prepare',profile='yellow',revision=v2.load()['revision'],
+                    profile_revision=plan.load(v2.load()['slots'])['revision'])
+        state=engine.prepare(self.admin,v2.load(),'yellow','prop',self.spec)
+        self.assertEqual(set(engine.public()['runs']),{'blue','yellow'})
+        self.assertEqual(__import__('json').loads(engine.path().read_text())['schema_version'],2)
+        with self.assertRaisesRegex(AdminError,'PROFILE_SELECTION_REQUIRED'):
+            engine.select_run(state)
+        records=self.f.call('list')['accounts']
+        self.assertEqual({a['balance_source'] for a in records},{'local_execution_held'})
+        t=blue['active']['blue']['ticket']
+        proof=dict(run_id=t['run_id'],context=t['context'],status='not_started',count=0,
+                   balances={},fingerprint=None,settlement=None,trading_authorized=False,exposure_empty=True)
+        engine.record_result(self.admin,v2.load(),state,proof,'finish','blue')
+        self.assertEqual(set(engine.load()['active']),{'yellow'})
+        self.assertEqual(__import__('json').loads(engine.path().read_text())['schema_version'],1)
+        self.assertFalse(engine.protected('blue'))
+        self.assertTrue(engine.protected('yellow'))
+
+    def test_supervisor_per_profile_and_exclusive_maintenance(self):
+        import fcntl
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp, patch.object(engine,'LOCK_DIRECTORY',Path(tmp)), \
+                patch.object(engine.os,'fstat',return_value=SimpleNamespace(st_uid=0)):
+            with engine.supervisor_lock('blue'):
+                with self.assertRaisesRegex(AdminError,'PROFILE_SUPERVISOR_BUSY'):
+                    with engine.supervisor_lock('blue'):
+                        self.fail('Duplicate writer')
+                with engine.supervisor_lock('yellow'):
+                    with (Path(tmp)/'profile-supervisor.lock').open('a') as maintenance:
+                        with self.assertRaises(BlockingIOError):
+                            fcntl.flock(maintenance,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with (Path(tmp)/'profile-supervisor.lock').open('a') as maintenance:
+                fcntl.flock(maintenance,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                with self.assertRaisesRegex(AdminError,'PROFILE_SUPERVISOR_BUSY'):
+                    with engine.supervisor_lock('yellow'):
+                        self.fail('Maintenance must exclude runtime')
+
     def test_external_route_stays_blocked(self):
         self.action('chain-archive')
         self.f.slot('unlock');self.f.slot('clear')
@@ -117,10 +162,17 @@ class EngineTests(unittest.TestCase):
         self.action('chain-prepare')
         with self.assertRaisesRegex(AdminError,'BROKER_EXECUTION_NOT_AUTHORIZED'):
             self.prepare()
-        self.assertIsNone(engine.load()['active'])
+        self.assertEqual(engine.load()['active'],{})
+        readiness=self.f.call('list')['execution']['readiness']['blue']
+        self.assertEqual(readiness['route'],'mixed')
+        self.assertIn('BROKER_EXECUTION_NOT_AUTHORIZED',readiness['blockers'])
+        self.assertIn('BROKER_HOST_BINDING_REQUIRED',readiness['blockers'])
+        self.assertTrue(readiness['bindings']['prop']['credential_present'])
+        self.assertTrue(readiness['bindings']['prop']['identity_bound'])
+        self.assertFalse(readiness['configuration_ready'])
 
     def test_completed_partial_run_cannot_reset_same_phase(self):
-        state=self.prepare();t=state['active']['ticket']
+        state=self.prepare();t=state['active']['blue']['ticket']
         proof=dict(run_id=t['run_id'],context=t['context'],status='ended',count=1,
                    balances={self.accounts['prop']:'5880.00',self.accounts['personal']:'10015.00'},
                    fingerprint='a'*64,settlement=None,trading_authorized=False,exposure_empty=True)
@@ -130,10 +182,10 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(plan.load(v2.load()['slots'])['profiles']['blue']['active_phase'],1)
 
     def test_wrong_result_and_explicit_empty_finish(self):
-        state=self.prepare();t=state['active']['ticket']
+        state=self.prepare();t=state['active']['blue']['ticket']
         with self.assertRaisesRegex(AdminError,'PROFILE_RUNTIME_RESPONSE'):
             engine.record_result(self.admin,v2.load(),state,dict(run_id='other',trading_authorized=False),'finish')
-        self.assertIsNotNone(engine.load()['active'])
+        self.assertIn('blue',engine.load()['active'])
         proof=dict(run_id=t['run_id'],context=t['context'],status='not_started',count=0,
                    balances={},fingerprint=None,settlement=None,trading_authorized=False,exposure_empty=True)
         result=engine.record_result(self.admin,v2.load(),state,proof,'finish')
