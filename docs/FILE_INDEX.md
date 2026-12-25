@@ -7,7 +7,7 @@
 - [.gitignore](../.gitignore) — موارد خارج از Git
 - [AGENTS.md](../AGENTS.md) — Linux-MT5 — agent rules
 - [CHANGELOG.md](../CHANGELOG.md) — Linux-MT5 changelog
-- [README.md](../README.md) — Linux-MT5 — v2.1.0 Unified Management CLI
+- [README.md](../README.md) — Linux-MT5 — v2.1.0 stable / v2.2 dashboard preview
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
 - [benchmarks/management_read.py](../benchmarks/management_read.py) — Measure in-process management adaptation separately from broker and subprocess.
@@ -53,12 +53,13 @@
 - [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0 — unified CLI management implementation
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
+- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard preview — 2.2.0a1
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
-- [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.1.x CLI, then v2.2.x dashboard
-- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state (A2-0034 — pre-publication snapshot)
+- [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.2 dashboard
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state — v2.2 dashboard development
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
 - [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر
@@ -132,6 +133,10 @@
 - [src/linux_mt5/bridge/worker.py](../src/linux_mt5/bridge/worker.py) — One isolated MT5 request. All data, including credentials, travels on stdin.
 - [src/linux_mt5/cli.py](../src/linux_mt5/cli.py) — One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - [src/linux_mt5/contracts.py](../src/linux_mt5/contracts.py) — Versioned domain contracts. No broker or shell dependencies.
+- [src/linux_mt5/dashboard/__init__.py](../src/linux_mt5/dashboard/__init__.py) — Optional local read-only presentation of existing management services.
+- [src/linux_mt5/dashboard/__main__.py](../src/linux_mt5/dashboard/__main__.py) — Loopback-only, opt-in preview. No daemon or runtime integration.
+- [src/linux_mt5/dashboard/api.py](../src/linux_mt5/dashboard/api.py) — Explicit display projections: no credential, identity or execution payloads.
+- [src/linux_mt5/dashboard/view.py](../src/linux_mt5/dashboard/view.py) — Static assets. All service data is rendered as text, never as markup.
 - [src/linux_mt5/management/__init__.py](../src/linux_mt5/management/__init__.py) — Shared management API. No dependency from the trading execution path.
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.
 - [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
@@ -213,6 +218,7 @@
 - [tests/test_coordinator.py](../tests/test_coordinator.py) — آزمون CoordinatorTests, BrokerCoordinatorTests
 - [tests/test_crash_windows.py](../tests/test_crash_windows.py) — Hard process exits against temporary SQLite and an in-memory fake broker.
 - [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
+- [tests/test_dashboard.py](../tests/test_dashboard.py) — Read-only local HTTP and service-projection contracts.
 - [tests/test_fresh_install.py](../tests/test_fresh_install.py) — Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 - [tests/test_guard.py](../tests/test_guard.py) — آزمون GuardTests, WorkerGuardTests
 - [tests/test_host_accounts.py](../tests/test_host_accounts.py) — Run observer tests in isolation from the trading package.

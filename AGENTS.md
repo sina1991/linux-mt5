@@ -7,7 +7,7 @@
 
 ## Ownership and release
 - A1 is owner/decision-maker. A2 develops, tests, commits/pushes and publishes authorized releases. No separate A3/A4; owner alone runs VPS installation and provides live evidence. Report in Persian; technical identifiers/code in English. GitHub is authoritative.
-- `main` and tag `v2.0.0` are stable; `develop/v2.1` is the current development branch; preserve `v1.0.0` and all published tags. No force push, unrelated changes, losing functionality, rewriting history, or stable promotion before exact-SHA CI and required live verification/owner approval. Keep the public installer stable until promotion. Use coordinated deployment/rollback for an existing VPS; never advise rerunning clean installation to upgrade.
+- `main` and tag `v2.1.0` are stable; `develop/v2.2` is the current development branch; preserve `v2.0.0`; preserve `v1.0.0` and all published tags. No force push, unrelated changes, losing functionality, rewriting history, or stable promotion before exact-SHA CI and required live verification/owner approval. Keep the public installer stable until promotion. Use coordinated deployment/rollback for an existing VPS; never advise rerunning clean installation to upgrade.
 - Code permission does not authorize VPS changes, credentials, actual broker orders, or trading policy changes. Do not embed account details, passwords, tokens or private logs/ledgers in Git, CLI args, output or history. Keep host-encrypted credentials and hidden prompts (temporary root-only Nano forms allowed, erase plaintext after encryption). No VNC or unrelated dependencies.
 
 ## Architecture and invariants (mandatory)

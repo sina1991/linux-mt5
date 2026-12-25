@@ -1,4 +1,4 @@
-# Linux-MT5 — v2.1.0 Unified Management CLI
+# Linux-MT5 — v2.1.0 stable / v2.2 dashboard preview
 
 پلتفرم ماژولار مدیریت دو ترمینال مستقل MT5 روی Linux، با CLI، Account Book، ناظر مستقل، Watchdog، Time Manager و شبیه‌ساز.
 
@@ -10,7 +10,7 @@ Ubuntu 24.04 LTS (amd64)، systemd و SSH تعاملی با root. تنها دس�
 bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/main/install.sh)
 ```
 
-launcher این نسخه به tag `v2.1.0` اشاره می‌کند؛ تا زمان انتشار رسمی، دستور عمومی شاخه main همان v2.0.0 را نصب می‌کند. ابتدا رمز کاربر `linux-mt5`، سپس دو فرم Nano برای PROP و PERSONAL باز می‌شوند:
+نسخه پایدار `v2.1.0` منتشر شده و launcher عمومی همین نسخه را نصب می‌کند. ابتدا رمز کاربر `linux-mt5`، سپس دو فرم Nano برای PROP و PERSONAL باز می‌شوند:
 
 ```text
 Name     : ""
@@ -55,3 +55,7 @@ trade --backend mt5 mt5 terminal status PROP
 - برای مرجع تخصصی فقط بخش مرتبط [Handbook](docs/AGENT_HANDBOOK.md) را بخوانید؛ [تاریخچه کامل نسخه‌ها](CHANGELOG.md) و [مستندات تاریخی ثابت](https://github.com/sina1991/linux-mt5/tree/v2.0.0) حفظ شده‌اند.
 
 مسیرهای محدود `--resume-accounts` و `--repair-boot` فقط برای نامزد قدیمی نصب نیمه‌تمام هستند؛ برای نصب سالم یا ارتقا استفاده نشوند.
+
+## Dashboard development preview (2.2.0a1)
+
+See [DASHBOARD](docs/DASHBOARD.md). Optional loopback-only read-only preview; not part of the stable installer or trading runtime.

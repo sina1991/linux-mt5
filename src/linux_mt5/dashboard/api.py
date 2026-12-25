@@ -1,0 +1,61 @@
+"""Explicit display projections: no credential, identity or execution payloads."""
+import math
+import time
+from ..management import accounts, strategies, system
+from ..management.errors import ManagementError
+
+ROLES = ('prop', 'personal')
+SCHEMA = '2.2'
+
+
+def fields(value, keys):
+    result = {}
+    for key in keys:
+        item = value.get(key)
+        if item is None or type(item) in (str, bool, int) or (
+                type(item) is float and math.isfinite(item)):
+            result[key] = item
+    return result
+
+
+def status():
+    value = system.status()
+    now = time.time()
+    roles = {}
+    for role in ROLES:
+        account = fields(value['accounts'].get(role, {}), (
+            'balance', 'equity', 'currency', 'connected', 'verified', 'dry_run',
+            'stale', 'observed_unix', 'error'))
+        stamp = account.get('observed_unix')
+        fresh = (type(stamp) in (int, float) and 0 <= now-stamp <= 5
+                 and account.get('stale') is False)
+        account['stale'] = not fresh
+        account['verified'] = fresh and account.get('verified') is True
+        terminal = fields(value['terminals']['roles'].get(role, {}), (
+            'state', 'ownership_verified'))
+        terminal['ownership_verified'] = fresh and terminal.get('ownership_verified') is True
+        roles[role] = dict(account=account, terminal=terminal,
+                           observer=fields(value['observers'].get(role, {}), ('state',)),
+                           watchdog=fields(value['watchdog']['roles'].get(role, {}), ('state',)))
+    return dict(roles=roles, clock=fields(value['clock'], (
+        'clock_health', 'blocking_reason', 'error')), observed_unix=now,
+        trading_authorized=False)
+
+
+def section(read, key, keys):
+    try:
+        return {'available': True, 'items': [fields(item, keys) for item in read()[key]]}
+    except (ManagementError, KeyError, TypeError, AttributeError):
+        return {'available': False, 'items': [], 'error': 'CATALOGUE_UNAVAILABLE'}
+
+
+def catalogue():
+    return dict(
+        accounts=section(accounts.list_accounts, 'accounts', (
+            'number', 'Name', 'Type', 'Role', 'active_role', 'currency', 'verified')),
+        models=section(lambda: accounts.admin('model', 'list'), 'models', (
+            'id', 'name', 'type', 'strategy', 'symbol', 'timeframe', 'state')),
+        strategies={'available': True, 'items': [fields(item, (
+            'id', 'name', 'version', 'symbol', 'timeframe', 'capability', 'execution'))
+            for item in strategies.catalogue()]},
+        trading_authorized=False)

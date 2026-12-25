@@ -21,7 +21,7 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Owner disposable unselected Reserve add/list/expected ACCOUNT_NOT_SELECTED/name edit/retire passed; ciphertext retained, original active accounts and empty model catalogue verified after cleanup.
 - [x] Owner non-admin catalogue read as nobody rejected; no policy widening.
 - [x] Model configuration, synthetic two-sided named offline replay (start/step/run/pause/resume/stop/report), synchronous signal-only preview; root catalogue remains configuration-only.
-- [ ] Owner accepts bounded modes; additional single/mirror simulation and automatic strategy-to-price replay need defined semantics if required. No background/live scheduling.
+- [x] Owner approved publication within documented bounded modes; additional single/mirror simulation and automatic strategy-to-price replay need defined semantics if required. No background/live scheduling.
 - [x] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
 - [x] Isolated service tests, CLI contracts, privilege/failure tests, full local regression, benchmark deltas and generated docs for rc2.
 - [x] Exact rc2 deployed SHA CI passed all seven jobs (contracts, Pair Stress, Windows/Ubuntu and docs). Recheck CI on subsequent commits.
@@ -31,13 +31,15 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] rc3 diagnostic correction: separate timedatectl selectors, explicit bounded errors, no attestation or clock change.
 - [x] Exact rc3 CI all seven jobs passed; owner exact-source clock diagnostic and status verified, host NTP replies unavailable.
 - [x] Prepare version 2.1.0 metadata, installer pin and version contract on development branch; main remains unchanged until promotion.
-- [ ] Exact final tree CI, owner bounded-scope/release approval and publish v2.1.0. Final VPS deploy and fresh install distinct from tested rc3 upgrade.
+- [x] Exact final tree CI, owner bounded-scope/release approval and publish v2.1.0. Final VPS deploy and fresh install distinct from tested rc3 upgrade.
 
 ## v2.2.x — gated on v2.1.0
-- [ ] Create separate development branch from v2.1.0.
-- [ ] Read-only status, balance/equity, health, role/account, model/strategy view via same services; no synthetic balances.
+- [x] Create separate development branch from v2.1.0.
+- [x] Initial read-only status, balance/equity, health, role/account, model/strategy view via same services; no synthetic balances.
 - [ ] Safe settings/account CRUD/selection, model/strategy configuration; auth/authorization, local-only initial access, credential redaction and no order enablement.
 - [ ] API/UI contract and error/refresh/reconnection tests, resource usage and latency comparison, owner verification and v2.2.0 release.
+
+- [ ] Owner fresh installation of exact published v2.1.0 on clean VPS.
 
 ## Independent blockers / explicitly out of scope
 - [ ] Qualifying independent UTC attestation and per-account advancing-tick/offset validation.

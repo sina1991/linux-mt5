@@ -224,7 +224,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `92a9c30528e82ef9756869a3c118b08fd6717ff2f573d34d3063f96ee725dea4`
+SHA256: `76cefd282aa3ee5e8b55860fba142256e64ee3c918cf396f81c702bc40f6aa6a`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -656,6 +656,48 @@ Versioned domain contracts. No broker or shell dependencies.
 - `OrderIntent` — L37–67
 - `OrderIntent.validate(self, now=None)` — L49–61
 - `OrderIntent.payload(self)` — L63–67
+
+### `src/linux_mt5/dashboard/__init__.py`
+
+SHA256: `8936219a4c701efd9db8d1a8d6a3634be8a6a386abaa842b43117ea4ff8f9c8c`
+
+Optional local read-only presentation of existing management services.
+
+
+### `src/linux_mt5/dashboard/__main__.py`
+
+SHA256: `98a90d1c5ee8cbb49f76faae46f93d2754071b03381e5ecc2e4867df3e8d40e6`
+
+Loopback-only, opt-in preview. No daemon or runtime integration.
+
+- `LocalServer` — L15–43
+- `LocalServer.__init__(self, port, readers=None)` — L16–21
+- `LocalServer.read(self, path)` — L23–38
+- `LocalServer.get_request(self)` — L40–43
+- `Handler` — L46–89
+- `Handler.log_message(self, *args)` — L47–48
+- `Handler.reply(self, status, content_type, body)` — L50–61
+- `Handler.do_GET(self)` — L63–84
+- `Handler.do_POST(self)` — L86–87
+- `main()` — L92–105
+
+### `src/linux_mt5/dashboard/api.py`
+
+SHA256: `99578f44913873d246eff929a9769253628a742f9960db3a5017bf89dd52bc4a`
+
+Explicit display projections: no credential, identity or execution payloads.
+
+- `fields(value, keys)` — L11–18
+- `status()` — L21–42
+- `section(read, key, keys)` — L45–49
+- `catalogue()` — L52–61
+
+### `src/linux_mt5/dashboard/view.py`
+
+SHA256: `9df607329a0824807c7209b6dae4e3713ffb4af1d6b935cdc9da2f4e7f77878e`
+
+Static assets. All service data is rendered as text, never as markup.
+
 
 ### `src/linux_mt5/management/__init__.py`
 
@@ -1624,24 +1666,39 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 - `FinalGateTests.test_recheck_blocks_after_prepare_without_order_send(self)` — L294–304
 - `FinalGateTests.test_history_failure_before_send_is_known_rejection(self)` — L305–314
 
+### `tests/test_dashboard.py`
+
+SHA256: `fb4f4989b0b1d4d852ce12652033615955d93a07f61a9c687afbcd589df622d2`
+
+Read-only local HTTP and service-projection contracts.
+
+- `ProjectionTests` — L14–40
+- `ProjectionTests.test_status_is_redacted_and_fail_closed(self)` — L15–30
+- `ProjectionTests.test_catalogue_denial_and_redaction(self)` — L32–40
+- `HTTPTests` — L43–93
+- `HTTPTests.setUp(self)` — L44–59
+- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L61–70
+- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L72–86
+- `HTTPTests.test_assets_and_generic_error(self)` — L88–93
+
 ### `tests/test_fresh_install.py`
 
-SHA256: `f3322002dacff1c7c0be4d6f2361b20f7912f205bd0e519e3fdeec5cce425d27`
+SHA256: `66f82e79a4b4c4ac552dbfe0cf84caa14a629d979131862c10b6031fecde7048`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–192
+- `FreshInstallerTests` — L10–193
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
 - `FreshInstallerTests.test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self)` — L15–25
 - `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L27–34
 - `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L36–43
-- `FreshInstallerTests.test_release_version_coherence(self)` — L45–56
-- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L58–69
-- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L71–91
-- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L93–110
-- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L112–160
-- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L162–180
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L182–192
+- `FreshInstallerTests.test_release_version_coherence(self)` — L45–57
+- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L59–70
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L72–92
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L94–111
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L113–161
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L163–181
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L183–193
 
 ### `tests/test_guard.py`
 
@@ -1851,7 +1908,7 @@ Price-driven three-phase simulation, execution faults and recovery regression.
 
 ### `tests/test_module_boundaries.py`
 
-SHA256: `692ec1e11d0af65ae318b87489abb373c49a1d1711a48ab6ef49242cc5b6c648`
+SHA256: `6318a4587e6df5718ba054962f675039b975c34117f0ffc31babda0edfe72a0a`
 
 Exercise the reporting and policy components independently of the trading runtime.
 
@@ -1868,9 +1925,9 @@ Exercise the reporting and policy components independently of the trading runtim
 - `TimePolicyBoundary.test_pure_time_policy_has_no_io_dependencies(self)` — L101–107
 - `DesiredPolicyBoundary` — L108–115
 - `DesiredPolicyBoundary.test_policy_is_independent_of_process_and_storage(self)` — L109–115
-- `ManagementBoundary` — L117–136
-- `ManagementBoundary.test_no_management_imports_in_execution(self)` — L118–126
-- `ManagementBoundary.test_model_replay_direct_dependencies_are_offline(self)` — L128–136
+- `ManagementBoundary` — L117–137
+- `ManagementBoundary.test_no_management_imports_in_execution(self)` — L118–127
+- `ManagementBoundary.test_model_replay_direct_dependencies_are_offline(self)` — L129–137
 
 ### `tests/test_ops.py`
 

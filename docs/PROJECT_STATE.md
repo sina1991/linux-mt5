@@ -1,12 +1,15 @@
-# Current project state (A2-0034 — pre-publication snapshot)
+# Current project state — v2.2 dashboard development
 
 | Item | Reference |
 |---|---|
-| Prior stable core | [`v2.0.0`](https://github.com/sina1991/linux-mt5/releases/tag/v2.0.0) / `5ac410ad856276f009fa718f0bbc1c5836364fac` |
-| Stable branch at preparation | `main` at v2.0.0, also `release/v2.0.0`; never rewrite tags; check current GitHub refs |
-| Previous stable | `v1.0.0` / `f63751e78f150879a6e5803e00bc8ba016f66a47` (unchanged) |
-| Active development | `develop/v2.1`, branched from v2.0.0; inspect current remote HEAD, do not reset to base |
-| Next version | 2.1.x unified CLI; 2.2.x dashboard only after CLI stable |
+| Stable CLI | [v2.1.0](https://github.com/sina1991/linux-mt5/releases/tag/v2.1.0), `042c35494ca90f6589c9ea0465ab0731dc3f2a3f` |
+| Stable branch | main; public installation pinned to v2.1.0 |
+| Prior stable | v2.0.0 / `5ac410ad856276f009fa718f0bbc1c5836364fac`; v1.0.0 unchanged |
+| Active development | develop/v2.2, created from exact v2.1.0 tag; 2.2.0a1 dashboard preview |
+
+- Owner approved v2.1.0 publication on 25 Dec 2026. Exact final [contracts CI](https://github.com/sina1991/linux-mt5/actions/runs/51746495565) and [documentation CI](https://github.com/sina1991/linux-mt5/actions/runs/51746495624): 7 jobs passed. Local 528 core (527 pass, 1 real-systemd skip); 86 adapter passed.
+- New bare VPS install of exact v2.1.0 is pending owner evidence. Previous VPS runs rc2 after verified rc3 rollback. Clock/history still blocked without independent attestation; no trading authorized.
+- Initial dashboard: [DASHBOARD](DASHBOARD.md); local-only authenticated read-only status/account/model/strategy catalogue through management services, no hot-path dependency. No systemd service, no public exposure, no mutation. Full dashboard settings, acceptance/performance and fresh-install evidence remain open.
 
 ## Verified baseline, not a live-order release
 - v2.0.0 exact-SHA CI: [Simulator contracts, six jobs](https://github.com/sina1991/linux-mt5/actions/runs/51712384099), [documentation](https://github.com/sina1991/linux-mt5/actions/runs/51712384197) PASS. Local 504 core tests (503 pass, 1 real-systemd skip), 81 account-adapter tests pass.

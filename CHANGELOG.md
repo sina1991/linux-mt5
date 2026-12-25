@@ -1,6 +1,10 @@
 # Linux-MT5 changelog
 
-## v2.1.0 — Unified Management CLI (release preparation)
+## 2.2.0a1 — Dashboard development preview
+
+- Optional standard-library dashboard, loopback-only, session bearer token, explicit read-only shared management projections, stale status and catalogue errors; no order routes, background runtime service or public installer change.
+
+## v2.1.0 — Unified Management CLI (published)
 
 - A2-0034: align package, CLI, installer banner and candidate launcher with 2.1.0. Public main remains v2.0.0 until exact-SHA CI and owner approval; tag publication is a separate operation. Owner exact rc3 upgrade, 55-file ciphertext-preserving backup, startup, guarded rollback to rc2 and restored fresh verified DEMO status all passed. Reserve catalogue and named synthetic model replay lifecycle passed; non-admin catalogue rejected. No order authorization. Independent clock/history time evidence, live account replacement, unsupported model modes/automatic strategy mapping, and exact final fresh install remain outside verified scope. No trading logic or execution-path changes from rc3.
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "linux-mt5"
-version = "2.1.0"
+version = "2.2.0a1"
 description = "Modular trading CLI with a persistent simulator backend"
 requires-python = ">=3.11"
 dependencies = []
@@ -12,6 +12,7 @@ dependencies = []
 [project.scripts]
 trade = "linux_mt5.cli:main"
 mt5 = "linux_mt5.management_cli:main"
+mt5-dashboard = "linux_mt5.dashboard.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
