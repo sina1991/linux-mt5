@@ -12,9 +12,20 @@ bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/main/inst
 
 تمام وابستگی‌ها، Git، apt update، ساخت کاربر، Wine، Python و MT5 در خود اسکریپت مدیریت می‌شوند. SHA نسخه در launcher پین شده است و نیازی به وارد کردن آن نیست. برای دریافت اولیه اسکریپت باید curl از قبل موجود باشد.
 
-نصب روی سرور نیمه‌تمام همین پروژه پیش از ایجاد config و حساب‌ها قابل ادامه است. فایل‌های MT5 استخراج‌شده دوباره بررسی می‌شوند؛ کد خروج 1 نصب‌کننده فقط در صورت کامل بودن چهار فایل PE پذیرفته می‌شود. در انتها وضعیت و موجودی حساب‌ها پس از احراز هویت زنده نمایش داده می‌شود. معامله واقعی فعال نمی‌شود.
+### ترتیب دریافت اطلاعات
 
-نامزد جدید: `75b1e2298d67fda4ac08cc977e5d242304b4c39a`. آزمون عملی VPS و Reboot هنوز تأیید نشده‌اند.
+ابتدا رمز کاربر linux-mt5 و تأیید آن؛ سپس Nano برای PROP و بعد PERSONAL:
+
+```text
+Name     : ""
+Server   : ""
+Login    : ""
+Password : ""
+```
+
+پس از تکمیل هر فایل: Ctrl+X، Y، Enter. فرم موقت root-only است و پس از رمزگذاری حذف می‌شود. نصب پس از اعتبارسنجی اولیه بدون سؤال بعدی ادامه می‌یابد. لاگ فنی در فایل خصوصی /var/log/linux-mt5-install.*.log و پیشرفت مرحله‌ای در ترمینال نمایش داده می‌شود. در انتها موجودی و وضعیت احرازشده دو حساب، Wine و سرویس‌ها نمایش داده می‌شوند. معامله واقعی فعال نمی‌شود.
+
+نامزد جدید: `b559490160ed3063bc0f1b51e31e80774b8c4204`. آزمون عملی VPS و Reboot هنوز تأیید نشده‌اند.
 
 ## نسخه‌ها و مستندات
 
@@ -23,7 +34,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/sina1991/linux-mt5/main/inst
 | v1.0.0 | نسخه پایدار مدیریت | [Release](https://github.com/sina1991/linux-mt5/releases/tag/v1.0.0) |
 | v1.0.1 | نامزد نصب تک‌فرمانی | [develop/v1.0.1](https://github.com/sina1991/linux-mt5/tree/develop/v1.0.1) |
 
-- [راهنمای نصب کامل و مدیریت حساب‌ها](https://github.com/sina1991/linux-mt5/blob/75b1e2298d67fda4ac08cc977e5d242304b4c39a/docs/FRESH-INSTALL.md)
+- [راهنمای نصب کامل و مدیریت حساب‌ها](https://github.com/sina1991/linux-mt5/blob/b559490160ed3063bc0f1b51e31e80774b8c4204/docs/FRESH-INSTALL.md)
 - [نتایج GitHub Actions](https://github.com/sina1991/linux-mt5/actions?query=branch%3Adevelop%2Fv1.0.1)
 - [راهنمای استقرار و ارتقای نسخه پایدار](docs/DEPLOYMENT.md)
 - [دفترچه فنی](docs/AGENT_HANDBOOK.md)
