@@ -17,16 +17,19 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Verify rc2 terminal/watchdog discovery and ownership without exports, coordinated owner VPS upgrade with serial guarded stop/start and restored observers/watchdogs. Direct unified CLI lifecycle mutation not separately exercised.
 - [x] rc1 owner VPS read-only DEMO balances and coordinated upgrade completed. Account book/observer commands; protected records permit name-only edits, retirement remains guarded.
 - [x] rc2 owner connected DEMO Positions/Orders returned fresh verified empty lists; both History calls failed closed with HISTORY_TIME_UNVERIFIED.
-- [ ] Validate catalogue privilege and account management with disposable records.
+- [x] rc3 root account catalogue list verified both selected IDs and currencies (installed rc2 adapter).
+- [ ] Validate scoped catalogue privilege and account administration with a disposable unselected Reserve.
 - [x] Model configuration, synthetic two-sided named offline replay (start/step/run/pause/resume/stop/report), synchronous signal-only preview; root catalogue remains configuration-only.
 - [ ] Owner accepts bounded modes; additional single/mirror simulation and automatic strategy-to-price replay need defined semantics if required. No background/live scheduling.
 - [x] Strategy catalogue/info/config/test via registry; existing Immediate/Spike provenance preserved; new strategies require defined policy/approval.
 - [x] Isolated service tests, CLI contracts, privilege/failure tests, full local regression, benchmark deltas and generated docs for rc2.
 - [x] Exact rc2 deployed SHA CI passed all seven jobs (contracts, Pair Stress, Windows/Ubuntu and docs). Recheck CI on subsequent commits.
 - [x] Owner rc2 VPS generic synthetic replay/report and Spike signal, authenticated observer-live benchmark (59/60; one TERMINAL_BUSY).
-- [ ] Owner named model replay, scoped admin/disposable catalogue and coordinated rollback validation; no automatic replay.
+- [x] Exact-source rc3 owner named model replay: create/start/step/pause/resume/run/report/stop/remove, isolated replay retained and no execution.
+- [ ] Coordinated current candidate upgrade/rollback validation; no automatic replay.
 - [x] rc3 diagnostic correction: separate timedatectl selectors, explicit bounded errors, no attestation or clock change.
-- [ ] Exact rc3 CI and owner read-only clock diagnostics; coordinated upgrade/rollback and release approval; publish v2.1.0.
+- [x] Exact rc3 CI all seven jobs passed; owner exact-source clock diagnostic and status verified, host NTP replies unavailable.
+- [ ] Owner release approval and publish v2.1.0 after coordinated upgrade/rollback and remaining acceptance.
 
 ## v2.2.x — gated on v2.1.0
 - [ ] Create separate development branch from v2.1.0.

@@ -1,4 +1,4 @@
-# Current project state (A2-0031)
+# Current project state (A2-0032)
 
 | Item | Reference |
 |---|---|
@@ -29,11 +29,14 @@
 - Authenticated observer-live benchmark: 59/60 successful; one PROP TERMINAL_BUSY. See implementation document for latency, client CPU/RSS and limits. Offline Spike signal and generic synthetic replay/report verified on VPS, phase passed and awaiting approval; no broker execution.
 - Connected unified CLI Positions and Orders: both roles returned verified fresh empty lists from the persistent worker, correct DEMO identities/ownership, no authorization. History failed closed with HISTORY_TIME_UNVERIFIED for both roles; no history timestamp convention claimed.
 - Host timedatectl reported NTP=yes, NTPSynchronized=no; timesyncd active but packet count zero, htpdate absent. CLI host sync claims unknown with comma-joined selector. The rc3 change uses separate selectors; upstream network/sync failure cause remains unverified. CLOCK_EVIDENCE_MISSING remains; no independent attestation, no clock changes or entry authorization.
-- Pending: safe catalogue/admin and named model tests, rc3 read-only diagnostic verification, rollback, bounded-mode scope acceptance and owner stable approval. Dashboard remains gated.
+- Remaining work is tracked below and in TASKS; dashboard remains gated.
 
 ## rc3 development delta
 - Management-only `time diagnose` now uses repeated timedatectl property selectors, validates yes/no values and reports bounded host_sync_error on query failure, missing/duplicate/invalid properties, timeout or unavailable executable. No change to Time Manager, broker worker or execution hot path. The correction does not synchronize the VPS, attest UTC or authorize new entries.
-- rc3 local 528 core tests (527 passed, one real-systemd skip), 86 account-adapter tests passed; focused 14 management tests, Bash syntax and generated indexes passed. rc3 version metadata, installer checks and docs updated together; exact release-candidate CI and owner validation pending. Owner VPS still runs rc2.
+- rc3 local 528 core tests (527 passed, one real-systemd skip), 86 account-adapter tests passed; focused 14 management tests, Bash syntax and generated indexes passed. rc3 version metadata, installer checks and docs updated together; exact rc3 CI passed: [contracts](https://github.com/sina1991/linux-mt5/actions/runs/51743959739) and [documentation](https://github.com/sina1991/linux-mt5/actions/runs/51743959722), seven jobs total. Owner VPS installed release remains rc2.
+- Owner tested exact root-owned rc3 source SHA `24d21ce0fe390c1356e7a9daa3b96c961f3392ab` without deployment: runtime-user status reported both DEMO accounts/ownership/observers/watchdogs verified, clock diagnosis returned NTP=yes, NTPSynchronized=no, no query error, no attestation or trade authorization. systemd-timesyncd journal shows repeated IPv4/IPv6 UDP/123 response timeouts from configured provider; underlying network cause unknown.
+- Owner root catalogue list confirmed two selected account IDs and verified currencies. Named model smoke test via exact rc3 source and installed rc2 adapter: create, start ready, step active, pause true, resume false, run awaiting_approval/TARGET_REACHED, report, stop OPERATOR_STOP, and explicit removal succeeded. Isolated root replay retained; no broker execution/authorization.
+- Pending: disposable Reserve CRUD and privilege checks, coordinated current candidate installation/rollback, bounded-mode acceptance and final owner approval. Do not equate exact-source testing with deployment.
 
 ## Available now
 - Existing `trade`, `mt5-admin`, `mt5-account` cover read-only monitoring, account book, exposed operational CLI, lifecycle/desired state, simulator/strategies and pair engine. Unified `mt5` development candidate 2.1.0rc3 includes automatic current-UID D-Bus, positive fresh observer ownership, guarded wrapper lifecycle, compact status and independent offline model replays; dashboard not started. See [actual behavior and gaps](CLI-V2-IMPLEMENTATION.md). Account Book records plus two active role slots are different concepts; Reserve is catalogue-only until explicitly selected.
