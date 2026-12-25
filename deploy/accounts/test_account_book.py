@@ -20,6 +20,8 @@ class CatalogueTests(unittest.TestCase):
              patch.object(book.subprocess,'run') as run:
             book.runtime(admin,'/usr/bin/systemctl','--user','show')
         self.assertEqual(run.call_args.kwargs['cwd'],book.HOME)
+        self.assertIn('LINUX_MT5_BRIDGE_CONFIG='+str(book.HOME/'.config/linux-mt5/bridge.json'),run.call_args.args[0])
+        self.assertIn('LINUX_MT5_HOME='+str(book.HOME/'.local/state/linux-mt5'),run.call_args.args[0])
 
     def test_initial_nano_form_with_unicode_and_colon_password(self):
         raw='Name     : "نام آزمایشی"\nServer   : "MetaQuotes-Demo"\nLogin    : "00123456"\nPassword : "abc: $! quote"\n'
@@ -125,4 +127,50 @@ class CatalogueTests(unittest.TestCase):
         with patch.object(book.time,'sleep'):
             with self.assertRaisesRegex(AdminError,'CONNECTION_UNVERIFIED'):
                 book.verified_status(admin,'prop')
-        self.assertEqual(admin.credential_operation.call_count,3)
+        self.assertEqual(admin.credential_operation.call_count,8)
+
+    def test_delayed_first_login_recovers_without_lifecycle_retry(self):
+        admin=Mock()
+        success={'ok':True,'observed':{'connected':True,'verified':True,'trade_mode':0,
+                                       'balance':6000},'trading_authorized':False}
+        admin.credential_operation.side_effect=[AdminError('MT5_CONNECT')]*4+[success]
+        with patch.object(book.time,'sleep') as sleep:
+            self.assertEqual(book.verified_status(admin,'prop')['balance'],6000)
+        self.assertEqual(admin.credential_operation.call_count,5)
+        self.assertTrue(all(c.args==('prop','status') for c in admin.credential_operation.call_args_list))
+        self.assertEqual([c.args[0] for c in sleep.call_args_list],[5,10,15,20])
+        admin.systemctl.assert_not_called()
+
+    def test_known_identity_or_authentication_failure_never_retried(self):
+        for code in ('IDENTITY_MISMATCH','MASTER_ACCESS_REQUIRED','RC91_AUTHENTICATION_FAILED','BRIDGE_CONFIG'):
+            admin=Mock()
+            admin.credential_operation.side_effect=AdminError(code)
+            with patch.object(book.time,'sleep') as sleep, self.assertRaisesRegex(AdminError,code):
+                book.verified_status(admin,'prop')
+            sleep.assert_not_called()
+            self.assertEqual(admin.credential_operation.call_count,1)
+
+    def test_retry_deadline_never_starts_an_extra_probe(self):
+        admin=Mock()
+        admin.credential_operation.side_effect=AdminError('MT5_CONNECT')
+        with patch.object(book.time,'monotonic',side_effect=[0,179,180]), \
+             patch.object(book.time,'sleep') as sleep, self.assertRaisesRegex(AdminError,'MT5_CONNECT'):
+            book.verified_status(admin,'prop')
+        self.assertEqual(admin.credential_operation.call_count,1)
+        sleep.assert_called_once_with(1)
+
+    def test_resume_initial_uses_saved_records_without_input(self):
+        accounts={'1':dict(self.fixture(),Role='Prop',Login='1',Password='[encrypted]'),
+                  '2':dict(self.fixture(),Role='Personal',Login='2',Password='[encrypted]')}
+        admin=Mock()
+        stored=[json.dumps(book.metadata(accounts['1'])),b'cipher1',
+                json.dumps(book.metadata(accounts['2'])),b'cipher2']
+        with tempfile.TemporaryDirectory() as root, \
+             patch.object(book,'BASE',Path(root)), patch.object(book,'directory'), \
+             patch.object(book,'records',return_value=accounts), \
+             patch.object(book,'private_read',side_effect=stored), \
+             patch.object(book,'select',side_effect=[{'role':'prop'},{'role':'personal'}]) as select, \
+             patch('builtins.input',side_effect=AssertionError('unexpected prompt')):
+            result=book.run(SimpleNamespace(book_action='resume-initial'),admin)
+        self.assertEqual([c.args[1:] for c in select.call_args_list],[('1','prop'),('2','personal')])
+        self.assertEqual(len(result['accounts']),2)

@@ -60,6 +60,10 @@ runuser() { shift 3; "$@"; }
                 ['bash','-c',mock+'\n'+body+'''\nas_user /bin/bash -c 'printf "%s|%s|%s" "$PWD" "$HOME" "${ROOT_ONLY_VARIABLE:-unset}"' ''',
                  'test',home],text=True)
             self.assertEqual(outcome,home+'|'+home+'|unset')
+            values=subprocess.check_output(
+                ['bash','-c',mock+'\n'+body+'\nas_user /bin/bash -c \'echo "$LINUX_MT5_BRIDGE_CONFIG|$LINUX_MT5_HOME"\'',
+                 'test',home],text=True).strip()
+            self.assertEqual(values,home+'/.config/linux-mt5/bridge.json|'+home+'/.local/state/linux-mt5')
 
     def test_isolated_wine9_setup_before_wine11_runtime(self):
         installer=(ROOT/'scripts/fresh_install.sh').read_text()

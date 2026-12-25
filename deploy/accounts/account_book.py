@@ -235,6 +235,8 @@ def runtime(admin, *args):
                'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/'+str(uid)+'/bus',
                'DISPLAY=:97', 'XAUTHORITY='+str(HOME/'.config/linux-mt5/Xauthority'),
                'WINEPREFIX='+str(HOME/'.local/share/linux-mt5/wine'),
+               'LINUX_MT5_BRIDGE_CONFIG='+str(HOME/'.config/linux-mt5/bridge.json'),
+               'LINUX_MT5_HOME='+str(HOME/'.local/state/linux-mt5'),
                'WINEDLLOVERRIDES=mscoree,mshtml=', *args]
     return subprocess.run(command, cwd=HOME, env=admin.SAFE_ENV, text=True, capture_output=True, timeout=540)
 
@@ -273,9 +275,19 @@ def allow_identity(admin, profile):
         admin.atomic(BASE/'policy.json', (json.dumps(policy,indent=2)+'\n').encode())
 
 
+CONNECTION_RETRY_CODES = frozenset({
+    'CONNECTION_UNVERIFIED', 'BRIDGE_UNAVAILABLE', 'TERMINAL_NOT_READY',
+    'MT5_CONNECT', 'MT5_CALL_UNCONFIRMED', 'TERMINAL_OFFLINE', 'NO_ACCOUNT',
+})
+
+
 def verified_status(admin, role):
-    # Retry only authenticated read operations, never an ambiguous lifecycle mutation.
-    for attempt in range(3):
+    # A newly installed terminal can be managed before its first authenticated
+    # broker connection. Retry reads only, without restarting Wine/terminal,
+    # rewriting receipts, or treating a timeout as success. Each credential
+    # operation also has its existing systemd timeout.
+    deadline = time.monotonic() + 180
+    for attempt in range(1,9):
         try:
             result = admin.credential_operation(role,'status')
             observed = result.get('observed',{})
@@ -284,10 +296,16 @@ def verified_status(admin, role):
                     'CONNECTION_UNVERIFIED')
             return observed
         except AdminError as error:
-            if attempt == 2 or str(error) not in ('CONNECTION_UNVERIFIED','BRIDGE_UNAVAILABLE','TERMINAL_NOT_READY'):
+            remaining = deadline - time.monotonic()
+            if attempt == 8 or remaining <= 0 or str(error) not in CONNECTION_RETRY_CODES:
+                print(f'{role.upper()} connection verification failed: {error}',flush=True)
                 raise
-            time.sleep(3)
-
+            delay = min(5 * attempt, 20, remaining)
+            print(f'{role.upper()} connection pending ({str(error)}); attempt {attempt}/8; retry in {delay:.1f}s.',flush=True)
+            time.sleep(delay)
+            if time.monotonic() >= deadline:
+                print(f'{role.upper()} connection verification deadline expired.',flush=True)
+                raise
 
 def select(admin, number, role):
     require(role in ROLES, 'UNKNOWN_ROLE')
@@ -367,9 +385,26 @@ def run(args, admin):
     if args.book_action == 'prepare-initial':
         return prepare_initial(args.directory,admin)
     directory()
-    initial = args.book_action == 'install-initial'
-    if initial:
+    initial = args.book_action in ('install-initial','resume-initial')
+    if args.book_action == 'install-initial':
         import_initial(args.directory,admin)
+    if args.book_action == 'resume-initial':
+        # Only the original two prepared records may be resumed. Check both
+        # encrypted bindings before touching either role; no late prompts.
+        items = records()
+        require(set(items)=={'1','2'},'INVALID_INITIAL_ACCOUNTS')
+        for index,role in enumerate(INITIAL_ROLES,1):
+            number = str(index)
+            value = items[number]
+            require(value['Role']==ROLE_NAMES[role] and value['Password']=='[encrypted]',
+                    'INVALID_INITIAL_ACCOUNTS')
+            require(json.loads(private_read(binding_path(number)))==metadata(value)
+                    and bool(private_read(cipher_path(number),binary=True)),
+                    'CATALOGUE_CREDENTIAL_UNAVAILABLE')
+            if (BASE/'accounts'/f'{role}.json').exists():
+                p = admin.profile(role)
+                require(p.get('book_id')==number and identity(p)==metadata(value),
+                        'ACCOUNT_SELECTION_REVIEW_REQUIRED')
     if args.book_action == 'list':
         return {'accounts':[dict(number=n,**{k:v for k,v in value.items() if k != 'Password'})
                             for n,value in records().items()]}
@@ -405,10 +440,19 @@ def run(args, admin):
         if (BASE/'accounts'/f'{role}.json').exists() and admin.active(role):
             from rpc_client import call
             live=call(role,'status')
-            if live.get('ok') is True and not live.get('stale') and live.get('observed',{}).get('verified') is True:
+            if (live.get('ok') is True and live.get('stale') is False
+                    and live.get('trading_authorized') is False
+                    and live.get('observed',{}).get('verified') is True
+                    and live['observed'].get('connected') is True
+                    and live['observed'].get('trade_mode')==0
+                    and live['observed'].get('dry_run') is True):
                 observed=live['observed']
                 require(str(observed.get('login'))==items[number]['Login'] and observed.get('server')==items[number]['Server'],
                         'CONNECTION_UNVERIFIED')
+                profile=admin.profile(role)
+                if profile.get('master_access_verified') is not True:
+                    profile['master_access_verified']=True
+                    admin.save(profile)
                 trade(admin,'mt5','terminal','autostart',role.upper(),'on')
                 trade(admin,'mt5','terminal','recovery',role.upper(),'on')
                 user_unit(admin,'enable','linux-mt5-terminal@'+role.upper()+'.service')
@@ -416,5 +460,6 @@ def run(args, admin):
                 print(f"Account {number} verified. Balance: {observed['balance']} {observed['currency']}")
                 results.append({'number':number,'role':role,'balance':observed['balance'],'currency':observed['currency'],'verified':True,'trading_authorized':False})
                 continue
+        print(f'{role.upper()}: activating account {number} and verifying broker connection.',flush=True)
         results.append(select(admin,number,role))
     return {'accounts':results,'trading_authorized':False}

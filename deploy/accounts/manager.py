@@ -112,7 +112,7 @@ def main():
     sub=parser.add_subparsers(dest='operation',required=True)
     sub.add_parser('list')
     book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
-    for action in ('setup','list','add'):
+    for action in ('setup','list','add','resume-initial'):
         book.add_parser(action)
     for action in ('prepare-initial','install-initial'):
         book.add_parser(action).add_argument('directory')

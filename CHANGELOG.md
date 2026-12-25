@@ -2,6 +2,8 @@
 
 ## 1.0.1 (candidate)
 
+- A2-0024: pass Bridge configuration and state explicitly to clean runtime environments; bounded first-connection retries with safe diagnostics and noninteractive resume from the two saved encrypted records.
+
 - A2-0023: collect Linux password and the two role-specific Nano forms before heavy installation; encrypted initial catalogue, no late input, phase progress and private logs.
 
 - A2-0022: one-line main launcher, PE validation of the four extracted MT5 binaries, safe reuse of the interrupted pre-account extraction. Vendor exit 1 is not considered success unless all four binaries are validated before and after Wine shutdown.

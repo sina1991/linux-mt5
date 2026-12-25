@@ -239,3 +239,16 @@ class LifecycleGuard(unittest.TestCase):
    b.request('PROP','probe')
    call.assert_called_once_with('PROP','probe',None,expected_process=identity)
   with self.assertRaises(profiles.AdminError):b.terminal_request('test','terminal_start')
+
+
+class ProbeDiagnosticTests(unittest.TestCase):
+ def test_verify_preserves_only_allowlisted_failure(self):
+  from linux_mt5.contracts import TradeError
+  p=fixture()
+  for failure,expected in [('MT5_CONNECT','MT5_CONNECT'),('IDENTITY_MISMATCH','IDENTITY_MISMATCH'),
+                           ('fixture password','CONNECTION_UNVERIFIED')]:
+   b=SimpleNamespace(config={},last_probe_failure=failure)
+   with patch.object(credential_run,'match_bridge'),patch.object(credential_run,'BrokerAccounts') as accounts:
+    accounts.return_value.status.side_effect=TradeError('CONNECTION_UNVERIFIED','private detail')
+    with self.assertRaises(Exception) as caught:credential_run.verify(b,p)
+    self.assertEqual(profiles.safe_error(caught.exception),expected)

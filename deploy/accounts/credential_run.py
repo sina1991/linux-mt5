@@ -10,15 +10,32 @@ from linux_mt5.bridge.accounts import BrokerAccounts
 from linux_mt5.bridge.startup import managed_attachment, startup_wait, backoff_bounds
 from audit_adapter import ReadOnlyAuditWorker
 
+# Fixed codes only: never print broker strings, credential values or request payloads.
+PROBE_FAILURE_CODES = frozenset({
+    'MT5_CONNECT', 'MT5_CALL_UNCONFIRMED', 'TERMINAL_OFFLINE', 'NO_ACCOUNT',
+    'IDENTITY_MISMATCH', 'MASTER_ACCESS_REQUIRED', 'RC91_AUTHENTICATION_FAILED',
+    'TERMINAL_NOT_READY', 'TERMINAL_AMBIGUOUS', 'TERMINAL_IDENTITY_UNVERIFIED',
+    'TERMINAL_ATTACHMENT_CHANGED', 'TERMINAL_INVENTORY_UNVERIFIED',
+})
+
+
 class ObserverBridge(Bridge):
     readiness_timeout = None
+    last_probe_failure = None
 
     def request(self, account_id, operation, payload=None, **options):
         require(operation in ('probe','configuration','exposure','positions'),'RC91_READ_ONLY')
         entry = self.config['accounts'][account_id]
         wait = startup_wait(45) if self.readiness_timeout is None else self.readiness_timeout
+        if operation == 'probe':
+            self.last_probe_failure = None
         with managed_attachment(self, entry, wait) as expected:
-            return super().request(account_id,operation,payload,expected_process=expected,**options)
+            result = super().request(account_id,operation,payload,expected_process=expected,**options)
+            if operation == 'probe' and isinstance(result,dict):
+                failure = result.get('failure')
+                if isinstance(failure,str) and failure in PROBE_FAILURE_CODES:
+                    self.last_probe_failure = failure
+            return result
 
     def terminal_request(self, terminal, operation, payload=None):
         require(operation == 'terminal_status','RC91_READ_ONLY')
@@ -58,7 +75,15 @@ def load(p):
 
 def verify(b,p):
     match_bridge(p,b.config)
-    report=BrokerAccounts(b).status(p['alias'],record_event=False)
+    try:
+        report=BrokerAccounts(b).status(p['alias'],record_event=False)
+    except Exception as error:
+        # BrokerAccounts.status intentionally collapses unsuccessful probes.
+        # Preserve only the allowlisted observer diagnostic, not exception text.
+        code=getattr(b,'last_probe_failure',None)
+        if getattr(error,'code',None)=='CONNECTION_UNVERIFIED' and isinstance(code,str) and code in PROBE_FAILURE_CODES:
+            raise AdminError(code) from None
+        raise
     require(type(report.get('trade_mode')) is int and report['trade_mode']==0,'DEMO_ACCOUNT_REQUIRED')
     require(report.get('account_trading') is True,'MASTER_ACCESS_UNVERIFIED')
     require(report.get('currency')=='USD','USD_ACCOUNT_REQUIRED')
