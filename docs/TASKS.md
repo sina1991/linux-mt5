@@ -40,7 +40,9 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Owner confirmed Mission 01 visual and source preview.
 - [x] Mission 02 stages 5–9: role-free catalogue, external add/edit/retire, two-step internal creation/registration, persistent slot assign/lock, protected legacy migration and conflicts; local contracts tested.
 - [ ] Owner exact-SHA Mission 02 coordinated adapter deployment and account CRUD/slot acceptance; no broker switch or execution from dashboard.
-- [ ] Remaining settings, operational phase/account binding and model/strategy configuration; preserve authorization and no order enablement.
+- [x] Mission 03 stages 10–15: exactly two profiles, three phases with one active each, explicit manual activation, durable chain planning/slot locks, cross-profile continuation, private verified advancement, history and Full Automatic-only configuration.
+- [ ] Owner exact a3 deployment and profile/phase UI/CLI acceptance. a2 read-only plan verified, no exposure or CRUD deployment evidence yet.
+- [ ] Stage 4 actual engine settlement publisher integration, run binding, broker/local ledger reconciliation and guarded execution; remaining settings/model/strategy configuration. Preserve authorization.
 - [ ] API/UI contract and error/refresh/reconnection tests, resource usage and latency comparison, owner verification and v2.2.0 release.
 
 - [x] Owner fresh installation and reboot of exact published v2.1.0 on clean VPS; authenticated DEMO status and terminal ownership restored without restart.

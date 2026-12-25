@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a3 — Profiles and phases (Mission 03)
+
+- Exactly two profiles, three independently viewable phases and one saved active phase per profile. Durable planning-chain ID, locked slot ownership, manual activation and cross-profile continuation without marking pass, audit history, private verified automatic advancement and existing-policy receipt adapter; no current execution wiring or order permission. Same fixed helper and unchanged stable branch.
+
 ## 2.2.0a2 — Independent accounts (Mission 02)
 
 - Shared role-free catalogue, encrypted external registration and guarded edits/retirement, local mt5-linux create/add, durable account slot assignments and locks, optional authenticated management mode. Legacy records and runtime bindings preserved; no broker orders, phase activation or stable release changes.

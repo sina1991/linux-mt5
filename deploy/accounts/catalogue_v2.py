@@ -9,6 +9,7 @@ import secrets
 from decimal import Decimal, InvalidOperation
 
 import account_book as book
+import profile_plan
 from profiles import require, read_json
 
 SERVER = 'mt5-linux'
@@ -154,12 +155,15 @@ def run(request, admin):
                 items['local:'+login]=v
     require(all(s['number'] in items for s in state['slots'].values()),'CATALOGUE_REVIEW_REQUIRED')
     action = request['action']
+    plans=profile_plan.load(state['slots'])
+    if action in profile_plan.ACTIONS:
+        return profile_plan.configure(request,admin,state['slots'],state['revision'])
     if action == 'list':
         schema(request,())
         registered = {v['Login'] for v in [*items.values(),*retired] if v['Server'].casefold()==SERVER}
         return dict(accounts=[public(n,v,roles,state) for n,v in sorted(items.items(),key=lambda x:(x[0].startswith('local:'), x[0] if x[0].startswith('local:') else int(x[0])))],
                     pending_internal=[dict(Login=k, currency=v['currency'], opening_balance=v['opening_balance']) for k,v in sorted(state['internal'].items()) if k not in registered],
-                    slots=state['slots'], revision=state['revision'], trading_authorized=False)
+                    slots=state['slots'], revision=state['revision'], profile_plan=plans, trading_authorized=False)
     if action == 'create':
         schema(request,('currency','opening_balance','revision'))
         revision(request,state)
@@ -231,6 +235,8 @@ def run(request, admin):
            else ('profile','phase','side','revision'))
     revision(request,state)
     key = slot_key(request['profile'],request['phase'],request['side'])
+    require(not profile_plan.slot_protected(plans,request['profile'],request['phase']),
+            'CHAIN_ACCOUNT_SLOTS_PROTECTED')
     slot = state['slots'].get(key)
     if action=='assign':
         number=request['number']

@@ -5,7 +5,7 @@
 | Stable CLI | [v2.1.0](https://github.com/sina1991/linux-mt5/releases/tag/v2.1.0), `042c35494ca90f6589c9ea0465ab0731dc3f2a3f` |
 | Stable branch | main; public installation pinned to v2.1.0 |
 | Prior stable | v2.0.0 / `5ac410ad856276f009fa718f0bbc1c5836364fac`; v1.0.0 unchanged |
-| Active development | develop/v2.2, created from exact v2.1.0 tag; 2.2.0a2 dashboard preview |
+| Active development | develop/v2.2, created from exact v2.1.0 tag; 2.2.0a3 dashboard preview |
 
 - Owner approved v2.1.0 publication on 25 Dec 2026. Exact final [contracts CI](https://github.com/sina1991/linux-mt5/actions/runs/51746495565) and [documentation CI](https://github.com/sina1991/linux-mt5/actions/runs/51746495624): 7 jobs passed. Local 528 core (527 pass, 1 real-systemd skip); 86 adapter passed.
 - Owner exact-tag v2.1.0 fresh Ubuntu VPS install and reboot: PASS on 25 Dec 2026. Installed marker matched stable SHA; Wine 11.0, runtime_ready=true with documented environment. Both DEMO accounts authenticated before and after reboot; terminal/observer/watchdog active and terminal ownership_verified=true. Early post-boot snapshots were unavailable, then fresh verification succeeded without a service restart. Host NTP=yes and NTPSynchronized=yes; independent clock evidence remains missing, history/entry gates unchanged. No trading authorized. Previous VPS last observed rc2 after verified rc3 rollback.
@@ -13,7 +13,9 @@
 
 - Mission 01 (stages 1–4): V39 design assets integrated, two independent local profile/phase view selectors, original left navigation and guarded read-only shared status/catalogue/risk presentation. Actual host account bindings are global, not assigned to a profile. No operational phase or account state fabricated. See [Dashboard](DASHBOARD.md); owner visual/source preview accepted. Mission 02 implemented below.
 
-- Mission 02 (stages 5–9, 2.2.0a2): root-only shared catalogue helper, role-free API, preserved external identities/ciphertext, optional local account creation then registration, persistent per-profile/phase account slot assignment/lock, revision conflicts, legacy protection and additive rollback coverage. No runtime binding switched or new execution authorization. Exact candidate CI and VPS acceptance are separate; see [DASHBOARD](DASHBOARD.md). Mission 03 remains gated.
+- Mission 02 (stages 5–9, 2.2.0a2): root-only shared catalogue helper, role-free API, preserved external identities/ciphertext, optional local account creation then registration, persistent per-profile/phase account slot assignment/lock, revision conflicts, legacy protection and additive rollback coverage. No runtime binding switched or new execution authorization. Exact candidate CI and VPS acceptance are separate; see [DASHBOARD](DASHBOARD.md). Owner provided exact a2 read-only deployment plan (source SHA 81f0f68f725a5db5d5472516fb03aa7dc25e024a); local ledger idle, encrypted profiles present, no broker exposure evidence or installation. Both exact a2 CI workflows later passed (51812484985, 51812485006). Owner requested Mission 03 explicitly; a2 runtime CRUD acceptance remains open.
+
+- Mission 03 (stages 10–15, 2.2.0a3): two saved profiles, one active phase each, independent view, locked-pair planning chain creation, guarded manual/cross-profile continuation and archive, durable audit history, private automatic advancement and existing-policy settlement verifier. No live engine publisher connected yet; no terminal/credential/strategy policy changes. Exact a3 CI/VPS acceptance pending; [Dashboard](DASHBOARD.md).
 
 ## Verified baseline, not a live-order release
 - v2.0.0 exact-SHA CI: [Simulator contracts, six jobs](https://github.com/sina1991/linux-mt5/actions/runs/51712384099), [documentation](https://github.com/sina1991/linux-mt5/actions/runs/51712384197) PASS. Local 504 core tests (503 pass, 1 real-systemd skip), 81 account-adapter tests pass.

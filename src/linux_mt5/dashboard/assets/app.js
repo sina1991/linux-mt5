@@ -12,15 +12,20 @@ try{
 if(location.hash)history.replaceState(null,'',location.pathname);
 let currentProfile='yellow',currentPage='Overview',currentSub='',statusData=null,catalogueData=null,riskData=null;
 let accountConfig=null,changing=false,accountEditor=null,loadingAccounts=false;
-const phases={yellow:1,blue:1}; // View selection only; not active server phase.
+const phases={yellow:1,blue:1}; // View selection only; active phase is persisted by the helper.
+let profileLoaded=false;
 function profileLabel(){return 'profile '+(currentProfile==='yellow'?'Yellow':'Blue');}
 function updateView(){
  document.body.classList.toggle('profile-blue',currentProfile==='blue');
  document.body.classList.toggle('phase-two',phases[currentProfile]===2);document.body.classList.toggle('phase-three',phases[currentProfile]===3);
  document.querySelectorAll('[data-profile]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.profile===currentProfile)));
- document.querySelectorAll('[data-phase]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.phase)===phases[currentProfile])));
+ const active=accountConfig?.profile_plan?.profiles?.[currentProfile]?.active_phase;
+ document.querySelectorAll('[data-phase]').forEach(b=>{
+  b.setAttribute('aria-pressed',String(Number(b.dataset.phase)===phases[currentProfile]));
+  b.classList.toggle('saved-active',Number(b.dataset.phase)===active);
+ });
  $('view-label').textContent=profileLabel()+' · Phase 0'+phases[currentProfile];
- renderSlots();
+ renderSlots();renderPhasePlanning();
 }
 document.querySelectorAll('[data-profile]').forEach(b=>b.addEventListener('click',()=>{currentProfile=b.dataset.profile;updateView();}));
 document.querySelectorAll('[data-phase]').forEach(b=>b.addEventListener('click',()=>{phases[currentProfile]=Number(b.dataset.phase);updateView();}));
@@ -66,7 +71,7 @@ function renderPage(){
  case 'Models':results=[table(c?.models,[['ID','id'],['Name','name'],['Type','type'],['Strategy','strategy'],['Symbol','symbol'],['State','state']])];break;
  case 'Positions & Orders':results=[note('Account-scoped positions and orders require the later account/slot integration. No exposure query is issued by this view.')];break;
  case 'Risk Manager':results=[card('Configured host policy',[row('Risk percent',riskData?.risk_percent),row('Evaluation performed',riskData?.evaluation_performed),row('Order submission','Unavailable')]),note(riskData?'Configuration only; not an entry permission.':'Load configured risk policy using Refresh.')];break;
- case 'History':case 'Reports':results=[note('Authenticated profile/phase history and reports are not connected. No records are invented.')];break;
+ case 'History':case 'Reports':results=[card('Profile configuration history',phaseHistory()),note('Execution history and financial reports are not connected.')];break;
  case 'Time Manager':results=[card('Clock evidence',[row('Clock health',s?.clock?.clock_health),row('Blocking reason',s?.clock?.blocking_reason||s?.clock?.error)]),note('Independent clock evidence is required; no inferred clock or history validation.')];break;
  case 'Performance':results=[card('Dashboard HTTP',[row('Last refresh', $('latency').textContent),row('CPU','Not connected'),row('RAM','Not connected')]),note('HTTP round-trip is not broker execution latency.')];break;
  case 'Services':results=[...['personal','prop'].map(r=>card(r.toUpperCase(),['terminal','observer','watchdog'].map(k=>row(k,s?.roles?.[r]?.[k]?.state))))];break;
@@ -80,8 +85,10 @@ function button(title,fn,disabled=false){const b=el('button',title,'secondary');
 function expected(a){return Object.fromEntries(['Name','Type','Server','Login'].map(k=>[k,a[k]]));}
 async function loadAccounts(){
  if(loadingAccounts)return;loadingAccounts=true;
- try{const data=await read('/api/accounts');accountConfig=Array.isArray(data.accounts)&&data.slots?data:null;}catch(e){accountConfig=null;}
- loadingAccounts=false;renderSlots();if(currentSub==='Account Catalogue'&&!accountEditor){renderPage();if(!accountConfig)loadCatalogue();}
+ try{const data=await read('/api/accounts');accountConfig=Array.isArray(data.accounts)&&data.slots?data:null;
+  if(!profileLoaded&&accountConfig?.profile_plan){for(const p of ['blue','yellow'])phases[p]=accountConfig.profile_plan.profiles[p].active_phase;profileLoaded=true;}
+ }catch(e){accountConfig=null;}
+ loadingAccounts=false;updateView();if(currentSub==='Account Catalogue'&&!accountEditor){renderPage();if(!accountConfig)loadCatalogue();}else if(currentPage==='History')renderPage();
 }
 async function change(request){
  if(changing||!accountConfig)return false;changing=true;
@@ -116,21 +123,73 @@ function renderSlots(){
   const slot=accountConfig?.slots?.[currentProfile+':'+phases[currentProfile]+':'+side];
   const a=accountConfig?.accounts?.find(x=>x.number===slot?.number);
   const title=el('small','Account Slot');
+  const plan=accountConfig?.profile_plan,p=plan?.profiles?.[currentProfile];
+  const protectedSlot=p?.active_phase===phases[currentProfile]&&plan?.chains?.[p?.chain_id]?.status==='prepared';
   const label=el('span',a?a.Name+' · '+a.Login:'Not assigned in this profile');
   if(!accountConfig){box.ondragover=null;box.ondrop=null;box.replaceChildren(title,label,button('Lock Account',()=>{},true));continue;}
   const select=el('select');select.setAttribute('aria-label','Select '+side+' account');
   const assigned=new Set(Object.values(accountConfig.slots).map(x=>x.number));
   options(select,[['','Select account'],...accountConfig.accounts.filter(x=>x.number===slot?.number||!assigned.has(x.number)).map(x=>[x.number,x.Name+' · '+x.Login])]);
-  select.value=slot?.number||'';select.disabled=slot?.locked===true;
+  select.value=slot?.number||'';select.disabled=protectedSlot||slot?.locked===true;
   select.addEventListener('change',()=>{if(select.value)slotAction('assign',side,select.value);else if(slot)slotAction('clear',side);});
-  box.ondragover=e=>{if(!slot?.locked)e.preventDefault();};
-  box.ondrop=e=>{e.preventDefault();if(!slot?.locked){const n=e.dataTransfer.getData('text/plain');if(accountConfig.accounts.some(x=>x.number===n))slotAction('assign',side,n);}};
+  box.ondragover=e=>{if(!protectedSlot&&!slot?.locked)e.preventDefault();};
+  box.ondrop=e=>{e.preventDefault();if(!protectedSlot&&!slot?.locked){const n=e.dataTransfer.getData('text/plain');if(accountConfig.accounts.some(x=>x.number===n))slotAction('assign',side,n);}};
   const parts=[title,label,select];
   if(a)parts.push(el('small',a.kind==='internal'?'Local opening balance: '+show(a.balance)+' '+a.currency:a.verified?'Verified snapshot: '+money(a.balance,a.currency):'Broker verification unavailable'));
-  parts.push(button(slot?.locked?'Unlock Account':'Lock Account',()=>slotAction(slot.locked?'unlock':'lock',side),!slot));
-  if(slot&&!slot.locked)parts.push(button('Clear',()=>slotAction('clear',side)));
+  parts.push(button(slot?.locked?'Unlock Account':'Lock Account',()=>slotAction(slot.locked?'unlock':'lock',side),!slot||protectedSlot));
+  if(slot&&!slot.locked&&!protectedSlot)parts.push(button('Clear',()=>slotAction('clear',side)));
   box.replaceChildren(...parts);
  }
+}
+function profileAction(action,extra={}){
+ const plan=accountConfig?.profile_plan;if(!plan)return;
+ return accountAction(action,{profile:currentProfile,profile_revision:plan.revision,...extra});
+}
+function phaseHistory(){
+ const plan=accountConfig?.profile_plan;
+ if(!plan)return [note('Profile configuration unavailable.')];
+ const events=plan.events.filter(e=>(e.profile===currentProfile&&e.phase===phases[currentProfile])||
+  (e.from_profile===currentProfile&&e.from_phase===phases[currentProfile])).slice(-20).reverse();
+ if(!events.length)return [note('No configuration events in this phase.')];
+ return events.map(e=>row('#'+e.sequence+' · '+e.kind.replaceAll('_',' '),
+  (e.transition==='manual'?'Manual · not a verified pass':e.kind==='verified_pass'?'Verified target reached':e.chain_id?'Chain '+e.chain_id.slice(0,8):'Configuration')+
+  (e.from_profile?' · from '+e.from_profile+' phase '+e.from_phase:'')));
+}
+function renderPhasePlanning(){
+ const target=$('phase-planning'),label=$('active-phase-label');
+ if(!target||!label)return;
+ const plan=accountConfig?.profile_plan,p=plan?.profiles?.[currentProfile],phase=phases[currentProfile];
+ if(!p){label.textContent='Active phase unavailable';target.replaceChildren();return;}
+ label.textContent='Active: Phase 0'+p.active_phase+(phase===p.active_phase?'':' · Viewing Phase 0'+phase);
+ const c=plan.chains[p.chain_id];
+ const approved=accountConfig.phase_policy?.[String(phase)];
+ const info=el('div',undefined,'phase-plan-info');
+ info.append(el('span',phase===p.active_phase?'Active phase':'Inactive phase view'),
+  el('span',approved?'Target '+approved.target_percent+'% · Risk '+approved.trade_risk_percent+'%':'Policy unavailable'));
+ const last=plan.events.filter(e=>e.profile===currentProfile&&e.phase===phase&&e.kind==='verified_pass').at(-1);
+ if(last)info.append(el('span','Verified pass recorded · chain '+last.chain_id.slice(0,8)));
+ if(c&&phase===p.active_phase)info.append(el('span','Plan '+p.chain_id.slice(0,8)+' · '+c.status.replaceAll('_',' ')));
+ const actions=el('div',undefined,'subtabs');
+ if(phase!==p.active_phase){
+  actions.append(button('Activate Phase 0'+phase,()=>{if(confirm('Activate this phase configuration? This is not a verified target or order.'))profileAction('phase-activate',{phase});}));
+ }else if(!c){
+  const ready=['prop','personal'].every(side=>accountConfig.slots[currentProfile+':'+phase+':'+side]?.locked);
+  actions.append(button('Prepare Chain',()=>profileAction('chain-prepare'),!ready));
+ }else{
+  if(c.status==='awaiting_accounts'){
+   const ready=['prop','personal'].every(side=>accountConfig.slots[currentProfile+':'+phase+':'+side]?.locked);
+   actions.append(button('Bind Locked Accounts',()=>profileAction('chain-bind'),!ready));
+  }
+  const other=currentProfile==='blue'?'yellow':'blue';
+  const select=el('select');select.setAttribute('aria-label','Destination phase');
+  options(select,[[String(phase),'Phase 0'+phase],...(phase<3?[[String(phase+1),'Phase 0'+(phase+1)]]:[])]);
+  select.value=String(phase);
+  actions.append(select,button('Continue in '+(other==='blue'?'Blue':'Yellow'),()=>{
+    if(confirm('Move this configuration chain to the other profile? No trade is moved or marked passed.'))
+      profileAction('chain-transfer',{destination:other,phase:Number(select.value)});
+  },!!plan.profiles[other].chain_id),button('Archive Plan',()=>{if(confirm('Archive this configuration chain? History is retained.'))profileAction('chain-archive');}));
+ }
+ target.replaceChildren(info,actions,note('Full Automatic · configuration only · no execution'));
 }
 function field(name,input){const label=el('label',name,'account-field');label.append(input);return label;}
 function input(value='',type='text'){const n=el('input');n.type=type;n.value=value;n.autocomplete='off';return n;}
@@ -238,7 +297,7 @@ async function loadCatalogue(){
  loadingCatalogue=false;$('catalogue-refresh').disabled=false;renderPage();
 }
 async function loadRisk(){if(loadingRisk)return;loadingRisk=true;try{riskData=await read('/api/risk');}catch(e){riskData=null;}loadingRisk=false;renderPage();}
-$('refresh').addEventListener('click',()=>{refresh();if(currentSub==='Risk Manager')loadRisk();});
+$('refresh').addEventListener('click',()=>{refresh();loadAccounts();if(currentSub==='Risk Manager')loadRisk();});
 $('catalogue-refresh').addEventListener('click',()=>{if(currentPage==='Accounts')loadAccounts();else loadCatalogue();});
 async function poll(){if(!document.hidden){await refresh();}setTimeout(poll,5000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){statusData=null;for(const role of ['personal','prop'])details(role,null);refresh();}});

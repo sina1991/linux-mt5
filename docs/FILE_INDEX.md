@@ -34,6 +34,7 @@
 - [deploy/accounts/model_book.py](../deploy/accounts/model_book.py) — Root-owned independent configuration catalogue; no order or runtime dispatch.
 - [deploy/accounts/mt5-account](../deploy/accounts/mt5-account) — مدیریت ناظر دمو
 - [deploy/accounts/persistent_service.py](../deploy/accounts/persistent_service.py) — Independent read-only socket service; retains one warm worker per account.
+- [deploy/accounts/profile_plan.py](../deploy/accounts/profile_plan.py) — Persistent profile/phase planning state, under the catalogue admin lock.
 - [deploy/accounts/profiles.py](../deploy/accounts/profiles.py) — Root-owned RC9.1 metadata contracts. No broker or credential-value handling.
 - [deploy/accounts/rpc_client.py](../deploy/accounts/rpc_client.py) — Local read-only per-account RPC. No credentials in protocol.
 - [deploy/accounts/start_preflight.py](../deploy/accounts/start_preflight.py) — Fail closed unless the role's START cgroup is ready for a new lifecycle.
@@ -44,6 +45,7 @@
 - [deploy/accounts/test_install.py](../deploy/accounts/test_install.py) — آزمون Installer
 - [deploy/accounts/test_model_book.py](../deploy/accounts/test_model_book.py) — Model configuration and account-reference guards without credentials.
 - [deploy/accounts/test_persistent_service.py](../deploy/accounts/test_persistent_service.py) — آزمون fixture, ServiceTests
+- [deploy/accounts/test_profile_plan.py](../deploy/accounts/test_profile_plan.py) — Profile/phase management contracts; no service, broker or credentials.
 - [deploy/accounts/test_start_preflight.py](../deploy/accounts/test_start_preflight.py) — آزمون StartPreflightTests
 - [deploy/accounts/test_switches.py](../deploy/accounts/test_switches.py) — No host services or credentials are accessed.
 - [deploy/accounts/test_watchdog_systemd.py](../deploy/accounts/test_watchdog_systemd.py) — Recovery routing remains credential-backed and honours persisted intent.
@@ -55,7 +57,7 @@
 - [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0 — unified CLI management implementation
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
-- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0a2 / Missions 01–02
+- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0a3 / Missions 01–03
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
@@ -146,6 +148,7 @@
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.
 - [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
 - [src/linux_mt5/management/models.py](../src/linux_mt5/management/models.py) — Model-bound offline replays/preview; no credentials, broker or order client.
+- [src/linux_mt5/management/phase_progress.py](../src/linux_mt5/management/phase_progress.py) — Private settlement verifier for the profile publisher (not a CLI/API route).
 - [src/linux_mt5/management/strategies.py](../src/linux_mt5/management/strategies.py) — Discovery and signal-only tests; no execution or account dependencies.
 - [src/linux_mt5/management/system.py](../src/linux_mt5/management/system.py) — Bounded management queries; no Bridge, Store or order execution client.
 - [src/linux_mt5/management_cli.py](../src/linux_mt5/management_cli.py) — Unified CLI v2.1: presentation only; management services remain independent.
@@ -239,6 +242,7 @@
 - [tests/test_ops.py](../tests/test_ops.py) — آزمون DeploymentTests
 - [tests/test_pair_supervisor.py](../tests/test_pair_supervisor.py) — Cross-leg policy, actual worker request construction and independent settlement.
 - [tests/test_phase_policy.py](../tests/test_phase_policy.py) — آزمون config, snapshot, original_method, CalculatorTests
+- [tests/test_phase_progress.py](../tests/test_phase_progress.py) — Private state-machine evidence adapter: no real broker or orders.
 - [tests/test_platform.py](../tests/test_platform.py) — آزمون PlatformTest
 - [tests/test_rc9.py](../tests/test_rc9.py) — آزمون DemoTests
 - [tests/test_recovery.py](../tests/test_recovery.py) — Offline faults, real SQLite commits, disjoint personal and prop lanes.

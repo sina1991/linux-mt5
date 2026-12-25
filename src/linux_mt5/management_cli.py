@@ -57,6 +57,14 @@ def command_parser():
         q.add_argument('reference')
         if action=='select':
             q.add_argument('role',choices=accounts.ROLES)
+    profile=groups.add_parser('profile',help='Persistent planning profiles; no execution').add_subparsers(dest='action',required=True)
+    profile.add_parser('list')
+    for action in ('activate','prepare','bind','transfer','archive'):
+        q=profile.add_parser(action)
+        q.add_argument('profile',choices=('blue','yellow'))
+        if action=='transfer':q.add_argument('destination',choices=('blue','yellow'))
+        if action in ('activate','transfer'):q.add_argument('phase',type=int,choices=(1,2,3))
+        q.add_argument('--confirm',action='store_true',required=True,help='Confirm configuration change only')
     model=groups.add_parser('model').add_subparsers(dest='action',required=True)
     model.add_parser('list')
     q=model.add_parser('create')
@@ -122,6 +130,16 @@ def dispatch(a):
     if op=='report':return system.reports()
     if op=='simulator':return system.simulation(action,getattr(a,'simulation_id',None),getattr(a,'input',None))
     if op=='risk':return system.risk_status()
+    if op=='profile':
+        catalogue=accounts.catalogue_request({'action':'list'})
+        require('profile_plan' in catalogue,'PROFILE_HELPER_UNAVAILABLE')
+        if action=='list':return catalogue['profile_plan']
+        request=dict(action='phase-activate' if action=='activate' else 'chain-'+action,
+                     profile=a.profile,revision=catalogue['revision'],
+                     profile_revision=catalogue['profile_plan']['revision'])
+        if action in ('activate','transfer'):request['phase']=a.phase
+        if action=='transfer':request['destination']=a.destination
+        return accounts.catalogue_request(request)
     if op=='account':
         if action=='list':return accounts.list_accounts()
         if action=='catalogue':return accounts.catalogue_request({'action':'list'})

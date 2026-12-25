@@ -111,7 +111,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ManagementError('INVALID_CATALOGUE_REQUEST')
             request=json.loads(self.rfile.read(int(lengths[0])))
             if not isinstance(request,dict) or request.get('action') not in (
-                    'add','create','edit','remove','assign','lock','unlock','clear'):
+                    'add','create','edit','remove','assign','lock','unlock','clear',
+                    'phase-activate','chain-prepare','chain-bind','chain-transfer','chain-archive'):
                 raise ManagementError('INVALID_CATALOGUE_REQUEST')
             result=self.server.writer(request)
             status=200

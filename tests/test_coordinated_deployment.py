@@ -207,7 +207,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         render_isolated(SOURCE, original, 1000, "linux-mt5",
                         Path("/home/linux-mt5"), ":97")
         for item in original.rglob("*"):
-            if not item.is_file() or item.name in ("model_book.py","catalogue_v2.py"):
+            if not item.is_file() or item.name in ("model_book.py","catalogue_v2.py","profile_plan.py"):
                 continue
             dest = self.root/item.relative_to(original)
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -238,14 +238,20 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         shutil.copyfile(self.deploy.staging/"usr/local/libexec/linux-mt5-accounts/model_book.py",model_helper)
         catalogue_helper=model_helper.with_name("catalogue_v2.py")
         shutil.copyfile(self.deploy.staging/"usr/local/libexec/linux-mt5-accounts/catalogue_v2.py",catalogue_helper)
+        profile_helper=model_helper.with_name("profile_plan.py")
+        shutil.copyfile(self.deploy.staging/"usr/local/libexec/linux-mt5-accounts/profile_plan.py",profile_helper)
         account_state=self.root/"etc/linux-mt5/account-book/dashboard-v2.json"
         account_state.parent.mkdir(exist_ok=True)
         account_state.write_text('{"schema_version":1,"revision":0,"internal":{},"slots":{}}')
+        profile_state=account_state.with_name('profile-plans-v1.json')
+        profile_state.write_text('{}')
         models=self.root/"etc/linux-mt5/models-v1.json"
         models.write_text('{"schema_version":1,"next_id":1,"models":{}}')
         done = self.deploy.rollback(authorized=True)
         self.assertFalse(model_helper.exists())
         self.assertFalse(catalogue_helper.exists())
+        self.assertFalse(profile_helper.exists())
+        self.assertTrue(profile_state.exists())
         self.assertTrue(account_state.exists())
         self.assertTrue(models.exists())
         self.assertEqual(done["rollback"], "completed")

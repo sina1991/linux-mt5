@@ -68,7 +68,9 @@ def risk():
 
 
 def account_configuration():
+    from ..units.phase_policy import defaults
     value = accounts.catalogue_request({'action':'list'})
+    value['phase_policy']={str(n):defaults(n) for n in (1,2,3)}
     # A configured host binding is not itself proof of a connected account.
     for record in value['accounts']:
         role=record.get('host_binding')

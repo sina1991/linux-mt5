@@ -142,3 +142,11 @@ class ManagementBoundary(unittest.TestCase):
             if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
                 self.assertNotIn(node.func.attr,('request','terminal_request','send','order_send',
                     'systemctl','credential_operation','select','Popen','run'))
+
+    def test_profile_control_no_execution_dependency(self):
+        for path in (Path(__file__).resolve().parents[1]/'deploy/accounts/profile_plan.py',
+                     Path(__file__).resolve().parents[1]/'src/linux_mt5/management/phase_progress.py'):
+            for node in ast.walk(ast.parse(path.read_text())):
+                if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
+                    self.assertNotIn(node.func.attr,('request','terminal_request','send','order_send',
+                        'systemctl','credential_operation','select','Popen','run','set_state'))

@@ -647,7 +647,8 @@ class Coordinator:
                     # Only known additive helpers may be absent from a
                     # previous release backup. Never remove a changed file or data catalogue.
                     if (str(rel) not in ("usr/local/libexec/linux-mt5-accounts/model_book.py",
-                                         "usr/local/libexec/linux-mt5-accounts/catalogue_v2.py")
+                                         "usr/local/libexec/linux-mt5-accounts/catalogue_v2.py",
+                                         "usr/local/libexec/linux-mt5-accounts/profile_plan.py")
                             or str(rel) in manifest["files"] or original.exists()
                             or fingerprint(target) != fingerprint(item)):
                         raise ValueError("ROLLBACK_PREEXISTING_FILE_MISSING")

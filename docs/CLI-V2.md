@@ -42,3 +42,5 @@ rc2 extends the management presentation with `mt5 terminal start/stop --role ROL
 - Release gates in REMAINING-STAGES; v2.2 UI consumes same Core functions/contracts, initially localhost read-only status, then safeguarded config operations. No dashboard or network dependency for v2.1.
 
 Mission 02: `mt5 account catalogue --json` reads the new role-free catalogue and saved slots; old account commands retain compatibility. See [Dashboard](DASHBOARD.md).
+
+Mission 03 introduces `mt5 profile list --json` plus `profile activate BLUE_OR_YELLOW PHASE --confirm`, `prepare`, `bind`, `transfer`, `archive` (lowercase profile identifiers). Configuration only via shared root catalogue helper with compare-and-swap revisions. See [Dashboard](DASHBOARD.md); verified automatic advancement is a private settlement publisher, not a CLI action.

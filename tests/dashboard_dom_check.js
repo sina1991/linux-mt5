@@ -58,4 +58,17 @@ assert.equal(get('tab-content').children[0].children.length,4);
 assert.ok(get('tab-content').children[0].children.every(b=>b.disabled));
 tab('Overview').click();assert.equal(get('overview').hidden,false);assert.equal(get('tab-placeholder').hidden,true);
 get('chart-toggle').click();assert.equal(get('chart-body').hidden,true);
+// Inject the management response into the already loaded script context.
+// A phase-view click must not send a mutation or change the persisted active phase.
+vm.runInContext(`accountConfig={accounts:[],slots:{},revision:0,profile_plan:{revision:1,profiles:{yellow:{active_phase:1,chain_id:null},blue:{active_phase:3,chain_id:null}},chains:{},events:[]},phase_policy:{1:{target_percent:'8',trade_risk_percent:'2'}}};updateView();`,ctx);
+assert.ok(get('active-phase-label').textContent.includes('Active: Phase 01'));
+const beforeCalls=calls.length;
+phase(3).click();
+assert.ok(get('active-phase-label').textContent.includes('Viewing Phase 03'));
+assert.equal(calls.length,beforeCalls);
+assert.ok(phase(1).classList.contains('saved-active'));
+profile('blue').click();
+assert.ok(get('active-phase-label').textContent.includes('Active: Phase 03'));
+assert.equal(calls.length,beforeCalls);
+
 setImmediate(()=>{assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue'].includes(p)&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});

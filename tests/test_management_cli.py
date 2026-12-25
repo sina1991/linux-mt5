@@ -19,6 +19,19 @@ class InterfaceTests(unittest.TestCase):
             code=main(list(args)+['--json'])
         return code,json.loads(out.getvalue())
 
+    def test_profile_commands_share_catalogue_revision_and_no_execution(self):
+        plan={'revision':3,'profiles':{'blue':{'active_phase':1}}}
+        with patch.object(accounts,'catalogue_request',side_effect=[{'revision':7,'profile_plan':plan},{'revision':4}]) as adapter:
+            code,value=self.invoke('profile','activate','blue','2','--confirm')
+            self.assertEqual(code,0)
+            self.assertEqual(adapter.call_args_list[1].args[0],
+                             {'action':'phase-activate','profile':'blue','phase':2,'revision':7,'profile_revision':3})
+        with patch.object(accounts,'catalogue_request') as adapter:
+            self.assertEqual(self.invoke('profile','activate','blue','2')[0],2)
+            self.assertEqual(self.invoke('profile','activate','red','2','--confirm')[0],2)
+            self.assertEqual(self.invoke('profile','verified-pass','blue')[0],2)
+            adapter.assert_not_called()
+
     def test_strategy_catalogue_labels(self):
         code,value=self.invoke('strategy','list')
         self.assertEqual(code,0)
