@@ -11,6 +11,7 @@
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
 - [benchmarks/management_read.py](../benchmarks/management_read.py) — Measure in-process management adaptation separately from broker and subprocess.
+- [benchmarks/monitoring_read.py](../benchmarks/monitoring_read.py) — Reproducible bounded history/report benchmark on temporary fixture journals.
 - [benchmarks/pair_concurrency.py](../benchmarks/pair_concurrency.py) — Concurrent simulator Pair V2 stress. No broker, credentials or network access.
 - [benchmarks/pair_latency.py](../benchmarks/pair_latency.py) — Reproducible simulator measurements. Never instantiate a broker client.
 - [benchmarks/worker_roundtrip.py](../benchmarks/worker_roundtrip.py) — Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
@@ -65,6 +66,7 @@
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
+- [docs/MONITORING.md](MONITORING.md) — Mission 05 — management and monitoring
 - [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.2 dashboard
 - [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Profile execution — Mission 04 (a4, partial)
 - [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state — v2.2 dashboard development
@@ -152,6 +154,7 @@
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.
 - [src/linux_mt5/management/errors.py](../src/linux_mt5/management/errors.py) — Stable management error codes, independent of presentation.
 - [src/linux_mt5/management/models.py](../src/linux_mt5/management/models.py) — Model-bound offline replays/preview; no credentials, broker or order client.
+- [src/linux_mt5/management/monitoring.py](../src/linux_mt5/management/monitoring.py) — On-demand management telemetry and bounded ledger projections, never dispatch.
 - [src/linux_mt5/management/phase_progress.py](../src/linux_mt5/management/phase_progress.py) — Private settlement verifier for the profile publisher (not a CLI/API route).
 - [src/linux_mt5/management/profile_run.py](../src/linux_mt5/management/profile_run.py) — Pinned Full Automatic run, reusing Chain and Coordinator.
 - [src/linux_mt5/management/strategies.py](../src/linux_mt5/management/strategies.py) — Discovery and signal-only tests; no execution or account dependencies.
@@ -245,6 +248,7 @@
 - [tests/test_manual.py](../tests/test_manual.py) — Read-only manual trade workflows with a fake terminal and real SQLite.
 - [tests/test_market_simulation.py](../tests/test_market_simulation.py) — Price-driven three-phase simulation, execution faults and recovery regression.
 - [tests/test_module_boundaries.py](../tests/test_module_boundaries.py) — Exercise the reporting and policy components independently of the trading runtime.
+- [tests/test_monitoring.py](../tests/test_monitoring.py) — Management-only telemetry, scoped ledger reports and staged recovery.
 - [tests/test_ops.py](../tests/test_ops.py) — آزمون DeploymentTests
 - [tests/test_pair_supervisor.py](../tests/test_pair_supervisor.py) — Cross-leg policy, actual worker request construction and independent settlement.
 - [tests/test_phase_policy.py](../tests/test_phase_policy.py) — آزمون config, snapshot, original_method, CalculatorTests

@@ -14,6 +14,8 @@ Mission 01 stages 1–4 implemented as read-only V39 integration. Owner accepted
 | v2.1.0 promotion | Completed: exact final CI, owner approval, published tag and main promotion. Exact-tag owner fresh install and reboot separately verified; connected trading is not authorized. |
 | v2.2.0 promotion | v2.1 stable ancestor; lightweight UI + shared management API, auth and privacy, no public exposure by default, error/refresh tests, resource benchmarks, owner acceptance and CI |
 
+Mission 05 was moved ahead of finishing 04 by owner approval; a6 implements independent management telemetry and staged recovery ([MONITORING](MONITORING.md)). Return to outstanding 04 before Mission 06.
+
 UTC and independent offset validation are separate from read-only management readiness. Keep `CLOCK_EVIDENCE_MISSING` entry gate closed; stale quote does not itself invalidate a fresh authenticated account balance. Protective exits/reconciliation remain independent of entry gate. Release labels describe management readiness, not authorized or verified live trading.
 
 If a gate fails, report exact SHA, reason, evidence and next action; fix the smallest relevant component and retest, do not reset user data or release flags. No new stable tag until approved evidence. Existing VPS uses [coordinated upgrade](COORDINATED-DEPLOYMENT.md), not fresh bootstrap.

@@ -224,7 +224,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `3ae96ee089d3c0a21a5905bb2b0568d5cd57aee4e03b1e8c21f709b5f5db7753`
+SHA256: `11955cb216dfd3685e6ffd9212edb852573c579d035bd0f3e1e31d50bb2d35ce`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -666,23 +666,23 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `cf9454a65d757e490dec8b0e77de89625bd6431b399359569796ef5adb9e3e07`
+SHA256: `6bdbc3a888d428047bdfe35d6492ef15a5c8f2e109a1451ce4950a6f711ccf9a`
 
 Loopback-only, opt-in preview. No daemon or runtime integration.
 
-- `LocalServer` — L16–47
-- `LocalServer.__init__(self, port, readers=None, writer=None)` — L17–25
-- `LocalServer.read(self, path)` — L27–42
-- `LocalServer.get_request(self)` — L44–47
-- `Handler` — L50–136
-- `Handler.log_message(self, *args)` — L51–52
-- `Handler.reply(self, status, content_type, body)` — L54–65
-- `Handler.allowed_origin(self, post=False)` — L67–74
-- `Handler.authenticated(self)` — L76–79
-- `Handler.do_GET(self)` — L81–94
-- `Handler.do_POST(self)` — L96–131
-- `Handler.do_PUT(self)` — L133–134
-- `main()` — L139–153
+- `LocalServer` — L17–51
+- `LocalServer.__init__(self, port, readers=None, writer=None)` — L18–29
+- `LocalServer.read(self, path)` — L31–46
+- `LocalServer.get_request(self)` — L48–51
+- `Handler` — L54–140
+- `Handler.log_message(self, *args)` — L55–56
+- `Handler.reply(self, status, content_type, body)` — L58–69
+- `Handler.allowed_origin(self, post=False)` — L71–78
+- `Handler.authenticated(self)` — L80–83
+- `Handler.do_GET(self)` — L85–98
+- `Handler.do_POST(self)` — L100–135
+- `Handler.do_PUT(self)` — L137–138
+- `main()` — L143–157
 
 ### `src/linux_mt5/dashboard/api.py`
 
@@ -751,6 +751,27 @@ Model-bound offline replays/preview; no credentials, broker or order client.
 - `replays(home, model)` — L102–113
 - `ensure_removable(home, model)` — L116–120
 
+### `src/linux_mt5/management/monitoring.py`
+
+SHA256: `6023add768606b6d0f59e68b3fd7c770b3d31498f84e8da3714fa3d18612bb1f`
+
+On-demand management telemetry and bounded ledger projections, never dispatch.
+
+- `scalar(value)` — L16–19 — Project scalar fields only; reject nested or non-finite content.
+- `project(value, keys)` — L22–23
+- `ledger_history(folder, backend)` — L26–69 — Read recent durable pair records, not broker history or a live query.
+- `history()` — L72–76 — Keep local and broker ledger records separate; do not attest broker time.
+- `latency_summary(values)` — L79–85
+- `section_report(section)` — L88–112
+- `reports()` — L115–119
+- `cpu_sample()` — L122–126
+- `memory_sample()` — L129–142
+- `performance()` — L145–162 — A short on-demand host-wide sample; not per-process or trading latency.
+- `service_group(units, user)` — L165–203 — One bounded systemd request per manager; never expose arbitrary fields.
+- `services()` — L206–219 — Fixed inventory; no arbitrary unit names or lifecycle mutations.
+- `clock()` — L222–223
+- `events()` — L226–232 — Only existing redacted journal metadata; permission failure stays explicit.
+
 ### `src/linux_mt5/management/phase_progress.py`
 
 SHA256: `704691ed46e9f96ddd4d3fd420af6e77d73e765234ebc1cf6c8f60b1fab34703`
@@ -784,7 +805,7 @@ Discovery and signal-only tests; no execution or account dependencies.
 
 ### `src/linux_mt5/management/system.py`
 
-SHA256: `5ec579f92fa2c43d583bfe482dbe3ef7f0860a15bde7c5993f4fb947a0131e8d`
+SHA256: `eb09f61fbe48cd4cd3bab580a7b45aba4e96fdea525d985f72b4fb6a12d8a19f`
 
 Bounded management queries; no Bridge, Store or order execution client.
 
@@ -801,25 +822,26 @@ Bounded management queries; no Bridge, Store or order execution client.
 - `lifecycle(action, role)` — L197–203
 - `doctor()` — L206–207
 - `backup(destination)` — L210–211
-- `risk_status()` — L214–224
-- `reports()` — L227–238
-- `simulation(action, ref=None, source=None)` — L241–251
-- `logs()` — L254–266
+- `restore(source, destination)` — L214–215
+- `risk_status()` — L218–228
+- `reports()` — L231–242
+- `simulation(action, ref=None, source=None)` — L245–255
+- `logs()` — L258–270
 
 ### `src/linux_mt5/management_cli.py`
 
-SHA256: `7d98cba64090984aa031b0b5174685f42b15d7c7859925ca4adba3ed44bacb44`
+SHA256: `d55b8804abb048340dcd73c353002593ccf7eb9b0692f99108766a993899718b`
 
 Unified CLI v2.1: presentation only; management services remain independent.
 
 - `Parser` — L14–17
 - `Parser.error(self, message)` — L15–17
-- `command_parser()` — L20–99
-- `normalize(argv)` — L102–115
-- `dispatch(a)` — L118–175
-- `render(data, json_mode)` — L178–196
-- `render_status(data, json_mode, full=False)` — L199–214
-- `main(argv=None)` — L217–258
+- `command_parser()` — L20–105
+- `normalize(argv)` — L108–121
+- `dispatch(a)` — L124–183
+- `render(data, json_mode)` — L186–204
+- `render_status(data, json_mode, full=False)` — L207–222
+- `main(argv=None)` — L225–266
 
 ### `src/linux_mt5/ops/__init__.py`
 
@@ -928,7 +950,7 @@ User services, never auto-enable order submission.
 
 ### `src/linux_mt5/ops/snapshot.py`
 
-SHA256: `ee6493ad0af2d04fc523bb6e44c48242314491e7fa36585e3dafcfdd4e8664b9`
+SHA256: `18e1dc3867b5a0534c49ff7b495875841bcadda3f787e5567467340790e74aa0`
 
 Offline recovery bundles. Always restore to a fresh staging directory.
 
@@ -1997,6 +2019,21 @@ Exercise the reporting and policy components independently of the trading runtim
 - `ManagementBoundary.test_catalogue_no_runtime_dispatch(self)` — L139–144
 - `ManagementBoundary.test_profile_control_no_execution_dependency(self)` — L146–152
 
+### `tests/test_monitoring.py`
+
+SHA256: `17c08c6e6bd1df16934b194edbf2c17038bfa429e7066987b0ef494c10f01ed1`
+
+Management-only telemetry, scoped ledger reports and staged recovery.
+
+- `MonitoringTests` — L16–123
+- `MonitoringTests.setUp(self)` — L17–18
+- `MonitoringTests.test_scoped_history_and_reports_no_private_fields(self)` — L20–43
+- `MonitoringTests.test_history_bound_missing_and_corrupt(self)` — L45–54
+- `MonitoringTests.test_resource_sampling_and_missing(self)` — L56–65
+- `MonitoringTests.test_services_fixed_inventory_and_cli(self)` — L67–81
+- `MonitoringTests.test_local_ledger_backup_and_staging(self)` — L83–99
+- `MonitoringTests.test_http_new_routes_read_only(self)` — L101–123
+
 ### `tests/test_ops.py`
 
 SHA256: `1514a049e3c2d7332d47f44c14d15aca01c7efa4d2fc8fcd8b6c8a93a8302755`
@@ -2497,6 +2534,14 @@ Measure in-process management adaptation separately from broker and subprocess.
 
 - `run(n, mode)` — L13–28
 - `observer_run(n, mode, role, interval)` — L31–51 — Client-side only; no new login, no orders, no service/resource changes.
+
+### `benchmarks/monitoring_read.py`
+
+SHA256: `8fc4645d43ba8dec5a1cde284cb48636c0835068697868d7c29d3d64f28414ef`
+
+Reproducible bounded history/report benchmark on temporary fixture journals.
+
+- `main()` — L13–43
 
 ### `benchmarks/pair_concurrency.py`
 

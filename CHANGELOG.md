@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.2.0a6 — Management and monitoring (Mission 05)
+
+- On-demand ledger history/reports, fixed service inventory and redacted events, host clock diagnostics, CPU/RAM and HTTP latency, browser refresh preference, CLI monitoring and verified staged restore including internal ledger. No new order or lifecycle permission.
+
 ## 2.2.0a5 — Independent profile sessions (Mission 04, partial)
 
 - Per-profile owner execution locks and simultaneous disjoint local sessions, shared maintenance exclusion, backward-compatible journal, explicit profile CLI selector and read-only route, host binding and credential-presence readiness. External/mixed execution remains blocked; no dashboard launch permission added.

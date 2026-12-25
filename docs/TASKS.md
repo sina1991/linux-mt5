@@ -45,6 +45,8 @@ Actual command surface, remaining gaps and deployment: [CLI implementation](CLI-
 - [x] Mission 04 a5: independent Blue/Yellow execution fences, backward-compatible journal, maintenance exclusion and external/mixed route readiness (no dispatch).
 - [x] Mission 04 local-only subset: pinned root execution fence, distinct durable local cash accounts, existing Chain/Coordinator and legacy signals, independent sampled-price exits, restart, verified local phase advancement, explicit failed-pair resolution, local ledger backup/rollback guard.
 - [ ] Mission 04 remaining: external/mixed account runtime binding and execution ownership/exclusion between pairs, credential-backed authorized broker session and settlement publication, long-running supervision/control, dashboard start/stop, local fee/margin/native execution policy, exact VPS and connected evidence. Do not imply full Mission 04 completion.
+- [x] Mission 05 implemented: bounded ledger history/reports, host clock/resources, fixed service inventory, journal metadata, browser preference and CLI staging restore including internal ledger.
+- [ ] Mission 05 VPS/browser acceptance, protected lifecycle / recovery integration and measured VPS resource overhead.
 - [ ] API/UI contract and error/refresh/reconnection tests, resource usage and latency comparison, owner verification and v2.2.0 release.
 
 - [x] Owner fresh installation and reboot of exact published v2.1.0 on clean VPS; authenticated DEMO status and terminal ownership restored without restart.

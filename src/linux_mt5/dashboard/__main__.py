@@ -5,6 +5,7 @@ import json
 import secrets
 import time
 from . import api, view
+from ..management import monitoring
 from ..management.system import runtime_user
 from ..management.errors import ManagementError
 
@@ -17,7 +18,10 @@ class LocalServer(HTTPServer):
     def __init__(self, port, readers=None, writer=None):
         super().__init__(('127.0.0.1', port), Handler)
         self.readers = readers if readers is not None else {
-            '/api/status': api.status, '/api/catalogue': api.catalogue, '/api/risk': api.risk}
+            '/api/status': api.status, '/api/catalogue': api.catalogue, '/api/risk': api.risk,
+            '/api/monitor/history': monitoring.history, '/api/monitor/reports': monitoring.reports,
+            '/api/monitor/performance': monitoring.performance, '/api/monitor/services': monitoring.services,
+            '/api/monitor/time': monitoring.clock, '/api/monitor/events': monitoring.events}
         self.writer = writer
         if writer is not None and readers is None:
             self.readers['/api/accounts'] = api.account_configuration

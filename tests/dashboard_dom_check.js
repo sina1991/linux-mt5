@@ -71,4 +71,4 @@ profile('blue').click();
 assert.ok(get('active-phase-label').textContent.includes('Active: Phase 03'));
 assert.equal(calls.length,beforeCalls);
 
-setImmediate(()=>{assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue'].includes(p)&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});
+setImmediate(()=>{assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue','/api/monitor/time','/api/monitor/history'].includes(p)&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});

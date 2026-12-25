@@ -11,6 +11,9 @@ try{
 }catch(e){/* A fragment can still authenticate when browser storage is disabled. */}
 if(location.hash)history.replaceState(null,'',location.pathname);
 let currentProfile='yellow',currentPage='Overview',currentSub='',statusData=null,catalogueData=null,riskData=null;
+const monitoringData={}, monitoringPending=new Set(), httpSamples=[];
+let refreshSeconds=5;
+try{const saved=Number(localStorage.getItem('mt5-refresh-seconds'));if([5,10,30].includes(saved))refreshSeconds=saved;}catch(e){}
 let accountConfig=null,changing=false,accountEditor=null,loadingAccounts=false;
 const phases={yellow:1,blue:1}; // View selection only; active phase is persisted by the helper.
 let profileLoaded=false;
@@ -60,6 +63,41 @@ function table(section,keys){
  t.append(body);wrap.append(t);return wrap;
 }
 const groups={Accounts:['Account Catalogue','Positions & Orders'],Strategies:['Strategy Catalogue','Models','Risk Manager'],History:['History','Reports']};
+const monitoringPages={'History':'history','Reports':'reports','Time Manager':'time','Performance':'performance','Services':'services'};
+function monitorSection(key){return monitoringData[key];}
+function monitorRefresh(key){return button('Refresh data',()=>loadMonitoring(key),monitoringPending.has(key));}
+function ledgerCards(data){
+ return ['local','broker'].map(key=>{
+  const section=data?.[key],items=(section?.items||[]).flatMap(p=>
+   p.legs.length?p.legs.map(l=>({...p,...l,pair_status:p.status})): [p]);
+  return card(key==='local'?'Internal account ledger':'Broker journal (not broker history)',[
+   note(section?.truncated?'Last 100 inserted pair records; older records retained.':'Recorded observations; no inferred fills.'),
+   table(section?{...section,items}:null,[['Profile','profile'],['Run','run_id'],['Phase','phase'],['Pair','number'],['Side','role'],['State','status'],['Net','net'],['Closed','closed']])]);
+ });
+}
+function reportCards(data){
+ return ['local','broker'].map(key=>{const a=data?.sources?.[key];return card(key==='local'?'Internal account report':'Broker journal report',[
+  row('Available',a?.available),row('Sampled pairs',a?.available?a.sampled_pairs:null),row('Completed pairs',a?.available?a.completed_pairs:null),row('Truncated',a?.truncated),row('Dispatch samples',a?.dispatch_ms?.n),row('Dispatch P50 (ms)',a?.dispatch_ms?.p50),row('Dispatch P95 (ms)',a?.dispatch_ms?.p95),row('Dispatch P99 (ms)',a?.dispatch_ms?.p99),row('Dispatch max (ms)',a?.dispatch_ms?.max),
+ ...(key==='local'?['prop','personal'].map(r=>row(r.toUpperCase()+' closed net USD ('+show(a?.local_closed_net_usd?.[r]?.n)+' legs)',a?.local_closed_net_usd?.[r]?.net)):[]),note('Recent records only; not a total account P/L report.')]);});
+}
+function latencyStats(){
+ const sorted=[...httpSamples].sort((a,b)=>a-b),p=q=>sorted.length?Math.round(sorted[Math.ceil(sorted.length*q)-1]):null;
+ return [row('Samples',sorted.length),row('P50 (ms)',p(.5)),row('P95 (ms)',p(.95)),row('P99 (ms)',p(.99)),row('Max (ms)',p(1))];
+}
+function settingsCards(){
+ const interval=el('select');options(interval,[[5,'5 seconds'],[10,'10 seconds'],[30,'30 seconds']]);interval.value=String(refreshSeconds);
+ interval.addEventListener('change',()=>{refreshSeconds=Number(interval.value);try{localStorage.setItem('mt5-refresh-seconds',String(refreshSeconds));}catch(e){}});
+ return [card('Dashboard',[row('Access','Loopback / SSH tunnel'),row('Profile scope','Local view'),row('Account changes',accountConfig?'Authorized configuration helper':'Unavailable'),row('Trade authorization','Unavailable'),el('label','Refresh interval'),interval,note('Preference saved in this browser only.')]),
+ card('Security',[note('Keep the private session token secret. Configuration privileges are independently granted by the owner. No public exposure or order routes.')]),
+ card('Backup & recovery',[note('Run as the runtime user. New destination only; never restores live state. Root account configuration and encrypted credentials require coordinated deployment backup.'),
+ el('code','mt5 backup "$HOME/mt5-backup-new"'),el('code','mt5 restore "$HOME/mt5-backup-new" "$HOME/mt5-recovery-stage"')])];
+}
+async function loadMonitoring(key){
+ if(!key||monitoringPending.has(key))return;
+ monitoringPending.add(key);
+ try{monitoringData[key]=await read('/api/monitor/'+key);}catch(e){monitoringData[key]=null;}
+ finally{monitoringPending.delete(key);if(monitoringPages[currentSub||currentPage]===key||(key==='events'&&currentPage==='Services'))renderPage();}
+}
 function renderPage(){
  if(currentPage==='Overview')return;
  const target=$('tab-content'),c=catalogueData,s=statusData;
@@ -71,11 +109,12 @@ function renderPage(){
  case 'Models':results=[table(c?.models,[['ID','id'],['Name','name'],['Type','type'],['Strategy','strategy'],['Symbol','symbol'],['State','state']])];break;
  case 'Positions & Orders':results=[note('Account-scoped positions and orders require the later account/slot integration. No exposure query is issued by this view.')];break;
  case 'Risk Manager':results=[card('Configured host policy',[row('Risk percent',riskData?.risk_percent),row('Evaluation performed',riskData?.evaluation_performed),row('Order submission','Unavailable')]),note(riskData?'Configuration only; not an entry permission.':'Load configured risk policy using Refresh.')];break;
- case 'History':case 'Reports':results=[card('Profile configuration history',phaseHistory()),note('Execution history and financial reports are not connected.')];break;
- case 'Time Manager':results=[card('Clock evidence',[row('Clock health',s?.clock?.clock_health),row('Blocking reason',s?.clock?.blocking_reason||s?.clock?.error)]),note('Independent clock evidence is required; no inferred clock or history validation.')];break;
- case 'Performance':results=[card('Dashboard HTTP',[row('Last refresh', $('latency').textContent),row('CPU','Not connected'),row('RAM','Not connected')]),note('HTTP round-trip is not broker execution latency.')];break;
- case 'Services':results=[...['personal','prop'].map(r=>card(r.toUpperCase(),['terminal','observer','watchdog'].map(k=>row(k,s?.roles?.[r]?.[k]?.state))))];break;
- case 'General Settings':results=[card('Dashboard',[row('Access','Loopback / SSH tunnel'),row('Profile scope','Local view'),row('Configuration','Read-only'),row('Order submission','Unavailable')])];break;
+ case 'History':results=[monitorRefresh('history'),card('Profile configuration history',phaseHistory()),...ledgerCards(monitorSection('history')),note('Broker history stays independently time-gated; use the existing account history command.')];break;
+ case 'Reports':results=[monitorRefresh('reports'),...reportCards(monitorSection('reports'))];break;
+ case 'Time Manager':{const d=monitorSection('time');results=[monitorRefresh('time'),card('Clock evidence',[row('Clock health',d?.clock?.clock_health),row('Blocking reason',d?.clock?.blocking_reason||d?.clock?.error),row('Evidence age (s)',d?.clock?.evidence_age),row('Host NTP',d?.host_sync_claim?.NTP),row('Host synchronized',d?.host_sync_claim?.NTPSynchronized),row('Host query error',d?.host_sync_error)]),note('Host synchronization is not independent UTC attestation. No clock changes or history authorization.')];break;}
+ case 'Performance':{const d=monitorSection('performance');results=[monitorRefresh('performance'),card('Host resources',[row('CPU (%)',d?.cpu_percent),row('RAM used (%)',d?.memory?.used_percent),row('RAM used (KiB)',d?.memory?.used_kib),row('RAM total (KiB)',d?.memory?.total_kib),row('Swap used (KiB)',d?.memory?.swap_used_kib),row('Observed',d?new Date(d.observed_unix*1000).toLocaleTimeString():null)]),card('Dashboard HTTP · current tab (last 100)',latencyStats()),note('HTTP latency and host CPU/RAM are not broker execution latency or individual process usage.')];break;}
+ case 'Services':{const d=monitorSection('services'),e=monitorSection('events');results=[monitorRefresh('services'),card('Service inventory', [table(d?{available:true,items:d.items}:null,[['Unit','unit'],['Scope','scope'],['State','state'],['Substate','substate'],['Startup','enablement'],['RAM bytes','memory_bytes'],['CPU time ns','cpu_usage_ns']])]),card('Operator controls',[note('Use the existing authorized CLI for observer and guarded terminal lifecycle. Do not stop a terminal with active execution.'),el('code','mt5 start --role prop'),el('code','mt5 stop --role prop'),el('code','mt5 restart --role prop'),el('code','mt5 terminal status --json')]),card('Observer journal metadata',[monitorRefresh('events'),table(e?{available:e.available,items:e.entries}:null,[['Timestamp (µs)','__REALTIME_TIMESTAMP'],['Priority','PRIORITY'],['System unit','_SYSTEMD_UNIT']]),note('Messages redacted; journal access follows system permissions.')])];break;}
+ case 'General Settings':results=settingsCards();break;
  default:results=[note('Not connected.')];
  }
  target.replaceChildren(...results);
@@ -258,9 +297,9 @@ function navigate(page){
  $('subtabs').replaceChildren();
  for(const key of groups[page]||[]){
   const b=el('button',key,'secondary');b.setAttribute('aria-pressed',String(key===currentSub));
-  b.addEventListener('click',()=>{currentSub=key;$('subtabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderPage();if(key==='Risk Manager')loadRisk();});$('subtabs').append(b);
+  b.addEventListener('click',()=>{currentSub=key;$('subtabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderPage();if(key==='Risk Manager')loadRisk();loadMonitoring(monitoringPages[key]);});$('subtabs').append(b);
  }
- accountEditor=null;renderPage();if(page==='Accounts')loadAccounts();
+ accountEditor=null;renderPage();if(page==='Accounts')loadAccounts();loadMonitoring(monitoringPages[currentSub||page]);
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.tab)));
 $('settings-toggle').addEventListener('click',()=>settings($('settings-menu').hidden));
@@ -294,14 +333,15 @@ async function refresh(){
  if(pending)return;pending=true;$('refresh').disabled=true;const start=performance.now();
  try{
   statusData=await read('/api/status');
-  $('latency').textContent='HTTP '+Math.round(performance.now()-start)+' ms';
+  const elapsed=performance.now()-start;httpSamples.push(elapsed);if(httpSamples.length>100)httpSamples.shift();
+  $('latency').textContent='HTTP '+Math.round(elapsed)+' ms';
   $('health').textContent='Updated '+new Date(statusData.observed_unix*1000).toLocaleTimeString();
  }catch(e){statusData=null;$('health').textContent='Status unavailable · retrying';$('latency').textContent='HTTP —';}
  for(const role of ['personal','prop'])details(role,statusData?.roles?.[role]);
  const clock='Clock '+show(statusData?.clock?.clock_health);
  $('clock').textContent=clock+' · '+show(statusData?.clock?.blocking_reason||statusData?.clock?.error);
  $('ts-status').textContent=clock;$('footer-clock').textContent=clock;
- if(currentSub!=='Account Catalogue')renderPage();pending=false;$('refresh').disabled=false;
+ if(currentSub!=='Account Catalogue'&&currentPage!=='General Settings')renderPage();pending=false;$('refresh').disabled=false;
 }
 async function loadCatalogue(){
  if(loadingCatalogue)return;loadingCatalogue=true;$('catalogue-refresh').disabled=true;
@@ -309,8 +349,8 @@ async function loadCatalogue(){
  loadingCatalogue=false;$('catalogue-refresh').disabled=false;renderPage();
 }
 async function loadRisk(){if(loadingRisk)return;loadingRisk=true;try{riskData=await read('/api/risk');}catch(e){riskData=null;}loadingRisk=false;renderPage();}
-$('refresh').addEventListener('click',()=>{refresh();loadAccounts();if(currentSub==='Risk Manager')loadRisk();});
+$('refresh').addEventListener('click',()=>{refresh();loadAccounts();if(currentSub==='Risk Manager')loadRisk();loadMonitoring(monitoringPages[currentSub||currentPage]);});
 $('catalogue-refresh').addEventListener('click',()=>{if(currentPage==='Accounts')loadAccounts();else loadCatalogue();});
-async function poll(){if(!document.hidden){await refresh();}setTimeout(poll,5000);}
+async function poll(){if(!document.hidden){await refresh();}setTimeout(poll,refreshSeconds*1000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){statusData=null;for(const role of ['personal','prop'])details(role,null);refresh();}});
 updateView();poll();loadAccounts();

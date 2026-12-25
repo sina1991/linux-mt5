@@ -7,7 +7,7 @@ import sys
 import time
 
 from . import __version__
-from .management import accounts, system, strategies, models
+from .management import accounts, system, strategies, models, monitoring
 from .management.errors import ManagementError, require
 
 
@@ -33,6 +33,12 @@ def command_parser():
     groups.add_parser('doctor')
     groups.add_parser('logs')
     groups.add_parser('backup').add_argument('destination')
+    restore=groups.add_parser('restore',help='Verify and restore to a new staging directory only')
+    restore.add_argument('source')
+    restore.add_argument('destination')
+    monitor=groups.add_parser('monitor',help='Read-only management telemetry').add_subparsers(dest='action',required=True)
+    for operation in ('history','reports','performance','services','time','events'):
+        monitor.add_parser(operation)
     for name, action in [('terminal','status'),('watchdog','status'),('time','status'),
                          ('risk','status'),('simulator','status'),('report','list')]:
         q=groups.add_parser(name).add_subparsers(dest='action',required=True)
@@ -123,6 +129,8 @@ def dispatch(a):
     if op in ('start','stop','restart'):return system.lifecycle(op,a.role)
     if op=='doctor':return system.doctor()
     if op=='backup':return system.backup(a.destination)
+    if op=='restore':return system.restore(a.source,a.destination)
+    if op=='monitor':return getattr(monitoring,action)()
     if op=='logs':return system.logs()
     if op=='terminal':return system.terminal_status() if action=='status' else system.terminal_lifecycle(action,a.role)
     if op=='watchdog':return system.watchdog_status()

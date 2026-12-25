@@ -211,6 +211,10 @@ def backup(destination):
     return snapshot.bundle(STATE,CONFIG,destination)
 
 
+def restore(source,destination):
+    return snapshot.bundle(STATE,CONFIG,destination,restore=source)
+
+
 def risk_status():
     # Report actual configured policy only, not a per-trade risk decision.
     try:

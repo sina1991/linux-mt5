@@ -147,8 +147,8 @@ progress 35 "Preparing CLI and headless display..."
 if [[ "$repair" == true || ! -e "$home/.local/opt/linux-mt5/current" ]]; then
   as_user python3 "$root/scripts/deploy.py" install
 fi
-[[ "$(as_user trade --version)" == 2.2.0a5 ]]
-[[ "$(as_user mt5 --version)" == 2.2.0a5 ]]
+[[ "$(as_user trade --version)" == 2.2.0a6 ]]
+[[ "$(as_user mt5 --version)" == 2.2.0a6 ]]
 if [[ "$repair" == true ]]; then
   printf '%s\n' "$sha" > "$state.next"
   mv "$state.next" "$state"
@@ -239,7 +239,7 @@ mt5-account book install-initial "$inputs"
 rm -rf -- "$inputs"
 stage=final-verification
 progress 95 "Verifying installation and startup services..."
-echo "Linux-MT5 v2.2.0a5 | SHA $sha"
+echo "Linux-MT5 v2.2.0a6 | SHA $sha"
 summary=()
 wine --version
 as_user trade --version
@@ -268,6 +268,6 @@ mt5-account list
 timedatectl status
 progress 100 "Installation verified"
 clear >&3 || true
-printf 'Linux-MT5 v2.2.0a5 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
+printf 'Linux-MT5 v2.2.0a6 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
 printf '%s\n' "${summary[@]}" >&3
 printf 'Terminal, observer and Watchdog: active and enabled\nTrading authorization: OFF\nLog: %s\nReboot verification still required.\n' "$log" >&3

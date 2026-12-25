@@ -6,7 +6,7 @@ import shutil
 import sqlite3
 import tempfile
 
-FILES = ('state/simulator.sqlite','state/broker/simulator.sqlite','config/bridge.json','config/chain.json')
+FILES = ('state/simulator.sqlite','state/broker/simulator.sqlite','state/profile-local/simulator.sqlite','config/bridge.json','config/chain.json')
 
 
 def digest(path):

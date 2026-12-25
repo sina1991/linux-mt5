@@ -111,3 +111,7 @@ Mission 03 local verification: 543 core tests (542 passed, one real-systemd skip
 ## Mission 04 a4 — local execution foundation
 
 See [Profile execution](PROFILE-EXECUTION.md) for executable owner-only runtime contract, limitations and evidence. Dashboard remains independent: execution fence shown in active profile, management transitions disabled for the held chain, local balances distinguish opening/held/last closed. No dashboard order/start route or external/mixed execution permission.
+
+## Mission 05 a6
+
+See [Monitoring](MONITORING.md). History & Reports and the existing four settings screens now expose shared read-only management telemetry. Owner lifecycle and staged recovery use CLI, with no new web mutation route.

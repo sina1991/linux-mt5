@@ -81,3 +81,5 @@ body{min-width:0}
 .phase-plan-info{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;padding:6px;color:var(--text)}
 #phase-planning{padding:4px 8px}
 #phase-planning select{max-width:100%;border:1px solid var(--border);background:var(--bg);color:var(--text)}
+
+.page-card code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:7px 0;color:var(--text);font-size:11px}
