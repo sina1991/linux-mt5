@@ -1,5 +1,7 @@
 # Current project state — v2.2 dashboard development
 
+[Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
+
 **Mission 02** follows cd744af0808958ee7086d6ff68a29d858ca4b27c. Four routes and owner profile permissions implemented in development. See [operating contract](PROFILE-EXECUTION.md). No orders, VPS or connected acceptance.
 
 | Item | Reference |

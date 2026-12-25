@@ -16,6 +16,21 @@ from linux_mt5.management.errors import ManagementError
 
 
 class ProjectionTests(unittest.TestCase):
+    def test_exposure_is_scoped_and_unavailable_is_not_empty(self):
+        def observe(role,action):
+            if role=='personal' and action=='positions':
+                raise ManagementError('OBSERVER_UNAVAILABLE')
+            return {'source':'persistent_worker_live','observed_unix':time.time(),
+                    'terminal_ownership_verified':role=='prop',
+                    action:[dict(symbol='XAUUSD',ticket=3,login='private',password='private')] if action=='positions' else []}
+        with patch.object(api.accounts,'observe',side_effect=observe):
+            data=api.exposure()
+        self.assertNotIn('private',json.dumps(data))
+        self.assertEqual(data['roles']['prop']['positions']['items'][0]['ticket'],3)
+        self.assertTrue(data['roles']['prop']['orders']['available'])
+        self.assertFalse(data['roles']['personal']['orders']['available'])
+        self.assertFalse(data['roles']['personal']['positions']['available'])
+
     def test_status_is_redacted_and_fail_closed(self):
         account = dict(balance=6000, equity=6000, currency='USD', login='private',
                        password='secret', verified=True, stale=False, observed_unix=time.time())

@@ -63,7 +63,7 @@ function table(section,keys){
  t.append(body);wrap.append(t);return wrap;
 }
 const groups={Accounts:['Account Catalogue','Positions & Orders'],Strategies:['Strategy Catalogue','Models','Risk Manager'],History:['History','Reports']};
-const monitoringPages={'History':'history','Reports':'reports','Time Manager':'time','Performance':'performance','Services':'services'};
+const monitoringPages={'Positions & Orders':'exposure','History':'history','Reports':'reports','Time Manager':'time','Performance':'performance','Services':'services'};
 function monitorSection(key){return monitoringData[key];}
 function monitorRefresh(key){return button('Refresh data',()=>loadMonitoring(key),monitoringPending.has(key));}
 function ledgerCards(data){
@@ -107,7 +107,17 @@ function renderPage(){
   results=accountPage(c);break;
  case 'Strategy Catalogue':results=[table(c?.strategies,[['Strategy','name'],['Capability','capability'],['Symbol','symbol'],['Timeframe','timeframe']])];break;
  case 'Models':results=[table(c?.models,[['ID','id'],['Name','name'],['Type','type'],['Strategy','strategy'],['Symbol','symbol'],['State','state']])];break;
- case 'Positions & Orders':results=[note('Account-scoped positions and orders require the later account/slot integration. No exposure query is issued by this view.')];break;
+ case 'Positions & Orders':{
+  const roles=monitorSection('exposure')?.roles;
+  results=[monitorRefresh('exposure'),note('Host MT5 accounts · independent read-only snapshots. Internal cash records are in History.')];
+  for(const role of ['prop','personal'])for(const action of ['positions','orders']){
+   const section=roles?.[role]?.[action];
+   results.push(card(role.toUpperCase()+' · '+action,[
+    row('Observed',section?.available?new Date(section.observed_unix*1000).toISOString():null),
+    table(section,[['Ticket','ticket'],['Symbol','symbol'],['Type','type'],['Volume','volume'],['Price','price'],['SL','sl'],['TP','tp'],['Profit','profit']])]));
+  }
+  break;
+ }
  case 'Risk Manager':results=[card('Configured host policy',[row('Risk percent',riskData?.risk_percent),row('Evaluation performed',riskData?.evaluation_performed),row('Order submission','Unavailable')]),note(riskData?'Configuration only; not an entry permission.':'Load configured risk policy using Refresh.')];break;
  case 'History':results=[monitorRefresh('history'),card('Profile configuration history',phaseHistory()),...ledgerCards(monitorSection('history')),note('Broker history stays independently time-gated; use the existing account history command.')];break;
  case 'Reports':results=[monitorRefresh('reports'),...reportCards(monitorSection('reports'))];break;

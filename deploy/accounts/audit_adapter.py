@@ -14,7 +14,7 @@ def execute(mt, c, op, p):
             if not mt.login(int(c['login']),password=c['password'],server=c['server'],timeout=8000):
                 raise ValidationError('RC91_AUTHENTICATION_FAILED')
             _rc91_authenticated_identity=identity
-    if op in ('observer_orders','observer_history','bars_m1','time_tick'):
+    if op in ('observer_orders','observer_history'):
         account(mt,c,probe=True)
         if op == 'observer_orders':
             rows=mt.orders_get()

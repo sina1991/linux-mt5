@@ -42,6 +42,17 @@ class FreshInstallerTests(unittest.TestCase):
         self.assertNotIn('skip-exposure',installer)
         self.assertNotIn('dry-run off',installer)
 
+    def test_registered_accounts_use_one_final_status_gate(self):
+        import json
+        installer=(ROOT/'scripts/fresh_install.sh').read_text()
+        line=next(x for x in installer.splitlines() if x.strip().startswith('account_line='))
+        code=line.split("python3 -c '",1)[1].rsplit("'",1)[0]
+        for mode in (0,1,2,False,None,99):
+            data=dict(ok=True,stale=False,trading_authorized=False,observed=dict(verified=True,
+                      connected=True,dry_run=True,trade_mode=mode,login='fixture',balance=1,currency='USD'))
+            result=subprocess.run(['python3','-c',code],text=True,input=json.dumps(data),capture_output=True)
+            self.assertEqual(result.returncode==0,type(mode) is int and mode in (0,1,2))
+
     def test_release_version_coherence(self):
         import tomllib
         from linux_mt5 import __version__

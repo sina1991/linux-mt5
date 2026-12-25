@@ -1,5 +1,7 @@
 # نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
 
+[Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
+
 وضعیت: **تحویل شاخه آزمایشی، بدون مجوز نصب یا ادغام نهایی**. مرجع توسعه پس از ادغام مصوب Time Manager:
 `07f7ce844eae6226fd8d1835de88eefe39edbd9d`.
 شاخه `feat/coordinated-deployment` مستقل است. هیچ عملیات VPS، معامله یا انتشار Stable توسط A2 مجاز نیست.

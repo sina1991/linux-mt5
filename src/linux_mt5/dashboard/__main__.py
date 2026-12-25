@@ -19,6 +19,7 @@ class LocalServer(HTTPServer):
         super().__init__(('127.0.0.1', port), Handler)
         self.readers = readers if readers is not None else {
             '/api/status': api.status, '/api/catalogue': api.catalogue, '/api/risk': api.risk,
+            '/api/monitor/exposure': api.exposure,
             '/api/monitor/history': monitoring.history, '/api/monitor/reports': monitoring.reports,
             '/api/monitor/performance': monitoring.performance, '/api/monitor/services': monitoring.services,
             '/api/monitor/time': monitoring.clock, '/api/monitor/events': monitoring.events}

@@ -1,5 +1,7 @@
 # Linux-MT5 — v2.1.0 stable / v2.2 dashboard preview
 
+[Mission 03 · owner VPS acceptance](docs/VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
+
 پلتفرم ماژولار مدیریت دو ترمینال مستقل MT5 روی Linux، با CLI، Account Book، ناظر مستقل، Watchdog، Time Manager و شبیه‌ساز.
 
 [راهنمای افزودن استراتژی](docs/ADD-STRATEGY.md) · [چهار ترکیب حساب و بازیابی](docs/PROFILE-EXECUTION.md)

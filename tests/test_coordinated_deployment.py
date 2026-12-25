@@ -441,6 +441,7 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         release.mkdir(parents=True)
         (release/".managed").touch()
         sources = list((SOURCE/"src/linux_mt5").rglob("*.py"))
+        sources += [SOURCE/"src/linux_mt5/dashboard/assets"/name for name in ("index.html","app.css","app.js")]
         sources += [SOURCE/x for x in ("trade", "mt5-admin", "mt5")]
         sources += [p for p in (SOURCE/"systemd").glob("linux-mt5-*") if p.suffix in (".service", ".timer")]
         for item in sources:
@@ -450,6 +451,10 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         (release.parent.parent/"current").symlink_to(release)
         report = self.deploy.health()
         self.assertTrue(report["local_checks_passed"])
+        asset=release/"src/linux_mt5/dashboard/assets/app.js"
+        asset.write_text("tampered")
+        self.assertFalse(self.deploy.health()["local_checks"]["cli"])
+        asset.write_bytes((SOURCE/asset.relative_to(release)).read_bytes())
         (release/"trade").write_text("tampered")
         self.assertFalse(self.deploy.health()["local_checks"]["cli"])
         (release/"trade").write_bytes((SOURCE/"trade").read_bytes())

@@ -76,3 +76,34 @@ def account_configuration():
 
 def account_change(request):
     return accounts.catalogue_request(request)
+
+
+def exposure():
+    """On-demand host inventory, independently verified per role and operation."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def role_inventory(role):
+        sections={}
+        for action in ('positions','orders'):
+            try:
+                data=accounts.observe(role,action)
+                rows=data[action]
+                if (data.get('source')!='persistent_worker_live'
+                        or data.get('terminal_ownership_verified') is not True
+                        or not 0<=time.time()-data['observed_unix']<=5
+                        or len(rows)>200 or not all(isinstance(item,dict) for item in rows)):
+                    raise ManagementError('ACCOUNT_DATA_UNAVAILABLE')
+                sections[action]=dict(available=True,observed_unix=data['observed_unix'],
+                    items=[fields(item,('ticket','symbol','type','volume','price','sl','tp','profit')) for item in rows])
+            except (ManagementError,TypeError,KeyError,AttributeError):
+                sections[action]=dict(available=False,items=[])
+        return sections
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        roles=dict(zip(ROLES,pool.map(role_inventory,ROLES)))
+    now=time.time()
+    for sections in roles.values():
+        for section in sections.values():
+            if section['available'] and not 0<=now-section['observed_unix']<=5:
+                section.update(available=False,items=[])
+    return dict(roles=roles,trading_authorized=False)

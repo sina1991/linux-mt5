@@ -1,5 +1,7 @@
 # Remaining stages and release gates
 
+[Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
+
 Current Mission 02 supersedes earlier DEMO-only and mixed-route blockers in development. See [runtime gates](PROFILE-EXECUTION.md). No installed release, connected test or production latency claim.
 
 Version v2.1.0 is published and main promoted. develop/v2.2 starts from exact stable tag. Exact v2.1.0 fresh install and reboot on owner VPS verified. rc3 owner upgrade/startup/rollback verified. Open items and actual behavior are in [CLI implementation](CLI-V2-IMPLEMENTATION.md).

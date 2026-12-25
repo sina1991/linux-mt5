@@ -1,5 +1,7 @@
 # Linux-MT5 changelog
 
+[Mission 03 · owner VPS acceptance](docs/VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
+
 ## Mission 02 — registered account routing, 2.2.0a10 development
 
 - Four profile combinations, independent receipts, boot-scoped account entry grants, partial and rejection review, mixed cash release recovery, per-leg dashboard history, strategy onboarding. No stable promotion or connected acceptance.

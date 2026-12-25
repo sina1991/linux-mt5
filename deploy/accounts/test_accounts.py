@@ -158,6 +158,10 @@ class ReadOnlyAuditTests(unittest.TestCase):
   mt=SimpleNamespace(ACCOUNT_MARGIN_MODE_RETAIL_HEDGING=2,account_info=lambda:account,login=unittest.mock.Mock(return_value=True),symbol_info=lambda _:SimpleNamespace(trade_tick_size=.01,trade_tick_value=1,trade_tick_value_profit=1,trade_tick_value_loss=1,spread=20,spread_float=True,point=.01,digits=2),symbol_info_tick=lambda _:SimpleNamespace(time=100,time_msc=100000,bid=2000,ask=2000.2))
   credentials={'login':'1','server':'MetaQuotes-Demo','password':secrets.token_urlsafe(32)}
   return namespace,mt,credentials,ValidationError
+ def test_market_reads_delegate_to_base_worker_without_history(self):
+  namespace,mt,c,_=self.harness()
+  for op in ("bars_m1","time_tick"):
+   self.assertEqual(namespace["execute"](mt,c,op,{}),{"state":op})
  def test_probe_forces_explicit_login_and_adds_margin_fields(self):
   namespace,mt,c,_=self.harness();r=namespace['execute'](mt,c,'probe',{})
   mt.login.assert_called_once_with(1,password=c['password'],server='MetaQuotes-Demo',timeout=8000)

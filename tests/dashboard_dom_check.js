@@ -56,6 +56,7 @@ tab('History').click();assert.equal(get('tab-title').textContent,'History & Repo
 tab('Accounts').click();assert.equal(get('subtabs').children.length,2);
 assert.equal(get('tab-content').children[0].children.length,4);
 assert.ok(get('tab-content').children[0].children.every(b=>b.disabled));
+for(const page of ['Accounts','Strategies','History','Performance','Services','General Settings']){tab(page).click(); for(const sub of get('subtabs').children)sub.click();}
 tab('Overview').click();assert.equal(get('overview').hidden,false);assert.equal(get('tab-placeholder').hidden,true);
 get('chart-toggle').click();assert.equal(get('chart-body').hidden,true);
 // Inject the management response into the already loaded script context.
@@ -71,4 +72,4 @@ profile('blue').click();
 assert.ok(get('active-phase-label').textContent.includes('Active: Phase 03'));
 assert.equal(calls.length,beforeCalls);
 
-setImmediate(()=>{assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue','/api/monitor/time','/api/monitor/history'].includes(p)&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});
+setImmediate(()=>{for(const key of ['exposure','reports','services','performance','time','history'])assert.ok(calls.some(([p])=>p==='/api/monitor/'+key),key);assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue','/api/monitor/time','/api/monitor/history','/api/monitor/exposure','/api/monitor/reports','/api/monitor/performance','/api/monitor/services','/api/risk'].includes(p)&&o.headers.Authorization==='Bearer test'));console.log('V39 DOM contract passed');});

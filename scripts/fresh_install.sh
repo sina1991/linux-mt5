@@ -230,7 +230,7 @@ if ! python3 -I "$root/deploy/accounts/install.py" check --user "$user" | python
 fi
 as_user systemctl --user enable --now linux-mt5-xvfb.service linux-mt5-wine-runtime.service
 stage=accounts
-progress 85 "Connecting and verifying both DEMO accounts..."
+progress 85 "Connecting and verifying both registered accounts..."
 for writer in monitor paper pair-watch; do
   [[ "$(as_user systemctl --user show -p ActiveState --value "linux-mt5-$writer.service")" == inactive ]]
   [[ "$(as_user systemctl --user show -p UnitFileState --value "linux-mt5-$writer.service")" == disabled ]]
@@ -250,7 +250,7 @@ for role in PROP PERSONAL; do
   mt5-account exposure "${role,,}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not d.get("ok"))'
   account="$(mt5-account status "${role,,}")"
   printf '%s\n' "$account"
-  account_line="$(printf '%s\n' "$account" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("observed",{}); sys.exit(1) if not(d.get("ok") and o.get("verified") and o.get("connected") and o.get("trade_mode")==0 and o.get("dry_run") is True and d.get("stale") is False and d.get("trading_authorized") is False) else None; print("Connected | Login: {} | Balance: {} {}".format(o["login"],o["balance"],o["currency"]))')"
+  account_line="$(printf '%s\n' "$account" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("observed",{}); sys.exit(1) if not(d.get("ok") and o.get("verified") and o.get("connected") and type(o.get("trade_mode")) is int and o["trade_mode"] in (0,1,2) and o.get("dry_run") is True and d.get("stale") is False and d.get("trading_authorized") is False) else None; print("Connected | Login: {} | Balance: {} {}".format(o["login"],o["balance"],o["currency"]))')"
   summary+=("$role: $account_line")
   as_user systemctl --user is-enabled "linux-mt5-terminal@$role.service"
   as_user systemctl --user is-active "linux-mt5-terminal@$role.service"

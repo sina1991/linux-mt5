@@ -18,7 +18,7 @@
 - [benchmarks/profile_broker_hold.py](../benchmarks/profile_broker_hold.py) — Measure warm read-only broker account ownership checks on a temporary ledger.
 - [benchmarks/worker_roundtrip.py](../benchmarks/worker_roundtrip.py) — Warm two-pipe round trips to an isolated local echo process. No MT5 runtime.
 - [checks/windows_process_check.py](../checks/windows_process_check.py) — Exercise actual Win32 handles against an executable compiled solely for CI.
-- [deploy/accounts/account_book.py](../deploy/accounts/account_book.py) — Private editable account catalogue and explicit DEMO role selection.
+- [deploy/accounts/account_book.py](../deploy/accounts/account_book.py) — Private editable account catalogue and explicit host role selection.
 - [deploy/accounts/audit_adapter.py](../deploy/accounts/audit_adapter.py) — Read-only deployment adapter using Bridge's existing worker_factory contract.
 - [deploy/accounts/bridge_admin.py](../deploy/accounts/bridge_admin.py) — Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 - [deploy/accounts/catalogue_v2.py](../deploy/accounts/catalogue_v2.py) — Role-free catalogue and durable planning slots. No runtime switches or orders.
@@ -85,6 +85,7 @@
 - [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
 - [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay سه‌فاز آفلاین (schema 1.0 و مدل قیمت‌محور 2.0)
 - [docs/TIME-MANAGER.md](TIME-MANAGER.md) — مدیریت زمان مستقل حساب‌ها — 10.1.11
+- [docs/VPS-ACCEPTANCE.md](VPS-ACCEPTANCE.md) — پذیرش عملیاتی ۲٫۲ — اجرای مالک
 - [docs/account-dry-run.md](account-dry-run.md) — تمرین روی یک حساب و مقایسه با معامله دستی
 - [docs/account-monitor.md](account-monitor.md) — پایش دوره‌ای حساب‌ها
 - [docs/broker-accounts.md](broker-accounts.md) — مدیریت حساب و تخصیص Terminal
@@ -116,6 +117,7 @@
 - [scripts/repair_boot.sh](../scripts/repair_boot.sh) — repair_boot
 - [scripts/update_handbook.py](../scripts/update_handbook.py) — Refresh and verify the source API inventory in the agent handbook.
 - [scripts/validate_mt5_source.py](../scripts/validate_mt5_source.py) — Validate the extracted MT5 binaries before a Wine setup prefix is reused.
+- [scripts/vps_acceptance.sh](../scripts/vps_acceptance.sh) — vps_acceptance
 - [src/linux_mt5/__init__.py](../src/linux_mt5/__init__.py) — Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 - [src/linux_mt5/__main__.py](../src/linux_mt5/__main__.py) — تعریف linux_mt5
 - [src/linux_mt5/bridge/__init__.py](../src/linux_mt5/bridge/__init__.py) — MT5 Windows Python bridge adapted from the pinned trading-2sides worker.

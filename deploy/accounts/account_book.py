@@ -1,4 +1,4 @@
-"""Private editable account catalogue and explicit DEMO role selection."""
+"""Private editable account catalogue and explicit host role selection."""
 import getpass
 import json
 import os
@@ -580,7 +580,7 @@ def run(args, admin):
                 print(f'{role.upper()} saved accounts: '+', '.join(choices),flush=True)
                 number = input('Account number (Enter to add): ').strip() or add(admin,role)
             else:
-                print(f'Configure {role.upper()} DEMO account',flush=True)
+                print(f'Configure {role.upper()} account',flush=True)
                 number = add(admin,role)
         # Re-running setup should not rotate working credentials or restart a peer.
         if (BASE/'accounts'/f'{role}.json').exists() and admin.active(role):

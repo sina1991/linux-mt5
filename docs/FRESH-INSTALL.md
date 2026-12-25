@@ -1,5 +1,7 @@
 # نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
 
+[Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
+
 نسخه مرجع v1.0.0 روی `f63751e78f150879a6e5803e00bc8ba016f66a47` بدون تغییر می‌ماند. نسخه 2.0.0 مرجع مدیریت DEMO است. **A2-0026 — v2.0.0 Stable Core:** مرجع اجرایی نامزد `307f41b444d21fe5f189ccdb297b4179bd75e906` (develop/v1.0.1) با CI موفق Simulator contracts `51702064669` و اسناد `51702064741` اعتبارسنجی شد. مالک گزارش نصب کامل تک‌فرمانی روی Ubuntu خام و reboot تازه (boot `e95fc416-e4d4-47c2-b028-22e886eeb1cb`) را ارائه کرد: هر دو ناظر active، احراز هویت DEMO مستقل، `persistent_worker_live`، `stale=false`، `dry_run=true`، `trading_authorized=false`. آزمون audit قیمت `QUOTE_STALE` داد؛ وضعیت حساب جداگانه موفق بود. UTC/offset مستقل و اجرای سفارش هنوز تأیید نشده‌اند. نسخه 2.0.0 فقط شماره نسخه، ادغام launcher و مستندات این مبنا را تثبیت می‌کند؛ runtime معاملاتی تغییر نکرده است. شاهد VPS برای SHA نامزد است، نه نصب جداگانه SHA انتشار. Tag v1.0.0 بدون تغییر می‌ماند.
 
 > نسخه 2.1.0 ابزار mt5 را ارائه می‌کند. ارتقای هماهنگ rc1 تا rc3، rollback از rc3 به rc2 و سلامت هر دو حساب پس از آن توسط مالک تأیید شده است. نسخه پایدار v2.1.0 منتشر شده و نصب‌کننده main همین نسخه را نصب می‌کند. مالک نصب خام و reboot همین SHA را در ۲۵ دسامبر ۲۰۲۶ تأیید کرد.
@@ -42,7 +44,7 @@ WineHQ stable 11.0.0.0~noble-1، Python Windows 3.11.9، NumPy 1.26.4 و MetaTra
 | دو ترمینال portable و Xvfb | دو slot مستقل؛ بدون کپی login، بدون VNC |
 | خطای libexec و credential | نصب adapter با والد 0755 و credential رمزگذاری‌شده root-only |
 | شروع terminal و اتصال | محیط Wine گرم، مسیر کاربر درست، START helper مستقل و read-only status قبل از observer |
-| نمایش Balance | فقط بعد از احراز هویت زنده DEMO، با dry-run و trading authorization خاموش |
+| نمایش Balance | فقط بعد از احراز هویت زنده حساب ثبت‌شده، با dry-run و trading authorization خاموش |
 | Offset، Watchdog و reboot | 120 دقیقه اولیه، دو تایمر، intent پایدار؛ UTC و reboot نیازمند شاهد واقعی |
 | خطای میانه نصب | نام مرحله و کد خروج؛ ادامه از marker مجاز، بدون حذف حساب یا ledger |
 
@@ -79,7 +81,7 @@ Role     : Prop
 
 Role می‌تواند Prop، Personal یا Reserve باشد. Password فیلد نمایشی است؛ رمز را در فایل ننویسید. رمز MASTER با prompt مخفی وارد و با کلید میزبان encrypt می‌شود، ciphertext و binding در پوشه secrets با مجوز root-only قرار می‌گیرند. تغییر Login/Server نیازمند رمز دوباره است. حساب Reserve تا زمان انتخاب در یکی از دو slot ذخیره‌شده اما تأییدنشده است. برای انتخاب Personal دستور `sudo mt5-account book select 2 personal` استفاده شود. انتخاب همان هویت در دو نقش رد می‌شود.
 
-ثبت واقعی همراه با Balance فقط پس از تطبیق هویت DEMO و دریافت status زنده اعلام می‌شود. تغییر هویت نقش فعال نیازمند تأیید توقف نویسندگان خارجی، خاموش بودن writerهای محلی، exposure صفر مستقل و ledger بدون تاریخچه سفارش است. تغییر چند فایل اتمیک نیست؛ در صورت وقفه قبل از تطبیق، فایل selection pending مانع ادامه کورکورانه می‌شود. اگر اتصال حساب جدید ناموفق بود، رمز یا همان مشخصات را اصلاح و همان شماره را انتخاب کنید. هیچ رسید نامعلوم یا account history پاک نمی‌شود.
+ثبت واقعی همراه با Balance فقط پس از تطبیق هویت حساب ثبت‌شده و دریافت status زنده اعلام می‌شود. تغییر هویت نقش فعال نیازمند تأیید توقف نویسندگان خارجی، خاموش بودن writerهای محلی، exposure صفر مستقل و ledger بدون تاریخچه سفارش است. تغییر چند فایل اتمیک نیست؛ در صورت وقفه قبل از تطبیق، فایل selection pending مانع ادامه کورکورانه می‌شود. اگر اتصال حساب جدید ناموفق بود، رمز یا همان مشخصات را اصلاح و همان شماره را انتخاب کنید. هیچ رسید نامعلوم یا account history پاک نمی‌شود.
 
 ## ترمیم محدود آزمون reboot ناموفق
 

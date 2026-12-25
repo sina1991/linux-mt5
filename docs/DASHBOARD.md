@@ -1,5 +1,7 @@
 # Dashboard — 2.2.0a3 / Missions 01–03
 
+[Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
+
 The stable release and one-command installer remain v2.1.0. This development preview is not a stable v2.2 release. Read-only mode remains the default; explicit account-management mode changes configuration only, not trading state.
 
 ## Mission 01 — stages 1–4 (V39 integration)
