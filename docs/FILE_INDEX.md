@@ -67,6 +67,7 @@
 - [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
+- [docs/FRESH-FINAL-VERIFICATION.md](FRESH-FINAL-VERIFICATION.md) — تکمیل بررسی نهایی نصب — 2.3.0a1
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/MONITORING.md](MONITORING.md) — Mission 05 — management and monitoring
@@ -115,6 +116,7 @@
 - [pyproject.toml](../pyproject.toml) — مشخصات بسته
 - [scripts/deploy.py](../scripts/deploy.py) — Versioned, offline, user-scoped CLI deployment. No access to trading state.
 - [scripts/file_index.py](../scripts/file_index.py) — Generate the tracked file map and check standard documentation.
+- [scripts/final_verify.sh](../scripts/final_verify.sh) — final_verify
 - [scripts/fresh_install.sh](../scripts/fresh_install.sh) — fresh_install
 - [scripts/rc9_preflight.py](../scripts/rc9_preflight.py) — One-shot observation for two authorized demo terminals. No order operations.
 - [scripts/repair_boot.sh](../scripts/repair_boot.sh) — repair_boot

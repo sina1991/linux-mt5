@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class FreshInstallerTests(unittest.TestCase):
     def test_public_shell_entrypoints_parse(self):
-        for name in ('install.sh','scripts/vps_acceptance.sh','scripts/fresh_install.sh','scripts/repair_boot.sh'):
+        for name in ('install.sh','scripts/vps_acceptance.sh','scripts/final_verify.sh','scripts/fresh_install.sh','scripts/repair_boot.sh'):
             subprocess.run(['bash','-n',str(ROOT/name)],check=True)
 
     def test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self):
@@ -54,13 +54,61 @@ class FreshInstallerTests(unittest.TestCase):
         self.assertNotIn('skip-exposure',installer)
         self.assertNotIn('dry-run off',installer)
 
+    def test_final_verification_retries_only_terminal_busy(self):
+        helper=ROOT/'scripts/final_verify.sh'
+        mock=r"""
+source "$1"
+sleep() { :; }
+read_once() {
+    local n
+    n=$(cat "$2")
+    n=$((n+1))
+    printf '%s' "$n" > "$2"
+    if [[ "$3" == transient && "$n" -lt 3 || "$3" == persistent ]]; then
+        printf '%s\n' '{"ok":false,"error":{"code":"TERMINAL_BUSY"}}'
+        return 2
+    fi
+    if [[ "$3" == rpc_busy && "$n" -lt 3 ]]; then
+        printf '%s\n' '{"ok":false,"error":"TERMINAL_BUSY"}'
+        return 0
+    fi
+    if [[ "$3" == denied ]]; then
+        printf '%s\n' '{"ok":false,"error":"IDENTITY_MISMATCH"}'
+        return 2
+    fi
+    printf '%s\n' '{"ok":true}'
+}
+retry_read read_once "$1" "$2" "$3"
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            count=Path(tmp)/'count'
+            for mode,expected,attempts in [('transient',0,3),('rpc_busy',0,3),('persistent',2,8),('denied',2,1)]:
+                count.write_text('0')
+                result=subprocess.run(['bash','-c',mock,'test',str(helper),str(count),mode],
+                                      capture_output=True,text=True,check=False)
+                self.assertEqual(result.returncode,expected,result.stderr)
+                self.assertEqual(int(count.read_text()),attempts)
+                self.assertIn('"ok":'+('true' if expected==0 else 'false'),result.stdout)
+
+    def test_exposure_gate_requires_verified_observation(self):
+        import json
+        helper=(ROOT/'scripts/final_verify.sh').read_text()
+        line=next(x for x in helper.splitlines() if x.strip().startswith('retry_read mt5-account exposure'))
+        code=line.split("python3 -c '",1)[1].rsplit("'",1)[0]
+        valid=dict(ok=True,terminal_ownership_verified=True,stale=False,trading_authorized=False,
+                   exposure=dict(positions=0,orders=0))
+        for change in ({},{'ok':False},{'terminal_ownership_verified':False},{'stale':True},
+                       {'trading_authorized':True},{'exposure':{}}):
+            result=subprocess.run(['python3','-c',code],text=True,input=json.dumps(dict(valid,**change)),capture_output=True)
+            self.assertEqual(result.returncode==0,not change)
+
     def test_registered_accounts_use_one_final_status_gate(self):
         import json
-        installer=(ROOT/'scripts/fresh_install.sh').read_text()
+        installer=(ROOT/'scripts/final_verify.sh').read_text()
         line=next(x for x in installer.splitlines() if x.strip().startswith('account_line='))
         code=line.split("python3 -c '",1)[1].rsplit("'",1)[0]
         for mode in (0,1,2,False,None,99):
-            data=dict(ok=True,stale=False,trading_authorized=False,observed=dict(verified=True,
+            data=dict(ok=True,stale=False,terminal_ownership_verified=True,trading_authorized=False,observed=dict(verified=True,
                       connected=True,dry_run=True,trade_mode=mode,login='fixture',balance=1,currency='USD'))
             result=subprocess.run(['python3','-c',code],text=True,input=json.dumps(data),capture_output=True)
             self.assertEqual(result.returncode==0,type(mode) is int and mode in (0,1,2))
@@ -93,7 +141,7 @@ class FreshInstallerTests(unittest.TestCase):
         self.assertNotIn('mt5-account book setup',installer)
 
     def test_runtime_user_changes_directory_and_clears_root_environment(self):
-        installer=(ROOT/'scripts/fresh_install.sh').read_text()
+        installer=(ROOT/'scripts/final_verify.sh').read_text()
         start=installer.index('as_user() {')
         body=installer[start:installer.index('\n}\n',start)+3]
         mock=r'''

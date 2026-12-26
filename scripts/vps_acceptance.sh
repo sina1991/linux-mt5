@@ -32,8 +32,8 @@ ok=True
 for role in ('prop','personal'):
     try:
         row=observe(role)
-    except ManagementError:
-        print(role,'unverified')
+    except ManagementError as error:
+        print(role,'unverified',error.code)
         ok=False
         continue
     valid=(row.get('terminal_ownership_verified') is True

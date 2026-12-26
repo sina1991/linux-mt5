@@ -1,5 +1,7 @@
 # نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
 
+[Fresh final verification recovery](FRESH-FINAL-VERIFICATION.md) — Owner observed TERMINAL_BUSY at final verification of 82dd673 on 26 Dec 2026; both accounts subsequently authenticated and empty via the live observer. Verified-only recovery and bounded busy retry added. Completion and reboot evidence pending.
+
 [v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
 
 برای نصب ۲٫۲ از [دستور نصب تگ](../README.md) استفاده کنید. دستور main و گزارش‌های زیر مربوط به نسخه‌های قبلی هستند.

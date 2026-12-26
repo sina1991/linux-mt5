@@ -50,11 +50,7 @@ else
   }
   printf '%s\n' "$sha" > "$state"
 fi
-as_user() {
-  # runuser does not change cwd by default. Never start Wine in /root or
-  # inherit root's Wine/Python settings; reproduce the owner's user session.
-  runuser -u "$user" -- env -i HOME="$home" USER="$user" LOGNAME="$user" LANG=C.UTF-8 PATH="$home/.local/bin:/usr/local/bin:/usr/bin:/bin" XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" DISPLAY=:97 XAUTHORITY="$home/.config/linux-mt5/Xauthority" WINEPREFIX="$home/.local/share/linux-mt5/wine" LINUX_MT5_BRIDGE_CONFIG="$home/.config/linux-mt5/bridge.json" LINUX_MT5_HOME="$home/.local/state/linux-mt5" WINEDLLOVERRIDES='mscoree,mshtml=' /bin/bash -c 'cd "$HOME" && exec "$@"' linux-mt5 "$@"
-}
+source "$root/scripts/final_verify.sh"
 install_wine11() {
   apt-get install -y --install-recommends winehq-stable=11.0.0.0~noble-1 wine-stable=11.0.0.0~noble-1 wine-stable-amd64=11.0.0.0~noble-1 wine-stable-i386:i386=11.0.0.0~noble-1
   [[ "$(wine --version)" == wine-11.0 ]]
@@ -245,31 +241,7 @@ rm -rf -- "$inputs"
 stage=final-verification
 progress 95 "Verifying installation and startup services..."
 echo "Linux-MT5 v2.3.0a1 | SHA $sha"
-summary=()
-wine --version
-as_user trade --version
-as_user mt5-admin doctor
-python3 -I "$root/deploy/accounts/install.py" check --user "$user" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("Adapter files:", "PASS" if d["all_matched"] else "FAIL"); sys.exit(not d["all_matched"])'
-for role in PROP PERSONAL; do
-  as_user trade --backend mt5 mt5 terminal status "$role" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not(d["ok"] and d["data"].get("lifecycle_status")=="running_managed"))'
-  mt5-account exposure "${role,,}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not d.get("ok"))'
-  account="$(mt5-account status "${role,,}")"
-  account_line="$(printf '%s\n' "$account" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("observed",{}); sys.exit(1) if not(d.get("ok") and o.get("verified") and o.get("connected") and type(o.get("trade_mode")) is int and o["trade_mode"] in (0,1,2) and o.get("dry_run") is True and d.get("stale") is False and d.get("trading_authorized") is False) else None; print("Connected | Login: {} | Balance: {} {}".format(o["login"],o["balance"],o["currency"]))')"
-  summary+=("$role: $account_line")
-  as_user systemctl --user is-enabled "linux-mt5-terminal@$role.service"
-  as_user systemctl --user is-active "linux-mt5-terminal@$role.service"
-  as_user systemctl --user is-enabled "linux-mt5-watchdog@$role.timer"
-  as_user systemctl --user is-active "linux-mt5-watchdog@$role.timer"
-  as_user /usr/bin/python3 /usr/local/libexec/linux-mt5-accounts/start_preflight.py --owned "$role"
-  systemctl is-active "linux-mt5-account-${role,,}.service"
-  systemctl is-enabled "linux-mt5-account-${role,,}.service"
-  timing="$(as_user trade --backend mt5 time show "$role")"
-  printf '%s\n' "$timing"
-  time_line="$(printf '%s\n' "$timing" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("data",{}); print("Clock: {} | Entry gate: {}".format(o.get("clock_health","unknown"),o.get("entry_blocking_reason") or "none"))')"
-  summary+=("$role time: $time_line")
-done
-mt5-account list >/dev/null
-timedatectl status
+final_verify
 printf '%s\n' "$sha" > "$complete"
 progress 100 "Installation verified"
 clear >&3 || true

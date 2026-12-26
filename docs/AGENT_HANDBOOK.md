@@ -1,5 +1,7 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+[Fresh final verification recovery](FRESH-FINAL-VERIFICATION.md) — Owner observed TERMINAL_BUSY at final verification of 82dd673 on 26 Dec 2026; both accounts subsequently authenticated and empty via the live observer. Verified-only recovery and bounded busy retry added. Completion and reboot evidence pending.
+
 **2.3.0a1 · develop/v2.3** — [30nA shared login](SHARED-LOGIN.md) adds optional owner-only read access via a systemd socket. Local access remains independent. VPS acceptance pending. Release information below applies to 2.2.0.
 
 [v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
@@ -1842,26 +1844,28 @@ Read-only local HTTP and service-projection contracts.
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `717064c58488bda9791563d8b605b572387bca054d1b39e1c8aa9ee3f104b948`
+SHA256: `3d6afae5b3c1754b1c4fbc72abe4874f27fbf7dd2240996d68282c12e3d3962c`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–216
+- `FreshInstallerTests` — L10–264
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
 - `FreshInstallerTests.test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self)` — L15–25
 - `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L27–34
 - `FreshInstallerTests.test_repeat_install_guard(self)` — L36–46
 - `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L48–55
-- `FreshInstallerTests.test_registered_accounts_use_one_final_status_gate(self)` — L57–66
-- `FreshInstallerTests.test_release_version_coherence(self)` — L68–80
-- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L82–93
-- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L95–115
-- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L117–134
-- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L136–184
-- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L186–204
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L206–216
-- `InstalledDashboardTests` — L219–243
-- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L220–243
+- `FreshInstallerTests.test_final_verification_retries_only_terminal_busy(self)` — L57–91
+- `FreshInstallerTests.test_exposure_gate_requires_verified_observation(self)` — L93–103
+- `FreshInstallerTests.test_registered_accounts_use_one_final_status_gate(self)` — L105–114
+- `FreshInstallerTests.test_release_version_coherence(self)` — L116–128
+- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L130–141
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L143–163
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L165–182
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L184–232
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L234–252
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L254–264
+- `InstalledDashboardTests` — L267–291
+- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L268–291
 
 ### `tests/test_guard.py`
 
