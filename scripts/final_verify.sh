@@ -80,10 +80,8 @@ final_verify() {
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   set -Eeuo pipefail
   umask 077
-  # Only the exact owner-observed interrupted 2.3.0a1 install is eligible.
+  # Only exact owner-observed interrupted 2.3.0a1 installs are eligible.
   [[ $# -eq 1 && "$1" == --recover && $EUID -eq 0 ]]
-  sha=82dd67362cc56fb79a9b0434dc3600b06a441a77
-  root="/opt/linux-mt5/$sha"
   user=linux-mt5
   home=/home/linux-mt5
   uid="$(id -u "$user")"
@@ -91,6 +89,12 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   complete=/var/lib/linux-mt5-fresh/complete
   exec 9>/run/linux-mt5-fresh.lock
   flock -n 9
+  sha="$(cat "$state")"
+  case "$sha" in
+    82dd67362cc56fb79a9b0434dc3600b06a441a77|146e49858f90c0a1f90ff5e36f2036c3a6748c83) ;;
+    *) echo "Unsupported interrupted installation SHA." >&2; exit 2 ;;
+  esac
+  root="/opt/linux-mt5/$sha"
   [[ "$(cat "$state")" == "$sha" && ! -e "$complete" && ! -L "$complete" && ! -e /var/lib/linux-mt5-deployment ]]
   [[ -d "$root" && ! -L "$root" && "$(stat -c %u "$root")" == 0 && "$(git -C "$root" rev-parse HEAD)" == "$sha" && -z "$(git -C "$root" status --porcelain)" ]]
   # Check the retained installed source and commands against that exact SHA.
@@ -104,5 +108,6 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   final_verify >>"$log" 2>&1
   printf '%s\n' "$sha" > "$complete"
   printf 'Final verification: PASS | %s\n' "$sha"
+  printf '%s\n' "${summary[@]}"
   echo "Trading authorization: OFF; reboot verification still required."
 fi

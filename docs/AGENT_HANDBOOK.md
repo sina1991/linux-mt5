@@ -2726,7 +2726,7 @@ Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 
 ### `deploy/accounts/account_book.py`
 
-SHA256: `596935ac8daa383797cc28b692744533d54f2f881cb64f85f81bb801c0996230`
+SHA256: `3ccea2cb019cce0dddf58613b34114ff52a28b38e639e56cb519d249b80c9209`
 
 Private editable account catalogue and explicit host role selection.
 
@@ -2761,8 +2761,9 @@ Private editable account catalogue and explicit host role selection.
 - `new_profile(number, value, role)` — L383–389
 - `allow_identity(admin, profile)` — L392–402
 - `verified_status(admin, role)` — L411–435
-- `select(admin, number, role)` — L437–513
-- `run(args, admin)` — L516–611
+- `configure_startup_policy(admin, role)` — L438–453 — Retry only the pre-mutation terminal lock rejection for lifecycle intent.
+- `select(admin, number, role)` — L455–530
+- `run(args, admin)` — L533–627
 
 ### `deploy/accounts/audit_adapter.py`
 
@@ -3010,11 +3011,11 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_account_book.py`
 
-SHA256: `9c84ab8953b2d8e8c2b1f3ed087ccc5a20c263cdcb38b39c49cdb368a9a87e5e`
+SHA256: `630bfcbd11642aabfd5313421768e59a015ca4c805cc3ffb235ae3b98f621488`
 
 Offline account catalogue contract and protected credential routing.
 
-- `CatalogueTests` — L12–178
+- `CatalogueTests` — L12–208
 - `CatalogueTests.fixture(self)` — L13–15
 - `CatalogueTests.test_runtime_commands_use_runtime_home(self)` — L17–24
 - `CatalogueTests.test_initial_nano_form_with_unicode_and_colon_password(self)` — L26–40
@@ -3028,7 +3029,10 @@ Offline account catalogue contract and protected credential routing.
 - `CatalogueTests.test_delayed_first_login_recovers_without_lifecycle_retry(self)` — L134–144
 - `CatalogueTests.test_known_identity_or_authentication_failure_never_retried(self)` — L146–153
 - `CatalogueTests.test_retry_deadline_never_starts_an_extra_probe(self)` — L155–162
-- `CatalogueTests.test_resume_initial_uses_saved_records_without_input(self)` — L164–178
+- `CatalogueTests.test_startup_policy_retries_only_lock_rejection(self)` — L164–172
+- `CatalogueTests.test_startup_policy_stops_on_unknown_or_exhausted_lock(self)` — L174–182
+- `CatalogueTests.test_status_read_retries_terminal_busy(self)` — L184–192
+- `CatalogueTests.test_resume_initial_uses_saved_records_without_input(self)` — L194–208
 
 ### `deploy/accounts/test_accounts.py`
 

@@ -161,6 +161,36 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(admin.credential_operation.call_count,1)
         sleep.assert_called_once_with(1)
 
+    def test_startup_policy_retries_only_lock_rejection(self):
+        admin=Mock()
+        with patch.object(book,'trade',side_effect=[AdminError('TERMINAL_BUSY'),{},AdminError('TERMINAL_BUSY'),{}]) as trade, \
+             patch.object(book.time,'sleep') as sleep:
+            book.configure_startup_policy(admin,'prop')
+        self.assertEqual([call.args[1:] for call in trade.call_args_list],
+                         [('mt5','terminal','autostart','PROP','on')]*2+
+                         [('mt5','terminal','recovery','PROP','on')]*2)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list],[1,1])
+
+    def test_startup_policy_stops_on_unknown_or_exhausted_lock(self):
+        for error,attempts in [('TERMINAL_CONTROL_UNCONFIRMED',1),('TERMINAL_BUSY',8)]:
+            with self.subTest(error=error), patch.object(book,'trade',side_effect=AdminError(error)) as trade, \
+                 patch.object(book.time,'sleep') as sleep:
+                with self.assertRaisesRegex(AdminError,error):
+                    book.configure_startup_policy(Mock(),'personal')
+                self.assertEqual(trade.call_count,attempts)
+                self.assertTrue(all(call.args[3]=='autostart' for call in trade.call_args_list))
+                self.assertEqual(sleep.call_count, attempts-1)
+
+    def test_status_read_retries_terminal_busy(self):
+        admin=Mock()
+        observed={'connected':True,'verified':True,'trade_mode':2}
+        admin.credential_operation.side_effect=[AdminError('TERMINAL_BUSY'),
+             {'ok':True,'observed':observed,'trading_authorized':False}]
+        with patch.object(book.time,'sleep') as sleep:
+            self.assertEqual(book.verified_status(admin,'prop'),observed)
+        sleep.assert_called_once()
+        self.assertEqual(admin.credential_operation.call_count,2)
+
     def test_resume_initial_uses_saved_records_without_input(self):
         accounts={'1':dict(self.fixture(),Role='Prop',Login='1',Password='[encrypted]'),
                   '2':dict(self.fixture(),Role='Personal',Login='2',Password='[encrypted]')}

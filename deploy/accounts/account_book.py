@@ -403,7 +403,7 @@ def allow_identity(admin, profile):
 
 
 CONNECTION_RETRY_CODES = frozenset({
-    'CONNECTION_UNVERIFIED', 'BRIDGE_UNAVAILABLE', 'TERMINAL_NOT_READY',
+    'CONNECTION_UNVERIFIED', 'BRIDGE_UNAVAILABLE', 'TERMINAL_NOT_READY', 'TERMINAL_BUSY',
     'MT5_CONNECT', 'MT5_CALL_UNCONFIRMED', 'TERMINAL_OFFLINE', 'NO_ACCOUNT',
 })
 
@@ -433,6 +433,24 @@ def verified_status(admin, role):
             if time.monotonic() >= deadline:
                 print(f'{role.upper()} connection verification deadline expired.',flush=True)
                 raise
+
+
+def configure_startup_policy(admin, role):
+    """Retry only the pre-mutation terminal lock rejection for lifecycle intent.
+
+    The CLI configure operation acquires coordinated_lock before changing either
+    desired-state flag. Never retry a start, stop, account switch or order here.
+    """
+    for flag in ('autostart', 'recovery'):
+        for attempt in range(1, 9):
+            try:
+                trade(admin, 'mt5', 'terminal', flag, role.upper(), 'on')
+                break
+            except AdminError as error:
+                if str(error) != 'TERMINAL_BUSY' or attempt == 8:
+                    raise
+                print(f'{role.upper()} {flag} policy lock busy; retry {attempt}/7.', flush=True)
+                time.sleep(attempt)
 
 def select(admin, number, role):
     require(role in ROLES, 'UNKNOWN_ROLE')
@@ -503,8 +521,7 @@ def select(admin, number, role):
             and live.get('trading_authorized') is False, 'CONNECTION_UNVERIFIED')
     profile['master_access_verified'] = True
     admin.save(profile)
-    trade(admin,'mt5','terminal','autostart',role.upper(),'on')
-    trade(admin,'mt5','terminal','recovery',role.upper(),'on')
+    configure_startup_policy(admin,role)
     user_unit(admin,'enable','linux-mt5-terminal@'+role.upper()+'.service')
     user_unit(admin,'enable','--now','linux-mt5-watchdog@'+role.upper()+'.timer')
     print(f"Account {number} registered and verified ({role.upper()}, login {profile['login']}). "
@@ -599,8 +616,7 @@ def run(args, admin):
                 if profile.get('master_access_verified') is not True:
                     profile['master_access_verified']=True
                     admin.save(profile)
-                trade(admin,'mt5','terminal','autostart',role.upper(),'on')
-                trade(admin,'mt5','terminal','recovery',role.upper(),'on')
+                configure_startup_policy(admin,role)
                 user_unit(admin,'enable','linux-mt5-terminal@'+role.upper()+'.service')
                 user_unit(admin,'enable','--now','linux-mt5-watchdog@'+role.upper()+'.timer')
                 print(f"Account {number} verified. Balance: {observed['balance']} {observed['currency']}")
