@@ -11,6 +11,7 @@ import time
 
 from .errors import ManagementError, require
 
+RUNTIME_USER = 'mt5-linux' if Path('/etc/30na-mt5-linux').is_file() else 'linux-mt5'
 ROLES = ('prop', 'personal')
 HELPER = '/usr/local/sbin/mt5-account'
 READS = ('status', 'snapshot', 'health', 'positions', 'orders', 'history', 'engine_market', 'exposure')
@@ -21,7 +22,7 @@ FIELDS = ('login', 'server', 'balance', 'equity', 'currency', 'margin', 'free_ma
 def rpc(role, action):
     require(role in ROLES and action in READS, 'READ_ONLY_OPERATION_REQUIRED')
     try:
-        uid = pwd.getpwnam('linux-mt5').pw_uid
+        uid = pwd.getpwnam(RUNTIME_USER).pw_uid
         path = Path('/run/linux-mt5-account-'+role)/'control.sock'
         info = path.lstat()
         require(stat.S_ISSOCK(info.st_mode) and info.st_uid == uid

@@ -1,5 +1,7 @@
 # Next agent — v2.2 dashboard
 
+Shared Login 42 · Fresh interactive installs use one mt5-linux identity selected by the root-owned /etc/30na-mt5-linux marker. Existing hosts retain linux-mt5. Both verified live balances are required. VPS acceptance pending.
+
 **VPS acceptance:** Owner reported first-run fresh-install PASS for `9a39757` and post-reboot PASS for both accounts. Boot-time observer retries and independent clock evidence remain open. See [verification evidence](FRESH-FINAL-VERIFICATION.md).
 
 Same-SHA fresh installer recovery: encrypted-only prepared checkpoint, runtime-ready and accounts-ready checkpoints, retained payload/adapter checks and exact saved binding validation; completed hosts remain rejected. Owner recovered 146e498 with 0b1c8eb helper and post-reboot PASS (PROP restarts=1, PERSONAL=2); no orders, clock evidence and full VPS gates pending. New resume path requires live acceptance.

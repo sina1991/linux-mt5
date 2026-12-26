@@ -1,5 +1,7 @@
 # ورود مشترک 30nA برای داشبورد
 
+Shared Login 42 · Fresh interactive installs use one mt5-linux identity selected by the root-owned /etc/30na-mt5-linux marker. Existing hosts retain linux-mt5. Both verified live balances are required. VPS acceptance pending.
+
 نسخه توسعه 2.3.0a1 از v2.2.0 با SHA 419c61c57d8b4efee514b42eb2cd04741b7aec94 جدا شده است. این تغییر فقط مسیر ورود را اضافه می‌کند. ظاهر اصلی، Core و مجوز اجرای حساب‌ها تغییر نکرده‌اند. نصب پیش‌فرض تگ ۲٫۲ هنوز این قابلیت را ندارد.
 
 - مخزن [login](https://github.com/sina1991/login/tree/develop/linux-mt5) و [راهنما](https://github.com/sina1991/login/blob/develop/linux-mt5/docs/linux-mt5.md) روی شاخه develop/linux-mt5 قرار دارند. مبنای پورتال feat/hpr-workflow-projects است. کد ورود را در Linux-MT5 کپی نکنید.

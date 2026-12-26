@@ -88,7 +88,7 @@ def render_isolated(source, destination, uid, group, home, display):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     paths = []
-    for dest, rendered in mod.render("linux-mt5", group, uid, str(home), display):
+    for dest, rendered in mod.render(home.name, group, uid, str(home), display):
         if not dest.is_absolute():
             raise ValueError("UNSAFE_RENDER_DESTINATION")
         target = destination/dest.relative_to("/")
@@ -115,7 +115,8 @@ class Coordinator:
         self.source = verified_source(source, sha, production=self.live)
         self.sha = sha
         self.evidence = evidence
-        self.home = self.root/"home/linux-mt5"
+        self.user = "mt5-linux" if (self.root/"etc/30na-mt5-linux").is_file() else "linux-mt5"
+        self.home = self.root/"home"/self.user
         self.state = self.home/".local/state/linux-mt5"
         self.config = self.home/".config/linux-mt5"
         self.admin = self.root/"etc/linux-mt5"
@@ -186,8 +187,8 @@ class Coordinator:
 
     def user_exec(self, *args):
         """Run as the runtime user with an explicit, independently addressable systemd bus."""
-        uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
-        return ("runuser", "-u", "linux-mt5", "--", "env",
+        uid = pwd.getpwnam(self.user).pw_uid if self.live else 1000
+        return ("runuser", "-u", self.user, "--", "env",
                 "XDG_RUNTIME_DIR=/run/user/"+str(uid),
                 "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/"+str(uid)+"/bus", *args)
 
@@ -439,11 +440,11 @@ class Coordinator:
         self.ensure_run_workspace()
         if self.staging.exists() or self.staging.is_symlink():
             raise ValueError("STAGING_EXISTS")
-        uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
-        group = grp.getgrgid(pwd.getpwnam("linux-mt5").pw_gid).gr_name if self.live else "linux-mt5"
+        uid = pwd.getpwnam(self.user).pw_uid if self.live else 1000
+        group = grp.getgrgid(pwd.getpwnam(self.user).pw_gid).gr_name if self.live else "linux-mt5"
         temp = Path(tempfile.mkdtemp(dir=self.run_workspace, prefix="stage-"))
         try:
-            result = render_isolated(self.source, temp, uid, group, Path("/home/linux-mt5"), ":97")
+            result = render_isolated(self.source, temp, uid, group, Path("/home")/self.user, ":97")
             temp.rename(self.staging)
         except BaseException:
             shutil.rmtree(temp)
@@ -554,7 +555,7 @@ class Coordinator:
                     for p in expected)
             checks["adapter"] = matches(("usr/local/libexec/linux-mt5-accounts/",
                                           "usr/local/sbin/mt5-account", "etc/systemd/system/linux-mt5-account-"))
-            checks["units"] = matches(("home/linux-mt5/.config/systemd/user/linux-mt5-",))
+            checks["units"] = matches((f"home/{self.user}/.config/systemd/user/linux-mt5-",))
         return {"source_sha": self.sha, "accounts": details, "broker_verified": False,
                 "requires_independent_A3_checks": True, "local_checks": checks,
                 "local_checks_passed": all(checks.values())}
@@ -594,11 +595,11 @@ class Coordinator:
             elif step == "backed_up":
                 result = self.snapshot()
             elif step == "cli_installed":
-                result = self.command("runuser", "-u", "linux-mt5", "--", "python3",
+                result = self.command("runuser", "-u", self.user, "--", "python3",
                                       str(self.source/"scripts/deploy.py"), "update")
             elif step == "adapter_installed":
                 result = self.command("python3", "-I", str(self.source/"deploy/accounts/install.py"),
-                                      "install", "--user", "linux-mt5", "--display", ":97")
+                                      "install", "--user", self.user, "--display", ":97")
             elif step == "units_installed":
                 if self.live:
                     probe = subprocess.run(self.user_systemctl("show-environment"),
@@ -710,7 +711,7 @@ class Coordinator:
             # Persist intent before crossing service-manager and filesystem boundaries.
             history["inflight"] = "rollback"
             write(self.journal.path, history)
-            self.command("runuser", "-u", "linux-mt5", "--", "python3",
+            self.command("runuser", "-u", self.user, "--", "python3",
                          str(self.source/"scripts/deploy.py"), "rollback")
             for rel, original, target in replacements:
                 mode = manifest["modes"][str(rel)]
@@ -747,10 +748,10 @@ class Coordinator:
             if not self.staging.is_dir() or self.staging.is_symlink():
                 raise ValueError("STAGE_INCOMPLETE")
             with tempfile.TemporaryDirectory(dir=self.run_workspace) as temporary:
-                uid = pwd.getpwnam("linux-mt5").pw_uid if self.live else 1000
-                group = grp.getgrgid(pwd.getpwnam("linux-mt5").pw_gid).gr_name if self.live else "linux-mt5"
+                uid = pwd.getpwnam(self.user).pw_uid if self.live else 1000
+                group = grp.getgrgid(pwd.getpwnam(self.user).pw_gid).gr_name if self.live else "linux-mt5"
                 expected = Path(temporary)
-                render_isolated(self.source, expected, uid, group, Path("/home/linux-mt5"), ":97")
+                render_isolated(self.source, expected, uid, group, Path("/home")/self.user, ":97")
                 files = sorted(p.relative_to(expected) for p in expected.rglob("*") if p.is_file())
                 actual = sorted(p.relative_to(self.staging) for p in self.staging.rglob("*") if p.is_file())
                 if files != actual or any(fingerprint(expected/p) != fingerprint(self.staging/p) for p in files):
@@ -803,7 +804,7 @@ class Coordinator:
                 if not (root/name).is_file() or fingerprint(root/name) != fingerprint(self.source/name):
                     raise ValueError("INSTALLED_CLI_INCOMPATIBLE")
         elif step in ("adapter_installed", "units_installed"):
-            base = "home/linux-mt5/.config/systemd/user/"
+            base = f"home/{self.user}/.config/systemd/user/"
             for item in self.staging.rglob("*"):
                 if not item.is_file():
                     continue

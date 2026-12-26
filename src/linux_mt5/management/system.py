@@ -9,7 +9,7 @@ import time
 from ..contracts import TradeError
 import subprocess
 
-from .accounts import ROLES, observe, admin
+from .accounts import RUNTIME_USER, ROLES, observe, admin
 from .errors import ManagementError, require
 from ..ops import runtime, snapshot
 from ..bridge.time_policy import tm_clock, tm_thresholds
@@ -90,7 +90,7 @@ def terminal_status(snapshots=None):
 
 def runtime_user():
     try:
-        return os.geteuid()!=0 and os.geteuid()==pwd.getpwnam('linux-mt5').pw_uid
+        return os.geteuid()!=0 and os.geteuid()==pwd.getpwnam(RUNTIME_USER).pw_uid
     except KeyError:
         return False
 

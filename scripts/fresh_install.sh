@@ -5,7 +5,8 @@ umask 022
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 sha="$(git -C "$root" rev-parse HEAD)"
 user=linux-mt5
-home=/home/linux-mt5
+if [[ -f /etc/30na-mt5-linux ]]; then user=mt5-linux; fi
+home=/home/$user
 stage=preflight
 export DEBIAN_FRONTEND=noninteractive
 log="${LINUX_MT5_INSTALL_LOG:-$(mktemp /var/log/linux-mt5-install.XXXXXXXX.log)}"

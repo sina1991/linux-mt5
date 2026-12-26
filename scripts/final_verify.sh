@@ -58,7 +58,7 @@ final_verify() {
     retry_read as_user trade --backend mt5 mt5 terminal status "$role" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not(d["ok"] and d["data"].get("lifecycle_status")=="running_managed"))'
     retry_read mt5-account exposure "${role,,}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not (d.get("ok") and d.get("terminal_ownership_verified") is True and d.get("stale") is False and d.get("trading_authorized") is False and type(d.get("exposure",{}).get("positions")) is int and type(d.get("exposure",{}).get("orders")) is int))'
     account="$(retry_read mt5-account status "${role,,}")"
-    account_line="$(printf '%s\n' "$account" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("observed",{}); sys.exit(1) if not(d.get("ok") and o.get("verified") and o.get("connected") and type(o.get("trade_mode")) is int and o["trade_mode"] in (0,1,2) and o.get("dry_run") is True and d.get("stale") is False and d.get("terminal_ownership_verified") is True and d.get("trading_authorized") is False) else None; print("Connected | Login: {} | Balance: {} {}".format(o["login"],o["balance"],o["currency"]))')"
+    account_line="$(printf '%s\n' "$account" | python3 -c 'import json,sys; import math; d=json.load(sys.stdin); o=d.get("observed",{}); sys.exit(1) if not(d.get("ok") and o.get("verified") and o.get("connected") and type(o.get("balance")) in (int,float,str) and math.isfinite(float(o["balance"])) and o.get("currency") and type(o.get("trade_mode")) is int and o["trade_mode"] in (0,1,2) and o.get("dry_run") is True and d.get("stale") is False and d.get("terminal_ownership_verified") is True and d.get("trading_authorized") is False) else None; print("Connected | Login: {} | Balance: {} {}".format(o["login"],o["balance"],o["currency"]))')"
     summary+=("$role: $account_line")
     as_user systemctl --user is-enabled "linux-mt5-terminal@$role.service"
     as_user systemctl --user is-active "linux-mt5-terminal@$role.service"
@@ -83,7 +83,8 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   # Only exact owner-observed interrupted 2.3.0a1 installs are eligible.
   [[ $# -eq 1 && "$1" == --recover && $EUID -eq 0 ]]
   user=linux-mt5
-  home=/home/linux-mt5
+  if [[ -f /etc/30na-mt5-linux ]]; then user=mt5-linux; fi
+  home=/home/$user
   uid="$(id -u "$user")"
   state=/var/lib/linux-mt5-fresh/sha
   complete=/var/lib/linux-mt5-fresh/complete

@@ -11,8 +11,9 @@ for path in /etc/linux-mt5 /etc/linux-mt5/credentials /var/lib/linux-mt5-deploym
   if [[ -d $path ]]; then stat -c '%n %U:%G %a' "$path"; fi
 done
 user=linux-mt5
+if [[ -f /etc/30na-mt5-linux ]]; then user=mt5-linux; fi
 uid=$(id -u "$user")
-home=/home/linux-mt5
+home=/home/$user
 app=$home/.local/opt/linux-mt5/current
 cd "$home"
 runtime=(runuser -u "$user" -- env HOME="$home" XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$app/src")

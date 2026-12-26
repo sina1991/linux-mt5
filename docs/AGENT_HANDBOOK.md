@@ -1,5 +1,7 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+Shared Login 42 · Fresh interactive installs use one mt5-linux identity selected by the root-owned /etc/30na-mt5-linux marker. Existing hosts retain linux-mt5. Both verified live balances are required. VPS acceptance pending.
+
 [Fresh final verification recovery](FRESH-FINAL-VERIFICATION.md) — Owner observed TERMINAL_BUSY at final verification of 82dd673 on 26 Dec 2026; both accounts subsequently authenticated and empty via the live observer. Verified-only recovery and bounded busy retry added. Completion and reboot evidence pending.
 
 **2.3.0a1 · develop/v2.3** — [30nA shared login](SHARED-LOGIN.md) adds optional owner-only read access via a systemd socket. Local access remains independent. VPS acceptance pending. Release information below applies to 2.2.0.
@@ -727,19 +729,19 @@ Shared management API. No dependency from the trading execution path.
 
 ### `src/linux_mt5/management/accounts.py`
 
-SHA256: `0dd1777979d6e8188812644028cd299886c681d53c4141a9e942831007fa58e0`
+SHA256: `42412fc07c4b5c547b290ed68f3f695de6c9386d5ce471c5fde93386f390314b`
 
 Read-only warm observer transport and fixed privileged account helper.
 
-- `rpc(role, action)` — L21–42
-- `admin(*args, interactive=False)` — L45–61 — Only call the installed root-owned adapter, never a user-controlled script.
-- `observe(role, action='status', *, expected=None, transport=None)` — L64–89
-- `resolve(ref)` — L92–102
-- `account_read(ref, action)` — L105–112
-- `list_accounts()` — L114–125
-- `catalogue_request(request)` — L128–144 — Fixed root adapter, JSON on stdin only; never prompt or log secrets.
-- `catalogue_observed(value)` — L146–184 — Project authenticated host snapshots into role-free route readiness.
-- `broker_binding_preflight(value, profile, *, transport=None)` — L186–248 — Fixed, on-demand current exposure evidence for a prepared profile.
+- `rpc(role, action)` — L22–43
+- `admin(*args, interactive=False)` — L46–62 — Only call the installed root-owned adapter, never a user-controlled script.
+- `observe(role, action='status', *, expected=None, transport=None)` — L65–90
+- `resolve(ref)` — L93–103
+- `account_read(ref, action)` — L106–113
+- `list_accounts()` — L115–126
+- `catalogue_request(request)` — L129–145 — Fixed root adapter, JSON on stdin only; never prompt or log secrets.
+- `catalogue_observed(value)` — L147–185 — Project authenticated host snapshots into role-free route readiness.
+- `broker_binding_preflight(value, profile, *, transport=None)` — L187–249 — Fixed, on-demand current exposure evidence for a prepared profile.
 
 ### `src/linux_mt5/management/broker_profile_run.py`
 
@@ -842,7 +844,7 @@ Discovery and signal-only tests; no execution or account dependencies.
 
 ### `src/linux_mt5/management/system.py`
 
-SHA256: `eb09f61fbe48cd4cd3bab580a7b45aba4e96fdea525d985f72b4fb6a12d8a19f`
+SHA256: `5e05dd80d13acc2b15b58870747a62aab0a75293ed88ea1a390993e364069fbb`
 
 Bounded management queries; no Bridge, Store or order execution client.
 
@@ -897,7 +899,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `884a0c5a8892132b8f6b2a517d794f2e705e14225827b360eed3fcad93b18637`
+SHA256: `61c67a7e1440ad1380d8551d55dd307a7da827e1f58bca808bd786486e45dfa6`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -906,33 +908,33 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `backup_database(src, dst)` — L61–73
 - `safe_copy(src, dst)` — L76–82
 - `render_isolated(source, destination, uid, group, home, display)` — L85–107 — Use actual account adapter renderer and user-unit templates, but never live paths.
-- `Coordinator` — L110–864 — One maintenance stage per invocation; interrupted stages never auto-replay.
-- `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L112–148
-- `Coordinator.ensure_run_workspace(self)` — L150–163
-- `Coordinator.ledgers(self)` — L165–166
-- `Coordinator.plan(self)` — L168–185 — Read-only; reports unknown independent broker status as unknown.
-- `Coordinator.user_exec(self, *args)` — L187–192 — Run as the runtime user with an explicit, independently addressable systemd bus.
-- `Coordinator.user_systemctl(self, *args)` — L194–196 — Use the runtime user's own systemd bus, not root's sudo environment.
-- `Coordinator.unit_status(*command, optional_timer=False)` — L199–219 — Inspect LoadState AND ActiveState; transport failures are never absence.
-- `Coordinator.service_state(*command)` — L222–223
-- `Coordinator.boot_id()` — L226–231 — Kernel boot identity; never substitute a host wall-clock timestamp.
-- `Coordinator.seal_maintenance_evidence(self)` — L233–255 — Validate broker observation under the deployment lock, before quiescing.
-- `Coordinator.check_maintenance_evidence(self)` — L257–277 — Require one boot and a sealed quiesce stage in the same journal.
-- `Coordinator.systemd_enablement_target(item, base)` — L280–302 — Resolve only matching project unit/template links within the same unit folder.
-- `Coordinator.profile_maintenance_lock(self)` — L305–321
-- `Coordinator.profile_execution_idle(self)` — L323–331
-- `Coordinator.backup_preflight(self)` — L333–393 — Read-only backup feasibility checks before any observers are stopped.
-- `Coordinator.watchdog_state(self, role)` — L395–398
-- `Coordinator.safety(self)` — L400–436
-- `Coordinator.stage(self)` — L438–451
-- `Coordinator.snapshot(self)` — L453–506 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
-- `Coordinator.command(self, *args)` — L508–512
-- `Coordinator.health(self)` — L514–560 — Compare installed executables, account adapter and unit files against source.
-- `Coordinator.advance(self, authorized=False)` — L562–627
-- `Coordinator.rollback(self, authorized=False)` — L629–742 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
-- `Coordinator._verify_interrupted(self, step)` — L744–848 — Check evidence of a finished interrupted stage, never execute it again.
-- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L850–864
-- `main(argv=None)` — L867–889
+- `Coordinator` — L110–865 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L112–149
+- `Coordinator.ensure_run_workspace(self)` — L151–164
+- `Coordinator.ledgers(self)` — L166–167
+- `Coordinator.plan(self)` — L169–186 — Read-only; reports unknown independent broker status as unknown.
+- `Coordinator.user_exec(self, *args)` — L188–193 — Run as the runtime user with an explicit, independently addressable systemd bus.
+- `Coordinator.user_systemctl(self, *args)` — L195–197 — Use the runtime user's own systemd bus, not root's sudo environment.
+- `Coordinator.unit_status(*command, optional_timer=False)` — L200–220 — Inspect LoadState AND ActiveState; transport failures are never absence.
+- `Coordinator.service_state(*command)` — L223–224
+- `Coordinator.boot_id()` — L227–232 — Kernel boot identity; never substitute a host wall-clock timestamp.
+- `Coordinator.seal_maintenance_evidence(self)` — L234–256 — Validate broker observation under the deployment lock, before quiescing.
+- `Coordinator.check_maintenance_evidence(self)` — L258–278 — Require one boot and a sealed quiesce stage in the same journal.
+- `Coordinator.systemd_enablement_target(item, base)` — L281–303 — Resolve only matching project unit/template links within the same unit folder.
+- `Coordinator.profile_maintenance_lock(self)` — L306–322
+- `Coordinator.profile_execution_idle(self)` — L324–332
+- `Coordinator.backup_preflight(self)` — L334–394 — Read-only backup feasibility checks before any observers are stopped.
+- `Coordinator.watchdog_state(self, role)` — L396–399
+- `Coordinator.safety(self)` — L401–437
+- `Coordinator.stage(self)` — L439–452
+- `Coordinator.snapshot(self)` — L454–507 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
+- `Coordinator.command(self, *args)` — L509–513
+- `Coordinator.health(self)` — L515–561 — Compare installed executables, account adapter and unit files against source.
+- `Coordinator.advance(self, authorized=False)` — L563–628
+- `Coordinator.rollback(self, authorized=False)` — L630–743 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator._verify_interrupted(self, step)` — L745–849 — Check evidence of a finished interrupted stage, never execute it again.
+- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L851–865
+- `main(argv=None)` — L868–890
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
