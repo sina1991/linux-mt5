@@ -11,8 +11,11 @@ export DEBIAN_FRONTEND=noninteractive
 log="${LINUX_MT5_INSTALL_LOG:-$(mktemp /var/log/linux-mt5-install.XXXXXXXX.log)}"
 [[ "$log" == /var/log/linux-mt5-install.*.log && -f "$log" && ! -L "$log" && "$(stat -c '%u:%a' "$log")" == 0:600 ]]
 exec 3>&1 4>&2
-progress() { printf '[%3d%%] %s\n' "$1" "$2" >&3; }
-fail() { printf '\nINSTALL FAILED at %s (line %s, exit %s). Log: %s. No trading authorization granted.\n' "$stage" "$1" "$2" "$log" >&4; }
+# Only known non-secret package/download output is streamed. Account/worker
+# commands remain private; never tee the full installer or enable shell tracing.
+progress() { printf '[%3d%%] %s\n' "$1" "$2" | tee -a "$log" >&3; }
+public_step() { "$@" 2>&1 | tee -a "$log" >&3; }
+fail() { printf '\nINSTALL FAILED at %s (line %s, exit %s). Log: %s. No trading authorization granted.\n' "$stage" "$1" "$2" "$log" | tee -a "$log" >&4; }
 trap 'fail "$LINENO" "$?"' ERR
 [[ $EUID -eq 0 && -t 0 ]] || { echo "Root and interactive SSH terminal required." >&2; exit 2; }
 . /etc/os-release
@@ -52,13 +55,13 @@ else
 fi
 source "$root/scripts/final_verify.sh"
 install_wine11() {
-  apt-get install -y --install-recommends winehq-stable=11.0.0.0~noble-1 wine-stable=11.0.0.0~noble-1 wine-stable-amd64=11.0.0.0~noble-1 wine-stable-i386:i386=11.0.0.0~noble-1
+  public_step apt-get -o Dpkg::Use-Pty=0 install -y --install-recommends winehq-stable=11.0.0.0~noble-1 wine-stable=11.0.0.0~noble-1 wine-stable-amd64=11.0.0.0~noble-1 wine-stable-i386:i386=11.0.0.0~noble-1
   [[ "$(wine --version)" == wine-11.0 ]]
 }
 install_wine9() {
   # Use the Ubuntu loader only for the isolated vendor installer.
   # Explicitly remove the conflicting WineHQ loader on pre-account repair.
-  apt-get install -y --install-recommends wine=9.0~repack-4build3 wine64=9.0~repack-4build3 wine32:i386=9.0~repack-4build3 winehq-stable- wine-stable- wine-stable-amd64- wine-stable-i386:i386-
+  public_step apt-get -o Dpkg::Use-Pty=0 install -y --install-recommends wine=9.0~repack-4build3 wine64=9.0~repack-4build3 wine32:i386=9.0~repack-4build3 winehq-stable- wine-stable- wine-stable-amd64- wine-stable-i386:i386-
   [[ "$(wine --version)" == wine-9.0* ]]
 }
 validate_source() {
@@ -71,16 +74,19 @@ extract_mt5_source() {
   stage=mt5-source-reuse
   if ! validate_source >/dev/null 2>&1; then
     stage=mt5-wineboot
+    progress 47 "Initializing isolated Wine 9 prefix..."
     as_user mkdir -p "$setup"
     as_user env WINEPREFIX="$setup" WINEARCH=win64 timeout 300 wineboot -u
     stage=mt5-windows-ready
     as_user env WINEPREFIX="$setup" timeout 90 wine cmd /c echo WINDOWS_OK
     stage=mt5-vendor-setup
+    progress 49 "Installing vendor MT5 binaries (private diagnostic log)..."
     as_user env WINEPREFIX="$setup" timeout 600 wine "$home/installers/mt5setup.exe" /auto || vendor_exit=$?
     printf 'MT5 vendor installer exit: %s\n' "$vendor_exit"
     # Exit 1 is only acceptable if all complete Windows executables exist.
     [[ "$vendor_exit" == 0 || "$vendor_exit" == 1 ]]
     stage=mt5-source-validation
+    progress 52 "Validating extracted MT5 binaries..."
     for attempt in 1 2 3 4 5 6; do
       if validate_source >/dev/null 2>&1; then break; fi
       sleep 5
@@ -114,13 +120,13 @@ trap 'exit 143' TERM HUP
 systemd-creds setup >>"$log" 2>&1
 python3 -I "$root/deploy/accounts/manager.py" book prepare-initial "$inputs" </dev/tty
 progress 10 "Account information collected and encrypted"
-# No more interactive commands; write detailed output only to the private log.
+# No more interactive commands; private log is the default output sink.
 exec >>"$log" 2>&1 </dev/null
 stage=dependencies
-progress 10 "Installing system dependencies..."
+progress 12 "Installing system dependencies..."
 dpkg --add-architecture i386
-apt-get update
-apt-get install -y --no-install-recommends python3 python3-venv sudo dbus-user-session polkitd xvfb xauth x11-utils ca-certificates curl git util-linux
+public_step apt-get update
+public_step apt-get -o Dpkg::Use-Pty=0 install -y --no-install-recommends python3 python3-venv sudo dbus-user-session polkitd xvfb xauth x11-utils ca-certificates curl git util-linux
 install -d -m 0755 /etc/apt/keyrings
 curl -fsSL --retry 4 https://dl.winehq.org/wine-builds/winehq.key -o /etc/apt/keyrings/linux-mt5-winehq.key
 chmod 0644 /etc/apt/keyrings/linux-mt5-winehq.key
@@ -132,7 +138,7 @@ Components: main
 Architectures: amd64 i386
 Signed-By: /etc/apt/keyrings/linux-mt5-winehq.key
 SOURCES
-apt-get update
+public_step apt-get update
 progress 30 "System dependencies installed"
 uid="$(id -u "$user")"
 loginctl enable-linger "$user"
@@ -164,11 +170,11 @@ install -d -m 0755 "$downloads"
 download() {
   local name="$1" url="$2" digest="$3"
   if [[ ! -f "$downloads/$name" ]]; then
-    curl -fsSL --retry 4 --connect-timeout 15 --max-time 300 "$url" -o "$downloads/$name.part"
-    printf '%s  %s\n' "$digest" "$downloads/$name.part" | sha256sum -c -
+    public_step curl --fail --show-error --location --progress-bar --retry 4 --connect-timeout 15 --max-time 300 "$url" -o "$downloads/$name.part"
+    printf '%s  %s\n' "$digest" "$downloads/$name.part" | public_step sha256sum -c -
     mv "$downloads/$name.part" "$downloads/$name"
   fi
-  printf '%s  %s\n' "$digest" "$downloads/$name" | sha256sum -c -
+  printf '%s  %s\n' "$digest" "$downloads/$name" | public_step sha256sum -c -
   chmod 0644 "$downloads/$name"
 }
 # downloads directory must be traversable by the runtime user without exposing
@@ -217,6 +223,7 @@ if ! as_user mt5-admin doctor >/dev/null; then
 else
   stage=wine11-production-runtime
   [[ "$(wine --version)" == wine-11.0 ]]
+  progress 65 "Existing runtime verified; skipping provisioning"
 
 fi
 # Only before any account activation; never kill another running role.
@@ -237,6 +244,7 @@ for writer in monitor paper pair-watch; do
   [[ "$(as_user systemctl --user show -p UnitFileState --value "linux-mt5-$writer.service")" == disabled ]]
 done
 mt5-account book install-initial "$inputs"
+progress 92 "Both account setup operations returned successfully; checking final readiness..."
 rm -rf -- "$inputs"
 stage=final-verification
 progress 95 "Verifying installation and startup services..."
@@ -244,7 +252,6 @@ echo "Linux-MT5 v2.3.0a1 | SHA $sha"
 final_verify
 printf '%s\n' "$sha" > "$complete"
 progress 100 "Installation verified"
-clear >&3 || true
 printf 'Linux-MT5 v2.3.0a1 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
 printf '%s\n' "${summary[@]}" >&3
 printf 'Terminal, observer and Watchdog: active and enabled\nTrading authorization: OFF\nLog: %s\nReboot verification still required.\n' "$log" >&3

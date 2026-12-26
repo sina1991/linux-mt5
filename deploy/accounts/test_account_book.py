@@ -33,6 +33,8 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(password,'abc: $! quote')
         self.assertNotIn(password,book.format_record(record))
         self.assertEqual(book.INITIAL_ROLES,('prop','personal'))
+        self.assertEqual(book.INITIAL_TEMPLATE.splitlines(),
+                         ['Name     : ""','Server   : ""','Login    : ""','Password : ""'])
         for invalid in (book.INITIAL_TEMPLATE, raw+'Login: 42\n',raw.replace('00123456','abc')):
             with self.assertRaises(AdminError):
                 book.parse_initial(invalid,'prop')

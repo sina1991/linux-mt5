@@ -1844,11 +1844,11 @@ Read-only local HTTP and service-projection contracts.
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `3d6afae5b3c1754b1c4fbc72abe4874f27fbf7dd2240996d68282c12e3d3962c`
+SHA256: `44c7ec933e56076df3873dedb88b2a839c363aa437442c38807df1eacf43c09c`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–264
+- `FreshInstallerTests` — L10–311
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
 - `FreshInstallerTests.test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self)` — L15–25
 - `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L27–34
@@ -1858,14 +1858,16 @@ Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 - `FreshInstallerTests.test_exposure_gate_requires_verified_observation(self)` — L93–103
 - `FreshInstallerTests.test_registered_accounts_use_one_final_status_gate(self)` — L105–114
 - `FreshInstallerTests.test_release_version_coherence(self)` — L116–128
-- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_install_is_quiet(self)` — L130–141
-- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L143–163
-- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L165–182
-- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L184–232
-- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L234–252
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L254–264
-- `InstalledDashboardTests` — L267–291
-- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L268–291
+- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_private_runtime_output(self)` — L130–141
+- `FreshInstallerTests.test_progress_and_public_output_are_logged_and_fail_closed(self)` — L143–171
+- `FreshInstallerTests.test_verified_summary_displays_live_balance(self)` — L173–187
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L189–209
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L211–228
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L230–279
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L281–299
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L301–311
+- `InstalledDashboardTests` — L314–338
+- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L315–338
 
 ### `tests/test_guard.py`
 
@@ -3008,25 +3010,25 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_account_book.py`
 
-SHA256: `29fc61dd67f1d855adc3a17ee019fcecfd0e66a71d0906b1609d0ac9894d09f3`
+SHA256: `9c84ab8953b2d8e8c2b1f3ed087ccc5a20c263cdcb38b39c49cdb368a9a87e5e`
 
 Offline account catalogue contract and protected credential routing.
 
-- `CatalogueTests` — L12–176
+- `CatalogueTests` — L12–178
 - `CatalogueTests.fixture(self)` — L13–15
 - `CatalogueTests.test_runtime_commands_use_runtime_home(self)` — L17–24
-- `CatalogueTests.test_initial_nano_form_with_unicode_and_colon_password(self)` — L26–38
-- `CatalogueTests.test_prepare_nano_in_order_and_remove_plaintext(self)` — L40–71
-- `CatalogueTests.test_initial_install_selects_two_roles_without_later_prompt(self)` — L73–87
-- `CatalogueTests.test_round_trip(self)` — L89–95
-- `CatalogueTests.test_malformed_and_plaintext_rejected(self)` — L97–103
-- `CatalogueTests.test_number_path_traversal_rejected(self)` — L105–108
-- `CatalogueTests.test_identity_change_requires_new_password(self)` — L110–122
-- `CatalogueTests.test_balance_not_accepted_without_live_identity(self)` — L124–130
-- `CatalogueTests.test_delayed_first_login_recovers_without_lifecycle_retry(self)` — L132–142
-- `CatalogueTests.test_known_identity_or_authentication_failure_never_retried(self)` — L144–151
-- `CatalogueTests.test_retry_deadline_never_starts_an_extra_probe(self)` — L153–160
-- `CatalogueTests.test_resume_initial_uses_saved_records_without_input(self)` — L162–176
+- `CatalogueTests.test_initial_nano_form_with_unicode_and_colon_password(self)` — L26–40
+- `CatalogueTests.test_prepare_nano_in_order_and_remove_plaintext(self)` — L42–73
+- `CatalogueTests.test_initial_install_selects_two_roles_without_later_prompt(self)` — L75–89
+- `CatalogueTests.test_round_trip(self)` — L91–97
+- `CatalogueTests.test_malformed_and_plaintext_rejected(self)` — L99–105
+- `CatalogueTests.test_number_path_traversal_rejected(self)` — L107–110
+- `CatalogueTests.test_identity_change_requires_new_password(self)` — L112–124
+- `CatalogueTests.test_balance_not_accepted_without_live_identity(self)` — L126–132
+- `CatalogueTests.test_delayed_first_login_recovers_without_lifecycle_retry(self)` — L134–144
+- `CatalogueTests.test_known_identity_or_authentication_failure_never_retried(self)` — L146–153
+- `CatalogueTests.test_retry_deadline_never_starts_an_extra_probe(self)` — L155–162
+- `CatalogueTests.test_resume_initial_uses_saved_records_without_input(self)` — L164–178
 
 ### `deploy/accounts/test_accounts.py`
 

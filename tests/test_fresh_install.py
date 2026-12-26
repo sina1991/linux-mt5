@@ -27,7 +27,7 @@ class FreshInstallerTests(unittest.TestCase):
     def test_ref_pin_and_existing_deployment_gate(self):
         bootstrap=(ROOT/'install.sh').read_text()
         installer=(ROOT/'scripts/fresh_install.sh').read_text()
-        self.assertIn('git -C "$work" fetch --depth 1 origin "$ref"',bootstrap)
+        self.assertIn('git -C "$work" fetch --depth 1 --progress origin "$ref"',bootstrap)
         self.assertIn('"$sha" == "$ref"',bootstrap)
         self.assertIn('Existing deployment: use coordinated upgrade',installer)
         self.assertIn('flock -n 9',installer)
@@ -127,7 +127,7 @@ retry_read read_once "$1" "$2" "$3"
         self.assertIn('ref=307f41b444d21fe5f189ccdb297b4179bd75e906',bootstrap)
         self.assertIn('wine-11.0',bootstrap)
 
-    def test_prompts_finish_before_dependencies_and_install_is_quiet(self):
+    def test_prompts_finish_before_dependencies_and_private_runtime_output(self):
         installer=(ROOT/'scripts/fresh_install.sh').read_text()
         steps=['passwd "$user" </dev/tty','book prepare-initial "$inputs" </dev/tty',
                'exec >>"$log" 2>&1 </dev/null','stage=dependencies','apt-get update',
@@ -139,6 +139,52 @@ retry_read read_once "$1" "$2" "$3"
         self.assertIn('mktemp -d /run/linux-mt5-input.',installer)
         self.assertIn("trap 'rm -rf -- \"$inputs\"' EXIT",installer)
         self.assertNotIn('mt5-account book setup',installer)
+
+    def test_progress_and_public_output_are_logged_and_fail_closed(self):
+        installer=(ROOT/'scripts/fresh_install.sh').read_text()
+        definitions='\n'.join(line for line in installer.splitlines()
+                              if line.startswith(('progress()','public_step()','fail()')))
+        with tempfile.TemporaryDirectory() as tmp:
+            log=Path(tmp)/'install.log'
+            log.touch(mode=0o600)
+            script=r"""
+set -euo pipefail
+log="$1"
+exec 3>&1 4>&2
+exec >>"$log" 2>&1
+""" + definitions + r"""
+progress 12 "Installing dependencies"
+public_step bash -c 'echo PACKAGE_STDOUT; echo PACKAGE_STDERR >&2'
+echo PRIVATE_RUNTIME_FIXTURE
+public_step bash -c 'echo FAILING_COMMAND; exit 17'
+progress 100 "Installation verified"
+"""
+            result=subprocess.run(['bash','-c',script,'test',str(log)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,17)
+            for message in ('[ 12%] Installing dependencies','PACKAGE_STDOUT','PACKAGE_STDERR','FAILING_COMMAND'):
+                self.assertIn(message,result.stdout)
+                self.assertEqual(log.read_text().count(message),1)
+            self.assertNotIn('PRIVATE_RUNTIME_FIXTURE',result.stdout+result.stderr)
+            self.assertIn('PRIVATE_RUNTIME_FIXTURE',log.read_text())
+            self.assertNotIn('Installation verified',result.stdout+log.read_text())
+            self.assertEqual(log.stat().st_mode & 0o777,0o600)
+        self.assertNotIn('clear >&3',installer)
+
+    def test_verified_summary_displays_live_balance(self):
+        import json
+        helper=(ROOT/'scripts/final_verify.sh').read_text()
+        line=next(x for x in helper.splitlines() if x.strip().startswith('account_line='))
+        code=line.split("python3 -c '",1)[1].rsplit("'",1)[0]
+        data=dict(ok=True,stale=False,terminal_ownership_verified=True,trading_authorized=False,
+                  observed=dict(verified=True,connected=True,dry_run=True,trade_mode=2,
+                                login='123456',balance=1357.25,currency='USD'))
+        result=subprocess.run(['python3','-c',code],text=True,input=json.dumps(data),capture_output=True)
+        self.assertEqual(result.returncode,0)
+        self.assertEqual(result.stdout.strip(),'Connected | Login: 123456 | Balance: 1357.25 USD')
+        data['observed']['verified']=False
+        result=subprocess.run(['python3','-c',code],text=True,input=json.dumps(data),capture_output=True)
+        self.assertNotEqual(result.returncode,0)
+        self.assertEqual(result.stdout,'')
 
     def test_runtime_user_changes_directory_and_clears_root_environment(self):
         installer=(ROOT/'scripts/final_verify.sh').read_text()
@@ -191,6 +237,7 @@ home="$1"
 setup="$home/setup"
 source="$setup/drive_c/Program Files/MetaTrader 5"
 sleep() { :; }
+progress() { :; }
 validate_source() {
     for exe in terminal64.exe MetaEditor64.exe metatester64.exe uninstall.exe; do
         [[ -s "$source/$exe" ]] || return 1

@@ -51,6 +51,9 @@ final_verify() {
   as_user mt5-admin doctor
   python3 -I "$root/deploy/accounts/install.py" check --user "$user" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("Adapter files:", "PASS" if d["all_matched"] else "FAIL"); sys.exit(not d["all_matched"])'
   for role in PROP PERSONAL; do
+    if declare -F progress >/dev/null; then
+      if [[ "$role" == PROP ]]; then progress 96 "Verifying PROP connection and balance..."; else progress 98 "Verifying PERSONAL connection and balance..."; fi
+    fi
     systemctl is-active --quiet "linux-mt5-account-${role,,}.service"
     retry_read as_user trade --backend mt5 mt5 terminal status "$role" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not(d["ok"] and d["data"].get("lifecycle_status")=="running_managed"))'
     retry_read mt5-account exposure "${role,,}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d)); sys.exit(not (d.get("ok") and d.get("terminal_ownership_verified") is True and d.get("stale") is False and d.get("trading_authorized") is False and type(d.get("exposure",{}).get("positions")) is int and type(d.get("exposure",{}).get("orders")) is int))'
@@ -69,6 +72,7 @@ final_verify() {
     time_line="$(printf '%s\n' "$timing" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d.get("data",{}); print("Clock: {} | Entry gate: {}".format(o.get("clock_health","unknown"),o.get("entry_blocking_reason") or "none"))')"
     summary+=("$role time: $time_line")
   done
+  if declare -F progress >/dev/null; then progress 99 "Verifying account catalogue and clock..."; fi
   mt5-account list | python3 -c 'import json,sys; a=json.load(sys.stdin)["accounts"]; assert len(a)==2 and {p["role"] for p in a}=={"prop","personal"} and all(p["dry_run"] is True and p["trading_authorized"] is False and p["credential_present"] is True and p["enabled"] is True for p in a)'
   timedatectl status
 }
