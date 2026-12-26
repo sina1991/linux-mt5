@@ -43,7 +43,70 @@ class FreshInstallerTests(unittest.TestCase):
             self.assertEqual(result.returncode,2)
             self.assertIn("Provisioned host",result.stderr)
         self.assertLess(start,text.index('stage=runtime-user'))
-        self.assertLess(text.index('stage=final-verification'),text.index('> "$complete"'))
+        self.assertLess(text.index('stage=final-verification'),text.index('checkpoint "$complete"'))
+
+    def test_checkpoint_exact_sha_and_private_mode(self):
+        installer=(ROOT/'scripts/fresh_install.sh').read_text()
+        start=installer.index('checkpoint_matches() {')
+        helpers=installer[start:installer.index('if [[ -f "$state" ]]',start)].split('[[ ! -L "$state"')[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            script=r"""
+set -euo pipefail
+sha=fixture-sha
+marker="$1/checkpoint"
+# CI is unprivileged; simulate root ownership but retain real mode checks.
+stat() { printf '0:%s\n' "$(command stat -c '%a' "$3")"; }
+""" + helpers + r"""
+checkpoint "$marker"
+checkpoint_matches "$marker"
+test "$(cat "$marker")" = fixture-sha
+chmod 644 "$marker"
+if checkpoint_matches "$marker"; then exit 19; fi
+chmod 600 "$marker"
+sha=different
+if checkpoint_matches "$marker"; then exit 20; fi
+sha=fixture-sha
+ln -s "$marker" "$1/link"
+if checkpoint_matches "$1/link"; then exit 21; fi
+"""
+            result=subprocess.run(['bash','-c',script,'test',tmp],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_fresh_account_checkpoint_resumes_without_reimport(self):
+        installer=(ROOT/'scripts/fresh_install.sh').read_text()
+        start=installer.index('if [[ "$resume_late" == false ]]; then\n  checkpoint "$runtime_ready"')
+        block=installer[start:installer.index('progress 92',start)]
+        block=block.replace('/etc/linux-mt5/accounts/', '$sandbox/')
+        for mode,expected,rc in (('new','install-initial',0),('partial','resume-initial',0),
+                                 ('complete','verify-initial',0),('failure','install-initial',2)):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                script=r"""
+set -euo pipefail
+sandbox="$1"
+mode="$2"
+runtime_ready="$sandbox/runtime-ready"
+accounts_ready="$sandbox/accounts-ready"
+inputs="$sandbox/inputs"
+resume_late=false
+checkpoint() { printf OK > "$1"; }
+checkpoint_matches() { test "$(cat "$1")" = OK; }
+progress() { :; }
+systemctl() { echo inactive; }
+mt5-account() {
+  printf '%s\n' "$*" >> "$sandbox/calls"
+  if [[ "$mode" == failure ]]; then return 2; fi
+}
+case "$mode" in
+ partial) resume_late=true; touch "$sandbox/prop.json" ;;
+ complete) resume_late=true; printf OK > "$accounts_ready" ;;
+esac
+""" +block
+                result=subprocess.run(['bash','-c',script,'test',tmp,mode],capture_output=True,text=True)
+                self.assertEqual(result.returncode,rc,result.stderr)
+                self.assertIn(expected,(Path(tmp)/'calls').read_text())
+                self.assertEqual(len((Path(tmp)/'calls').read_text().splitlines()),1)
+                self.assertEqual((Path(tmp)/'accounts-ready').exists(),rc==0)
+        self.assertIn('if [[ "$resume_late" == false ]]; then\nstage=dependencies',installer)
 
     def test_headless_installer_and_version_contract(self):
         installer=(ROOT/'scripts/fresh_install.sh').read_text()
@@ -137,7 +200,7 @@ retry_read read_once "$1" "$2" "$3"
         for step in steps:
             start=installer.index(step,start)+len(step)
         self.assertIn('mktemp -d /run/linux-mt5-input.',installer)
-        self.assertIn("trap 'rm -rf -- \"$inputs\"' EXIT",installer)
+        self.assertIn("trap 'rm -rf -- \"$inputs\";",installer)
         self.assertNotIn('mt5-account book setup',installer)
 
     def test_progress_and_public_output_are_logged_and_fail_closed(self):

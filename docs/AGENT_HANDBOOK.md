@@ -1844,30 +1844,32 @@ Read-only local HTTP and service-projection contracts.
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `44c7ec933e56076df3873dedb88b2a839c363aa437442c38807df1eacf43c09c`
+SHA256: `fc8a2cb7e1996c0347554fb7e39e8487fa8bfe8d2789cd4eb682b07b25904656`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–311
+- `FreshInstallerTests` — L10–374
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
 - `FreshInstallerTests.test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self)` — L15–25
 - `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L27–34
 - `FreshInstallerTests.test_repeat_install_guard(self)` — L36–46
-- `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L48–55
-- `FreshInstallerTests.test_final_verification_retries_only_terminal_busy(self)` — L57–91
-- `FreshInstallerTests.test_exposure_gate_requires_verified_observation(self)` — L93–103
-- `FreshInstallerTests.test_registered_accounts_use_one_final_status_gate(self)` — L105–114
-- `FreshInstallerTests.test_release_version_coherence(self)` — L116–128
-- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_private_runtime_output(self)` — L130–141
-- `FreshInstallerTests.test_progress_and_public_output_are_logged_and_fail_closed(self)` — L143–171
-- `FreshInstallerTests.test_verified_summary_displays_live_balance(self)` — L173–187
-- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L189–209
-- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L211–228
-- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L230–279
-- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L281–299
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L301–311
-- `InstalledDashboardTests` — L314–338
-- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L315–338
+- `FreshInstallerTests.test_checkpoint_exact_sha_and_private_mode(self)` — L48–73
+- `FreshInstallerTests.test_fresh_account_checkpoint_resumes_without_reimport(self)` — L75–109
+- `FreshInstallerTests.test_headless_installer_and_version_contract(self)` — L111–118
+- `FreshInstallerTests.test_final_verification_retries_only_terminal_busy(self)` — L120–154
+- `FreshInstallerTests.test_exposure_gate_requires_verified_observation(self)` — L156–166
+- `FreshInstallerTests.test_registered_accounts_use_one_final_status_gate(self)` — L168–177
+- `FreshInstallerTests.test_release_version_coherence(self)` — L179–191
+- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_private_runtime_output(self)` — L193–204
+- `FreshInstallerTests.test_progress_and_public_output_are_logged_and_fail_closed(self)` — L206–234
+- `FreshInstallerTests.test_verified_summary_displays_live_balance(self)` — L236–250
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L252–272
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L274–291
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L293–342
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L344–362
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L364–374
+- `InstalledDashboardTests` — L377–401
+- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L378–401
 
 ### `tests/test_guard.py`
 
@@ -2726,7 +2728,7 @@ Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 
 ### `deploy/accounts/account_book.py`
 
-SHA256: `3ccea2cb019cce0dddf58613b34114ff52a28b38e639e56cb519d249b80c9209`
+SHA256: `b3cb2b1b000f0c7ecf8b8b187f8f5943fa422207907da918630fa8068e023ca4`
 
 Private editable account catalogue and explicit host role selection.
 
@@ -2754,16 +2756,16 @@ Private editable account catalogue and explicit host role selection.
 - `parse_initial(text, role)` — L263–284 — Parse the transient Nano form; no password is copied to the catalogue.
 - `initial_directory(path)` — L287–292
 - `prepare_initial(path, admin)` — L295–328 — Collect both initial accounts on the real TTY and encrypt immediately.
-- `import_initial(path, admin)` — L331–356 — Import the two pre-encrypted records without prompting or changing identities.
-- `runtime(admin, *args)` — L358–368
-- `user_unit(admin, *args)` — L371–373
-- `trade(admin, *args)` — L376–380
-- `new_profile(number, value, role)` — L383–389
-- `allow_identity(admin, profile)` — L392–402
-- `verified_status(admin, role)` — L411–435
-- `configure_startup_policy(admin, role)` — L438–453 — Retry only the pre-mutation terminal lock rejection for lifecycle intent.
-- `select(admin, number, role)` — L455–530
-- `run(args, admin)` — L533–627
+- `import_initial(path, admin)` — L331–364 — Import the two pre-encrypted records without prompting or changing identities.
+- `runtime(admin, *args)` — L366–376
+- `user_unit(admin, *args)` — L379–381
+- `trade(admin, *args)` — L384–388
+- `new_profile(number, value, role)` — L391–397
+- `allow_identity(admin, profile)` — L400–410
+- `verified_status(admin, role)` — L419–443
+- `configure_startup_policy(admin, role)` — L446–461 — Retry only the pre-mutation terminal lock rejection for lifecycle intent.
+- `select(admin, number, role)` — L463–538
+- `run(args, admin)` — L541–652
 
 ### `deploy/accounts/audit_adapter.py`
 
@@ -2850,7 +2852,7 @@ Read-only bounded latency, persistence and credential re-authentication checks.
 
 ### `deploy/accounts/manager.py`
 
-SHA256: `2afaf9e0798857e68a2a02a150a6cf18e8a5b71441becb5de3e0bbffc1987472`
+SHA256: `26f22b18fe485d80638b72dfd73bd83889748d7003118e48e80c82c70b25e3b3`
 
 Administrative RC9.1 control plane. Never runs Wine or imports runtime code as root.
 
@@ -2866,7 +2868,7 @@ Administrative RC9.1 control plane. Never runs Wine or imports runtime code as r
 - `encrypt(p, password)` — L76–81
 - `passwords(roles)` — L83–102
 - `summary(role)` — L104–107
-- `main()` — L109–261
+- `main()` — L109–262
 
 ### `deploy/accounts/model_book.py`
 
@@ -3011,11 +3013,11 @@ Per-role monitor switches. No authority over trading, credentials or terminals.
 
 ### `deploy/accounts/test_account_book.py`
 
-SHA256: `630bfcbd11642aabfd5313421768e59a015ca4c805cc3ffb235ae3b98f621488`
+SHA256: `01879f978fa6cd71a14fc7bf32fffd02d914550c900809774390aaa0055d23ef`
 
 Offline account catalogue contract and protected credential routing.
 
-- `CatalogueTests` — L12–208
+- `CatalogueTests` — L12–276
 - `CatalogueTests.fixture(self)` — L13–15
 - `CatalogueTests.test_runtime_commands_use_runtime_home(self)` — L17–24
 - `CatalogueTests.test_initial_nano_form_with_unicode_and_colon_password(self)` — L26–40
@@ -3032,7 +3034,10 @@ Offline account catalogue contract and protected credential routing.
 - `CatalogueTests.test_startup_policy_retries_only_lock_rejection(self)` — L164–172
 - `CatalogueTests.test_startup_policy_stops_on_unknown_or_exhausted_lock(self)` — L174–182
 - `CatalogueTests.test_status_read_retries_terminal_busy(self)` — L184–192
-- `CatalogueTests.test_resume_initial_uses_saved_records_without_input(self)` — L194–208
+- `CatalogueTests.test_partial_import_never_overwrites_changed_cipher(self)` — L194–213
+- `CatalogueTests.test_resume_rejects_changed_prepared_cipher(self)` — L215–233
+- `CatalogueTests.test_verify_initial_is_read_only_and_requires_original_bindings(self)` — L235–260
+- `CatalogueTests.test_resume_initial_uses_saved_records_without_input(self)` — L262–276
 
 ### `deploy/accounts/test_accounts.py`
 

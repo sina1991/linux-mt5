@@ -347,6 +347,14 @@ def import_initial(path, admin):
             require(identity(admin.profile(role))==identity(proposed),'EXISTING_ACCOUNT_REVIEW_REQUIRED')
         ciphertext = private_read(path/(number+'.cred'), binary=True)
         require(bool(ciphertext),'CATALOGUE_CREDENTIAL_UNAVAILABLE')
+        # Interrupted import may retain one of the files. Never overwrite a
+        # different protected credential or binding even before role assignment.
+        if cipher_path(number).exists() or cipher_path(number).is_symlink():
+            require(private_read(cipher_path(number),binary=True)==ciphertext,
+                    'INITIAL_ACCOUNT_INPUT_CHANGED')
+        if binding_path(number).exists() or binding_path(number).is_symlink():
+            require(json.loads(private_read(binding_path(number)))==metadata(value),
+                    'INITIAL_ACCOUNT_INPUT_CHANGED')
         checked[number] = (value,ciphertext)
     require((checked['1'][0]['Login'],checked['1'][0]['Server'].casefold()) !=
             (checked['2'][0]['Login'],checked['2'][0]['Server'].casefold()),'DUPLICATE_CATALOGUE_IDENTITY')
@@ -537,11 +545,16 @@ def run(args, admin):
     initial = args.book_action in ('install-initial','resume-initial')
     if args.book_action == 'install-initial':
         import_initial(args.directory,admin)
-    if args.book_action == 'resume-initial':
+    if args.book_action in ('resume-initial','verify-initial'):
         # Only the original two prepared records may be resumed. Check both
         # encrypted bindings before touching either role; no late prompts.
         items = records()
         require(set(items)=={'1','2'},'INVALID_INITIAL_ACCOUNTS')
+        original = None
+        if getattr(args,'directory',None) is not None:
+            original = initial_directory(args.directory)
+            prepared = json.loads(private_read(original/'initial.json'))
+            require(isinstance(prepared,dict) and set(prepared)=={'1','2'},'INVALID_INITIAL_ACCOUNTS')
         for index,role in enumerate(INITIAL_ROLES,1):
             number = str(index)
             value = items[number]
@@ -550,10 +563,22 @@ def run(args, admin):
             require(json.loads(private_read(binding_path(number)))==metadata(value)
                     and bool(private_read(cipher_path(number),binary=True)),
                     'CATALOGUE_CREDENTIAL_UNAVAILABLE')
+            if original is not None:
+                staged = parse(format_record(prepared[number]))
+                require(staged==value and private_read(original/(number+'.cred'),binary=True)==private_read(cipher_path(number),binary=True),
+                        'INITIAL_ACCOUNT_INPUT_CHANGED')
             if (BASE/'accounts'/f'{role}.json').exists():
                 p = admin.profile(role)
                 require(p.get('book_id')==number and identity(p)==metadata(value),
                         'ACCOUNT_SELECTION_REVIEW_REQUIRED')
+                if original is not None:
+                    require(p.get('dry_run') is True and p.get('enabled') is True,
+                            'INITIAL_ACCOUNT_SAFETY_UNVERIFIED')
+            elif args.book_action == 'verify-initial':
+                require(False,'ACCOUNT_NOT_FOUND')
+        if args.book_action == 'verify-initial':
+            require(original is not None,'INVALID_INITIAL_ACCOUNTS')
+            return {'verified_initial_bindings':True,'trading_authorized':False}
     if args.book_action == 'list-v2':
         items=records(); roles=active_roles(items,admin)
         return {'accounts':[public_record(n,v,roles) for n,v in sorted(items.items(),key=lambda x:int(x[0]))]}

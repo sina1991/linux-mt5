@@ -191,6 +191,74 @@ class CatalogueTests(unittest.TestCase):
         sleep.assert_called_once()
         self.assertEqual(admin.credential_operation.call_count,2)
 
+    def test_partial_import_never_overwrites_changed_cipher(self):
+        accounts={'1':dict(self.fixture(),Role='Prop',Login='1',Password='[encrypted]'),
+                  '2':dict(self.fixture(),Role='Personal',Login='2',Password='[encrypted]')}
+        admin=Mock()
+        with tempfile.TemporaryDirectory() as root:
+            original=Path(root)/'original'
+            existing=Path(root)/'catalogue-cipher'
+            existing.touch()
+            def read(path, binary=False):
+                if path == original/'initial.json': return json.dumps(accounts)
+                if path == original/'1.cred': return b'original'
+                if path == existing: return b'changed'
+                raise AssertionError(str(path))
+            with patch.object(book,'BASE',Path(root)), patch.object(book,'records',return_value={}), \
+                 patch.object(book,'initial_directory',return_value=original), \
+                 patch.object(book,'cipher_path',return_value=existing), \
+                 patch.object(book,'private_read',side_effect=read):
+                with self.assertRaisesRegex(AdminError,'INITIAL_ACCOUNT_INPUT_CHANGED'):
+                    book.import_initial(str(original),admin)
+                admin.atomic.assert_not_called()
+
+    def test_resume_rejects_changed_prepared_cipher(self):
+        accounts={'1':dict(self.fixture(),Role='Prop',Login='1',Password='[encrypted]'),
+                  '2':dict(self.fixture(),Role='Personal',Login='2',Password='[encrypted]')}
+        admin=Mock()
+        with tempfile.TemporaryDirectory() as root:
+            original=Path(root)/'original'
+            def read(path, binary=False):
+                if path == original/'initial.json': return json.dumps(accounts)
+                if path == book.binding_path('1'): return json.dumps(book.metadata(accounts['1']))
+                if path == book.cipher_path('1'): return b'current-cipher'
+                if path == original/'1.cred': return b'original-cipher'
+                raise AssertionError(str(path))
+            with patch.object(book,'BASE',Path(root)), patch.object(book,'directory'), \
+                 patch.object(book,'records',return_value=accounts), \
+                 patch.object(book,'initial_directory',return_value=original), \
+                 patch.object(book,'private_read',side_effect=read), patch.object(book,'select') as select:
+                with self.assertRaisesRegex(AdminError,'INITIAL_ACCOUNT_INPUT_CHANGED'):
+                    book.run(SimpleNamespace(book_action='resume-initial',directory=str(original)),admin)
+                select.assert_not_called()
+
+    def test_verify_initial_is_read_only_and_requires_original_bindings(self):
+        accounts={'1':dict(self.fixture(),Role='Prop',Login='1',Password='[encrypted]'),
+                  '2':dict(self.fixture(),Role='Personal',Login='2',Password='[encrypted]')}
+        admin=Mock()
+        admin.profile.side_effect=lambda role: dict(book.metadata(accounts['1' if role=='prop' else '2']),
+                                                  book_id='1' if role=='prop' else '2',dry_run=True,enabled=True)
+        with tempfile.TemporaryDirectory() as root:
+            original=Path(root)/'original'
+            (Path(root)/'accounts').mkdir()
+            for role in ('prop','personal'):
+                (Path(root)/'accounts'/f'{role}.json').touch()
+            def read(path, binary=False):
+                if path == original/'initial.json': return json.dumps(accounts)
+                for n in ('1','2'):
+                    if path == book.binding_path(n): return json.dumps(book.metadata(accounts[n]))
+                    if path in (book.cipher_path(n),original/(n+'.cred')): return ('cipher'+n).encode()
+                raise AssertionError(str(path))
+            with patch.object(book,'BASE',Path(root)), patch.object(book,'directory'), \
+                 patch.object(book,'records',return_value=accounts), \
+                 patch.object(book,'initial_directory',return_value=original), \
+                 patch.object(book,'private_read',side_effect=read), patch.object(book,'select') as select:
+                result=book.run(SimpleNamespace(book_action='verify-initial',directory=str(original)),admin)
+                self.assertEqual(result,{'verified_initial_bindings':True,'trading_authorized':False})
+                select.assert_not_called()
+                admin.save.assert_not_called()
+                admin.systemctl.assert_not_called()
+
     def test_resume_initial_uses_saved_records_without_input(self):
         accounts={'1':dict(self.fixture(),Role='Prop',Login='1',Password='[encrypted]'),
                   '2':dict(self.fixture(),Role='Personal',Login='2',Password='[encrypted]')}

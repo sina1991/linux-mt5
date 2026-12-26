@@ -26,14 +26,30 @@ flock -n 9
 # Refuse to overwrite any existing installation other than an interrupted run
 # of this exact fresh installer. An already provisioned active host uses the
 # coordinated deployment path, not this script.
+[[ ! -L /var/lib/linux-mt5-fresh ]]
 install -d -m 0700 /var/lib/linux-mt5-fresh
+[[ "$(stat -c '%u:%a' /var/lib/linux-mt5-fresh)" == 0:700 ]]
 state=/var/lib/linux-mt5-fresh/sha
 complete=/var/lib/linux-mt5-fresh/complete
-if [[ -e "$complete" || -e /etc/linux-mt5/account-book || -e /var/lib/linux-mt5-deployment ]]; then
+prepared=/var/lib/linux-mt5-fresh/prepared
+runtime_ready=/var/lib/linux-mt5-fresh/runtime-ready
+accounts_ready=/var/lib/linux-mt5-fresh/accounts-ready
+if [[ -e "$complete" || -L "$complete" || -e /var/lib/linux-mt5-deployment ]]; then
   echo "Provisioned host: use coordinated review." >&2
   exit 2
 fi
 repair=false
+resume_late=false
+checkpoint_matches() {
+  [[ -f "$1" && ! -L "$1" && "$(stat -c '%u:%a' "$1")" == 0:600 && "$(cat "$1")" == "$sha" ]]
+}
+checkpoint() {
+  local temp
+  temp="$(mktemp "$1.XXXXXXXX")"
+  printf '%s\n' "$sha" > "$temp"
+  mv -fT -- "$temp" "$1"
+}
+[[ ! -L "$state" && ( ! -e "$state" || -f "$state" ) ]]
 if [[ -f "$state" ]]; then
   old_sha="$(cat "$state")"
   if [[ "$old_sha" != "$sha" ]]; then
@@ -45,13 +61,26 @@ if [[ -f "$state" ]]; then
        ! -e "$home/.local/state/linux-mt5" ]] || {
       echo "Different revision or existing account/runtime state: use coordinated review." >&2; exit 2;
     }
+    [[ ! -e "$prepared" && ! -e "$runtime_ready" && ! -e "$accounts_ready" ]]
     repair=true
   fi
 else
+  [[ ! -e "$prepared" && ! -e "$runtime_ready" && ! -e "$accounts_ready" ]]
   [[ ! -e /etc/linux-mt5 && ! -e "$home/.config/linux-mt5/bridge.json" && ! -e "$home/.local/opt/linux-mt5/current" ]] || {
     echo "Existing deployment: use coordinated upgrade, not fresh installation." >&2; exit 2;
   }
   printf '%s\n' "$sha" > "$state"
+fi
+if [[ -e "$runtime_ready" || -L "$runtime_ready" ]]; then
+  checkpoint_matches "$runtime_ready"
+  resume_late=true
+fi
+if [[ -e "$accounts_ready" || -L "$accounts_ready" ]]; then
+  [[ "$resume_late" == true ]] && checkpoint_matches "$accounts_ready"
+fi
+if [[ -e /etc/linux-mt5/account-book && "$resume_late" != true ]]; then
+  echo "Existing account book without a matching installer checkpoint: use coordinated review." >&2
+  exit 2
 fi
 source "$root/scripts/final_verify.sh"
 install_wine11() {
@@ -102,6 +131,7 @@ extract_mt5_source() {
 }
 
 stage=runtime-user
+if [[ "$resume_late" == false ]]; then
 progress 2 "Set Linux password"
 if ! id "$user" >/dev/null 2>&1; then
   useradd -m -U -s /bin/bash "$user" >>"$log" 2>&1
@@ -110,18 +140,41 @@ fi
 if [[ "$(passwd -S "$user" | awk '{print $2}')" == L || "$(passwd -S "$user" | awk '{print $2}')" == NP ]]; then
   passwd "$user" </dev/tty >/dev/tty 2>&1
 fi
+else
+  progress 2 "Checking retained runtime user"
+fi
 [[ "$(getent passwd "$user" | cut -d: -f6)" == "$home" && "$(id -u "$user")" -ne 0 && "$(id -gn "$user")" == "$user" ]]
 stage=initial-account-input
-progress 5 "Enter PROP and PERSONAL accounts"
 inputs="$(mktemp -d /run/linux-mt5-input.XXXXXXXX)"
-trap 'rm -rf -- "$inputs"' EXIT
+staging=
+trap 'rm -rf -- "$inputs"; if [[ -n "$staging" ]]; then rm -rf -- "$staging"; fi' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
-systemd-creds setup >>"$log" 2>&1
-python3 -I "$root/deploy/accounts/manager.py" book prepare-initial "$inputs" </dev/tty
+if [[ ! -e "$prepared" && ! -L "$prepared" ]]; then
+  [[ "$resume_late" == false ]]
+  progress 5 "Enter PROP and PERSONAL accounts"
+  systemd-creds setup >>"$log" 2>&1
+  python3 -I "$root/deploy/accounts/manager.py" book prepare-initial "$inputs" </dev/tty
+  # Persist only ciphertext and the validated metadata, never the Nano forms.
+  staging="$(mktemp -d /var/lib/linux-mt5-fresh/.prepared.XXXXXXXX)"
+  for file in initial.json 1.cred 2.cred; do
+    [[ -f "$inputs/$file" && ! -L "$inputs/$file" && "$(stat -c '%u:%a' "$inputs/$file")" == 0:600 ]]
+    install -m 0600 -o root -g root "$inputs/$file" "$staging/$file"
+  done
+  mv -T -- "$staging" "$prepared"
+  staging=
+else
+  [[ -d "$prepared" && ! -L "$prepared" && "$(stat -c '%u:%a' "$prepared")" == 0:700 ]]
+  for file in initial.json 1.cred 2.cred; do
+    [[ -f "$prepared/$file" && ! -L "$prepared/$file" && "$(stat -c '%u:%a' "$prepared/$file")" == 0:600 ]]
+    install -m 0600 -o root -g root "$prepared/$file" "$inputs/$file"
+  done
+  progress 5 "Reusing encrypted initial account input"
+fi
 progress 10 "Account information collected and encrypted"
 # No more interactive commands; private log is the default output sink.
 exec >>"$log" 2>&1 </dev/null
+if [[ "$resume_late" == false ]]; then
 stage=dependencies
 progress 12 "Installing system dependencies..."
 dpkg --add-architecture i386
@@ -237,20 +290,57 @@ if ! python3 -I "$root/deploy/accounts/install.py" check --user "$user" | python
   python3 -I "$root/deploy/accounts/install.py" install --user "$user" --display :97
 fi
 as_user systemctl --user enable --now linux-mt5-xvfb.service linux-mt5-wine-runtime.service
+else
+  stage=resume-runtime-verification
+  progress 75 "Checking retained runtime and adapter; skipping system installation..."
+  uid="$(id -u "$user")"
+  current="$home/.local/opt/linux-mt5/current"
+  diff -qr --exclude=__pycache__ "$root/src/linux_mt5" "$current/src/linux_mt5"
+  for command in trade mt5 mt5-admin mt5-dashboard; do
+    cmp -s "$root/$command" "$current/$command"
+  done
+  [[ "$(wine --version)" == wine-11.0 ]]
+  [[ "$(as_user trade --version)" == 2.3.0a1 && "$(as_user mt5 --version)" == 2.3.0a1 ]]
+  python3 -I "$root/deploy/accounts/install.py" check --user "$user" | python3 -c 'import json,sys; sys.exit(not json.load(sys.stdin)["all_matched"])'
+  as_user systemctl --user is-active --quiet linux-mt5-xvfb.service
+  as_user systemctl --user is-active --quiet linux-mt5-wine-runtime.service
+  as_user mt5-admin doctor
+fi
 stage=accounts
 progress 85 "Connecting and verifying both registered accounts..."
 for writer in monitor paper pair-watch; do
   [[ "$(as_user systemctl --user show -p ActiveState --value "linux-mt5-$writer.service")" == inactive ]]
   [[ "$(as_user systemctl --user show -p UnitFileState --value "linux-mt5-$writer.service")" == disabled ]]
 done
-mt5-account book install-initial "$inputs"
+if [[ "$resume_late" == false ]]; then
+  checkpoint "$runtime_ready"
+fi
+if [[ -e "$accounts_ready" ]]; then
+  checkpoint_matches "$accounts_ready"
+  mt5-account --machine book verify-initial "$inputs"
+  progress 90 "Recorded account setup completed; verifying live state..."
+elif [[ -e /etc/linux-mt5/accounts/prop.json || -e /etc/linux-mt5/accounts/personal.json ]]; then
+  # Only resume original saved bindings; no credential prompt or identity change.
+  [[ "$resume_late" == true ]]
+  mt5-account --machine book resume-initial "$inputs"
+  checkpoint "$accounts_ready"
+else
+  # A crash while importing the encrypted catalogue can repeat that import only
+  # when no role has been assigned and neither account observer is running.
+  for role in prop personal; do
+    [[ "$(systemctl show -p ActiveState --value "linux-mt5-account-$role.service")" == inactive ]]
+  done
+  mt5-account book install-initial "$inputs"
+  checkpoint "$accounts_ready"
+fi
 progress 92 "Both account setup operations returned successfully; checking final readiness..."
 rm -rf -- "$inputs"
 stage=final-verification
 progress 95 "Verifying installation and startup services..."
 echo "Linux-MT5 v2.3.0a1 | SHA $sha"
 final_verify
-printf '%s\n' "$sha" > "$complete"
+checkpoint "$complete"
+rm -rf -- "$prepared"
 progress 100 "Installation verified"
 printf 'Linux-MT5 v2.3.0a1 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
 printf '%s\n' "${summary[@]}" >&3

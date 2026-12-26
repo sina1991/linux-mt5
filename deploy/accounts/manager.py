@@ -124,9 +124,10 @@ def main():
     for action in ('resume','background-resume','close','finish','resolve','stop','recover'):
         q=engine.add_parser(action);q.add_argument('--profile',choices=('blue','yellow'));q.add_argument('--cycles',type=int,default=0)
     book=sub.add_parser('book').add_subparsers(dest='book_action',required=True)
-    for action in ('setup','list','add','resume-initial'):
+    for action in ('setup','list','add'):
         book.add_parser(action)
-    for action in ('prepare-initial','install-initial'):
+    book.add_parser('resume-initial').add_argument('directory',nargs='?')
+    for action in ('prepare-initial','install-initial','verify-initial'):
         book.add_parser(action).add_argument('directory')
     book.add_parser('password').add_argument('number')
     book.add_parser('add-form')
