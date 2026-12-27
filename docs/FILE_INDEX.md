@@ -130,6 +130,7 @@
 - [scripts/vps_links.py](../scripts/vps_links.py) — Read-only, redacted diagnostic for the pinned backup symlink rejection.
 - [scripts/vps_maintenance.py](../scripts/vps_maintenance.py) — Owner window for 10a665e: pause, stop, stage, attest and verify backup.
 - [scripts/vps_observer_diag.py](../scripts/vps_observer_diag.py) — Read-only diagnostic for the approved stage 7.1 PROP observer failure.
+- [scripts/vps_patch_install.py](../scripts/vps_patch_install.py) — Coordinated 1f4bb66 to 10a665e installation with explicit ownership-helper verification.
 - [scripts/vps_postboot.py](../scripts/vps_postboot.py) — Read-only postboot protection review for the installed 1f4bb66 deployment.
 - [scripts/vps_report.ps1](../scripts/vps_report.ps1) — vps_report
 - [scripts/vps_report.sh](../scripts/vps_report.sh) — vps_report
@@ -302,6 +303,7 @@
 - [tests/test_vps_links.py](../tests/test_vps_links.py) — Read-only link diagnosis using the Coordinator's actual policy.
 - [tests/test_vps_maintenance.py](../tests/test_vps_maintenance.py) — Simulate maintenance gates for failed PERSONAL wrapper with active helper.
 - [tests/test_vps_observer_diag.py](../tests/test_vps_observer_diag.py) — Observer diagnostics reveal only reviewed error codes, never raw log messages.
+- [tests/test_vps_patch_install.py](../tests/test_vps_patch_install.py) — Verify the second window stops on wrong target, helper mismatch or replay.
 - [tests/test_vps_postboot.py](../tests/test_vps_postboot.py) — Postboot cookie rotation must never conceal protected file changes.
 - [tests/test_vps_stage.py](../tests/test_vps_stage.py) — Offline staging-only owner workflow and replay protection.
 - [tests/test_vps_start.py](../tests/test_vps_start.py) — Offline role startup, cgroup and watchdog sequencing tests.

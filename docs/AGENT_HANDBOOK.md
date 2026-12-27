@@ -2699,6 +2699,19 @@ Observer diagnostics reveal only reviewed error codes, never raw log messages.
 - `DiagnosticTests.test_only_allowlisted_json_codes(self)` — L13–21
 - `DiagnosticTests.test_malformed_and_nonobject_logs_do_not_escape(self)` — L23–24
 
+### `tests/test_vps_patch_install.py`
+
+SHA256: `9c8876cf5eb2043645f068a1ad9f747542850f2f9ada7383808d867e3d4d078f`
+
+Verify the second window stops on wrong target, helper mismatch or replay.
+
+- `PatchTests` — L15–52
+- `PatchTests.setUp(self)` — L16–29
+- `PatchTests.invoke(self)` — L31–32
+- `PatchTests.test_six_steps_and_replay_block(self)` — L34–40
+- `PatchTests.test_helper_mismatch_blocks_before_units(self)` — L42–46
+- `PatchTests.test_wrong_sha_blocks(self)` — L48–52
+
 ### `tests/test_vps_postboot.py`
 
 SHA256: `8e6d5a0ddf02ae686bfb55bab0b7e11651f5743822cdbd26edf9c7d44b598a09`
@@ -3079,6 +3092,19 @@ Read-only diagnostic for the approved stage 7.1 PROP observer failure.
 - `observer_state(check, runner)` — L78–89
 - `run()` — L92–131
 - `main()` — L134–163
+
+### `scripts/vps_patch_install.py`
+
+SHA256: `b040e4e6191f7b436270304a6a7e22bff622b4d3f3d1cbdb46fd9f188707d612`
+
+Coordinated 1f4bb66 to 10a665e installation with explicit ownership-helper verification.
+
+- `require(ok, code)` — L21–23
+- `tools()` — L26–42
+- `verify_helper(install, runner, installed)` — L45–53
+- `advance(install, check, stop, stage, runner)` — L56–81
+- `run(mode)` — L84–107
+- `main()` — L110–144
 
 ### `scripts/vps_postboot.py`
 
