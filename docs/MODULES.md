@@ -14,10 +14,6 @@ Fresh installer progress: public package/download output and milestone percentag
 
 **2.3.0a1 · develop/v2.3** — [30nA shared login](SHARED-LOGIN.md) adds optional owner-only read access via a systemd socket. Local access remains independent. VPS acceptance pending. Release information below applies to 2.2.0.
 
-[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
-
-[Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
-
 Strategy changes start at [ADD-STRATEGY](ADD-STRATEGY.md). Mixed execution uses units/mixed_execution.py, local_execution.py, coordinator.py and resolution.py. Root grants and settlement use deploy/accounts/profile_engine.py, profiles.py, profile_runtime.py and management/broker_profile_run.py. Coverage lives in tests/test_chain.py, deploy/accounts/test_profile_engine.py and benchmarks/mixed_ownership.py.
 
 Paths below are relative to `src/linux_mt5/` unless prefixed with `deploy/`, `scripts/`, `tests/` or `systemd/`. Current release state lives in [PROJECT_STATE](PROJECT_STATE.md); historical evidence remains in the v2.0.0 tag.

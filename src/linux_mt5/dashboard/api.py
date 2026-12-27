@@ -19,6 +19,7 @@ def fields(value, keys):
 
 
 def status():
+    from ..units.legacy_m1 import trading_session
     value = system.status()
     now = time.time()
     roles = {}
@@ -37,7 +38,7 @@ def status():
         roles[role] = dict(account=account, terminal=terminal,
                            observer=fields(value['observers'].get(role, {}), ('state',)),
                            watchdog=fields(value['watchdog']['roles'].get(role, {}), ('state',)))
-    return dict(roles=roles, clock=fields(value['clock'], (
+    return dict(roles=roles, session=trading_session(now), clock=fields(value['clock'], (
         'clock_health', 'blocking_reason', 'error')), observed_unix=now,
         trading_authorized=False)
 
@@ -71,6 +72,17 @@ def account_configuration():
     from ..units.phase_policy import defaults
     value = accounts.catalogue_request({'action':'list'})
     value['phase_policy']={str(n):defaults(n) for n in (1,2,3)}
+    from ..units.chain_policy import news_blocked
+    now = time.time()
+    for run in value.get('execution', {}).get('runs', {}).values():
+        calendar = run.get('calendar')
+        if calendar:
+            run['news_hold'] = news_blocked(calendar, now, 3600)
+            run['next_news'] = min((stamp for stamp in calendar['news_utc'] if stamp >= now), default=None)
+            run['calendar_until'] = calendar['news_valid_until']
+            del run['calendar']
+    if value.get('execution', {}).get('active'):
+        value['execution']['active'].pop('calendar', None)
     return accounts.catalogue_observed(value)
 
 

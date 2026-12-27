@@ -2,8 +2,6 @@
 
 [Fresh final verification recovery](FRESH-FINAL-VERIFICATION.md) — Owner observed TERMINAL_BUSY at final verification of 82dd673 on 26 Dec 2026; both accounts subsequently authenticated and empty via the live observer. Verified-only recovery and bounded busy retry added. Owner verified recovery completion and post-reboot account readiness on 82dd673 (26 Dec 2026 UTC); observer auto-restarts PROP=2/PERSONAL=1. Remaining VPS gates pending.
 
-[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
-
 مبنای توسعه مأموریت ۰۲ روی 1ffab10ef27a32ea26bcbba7c3685ae4ba00bf5e با [CI](https://github.com/sina1991/linux-mt5/actions/runs/51858423207) و [اجرای دوم](https://github.com/sina1991/linux-mt5/actions/runs/51858423190) موفق بود. برای نامزد جدید SHA کامل گزارش تحویل و هر دو اجرای سبز همان SHA را کنترل کنید. تمام ردیف‌های VPS فعلاً بدون شاهد هستند. دستورات در Bash تعاملی root اجرا می‌شوند. در خطا متوقف شوید. از ارسال رمز، توکن، Login، IP، لاگ خام، اطلاعات حساب یا فایل‌های خصوصی خودداری کنید. هیچ مرحله‌ای نیاز به فعال‌سازی معامله ندارد.
 
 ## ۱. شناسایی میزبان

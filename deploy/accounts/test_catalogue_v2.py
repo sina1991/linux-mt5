@@ -62,12 +62,17 @@ class CatalogueTest(unittest.TestCase):
         planning = self.call('list')['model_planning']
         self.assertEqual(planning['choices'], {'blue:1':'1'})
         self.assertNotIn('accounts',planning['items'][0])
+        strategy = dict(profile='blue', phase=1, revision=args['revision'], model_revision=1)
+        with self.assertRaisesRegex(AdminError, 'MODEL_STRATEGY_MISMATCH'):
+            self.call('select-strategy', strategy='immediate', **strategy)
+        self.call('select-strategy', strategy='spike', **strategy)
+        self.assertEqual(v2.model_choices()['strategies'], {'blue:1':'spike'})
         with self.assertRaisesRegex(AdminError, 'MODEL_SELECTION_CHANGED_REFRESH'):
             self.call('select-model', profile='blue', **args)
         self.slot('clear', side='personal')
         planning = self.call('list')['model_planning']
         self.assertEqual(planning['items'][0]['reasons']['blue:1'], 'PHASE_ACCOUNTS_REQUIRED')
-        args.update(revision=v2.load()['revision'], model_revision=1, model_id=None)
+        args.update(revision=v2.load()['revision'], model_revision=2, model_id=None)
         self.call('select-model', profile='blue', **args)
         self.assertEqual(v2.model_choices()['choices'], {})
 

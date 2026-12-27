@@ -1,12 +1,4 @@
-# نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
-
-[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
-
-[Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
-
-وضعیت: **تحویل شاخه آزمایشی، بدون مجوز نصب یا ادغام نهایی**. مرجع توسعه پس از ادغام مصوب Time Manager:
-`07f7ce844eae6226fd8d1835de88eefe39edbd9d`.
-شاخه `feat/coordinated-deployment` مستقل است. هیچ عملیات VPS، معامله یا انتشار Stable توسط A2 مجاز نیست.
+# ارتقا و بازگشت هماهنگ Linux-MT5
 
 > نسخه v2.1.0: health ابزار mt5 را بررسی می‌کند. ارتقای هماهنگ rc1، rc2 و rc3 با هر ۹ مرحله، بازگشت rc3 به rc2 و سلامت اتصال مجدد دو حساب DEMO در هر مرحله توسط مالک تأیید شد؛ نصب دقیق نسخه نهایی شاهد جداگانه می‌خواهد. rollback فقط helperهای افزوده‌شده model_book.py، catalogue_v2.py و profile_plan.py را در صورت نبود در backup و تطبیق hash فایل جاری با staging حذف می‌کند؛ داده مدل‌ها و حساب‌ها حفظ می‌شوند. در v2.2 پیش از rollback داشبورد را متوقف و مجوز اختیاری sudoers کاتالوگ را حذف کنید؛ فایل‌های dashboard-v2.json و profile-plans-v1.json حفظ می‌شوند. در بازگشت به نسخه a2 امکان تفسیر قفل زنجیره جدید وجود ندارد؛ تغییر حساب/Slot در نسخه قدیمی ممنوع تا بررسی مجدد. در نسخه قدیمی حساب‌های تخصیص‌یافته را حذف یا تغییر ندهید؛ بازگشت به v2.2 نیاز به بررسی تطابق دارد. اعتبارسنجی نامزد جاری و مجوز جداگانه مالک برای تغییر VPS لازم‌اند.
 

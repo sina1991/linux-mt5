@@ -208,8 +208,8 @@ progress 35 "Preparing CLI and headless display..."
 if [[ "$repair" == true || ! -e "$home/.local/opt/linux-mt5/current" ]]; then
   as_user python3 "$root/scripts/deploy.py" install
 fi
-[[ "$(as_user trade --version)" == 2.3.0a1 ]]
-[[ "$(as_user mt5 --version)" == 2.3.0a1 ]]
+[[ "$(as_user trade --version)" == 2.3.0rc1 ]]
+[[ "$(as_user mt5 --version)" == 2.3.0rc1 ]]
 if [[ "$repair" == true ]]; then
   printf '%s\n' "$sha" > "$state.next"
   mv "$state.next" "$state"
@@ -301,7 +301,7 @@ else
     cmp -s "$root/$command" "$current/$command"
   done
   [[ "$(wine --version)" == wine-11.0 ]]
-  [[ "$(as_user trade --version)" == 2.3.0a1 && "$(as_user mt5 --version)" == 2.3.0a1 ]]
+  [[ "$(as_user trade --version)" == 2.3.0rc1 && "$(as_user mt5 --version)" == 2.3.0rc1 ]]
   python3 -I "$root/deploy/accounts/install.py" check --user "$user" | python3 -c 'import json,sys; sys.exit(not json.load(sys.stdin)["all_matched"])'
   as_user systemctl --user is-active --quiet linux-mt5-xvfb.service
   as_user systemctl --user is-active --quiet linux-mt5-wine-runtime.service
@@ -338,11 +338,11 @@ progress 92 "Both account setup operations returned successfully; checking final
 rm -rf -- "$inputs"
 stage=final-verification
 progress 95 "Verifying installation and startup services..."
-echo "Linux-MT5 v2.3.0a1 | SHA $sha"
+echo "Linux-MT5 v2.3.0rc1 | SHA $sha"
 final_verify
 checkpoint "$complete"
 rm -rf -- "$prepared"
 progress 100 "Installation verified"
-printf 'Linux-MT5 v2.3.0a1 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
+printf 'Linux-MT5 v2.3.0rc1 | Installation: PASS\nWine: %s\n' "$(wine --version)" >&3
 printf '%s\n' "${summary[@]}" >&3
 printf 'Terminal, observer and Watchdog: active and enabled\nTrading authorization: OFF\nLog: %s\nReboot verification still required.\n' "$log" >&3

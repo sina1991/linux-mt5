@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 2.3.0rc1
+
+Full Automatic dashboard, 27-13 themes, phase planning, strategy lessons and session evidence. See [acceptance](docs/DASHBOARD-27-13.md).
+
 **develop/v2.3** — ورود به نمونه‌های تازهٔ تیک نیاز دارد. ثبت دستی شاهد UTC اختیاری است. پذیرش مشاهدهٔ VPS برای `10a665e` ثبت شده و پذیرش نامزد جدید هنوز باز است. [Time Manager](docs/TIME-MANAGER.md)
 
 Fix backup compatibility for the exact Shared Login socket. Add explicit staging-only retirement with successor execution fencing. [Coordinated deployment](docs/COORDINATED-DEPLOYMENT.md)

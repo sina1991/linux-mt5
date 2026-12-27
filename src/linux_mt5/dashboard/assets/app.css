@@ -86,5 +86,545 @@ body{min-width:0}
 
 .market-candles{display:block;width:100%;height:auto;max-height:240px}
 
+
+.preview-marker{color:#fbbf24;font-size:10px;font-weight:700;letter-spacing:.35px;display:inline-block;margin-left:8px;white-space:nowrap}
+/* Overview-only design transfer from owner V39. Other tab styles unchanged. */
+#overview .role{padding:12px;min-height:0}
+#overview .role-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:13px}
+#overview .role-title:after{content:'ACCOUNT SLOT';font-size:9px;color:var(--muted);letter-spacing:.5px}
+#overview .role:has(.slot-state.is-locked){background:#21191e;border-color:#985066}
+#overview .slot-preview{gap:7px}
+#overview .slot-state{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid var(--border);border-radius:5px;padding:7px;background:#0d1420}
+#overview .slot-state b{font-size:11px;color:var(--text);overflow-wrap:anywhere}
+#overview .slot-state small{white-space:nowrap;color:var(--green)}
+#overview .slot-state.is-locked small{color:var(--red)}
+#overview .role .balance{font-size:23px;margin:6px 0}
+#overview .account-cards{display:grid;gap:7px;margin-top:10px}
+#overview .account-cards>small{font-size:10px;letter-spacing:.5px}
+#overview .account-card{border:1px solid color-mix(in srgb,var(--accent,#34d399) 42%,var(--border));border-radius:8px;color:var(--text);background:var(--panel);padding:10px;text-align:left;display:grid;gap:6px;cursor:grab;width:100%}
+#overview .account-card:hover:not(:disabled){border-color:var(--accent);background:#192637}
+#overview .account-card .balance{font-size:17px;margin:0;color:var(--accent)}
+#overview .account-card .card-top{margin:0;color:var(--accent);font-size:9px}
+#overview .account-card:disabled{opacity:.45;cursor:not-allowed}
+#overview .role-column.personal{--accent:var(--blue)}#overview .role-column.prop{--accent:var(--green)}
+#overview .host-panel summary,#overview .position-panel summary{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;font-size:11px}
+#overview .host-panel summary:before,#overview .position-panel summary:before{content:'▸';color:var(--muted)}#overview details[open]>summary:before{content:'▾'}
+#overview .panel-summary{font-size:10px;color:var(--accent);text-align:right;margin-left:auto}
+#overview .position-panel{margin-top:9px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}
+#overview .position-panel dl{margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:7px;font-size:11px}
+#overview .position-panel dd{margin:0;text-align:right}
+#overview .route-panel{display:block;padding:8px 10px}
+#overview .route-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}
+#overview #day-route{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}
+#overview .route-group{display:flex;align-items:center;gap:4px;padding:4px}
+#overview .route-group small{font-size:10px}
+#overview .day-1{--day:#60a5fa;--daybg:#14243a}
+#overview .day-2{--day:#c084fc;--daybg:#281d38}
+#overview .day-3{--day:#fbbf24;--daybg:#302719}
+#overview .route-group .step{color:var(--day);border-color:var(--day);background:var(--daybg);min-width:24px;text-align:center;padding:4px;font-size:10px}
+#overview .route-group .step.current{outline:2px solid currentColor}
+#overview .route-group .step.done{opacity:.5}
+#overview .chart-tools{flex-wrap:wrap;gap:7px}
+#overview .chart-tools select,#overview .chart-tools button{font-size:11px}
+#overview .chart-view-choice{display:flex;gap:3px}
+#overview .chart-view-choice button{padding:5px 8px}
+#overview .chart-view-choice button[aria-pressed=true]{color:var(--phase);border-color:var(--phase)}
+#overview #chart-content{height:auto;min-height:0;max-height:none;resize:none;padding:0;background:transparent}
+#overview .chart-plot{background:#10151e;border:1px solid var(--border);border-radius:6px;overflow:hidden;resize:vertical;height:272px;min-height:180px;max-height:650px;display:flex;flex-direction:column;position:relative}
+#overview .chart-plot-head{display:flex;justify-content:space-between;align-items:center;padding:6px 9px;border-bottom:1px solid var(--border);font-size:11px;gap:5px}
+#overview .chart-plot svg{display:block;width:100%;height:100%;min-height:0;touch-action:none;cursor:crosshair;flex:1}
+#overview .chart-plot+.chart-plot{margin-top:7px}
+#overview .dual-chart .chart-plot{height:205px}
+#overview .chart-legend{font-size:10px;color:var(--muted);padding:7px 3px 4px;line-height:1.55}
+#overview #chart-body{resize:none;overflow:visible;height:auto}
+#overview #chart-mini{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:8px 0;font-size:10px}
+#overview #chart-mini>div:last-child{text-align:right}
+#overview #chart-mini b{font-size:12px}
+#overview #ts-body{padding:9px;resize:vertical;min-height:160px}
+#overview .ts-scope{font-size:10px;color:var(--muted);margin:0 0 8px;line-height:1.5}
+#overview .session-clock{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;font-size:11px;margin:6px 0}
+#overview .session-clock b{color:var(--text)}
+#overview #ts-hours{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin:10px 0 4px}
+#overview #ts-track{position:relative;height:95px;background:#10151e;border:1px solid var(--border);border-radius:5px;overflow:hidden}
+#overview .ts-gridline{position:absolute;height:100%;border-left:1px solid #252e3c;top:0;pointer-events:none}
+#overview .ts-allowed,#overview .ts-blocked,#overview .ts-manual{position:absolute;top:66px;height:24px;opacity:.85}
+#overview .ts-allowed{background:#16634b}#overview .ts-blocked{background:#ba3956}#overview .ts-manual{background:#ad761f}
+#overview .ts-lane{position:absolute;height:13px;font-size:9px;font-weight:600;white-space:nowrap;overflow:hidden;color:#10151e;padding:1px 3px;border-radius:2px}
+#overview .ts-now{position:absolute;height:100%;border-left:2px solid white;top:0;z-index:4;pointer-events:none}
+#overview .ts-news{position:absolute;top:65px;transform:translateX(-50%);border:0;background:transparent;padding:0;color:#ff8b9b;font-size:15px;z-index:5}
+#overview .ts-legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:7px;font-size:10px;color:var(--muted)}
+#overview .ts-legend b{font-size:10px}
+#overview .ts-settings{border-top:1px solid var(--border);padding-top:8px;margin-top:8px}
+#overview .ts-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#overview .ts-settings label{display:grid;gap:3px;color:var(--muted);font-size:10px}
+#overview .ts-settings input{width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:5px}
+#overview .ts-edits{display:grid;gap:5px;margin:6px 0}
+#overview .ts-edit-row{display:flex;gap:5px;align-items:center;font-size:10px}
+#overview .ts-edit-row input{width:80px}
+#overview #planned-mini{grid-template-columns:1fr auto 1fr;align-items:center;padding:8px!important;gap:5px;font-size:10px}
+#overview #planned-mini b{display:block;font-size:12px;margin-top:4px}
+#overview #planned-mini>span:nth-child(2){text-align:center}
+#overview .planned-heading{flex-wrap:wrap;gap:6px}
+#overview .planned-heading .controls{flex-wrap:wrap}
+#overview .planned-heading .controls button{font-size:10px}
+#overview #chain-content{min-height:140px;padding:9px;resize:vertical}
+#overview .day-group{border:1px solid var(--border);border-radius:8px;padding:8px;display:grid;gap:6px;margin-bottom:8px}
+#overview .day-label{font-size:10px;color:var(--day);letter-spacing:.5px}
+#overview .trade{border:1px solid var(--border);border-left:3px solid var(--day);border-radius:6px;background:var(--daybg);padding:8px;opacity:1}
+#overview .trade.active{border-color:var(--day);box-shadow:0 0 0 1px var(--day)}
+#overview .trade.completed{opacity:.68}
+#overview .trade summary{cursor:pointer;display:flex;align-items:center;gap:8px;font-size:11px}
+#overview .trade .num{border:1px solid var(--day);color:var(--day);padding:4px;font-size:10px}
+#overview .trade-status{margin-left:auto;color:var(--muted);font-size:9px;white-space:nowrap}
+#overview .trade[open]{opacity:1}
+#overview .trade .execution{margin-top:7px;font-size:11px}
+#overview .trade .side{padding:7px;background:#131923}
+#overview .trade .side-title{margin-bottom:5px}
+#overview .sample-control-bar{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+#overview .sample-control-bar small{font-size:10px}
+#overview .sample-controls{display:flex;gap:4px;flex-wrap:wrap}
+#overview .sample-controls button{padding:5px 8px;font-size:10px}
+#overview .sample-controls .simulate{background:#17352c;color:#8ef0c8;border-color:#34d399}
+#overview .sample-note{font-size:10px;color:var(--muted);line-height:1.5;margin:5px 0 9px}
+#overview .phase-plan-info{font-size:11px}
+#overview .phase-plan-info span{border:1px solid var(--border);border-radius:4px;padding:3px 5px}
+#overview .slot-preview select{font-size:11px}
+body.layout-locked #overview .chart-plot,body.layout-locked #overview #ts-body,body.layout-locked #overview #chain-content{resize:none}
+#overview .ts-handle{position:absolute;top:66px;height:24px;width:7px;transform:translateX(-50%);background:#fbbf24;border:1px solid #fff3;cursor:ew-resize;touch-action:none;z-index:6;border-radius:2px}
+@media(max-width:580px){#overview .ts-settings-grid{grid-template-columns:1fr}#overview #ts-hours span:nth-child(even){display:none}#overview .chart-plot{height:230px}}
+
+
+/* 27-03: Trading Sessions view profiles only. */
+#overview #sessions37 .ts-head{gap:6px;flex-wrap:wrap}
+#overview #sessions37 .ts-view-switch{display:flex;gap:3px;margin-left:auto}
+#overview #sessions37 .ts-view-switch button{padding:5px 8px;white-space:nowrap;font-size:10px}
+#overview #sessions37 .ts-view-switch button[aria-pressed=true]{border-color:var(--phase);color:var(--phase);background:color-mix(in srgb,var(--phase) 12%,#10151e)}
+#overview #sessions37 .ts-view-switch button:focus-visible,#overview #sessions37 summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#overview #sessions37 .ts-view-timeline{border:0;margin:0;padding:0}
+#overview #sessions37 .ts-view-timeline>summary{cursor:pointer;list-style:none;padding:7px 0;color:var(--muted)}
+#overview #sessions37 .ts-view-timeline>summary::before{content:'▸ ';}#overview #sessions37 .ts-view-timeline[open]>summary::before{content:'▾ ';}
+#overview #sessions37:not([data-view=news]) .ts-view-timeline>summary{display:none}
+#overview #sessions37[data-view=minimal] #ts-body{min-height:0;height:auto;padding:6px 9px}
+#overview #sessions37[data-view=minimal] .session-clock{margin:0 0 3px;font-size:10px}
+#overview #sessions37[data-view=minimal] #ts-hours{margin:4px 0 2px}
+#overview #sessions37[data-view=minimal] #ts-track,#overview #sessions37[data-view=news] #ts-track{height:45px}
+#overview #sessions37[data-view=minimal] .ts-legend{margin-top:5px;gap:7px}
+#overview #sessions37[data-view=minimal] .ts-scope{margin:3px 0;font-size:9px}
+#overview #sessions37 .ts-compact-segment{position:absolute;top:3px;height:17px;border-right:1px solid #131923;display:grid;place-items:center;overflow:hidden;font-size:9px;font-weight:600;white-space:nowrap;color:#111827}
+#overview #sessions37 .ts-compact-segment.empty{min-height:0;padding:0;background:#283344;color:#a6b0bd}
+#overview #sessions37 .ts-compact-segment span{overflow:hidden;text-overflow:clip;max-width:100%}
+#overview #sessions37[data-view=minimal] .ts-allowed,#overview #sessions37[data-view=minimal] .ts-blocked,#overview #sessions37[data-view=minimal] .ts-manual,#overview #sessions37[data-view=minimal] .ts-handle,#overview #sessions37[data-view=news] .ts-allowed,#overview #sessions37[data-view=news] .ts-blocked,#overview #sessions37[data-view=news] .ts-manual,#overview #sessions37[data-view=news] .ts-handle{top:23px;height:17px}
+#overview #sessions37[data-view=minimal] .ts-news,#overview #sessions37[data-view=news] .ts-news{top:21px}
+#overview #sessions37 .ts-compact-key{font-size:9px;display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 0;color:var(--muted)}
+#overview #sessions37 .ts-compact-key b{font-weight:600}
+#overview #sessions37 .ts-news-top{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
+#overview #sessions37 .ts-news-state{padding:8px 9px;border:1px solid var(--border);background:#10151e;border-radius:6px;display:grid;gap:3px;min-width:0}
+#overview #sessions37 .ts-news-state strong{font-size:16px;line-height:1.15}
+#overview #sessions37 .ts-news-state small{font-size:10px;overflow-wrap:anywhere;line-height:1.4}
+#overview #sessions37 .ts-news-state.is-hold{border-color:#965064;background:#291c24}
+#overview #sessions37 .ts-news-filter{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:5px 0}
+#overview #sessions37 .ts-news-filter button{font-size:10px;padding:4px 6px}
+#overview #sessions37 .ts-news-filter button[aria-pressed=true]{border-color:var(--impact,var(--phase));color:var(--impact,var(--phase))}
+#overview #sessions37 .ts-news-list{display:grid;gap:5px;margin:6px 0}
+#overview #sessions37 .ts-event{border:1px solid var(--border);border-left:3px solid var(--impact);background:#10151e;border-radius:5px;padding:7px 8px;min-width:0}
+#overview #sessions37 .ts-event[open]{background:#171f2c}
+#overview #sessions37 .ts-event>summary{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0}
+#overview #sessions37 .ts-event>summary::-webkit-details-marker{display:none}
+#overview #sessions37 .ts-event-name{font-size:12px;font-weight:600;overflow-wrap:anywhere}
+#overview #sessions37 .ts-event-time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:11px}
+#overview #sessions37 .ts-impact{font-size:10px;color:var(--impact);white-space:nowrap;text-align:right}
+#overview #sessions37 .ts-event-details{display:grid;gap:5px;margin-top:8px;padding-top:7px;border-top:1px solid var(--border);font-size:10px;color:var(--muted)}
+#overview #sessions37 .ts-event-details b{color:var(--text)}
+#overview #sessions37 .ts-settings-section{border:1px solid var(--border);background:#10151e;border-radius:5px;margin:5px 0;padding:6px 8px}
+#overview #sessions37 .ts-settings-section>summary{cursor:pointer;color:var(--text);font-size:11px}
+#overview #sessions37 .ts-settings-section>.ts-settings-grid{margin-top:7px}
+#overview #sessions37 .ts-hold-choices{display:flex;gap:10px;flex-wrap:wrap;margin:7px 0}
+#overview #sessions37 .ts-hold-choices label{display:flex;align-items:center;gap:4px;color:var(--impact);font-size:10px}
+#overview #sessions37 .ts-hold-choices input{width:auto;margin:0;accent-color:var(--impact)}
+#overview #sessions37[data-view=news] #ts-body{height:auto;min-height:0}
+@media(max-width:580px){#overview #sessions37 .ts-view-switch{margin-left:0}#overview #sessions37 .ts-news-top{grid-template-columns:1fr}#overview #sessions37 .ts-event>summary{gap:4px}}
+
+
+/* 27-01-C presentation changes. */
+header.main-dashboard-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.main-dashboard-header .header-identity{flex:0 0 auto}
+.main-dashboard-header .header-cluster{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
+.main-dashboard-header .header-group{display:flex;flex-direction:column;gap:4px;padding:4px 7px;border:1px solid var(--border);border-radius:7px;background:#111720}
+.main-dashboard-header .header-group-label{font-size:9px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase}
+.main-dashboard-header .header-group-controls,.main-dashboard-header #execution-modes,.main-dashboard-header #phases39,.main-dashboard-header #profiles39{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0;padding:0}
+.main-dashboard-header .header-group button{height:27px;padding:4px 8px;font-size:10px;margin:0;white-space:nowrap;border-radius:4px;font-weight:600}
+.main-dashboard-header .mode-heading{display:flex;gap:10px;margin:0!important;align-items:flex-end;flex-wrap:wrap}
+.main-dashboard-header .header-group[data-group=mode]{border-top:2px solid #78869b}
+.main-dashboard-header .header-group[data-group=phase]{border-top:2px solid var(--phase)}
+.main-dashboard-header .header-group[data-group=profile]{border-top:2px solid var(--profile)}
+.main-dashboard-header .header-group[data-group=system]{border-top:2px solid #34d399}
+.main-dashboard-header .header-group button[aria-pressed=true]{box-shadow:0 0 0 1px currentColor;background:color-mix(in srgb,currentColor 15%,#10151e)}
+.main-dashboard-header .header-group button:disabled:not([aria-pressed=true]){opacity:.45}
+.main-dashboard-header .header-group button:disabled[aria-pressed=true]{opacity:.85}
+#overview .route-panel{margin-bottom:-7px;padding:4px 8px}
+#overview .route-panel #day-route{margin-top:0}
+#overview #sessions37 #ts-body{height:auto;min-height:0;padding:6px 9px}
+#overview #sessions37[data-view] #ts-track{height:67px}
+#overview #sessions37 .ts-compact-segment{top:3px;height:17px}
+#overview #sessions37 .ts-allowed,#overview #sessions37 .ts-blocked,#overview #sessions37 .ts-manual,#overview #sessions37 .ts-handle{top:23px;height:17px}
+#overview #sessions37 .ts-news-lane{position:absolute;left:0;right:0;top:44px;height:20px;background:#202733;border:1px solid #354153;border-radius:2px;pointer-events:none}
+#overview #sessions37[data-view] .ts-news{top:43px;display:flex;gap:2px;align-items:center;font-size:13px;transform:translateX(-50%);white-space:nowrap;line-height:19px}
+#overview #sessions37 .ts-news time{font-size:8px;color:#a6b0bd}
+#overview #sessions37 .ts-now{transition:left 1s linear;z-index:7;border-left:2px solid #e8edf5;filter:drop-shadow(0 0 2px #e8edf5)}
+#overview #sessions37 .ts-info-line{display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;font-size:9px;margin-top:5px}
+#overview #sessions37 .ts-info-left,#overview #sessions37 .ts-info-right{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap}
+#overview #sessions37 .ts-info-right{justify-content:flex-end;margin-left:auto}
+#overview #sessions37 .ts-info-line .ts-scope,#overview #sessions37 .ts-info-line .ts-legend,#overview #sessions37 .ts-info-line .ts-compact-key{margin:0;font-size:9px;gap:5px}
+#overview #sessions37 #ts-add{background:#33251a;color:#fbbf24;border:1px solid #b7791f;font-weight:700}
+#overview #sessions37 #ts-help-toggle{border:1px solid #60a5fa;color:#93c5fd;border-radius:50%;width:24px;height:24px;padding:0;font-size:13px;font-weight:700}
+#overview #sessions37 #ts-help-panel{background:#10151e;border:1px solid #354153;border-radius:7px;padding:8px;margin:6px 0}
+#overview #sessions37 .help-head{display:flex;justify-content:space-between;align-items:center;gap:5px}
+#overview #sessions37 .help-step{border:1px solid var(--border);border-radius:6px;padding:7px;margin:6px 0;font-size:11px}
+#overview #sessions37 .help-step>summary{cursor:pointer;font-weight:600}
+#overview #sessions37 .help-step p{font-size:10px;color:var(--muted);line-height:1.55;margin:5px 0}
+#overview #sessions37 .help-example{display:grid;gap:4px;padding:7px;border:1px solid var(--border);background:#0d1420;border-radius:5px;margin:6px 0}
+#overview #sessions37 .help-bar{display:flex;height:17px;align-items:stretch;border-radius:3px;overflow:hidden;font-size:9px;position:relative}
+#overview #sessions37 .help-bar span{display:grid;place-items:center;min-width:0;overflow:hidden;white-space:nowrap}
+#overview #sessions37 .help-axis{display:flex;justify-content:space-between;font-size:9px;color:#a6b0bd}
+#overview #sessions37 .help-actions{display:flex;gap:4px;flex-wrap:wrap}
+#overview #sessions37 .help-actions button{font-size:10px;padding:4px 7px}
+#overview #sessions37 .help-impact-list{display:grid;gap:4px;font-size:10px}
+#overview #sessions37 .help-impact-list div{display:flex;justify-content:space-between;gap:7px}
+#overview #sample-trades{display:flex;gap:5px;align-items:stretch;min-width:0;overflow-x:auto}
+#overview .phase-column{flex:0 0 46px;min-width:46px;display:flex;flex-direction:column;gap:5px;background:#10151e;border:1px solid var(--border);border-radius:7px;overflow:hidden;transition:flex-basis .2s ease}
+#overview .phase-column.expanded{flex:1 0 216px;border-color:var(--phase)}
+#overview .phase-column-header{display:flex;align-items:center;justify-content:space-between;gap:5px;background:#1a2433;color:var(--text);border:0;border-bottom:1px solid var(--border);border-radius:0;padding:8px;font-size:11px;font-weight:700;width:100%;text-align:left}
+#overview .phase-column:not(.expanded) .phase-column-header{font-size:10px;padding:7px 3px;justify-content:center;flex-direction:column}
+#overview .phase-column.expanded .phase-short,#overview .phase-column:not(.expanded) .phase-full{display:none}
+#overview .phase-column-body{padding:5px;min-width:0}
+#overview .phase-column:not(.expanded) .phase-column-body{padding:3px}
+#overview .phase-column:not(.expanded) .day-group{padding:2px;gap:3px;margin-bottom:5px}
+#overview .phase-column:not(.expanded) .day-label{font-size:8px;text-align:center;letter-spacing:0;white-space:nowrap;overflow:hidden}
+#overview .phase-column:not(.expanded) .trade{padding:3px 1px;border-left-width:2px}
+#overview .phase-column:not(.expanded) .trade summary{justify-content:center;gap:0}
+#overview .phase-column:not(.expanded) .trade .num{font-size:9px;padding:3px}
+#overview .phase-column:not(.expanded) .trade summary strong,#overview .phase-column:not(.expanded) .trade-status,#overview .phase-column:not(.expanded) .trade .execution,#overview .phase-column:not(.expanded) .trade .sample-note{display:none}
+#overview .phase-column .phase-indicator{font-size:9px;color:var(--muted);white-space:nowrap}
+#overview .phase-column .phase-indicator.pass{color:#34d399}
+#overview .phase-column .phase-indicator.fail{color:#fb7185}
+#overview .phase-transition{padding:8px;border:1px solid #34d399;border-radius:6px;background:#132b24;margin:6px 0;font-size:11px;display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}
+#overview .phase-transition.failed{background:#2b1d25;border-color:#fb7185}
+#overview .phase-transition button{font-size:11px;padding:6px 9px;font-weight:700}
+#overview .phase-transition:not(.failed) button{color:#34d399;border-color:#34d399}
+#overview .phase-transition.failed button{color:#fb7185;border-color:#fb7185}
+
+
+/* 27-03 — scoped Planned Trades and Accounts presentation */
+#overview .planned-workspace{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+#overview .planned-phases{flex:1 1 490px;min-width:0}
+#overview .planned-info-box{flex:1 1 170px;max-width:230px;min-width:160px;border:1px solid var(--border);border-radius:8px;background:#10151e;padding:9px;display:grid;gap:8px}
+#overview .planned-info-box>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--text)}
+#overview .planned-info-box .plan-info-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:6px 0}
+#overview .planned-info-box #phase-planning{padding:0}
+#overview .planned-info-box .phase-plan-info{display:grid;gap:4px;padding:0}
+#overview .planned-info-box .phase-plan-info span{font-size:10px;padding:4px 5px;line-height:1.35;overflow-wrap:anywhere}
+#overview .planned-info-box .subtabs{display:grid;margin:6px 0;gap:5px}
+#overview .planned-info-box .subtabs button{padding:6px 8px;white-space:normal;text-align:left}
+#overview .planned-info-box .page-note{padding:5px 0;margin:0;font-size:10px;line-height:1.5}
+#overview .planned-info-box .sample-note{margin:5px 0}
+#overview #sample-trades{gap:9px;padding:5px 6px 7px;align-items:stretch}
+#overview .phase-column{flex:0 0 92px;min-width:92px;border-radius:8px;transition:border-color .2s,box-shadow .2s}
+#overview .phase-column.expanded{flex:1 0 228px;border-color:#48576a}
+#overview .phase-column.phase-live{border:2px solid #34d399;box-shadow:0 0 0 1px #34d39955,0 0 12px #34d39955;background:#13251f}
+#overview .phase-column.phase-live .phase-column-header{background:#17382b;color:#8ef0c8}
+#overview .phase-column.phase-live .trade.active{border:1px solid #43f0b3;background:#1a4935;box-shadow:0 0 9px #43f0b36b;filter:brightness(1.13)}
+#overview .phase-column:not(.expanded) .phase-column-header{font-size:11px;padding:8px 5px;flex-direction:row}
+#overview .phase-column:not(.expanded) .phase-column-body{padding:5px}
+#overview .phase-column:not(.expanded) .day-group{padding:5px;gap:5px}
+#overview .phase-column:not(.expanded) .day-label{font-size:9px}
+#overview .phase-column:not(.expanded) .trade{padding:5px 3px}
+#overview .phase-column:not(.expanded) .trade summary{justify-content:flex-start}
+#overview .phase-column:not(.expanded) .trade summary strong{display:inline;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:clip;margin-left:4px}
+#overview .phase-column:not(.expanded) .trade .num{font-size:10px;padding:4px}
+#overview .phase-bridge{flex:0 0 23px;min-width:23px;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#566578;gap:4px}
+#overview .phase-bridge.ready{flex-basis:47px;min-width:47px;color:#34d399}
+#overview .phase-bridge button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 3px;font-size:9px;white-space:normal;line-height:1.25;color:#8ef0c8;background:#16382a;border:1px solid #34d399;box-shadow:0 0 7px #34d39933}
+#overview .phase-bridge button .bridge-arrow{font-size:19px;line-height:1}
+#overview .phase-transition{margin:0 0 6px}
+#overview .sample-control-bar{margin-bottom:7px;justify-content:flex-end}
+@media(min-width:1450px){#overview .planned-info-box{max-width:200px}}
+#tab-content .accounts-workspace{display:grid;gap:12px}
+#tab-content .account-intake-grid,#tab-content .terminal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:10px}
+#tab-content .account-section{border:1px solid var(--border);border-radius:9px;background:var(--panel);padding:11px;min-width:0}
+#tab-content .account-section-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+#tab-content .account-section-head h3{margin:0;font-size:14px}
+#tab-content .account-section-head small{color:var(--muted);font-size:11px}
+#tab-content .account-intake-grid .account-section{display:flex;flex-direction:column;gap:6px}
+#tab-content .account-intake-grid .account-section .account-section-head{margin-bottom:0}
+#tab-content .account-intake-grid .account-section .account-intake-note{color:var(--muted);font-size:11px;margin:0;line-height:1.5}
+#tab-content .accounts-workspace .account-form{width:100%;max-width:none;padding:9px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+#tab-content .accounts-workspace .account-form h3,#tab-content .accounts-workspace .account-form .page-note{grid-column:1/-1}
+#tab-content .accounts-workspace .account-form .account-field{font-size:11px}
+#tab-content .accounts-workspace .account-form button{align-self:end}
+#tab-content .account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}
+#tab-content .managed-card,#tab-content .terminal-card{border:1px solid var(--border);background:#10151e;border-radius:8px;padding:9px;display:grid;gap:7px;min-width:0}
+#tab-content .managed-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:7px;min-width:0}
+#tab-content .managed-card-top b{font-size:13px;overflow-wrap:anywhere}
+#tab-content .managed-card-top small{font-size:10px;display:block;margin-top:3px;overflow-wrap:anywhere}
+#tab-content .account-tag{font-size:10px;border:1px solid #354153;border-radius:4px;padding:4px 6px;white-space:nowrap;color:var(--muted)}
+#tab-content .account-tag.good{color:#34d399;border-color:#286b54;background:#12261f}
+#tab-content .account-tag.occupied{color:#fbbf24;border-color:#8b6322;background:#2c2317}
+#tab-content .account-tag.held{color:#fb7185;border-color:#965064;background:#2b1d25}
+#tab-content .account-metrics{display:flex;gap:12px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}
+#tab-content .account-metrics small{font-size:10px;color:var(--muted);display:block}
+#tab-content .account-metrics strong{font-size:17px;font-weight:600;display:block;margin-top:3px}
+#tab-content .managed-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#tab-content .accounts-workspace button.secondary{padding:6px 9px;font-size:11px;min-height:28px;border-radius:5px;white-space:nowrap}
+#tab-content .accounts-workspace button.secondary:disabled{opacity:.42;cursor:not-allowed}
+#tab-content .accounts-workspace .primary-action{border-color:#34d399;color:#8ef0c8;background:#16382a}
+#tab-content .accounts-workspace .warning-action{border-color:#b7791f;color:#fbbf24;background:#33251a}
+#tab-content .accounts-workspace details{border:1px solid var(--border);padding:6px 8px;border-radius:5px;font-size:11px}
+#tab-content .accounts-workspace details summary{cursor:pointer;color:var(--muted)}
+#tab-content .accounts-workspace details .page-row{padding:5px 0;font-size:11px}
+#tab-content .accounts-workspace .section-note{font-size:11px;color:var(--muted);line-height:1.4;margin:0}
+#tab-content .accounts-workspace .slot-chip{display:inline-block;font-size:10px;color:#93c5fd;border:1px solid #354153;padding:3px 5px;border-radius:4px}
+#tab-content .terminal-card{border-top:2px solid #fbbf24}
+#tab-content .terminal-card.available{border-top-color:#34d399}
+#tab-content .terminal-select{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#tab-content .accounts-workspace .managed-actions select,#tab-content .terminal-select select{background:#0d1420;border:1px solid var(--border);color:var(--text);border-radius:5px;padding:7px;min-width:130px;flex:1;font-size:11px}
+
+
+/* 27-01-E independent financial summaries */
+#overview .phase-finance{margin:0 5px 5px;padding:6px;border:1px solid var(--border);border-radius:6px;background:#0d1420;display:grid;gap:5px}
+#overview .phase-finance-title{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+#overview .phase-finance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#overview .finance-role{display:grid;gap:3px;padding:5px;border:1px solid var(--border);border-radius:4px;min-width:0;background:#131923}
+#overview .finance-role strong{font-size:10px}
+#overview .finance-role .finance-row{display:flex;justify-content:space-between;align-items:baseline;gap:3px;flex-wrap:wrap;font-size:10px}
+#overview .finance-role small{font-size:9px;color:var(--muted);white-space:nowrap}
+#overview .finance-role b{font-size:11px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#overview .finance-role b.pnl-positive{color:#34d399}#overview .finance-role b.pnl-negative{color:#fb7185}
+#overview .phase-column:not(.expanded) .phase-finance-grid{grid-template-columns:1fr}
+#overview .phase-column:not(.expanded) .phase-finance{padding:3px;margin:0 3px 4px}
+#overview .phase-column:not(.expanded) .finance-role{padding:3px}
+#overview .phase-column:not(.expanded) .finance-role .finance-row{display:grid;gap:1px}
+#overview .phase-column:not(.expanded) .finance-role b{font-size:10px}
+#overview .phase-column:not(.expanded) .finance-role small{font-size:8px}
+#overview .finance-detail-lines{font-size:10px;display:grid;gap:4px;margin-top:5px}
+#overview .finance-detail-lines>span{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;color:var(--muted)}
+#overview .phase-finance-note{font-size:9px;color:var(--muted);line-height:1.35}
+#overview .sample-control-bar button:disabled{opacity:.42}
+#overview .sample-control-bar .settle-control{border-color:#34d399;color:#8ef0c8}
+/* 27-02-A account allocation workspace */
+#tab-content .allocation-workspace{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,3fr) minmax(180px,1fr);align-items:start;gap:10px}
+#tab-content .allocation-center{display:grid;gap:10px;min-width:0}
+#tab-content .allocation-rail{display:grid;gap:7px;min-width:0}
+#tab-content .allocation-rail .rail-heading{font-size:11px;font-weight:650;color:var(--muted);padding:4px 2px}
+#tab-content .allocation-rail .managed-card{cursor:grab}
+#tab-content .allocation-rail .managed-card.dragging{opacity:.48;cursor:grabbing}
+#tab-content .allocation-rail .managed-actions button{font-size:10px;padding:4px 6px}
+#tab-content .allocation-center .terminal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#tab-content .allocation-center .terminal-card{min-height:180px;position:relative;padding:13px;border-width:2px;border-top-width:3px}
+#tab-content .allocation-center .terminal-card .managed-card-top b{font-size:18px}
+#tab-content .allocation-center .terminal-card .account-metrics strong{font-size:20px}
+#tab-content .allocation-center .terminal-card.drop-active{border-color:#fbbf24;outline:2px dashed #fbbf24;outline-offset:-5px}
+#tab-content .allocation-center .terminal-card.available.drop-active{border-color:#34d399;outline-color:#34d399;background:#12271e}
+#tab-content .terminal-drop-note{font-size:10px;color:var(--muted);border:1px dashed #48576a;border-radius:5px;padding:6px;text-align:center}
+#tab-content .allocation-notice{display:block;color:#fbbf24;font-size:11px;min-height:17px;line-height:1.4;margin:0 0 5px}
+#tab-content .phase-assignment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;overflow-x:auto;min-width:0}
+#tab-content .phase-assignment-card{border:1px solid var(--border);border-radius:7px;background:#10151e;padding:6px;min-width:0}
+#tab-content .phase-assignment-card.selected{border-color:var(--phase)}
+#tab-content .phase-assignment-header{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:6px;flex-wrap:wrap}
+#tab-content .phase-assignment-header button{font-size:10px!important;padding:4px 6px!important}
+#tab-content .phase-trade-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(40px,auto) minmax(0,1fr);gap:3px;align-items:stretch;margin-bottom:4px}
+#tab-content .phase-trade-row .trade-number{display:grid;place-items:center;font-size:9px;font-weight:600;white-space:nowrap;text-align:center;border-radius:4px;background:#1a2534;padding:3px}
+#tab-content .phase-slot-zone{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:2px;min-height:41px;padding:4px 2px;border:1px dashed #48576a;border-radius:4px;color:#a6b0bd;font-size:9px;overflow:hidden}
+#tab-content .phase-slot-zone.personal{border-color:#46668a}
+#tab-content .phase-slot-zone.prop{border-color:#306e57}
+#tab-content .phase-slot-zone.assigned{border-style:solid;background:#141e2b}
+#tab-content .phase-slot-zone.locked{border-style:solid;border-color:#34d399;background:#12271e}
+#tab-content .phase-slot-zone.drop-active{outline:2px solid #60a5fa;background:#23384e;outline-offset:-2px}
+#tab-content .phase-slot-zone.locked.drop-active{outline-color:#fb7185;background:#2c1f28}
+#tab-content .phase-slot-zone span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tab-content .phase-slot-zone strong{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#tab-content .phase-slot-zone small{font-size:8px;color:var(--muted)}
+#tab-content .phase-slot-controls{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+#tab-content .phase-slot-controls>div{display:grid;gap:3px;min-width:0}
+#tab-content .phase-slot-controls button{font-size:9px!important;padding:4px!important;white-space:normal!important}
+#tab-content .allocation-center .section-note{font-size:10px;line-height:1.4;margin-top:6px}
+@media(max-width:1250px){#tab-content .allocation-workspace{grid-template-columns:1fr 1fr}#tab-content .allocation-center{grid-column:1/-1;grid-row:1}#tab-content .allocation-rail{grid-row:2}}
+@media(max-width:700px){#tab-content .allocation-workspace{grid-template-columns:1fr}#tab-content .allocation-center{grid-column:1;grid-row:auto}#tab-content .allocation-rail{grid-row:auto}#tab-content .allocation-center .terminal-grid{grid-template-columns:1fr}#tab-content .phase-assignment-grid{grid-template-columns:repeat(3,minmax(190px,1fr))}}
+
+
+/* 27-01-F: comparison column belongs to the same horizontal phase deck. */
+#overview .phase-finance{margin-top:auto}
+#overview .phase-column.simulator-column{flex:1 0 228px;min-width:228px;border:1px solid #8b87db;background:#181b30;box-shadow:0 0 0 1px #8b87db44}
+#overview .simulator-column .phase-column-header{background:#242746;border-bottom-color:#6366a0;color:#d9d6ff;cursor:default}
+#overview .simulator-column .phase-column-header small{font-size:10px;color:#c4b5fd}
+#overview .simulator-column .phase-column-body{padding:5px;flex:1}
+#overview .simulator-column .trade.active{border-color:#a5b4fc;box-shadow:0 0 8px #818cf855;background:#292d4b}
+#overview .simulator-column .finance-role{border-color:#42466a}
+#overview .simulator-meta{display:grid;gap:4px;padding:5px 6px 1px;min-width:0}
+#overview .simulator-state{color:#c4b5fd;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+#overview .simulator-source{color:var(--muted);font-size:9px;line-height:1.35;overflow-wrap:anywhere}
+#overview .simulator-controls{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+#overview .simulator-controls button.secondary{padding:4px 6px;font-size:10px;min-height:23px}
+#overview .simulator-controls button[aria-pressed=true]{color:#c4b5fd;border-color:#a5b4fc;background:#292d4b}
+#overview .simulator-controls button:disabled{opacity:.42}
+#overview .simulator-column .trade-status{color:#c4b5fd}
+#overview .simulator-column .phase-finance{border-color:#6366a0}
+#overview .simulator-column .finance-row b{font-variant-numeric:tabular-nums}
+#overview #sample-trades{scrollbar-color:#48576a #10151e}
+#overview .phase-column.expanded,#overview .phase-column.simulator-column{min-width:228px}
+
+
+#overview .role-title{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#overview .integrated-view{font-size:10px;padding:4px 6px}
+#overview .integrated-terminal{padding:9px;min-width:0;margin:5px 0;display:grid;gap:7px}
+#overview .integrated-terminal .managed-actions{display:flex;gap:5px;flex-wrap:wrap}
+#overview .integrated-terminal select{width:100%;min-width:0}
+#overview .integrated-terminal .terminal-select{display:grid;gap:4px;grid-template-columns:1fr}
+#overview .integrated-terminal .terminal-select button{font-size:10px}
+#overview .compact-terminal .account-metrics{font-size:10px}
+#overview .integrated-slot,.terminal-bound{display:grid;gap:5px;padding:7px;border:1px solid var(--border);border-radius:6px;background:#141d29}
+#overview .integrated-slot b{font-size:11px}
+#overview .integrated-card-head{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:11px}
+#overview .integrated-card-head button{font-size:10px;padding:5px}
+#overview .account-cards .account-card,#overview .account-cards .managed-card{display:grid;text-align:left;width:100%;cursor:grab;gap:6px;padding:8px;min-width:0}
+#overview .account-cards .account-form{width:100%;min-width:0;padding:8px}
+#overview .account-form input,#overview .account-form select{min-width:0;width:100%;box-sizing:border-box}
+#overview .phase-column:not(.expanded){flex-basis:108px;min-width:108px}
+#overview .phase-column.expanded{min-width:218px;flex-basis:218px}
+#overview .phase-identities{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px}
+#overview .phase-identity{display:grid;border:1px solid var(--border);border-radius:4px;padding:4px;min-width:0;font-size:10px;background:#141c28}
+#overview .phase-identity b{overflow-wrap:anywhere;font-size:10px}
+#overview .phase-identity small{font-size:9px}
+#overview .phase-column:not(.expanded) .phase-identities{grid-template-columns:1fr}
+#overview .allocation-integrated{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:3px;padding:3px 0}
+#overview .allocation-integrated .phase-slot-zone{min-width:0;display:grid;gap:3px;padding:4px;border-radius:4px;font-size:9px;overflow-wrap:anywhere}
+#overview .allocation-integrated .phase-slot-zone strong{font-size:9px}
+#overview .allocation-integrated .row-opening{color:#dbeafe;font-size:10px;font-variant-numeric:tabular-nums}
+#overview .allocation-integrated .trade-number{font-size:10px;display:grid;place-items:center}
+#overview .allocation-integrated.current{outline:1px solid #34d399;border-radius:4px}
+#overview .allocation-integrated.settled{opacity:.85}
+#overview .phase-column:not(.expanded) .allocation-integrated{grid-template-columns:1fr 22px 1fr;cursor:pointer}
+#overview .phase-column:not(.expanded) .allocation-integrated .phase-slot-zone{padding:2px;gap:1px}
+#overview .phase-column:not(.expanded) .allocation-integrated .phase-slot-zone small{display:none}
+#overview .phase-column:not(.expanded) .allocation-integrated .phase-slot-zone strong{font-size:8px}
+#overview .phase-column:not(.expanded) .allocation-integrated .row-opening{font-size:8px}
+#overview .phase-column:not(.expanded) .trade summary strong{display:none}
+#overview .trade summary{flex-wrap:wrap}
+#overview .trade-opening-strip{display:flex;flex:0 0 100%;justify-content:space-between;gap:4px;padding-top:3px;border-top:1px solid #ffffff13;color:#bac8da}
+#overview .trade-opening-strip small{font-size:9px;font-variant-numeric:tabular-nums}
+#overview .managed-card,#overview .terminal-card{border:1px solid var(--border);background:#10151e;border-radius:8px;padding:9px;display:grid;gap:7px;min-width:0}
+#overview .managed-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:7px;min-width:0}
+#overview .managed-card-top b{font-size:13px;overflow-wrap:anywhere}
+#overview .managed-card-top small{font-size:10px;display:block;margin-top:3px;overflow-wrap:anywhere}
+#overview .account-tag{font-size:10px;border:1px solid #354153;border-radius:4px;padding:4px 6px;white-space:nowrap;color:var(--muted)}
+#overview .account-tag.good{color:#34d399;border-color:#286b54;background:#12261f}
+#overview .account-tag.occupied{color:#fbbf24;border-color:#8b6322;background:#2c2317}
+#overview .account-tag.held{color:#fb7185;border-color:#965064;background:#2b1d25}
+#overview .account-metrics{display:flex;gap:12px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}
+#overview .account-metrics small{font-size:10px;color:var(--muted);display:block}
+#overview .account-metrics strong{font-size:17px;font-weight:600;display:block;margin-top:3px}
+#overview .managed-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#overview .primary-action{border-color:#34d399;color:#8ef0c8;background:#16382a}
+#overview .warning-action{border-color:#b7791f;color:#fbbf24;background:#33251a}
+#overview details{border:1px solid var(--border);padding:6px 8px;border-radius:5px;font-size:11px}
+#overview details summary{cursor:pointer;color:var(--muted)}
+#overview details .page-row{padding:5px 0;font-size:11px}
+#overview .slot-chip{display:inline-block;font-size:10px;color:#93c5fd;border:1px solid #354153;padding:3px 5px;border-radius:4px}
+#overview .terminal-card{border-top:2px solid #fbbf24}
+#overview .terminal-card.available{border-top-color:#34d399}
+#overview .terminal-drop-note{font-size:10px;color:var(--muted);border:1px dashed #48576a;border-radius:5px;padding:6px;text-align:center}
+#overview .phase-trade-row .trade-number{display:grid;place-items:center;font-size:9px;font-weight:600;white-space:nowrap;text-align:center;border-radius:4px;background:#1a2534;padding:3px}
+#overview .phase-slot-zone{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:2px;min-height:41px;padding:4px 2px;border:1px dashed #48576a;border-radius:4px;color:#a6b0bd;font-size:9px;overflow:hidden}
+#overview .phase-slot-zone.personal{border-color:#46668a}
+#overview .phase-slot-zone.prop{border-color:#306e57}
+#overview .phase-slot-zone.assigned{border-style:solid;background:#141e2b}
+#overview .phase-slot-zone.locked{border-style:solid;border-color:#34d399;background:#12271e}
+#overview .phase-slot-zone.drop-active{outline:2px solid #60a5fa;background:#23384e;outline-offset:-2px}
+#overview .phase-slot-zone.locked.drop-active{outline-color:#fb7185;background:#2c1f28}
+#overview .phase-slot-zone span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#overview .phase-slot-zone strong{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#overview .phase-slot-zone small{font-size:8px;color:var(--muted)}
+#overview .integrated-terminal.drop-active{outline:2px dashed #fbbf24}
+#overview .integrated-terminal.available.drop-active{outline-color:#34d399}
+#overview .role-title:after{content:none}
+#overview .integrated-terminal select{color:var(--text);background:#0d1420;border:1px solid var(--border);border-radius:5px;padding:5px;font-size:10px}
+#overview .role-column .managed-actions button{font-size:10px;padding:4px 6px}
+#overview .allocation-integrated .phase-slot-zone{min-width:0;padding:3px 1px}
+#overview .allocation-integrated .phase-slot-zone span{white-space:normal;overflow-wrap:anywhere}
+#overview .terminal-bound[draggable=true]{cursor:grab}
+#overview .role-column .account-form label{display:grid;gap:4px;margin:6px 0}
+#overview .role-column .account-form label[hidden]{display:none}
+#overview .role-column .account-form input,#overview .role-column .account-form select{background:#0d1420;color:var(--text);border:1px solid var(--border);padding:6px;border-radius:4px}
+
+#account-message:not(:empty){position:fixed;bottom:15px;left:50%;transform:translateX(-50%);z-index:90;max-width:min(720px,90vw);border:1px solid #526782;border-radius:8px;background:#172334;padding:10px 15px;color:#e5edf8;box-shadow:0 6px 24px #0006;pointer-events:none}
+
+:root{--profile:#eab308;--dock-bg:#101924;--dock-surface:#182535;--dock-edge:#52677f;--role-personal:#60a5fa;--role-prop:#34d399}
+body{--profile:#eab308}
+header.main-dashboard-header{padding:5px 8px;margin:0 0 3px;gap:6px;border:2px solid var(--border);border-radius:8px;box-shadow:inset 0 1px 0 #ffffff15}
+.main-dashboard-header .header-group{padding:4px;border:2px solid var(--border);background:var(--panel)}
+.main-dashboard-header .header-group button{border:2px solid var(--border);box-shadow:inset 0 1px 0 #ffffff25,0 2px 3px #0002}
+.main-dashboard-header .header-group button[aria-pressed=true]{border-color:var(--profile);box-shadow:0 0 8px color-mix(in srgb,var(--profile) 40%,transparent)}
+.project-identity{font-size:11px;font-weight:600;white-space:nowrap;color:var(--text);padding:3px 5px}
+.main-dashboard-header .preview-marker{border:1px solid var(--profile);color:var(--text);font-size:10px;border-radius:4px;padding:3px 5px}
+#overview .role{border:2px solid color-mix(in srgb,var(--accent) 45%,var(--border));padding:8px;background:var(--panel)}
+#overview .terminal-monitor{display:grid;gap:7px;min-width:0}
+#overview .terminal-status{font-size:11px;font-weight:700;color:var(--accent);text-align:center;letter-spacing:.3px}
+#overview .terminal-monitor.free .terminal-status{font-size:15px;color:var(--text)}
+#overview .terminal-screen{min-height:115px;padding:7px;border:3px solid var(--dock-edge);border-radius:9px;background:var(--dock-bg);box-shadow:inset 0 2px 12px #0003;display:grid;align-content:center}
+#overview .terminal-monitor.free .terminal-screen{border-style:dashed}
+#overview .terminal-monitor.occupied .terminal-screen{border-color:var(--accent)}
+#overview .terminal-monitor.locked .terminal-screen{border-color:var(--green);box-shadow:0 0 8px color-mix(in srgb,var(--green) 25%,transparent)}
+#overview .terminal-screen.drop-active{border-color:var(--profile);box-shadow:0 0 15px color-mix(in srgb,var(--profile) 35%,transparent)}
+#overview .docked-account{display:grid;gap:6px;padding:10px;background:var(--dock-surface);border:1px solid var(--accent);border-radius:5px;cursor:grab;overflow-wrap:anywhere}
+#overview .docked-account small{font-size:10px;color:var(--muted)}
+#overview .docked-account b{font-size:12px}
+#overview .docked-account strong{font-size:19px;color:var(--accent);font-variant-numeric:tabular-nums}
+#overview .snap-in{animation:dock-snap .24s ease-out}
+@keyframes dock-snap{0%{opacity:.55;transform:scale(.94) translateY(-5px)}100%{opacity:1;transform:none}}
+#overview .terminal-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#overview .terminal-actions button{border-width:2px}
+#overview .terminal-actions button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+#overview .terminal-full{display:grid;gap:5px;padding:5px;border:1px solid var(--border);border-radius:5px}
+#overview .terminal-full select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:5px}
+#overview #sample-trades{display:grid;grid-template-rows:repeat(11,auto);align-items:stretch;gap:5px 8px;overflow-x:auto;padding:5px 6px}
+#overview .phase-column,#overview .phase-column.expanded,#overview .phase-column.simulator-column{grid-row:1 / span 11;display:grid;grid-template-rows:subgrid;min-width:0;gap:5px;overflow:clip;padding:3px;align-items:stretch}
+#overview .phase-bridge{grid-row:1 / span 11;min-width:0}
+#overview .phase-column-body,#overview .phase-column .day-group{display:contents}
+#overview .phase-column .day-label{display:block;text-align:center;padding:3px;font-size:9px;margin:0;align-self:stretch}
+#overview .phase-column .phase-column-header{min-height:30px;display:flex;align-items:center;justify-content:space-between;margin:0;padding:5px;font-size:11px}
+#overview .phase-identities,#overview .phase-column:not(.expanded) .phase-identities{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:4px;padding:2px}
+#overview .phase-identity{border:2px solid var(--border);border-radius:5px;background:var(--panel);padding:4px}
+#overview .phase-identity.personal{border-color:var(--role-personal)}
+#overview .phase-identity.prop{border-color:var(--role-prop)}
+#overview .phase-identity.locked{box-shadow:inset 0 -3px 0 var(--green)}
+#overview .phase-column .trade{padding:0;margin:0;border:1px solid var(--border);align-self:stretch;opacity:1;filter:none;background:var(--panel);border-radius:5px}
+#overview .phase-column .trade summary{padding:0;display:block;margin:0;list-style:none}
+#overview .phase-column .trade summary::-webkit-details-marker{display:none}
+#overview .phase-column .allocation-integrated{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);margin:0;padding:3px;align-self:stretch;align-items:stretch;gap:3px}
+#overview .phase-column .allocation-integrated .phase-slot-zone{display:grid;align-items:center;justify-content:center;min-height:30px;font-size:10px;padding:3px;border:1px solid var(--border);border-radius:4px;background:var(--panel)}
+#overview .phase-column .phase-slot-zone.personal{border-color:color-mix(in srgb,var(--role-personal) 55%,var(--border))}
+#overview .phase-column .phase-slot-zone.prop{border-color:color-mix(in srgb,var(--role-prop) 55%,var(--border))}
+#overview .phase-column .phase-slot-zone.locked{border-width:2px;box-shadow:inset 0 -2px 0 var(--green)}
+#overview .phase-column .allocation-integrated.current,#overview .phase-column .trade.active{border:2px solid var(--green);box-shadow:0 0 10px color-mix(in srgb,var(--green) 35%,transparent);background:color-mix(in srgb,var(--green) 10%,var(--panel))}
+#overview .phase-column .allocation-integrated.settled{opacity:.7}
+#overview .phase-column .allocation-integrated .row-opening{font-size:10px;color:var(--text);white-space:normal;overflow-wrap:anywhere}
+#overview .phase-column .trade-number{font-variant-numeric:tabular-nums;color:var(--text);background:var(--dock-surface);border-radius:3px}
+#overview .synced-trade .execution{margin:0;padding:4px;gap:4px;display:grid;grid-template-columns:1fr 1fr}
+#overview .synced-trade .side{padding:5px;border-radius:4px;border:1px solid var(--border);background:var(--bg);min-width:0}
+#overview .synced-trade .side.personal{border-top:2px solid var(--role-personal)}
+#overview .synced-trade .side.prop{border-top:2px solid var(--role-prop)}
+#overview .aligned-metric{display:grid;gap:2px;margin:3px 0;overflow-wrap:anywhere;font-size:10px}
+#overview .phase-finance,#overview .phase-column:not(.expanded) .phase-finance{margin:0;padding:3px;align-self:stretch}
+#overview .phase-finance-grid,#overview .phase-column:not(.expanded) .phase-finance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#overview .finance-role.personal{border-top:2px solid var(--role-personal)}
+#overview .finance-role.prop{border-top:2px solid var(--role-prop)}
+#overview .finance-role .finance-row{display:grid;gap:2px;overflow-wrap:anywhere;font-size:10px}
+#overview .phase-column .phase-slot-zone:hover,#overview .phase-identity:hover{box-shadow:0 0 6px color-mix(in srgb,var(--profile) 30%,transparent)}
+#overview .phase-column.phase-live{border:2px solid var(--green)}
+#overview .simulator-column{border:2px solid var(--profile)!important;background:var(--panel)!important}
+#overview .simulator-column .phase-column-header{background:var(--dock-surface);color:var(--text);border-color:var(--profile)}
+#overview .phase-column:not(.expanded) .phase-finance .finance-row b{font-size:9px}
+body{--profile:#eab308} .dashboard-sidebar button[aria-current=page]{border-color:#eab308}
+.market-candles{display:block;width:100%;height:auto;max-height:240px}
+
 .market-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
 .market-role{min-width:0}

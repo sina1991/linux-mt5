@@ -15,6 +15,8 @@ from ..management.errors import ManagementError
 
 ASSETS = {'/': ('text/html; charset=utf-8', view.HTML),
           '/app.css': ('text/css; charset=utf-8', view.CSS),
+          '/light.css': ('text/css; charset=utf-8', view.LIGHT),
+          '/themes.css': ('text/css; charset=utf-8', view.THEMES),
           '/app.js': ('text/javascript; charset=utf-8', view.JS)}
 
 
@@ -150,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
             request=json.loads(self.rfile.read(int(lengths[0])))
             if not isinstance(request,dict) or request.get('action') not in (
                     'add','create','edit','remove','assign','lock','unlock','clear',
-                    'terminal-start','terminal-release','select-model',
+                    'terminal-start','terminal-release','select-model','select-strategy',
                     'phase-activate','chain-prepare','chain-bind','chain-transfer','chain-archive','engine-pause','engine-launch'):
                 raise ManagementError('INVALID_CATALOGUE_REQUEST')
             result=self.server.writer(request)

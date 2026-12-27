@@ -7,7 +7,7 @@
 - [.gitignore](../.gitignore) — موارد خارج از Git
 - [AGENTS.md](../AGENTS.md) — Linux-MT5 — agent rules
 - [CHANGELOG.md](../CHANGELOG.md) — Linux-MT5 changelog
-- [README.md](../README.md) — Linux-MT5 v2.2.0
+- [README.md](../README.md) — Linux-MT5
 - [benchmarks/exit_probe.py](../benchmarks/exit_probe.py) — Opt-in attribution for the slowest simulator reconciliation. No broker imports.
 - [benchmarks/ledger_latency.py](../benchmarks/ledger_latency.py) — Aggregate recorded V2 timings from a local read-only snapshot. No MT5 connection.
 - [benchmarks/management_read.py](../benchmarks/management_read.py) — Measure in-process management adaptation separately from broker and subprocess.
@@ -63,28 +63,29 @@
 - [docs/CHANGELOG.md](CHANGELOG.md) — تاریخچه تغییرات
 - [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0 — unified CLI management implementation
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
-- [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
+- [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — ارتقا و بازگشت هماهنگ Linux-MT5
 - [docs/DASHBOARD-27-13.md](DASHBOARD-27-13.md) — Linux-MT5 27-13
-- [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0
+- [docs/DASHBOARD.md](DASHBOARD.md) — داشبورد Linux-MT5
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
 - [docs/FRESH-FINAL-VERIFICATION.md](FRESH-FINAL-VERIFICATION.md) — تکمیل بررسی نهایی نصب — 2.3.0a1
 - [docs/FRESH-INSTALL.md](FRESH-INSTALL.md) — نصب کامل تک‌فرمانی Linux-MT5 v2.1.0
+- [docs/INDEX.md](INDEX.md) — راهنماهای Linux-MT5
 - [docs/MODULES.md](MODULES.md) — Module map — read only the affected rows
 - [docs/MONITORING.md](MONITORING.md) — Mission 05 — management and monitoring
-- [docs/NEXT-AGENT.md](NEXT-AGENT.md) — Next agent — v2.2 dashboard
-- [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Profile execution — Mission 02, develop/v2.2
-- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — Current project state — v2.2.0
+- [docs/NEXT-AGENT.md](NEXT-AGENT.md) — تحویل به توسعه‌دهنده
+- [docs/PROFILE-EXECUTION.md](PROFILE-EXECUTION.md) — Full Automatic · PROP and PERSONAL
+- [docs/PROJECT_STATE.md](PROJECT_STATE.md) — وضعیت Linux-MT5
 - [docs/RC6-OPERATIONS.md](RC6-OPERATIONS.md) — RC6 | راهنمای کنترل مستقل حساب‌ها و مدیریت خطای جفت
 - [docs/RC7-MANUAL.md](RC7-MANUAL.md) — RC7 | مشاهده و پیگیری معاملهٔ دستی
 - [docs/RC8-LATENCY.md](RC8-LATENCY.md) — RC8 | اندازه‌گیری تأخیر
 - [docs/RC9-ACCOUNTS.md](RC9-ACCOUNTS.md) — RC9.2 — ناظر اختیاری حساب‌های دمو
 - [docs/RC9-DEMO.md](RC9-DEMO.md) — RC9 — پیش‌بررسی دو دموی مجاز
 - [docs/RELEASE-2.2.md](RELEASE-2.2.md) — Linux-MT5 v2.2.0
-- [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — Remaining stages and release gates
+- [docs/REMAINING-STAGES.md](REMAINING-STAGES.md) — مراحل انتشار
 - [docs/SHARED-LOGIN.md](SHARED-LOGIN.md) — ورود مشترک 30nA برای داشبورد
 - [docs/STARTUP-COORDINATION.md](STARTUP-COORDINATION.md) — Stage 10.1.2-B/C — هماهنگی شروع ترمینال
-- [docs/TASKS.md](TASKS.md) — Current work checklist
+- [docs/TASKS.md](TASKS.md) — معیارهای انتشار
 - [docs/TERMINAL-DESIRED-STATE.md](TERMINAL-DESIRED-STATE.md) — مدیریت مستقل وضعیت مطلوب ترمینال — A2-0006
 - [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
 - [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay سه‌فاز آفلاین (schema 1.0 و مدل قیمت‌محور 2.0)
@@ -182,6 +183,8 @@
 - [src/linux_mt5/dashboard/assets/app.css](../src/linux_mt5/dashboard/assets/app.css) — app
 - [src/linux_mt5/dashboard/assets/app.js](../src/linux_mt5/dashboard/assets/app.js) — app
 - [src/linux_mt5/dashboard/assets/index.html](../src/linux_mt5/dashboard/assets/index.html) — index
+- [src/linux_mt5/dashboard/assets/light.css](../src/linux_mt5/dashboard/assets/light.css) — light
+- [src/linux_mt5/dashboard/assets/themes.css](../src/linux_mt5/dashboard/assets/themes.css) — themes
 - [src/linux_mt5/dashboard/view.py](../src/linux_mt5/dashboard/view.py) — Packaged V39 presentation assets; no executable prototype or broker calls.
 - [src/linux_mt5/management/__init__.py](../src/linux_mt5/management/__init__.py) — Shared management API. No dependency from the trading execution path.
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.

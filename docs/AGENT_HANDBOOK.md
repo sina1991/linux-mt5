@@ -12,10 +12,6 @@ Shared Login 42 · Fresh interactive installs use one mt5-linux identity selecte
 
 **2.3.0a1 · develop/v2.3** — [30nA shared login](SHARED-LOGIN.md) adds optional owner-only read access via a systemd socket. Local access remains independent. VPS acceptance pending. Release information below applies to 2.2.0.
 
-[v2.2.0 software distribution](RELEASE-2.2.md) · VPS acceptance pending. Public main remains on v2.1.0. Use the tagged installer for this version.
-
-[Mission 03 · owner VPS acceptance](VPS-ACCEPTANCE.md) — Pending host evidence. Candidate installer accepts verified registered MT5 modes 0–2. The audit adapter routes M1 and clock reads to the worker. Dashboard Positions & Orders uses authenticated host snapshots on demand. Coordinated deployment checks packaged web assets.
-
 > مرجع تخصصی؛ برای شروع کار ابتدا [AGENTS.md](../AGENTS.md)، [وضعیت](PROJECT_STATE.md)، [دستور ایجنت](NEXT-AGENT.md) و [نقشه ماژول‌ها](MODULES.md) را بخوانید. این دفترچه را کامل بارگذاری نکنید: با فهرست فصل‌ها یا `rg -n` بخش مرتبط را بیابید. فصل ۱۲ فهرست خودکار API از سورس است؛ شماره خطوط و امضاها راهنما هستند، نه جایگزین خواندن تابع و تست هدف.
 
 **مبنای ثابت:** v2.0.0 Stable Core. قیود فعلی، شواهد و نسخه‌های بعدی در PROJECT_STATE و CLI-V2 ثبت می‌شوند؛ بر گزارش‌های قدیمی داخل فصل‌ها مقدم‌اند. سوابق قبلی در [تگ ثابت](https://github.com/sina1991/linux-mt5/tree/v2.0.0) و [CHANGELOG](../CHANGELOG.md) محفوظ‌اند. فصل‌های تخصصی و فهرست API در ادامه حفظ شده‌اند.
@@ -244,7 +240,7 @@ Lane.observe در شبیه‌ساز با LEFT JOIN وضعیت و رسید را �
 
 ### `src/linux_mt5/__init__.py`
 
-SHA256: `5a39c1ae8242626b10cceae2748a8ba8c663d92f262dc1b13fff0e2fcb5543c5`
+SHA256: `cf83be78874f910bb3ce1aed91a03777f6725533b38520bc42d162a16dfe9687`
 
 Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 
@@ -688,43 +684,43 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `631983b8847e19713b27a01e90cf734bdd20af03b6b565afcf3c21bef30d5212`
+SHA256: `c8a5b8cddb1b4baf871d67c3d8fd29f74a8ef4c6f03deac5ff32f1ded43f0ebc`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
-- `LocalServer` — L21–73
-- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L22–49
-- `LocalServer.read(self, path)` — L51–68
-- `LocalServer.get_request(self)` — L70–73
-- `Handler` — L76–175
-- `Handler.log_message(self, *args)` — L77–78
-- `Handler.reply(self, status, content_type, body)` — L80–91
-- `Handler.allowed_origin(self, post=False)` — L93–110
-- `Handler.authenticated(self)` — L112–117
-- `Handler.do_GET(self)` — L119–132
-- `Handler.do_POST(self)` — L134–170
-- `Handler.do_PUT(self)` — L172–173
-- `main()` — L178–208
+- `LocalServer` — L23–75
+- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L24–51
+- `LocalServer.read(self, path)` — L53–70
+- `LocalServer.get_request(self)` — L72–75
+- `Handler` — L78–177
+- `Handler.log_message(self, *args)` — L79–80
+- `Handler.reply(self, status, content_type, body)` — L82–93
+- `Handler.allowed_origin(self, post=False)` — L95–112
+- `Handler.authenticated(self)` — L114–119
+- `Handler.do_GET(self)` — L121–134
+- `Handler.do_POST(self)` — L136–172
+- `Handler.do_PUT(self)` — L174–175
+- `main()` — L180–210
 
 ### `src/linux_mt5/dashboard/api.py`
 
-SHA256: `42bbe55502496c366c2d9b8eff2bc26107dabe83d2640364b21d5b49c22e5bc2`
+SHA256: `35b818d65adc89a560eaff14f8ba1f6ae8ef0bc788e6f03373419eb7467a6f56`
 
 Explicit display projections: no credential, identity or execution payloads.
 
 - `fields(value, keys)` — L11–18
-- `status()` — L21–42
-- `section(read, key, keys)` — L45–49
-- `catalogue()` — L52–61
-- `risk()` — L64–67 — Only existing configured policy; never evaluate or authorize an entry.
-- `account_configuration()` — L70–74
-- `account_change(request)` — L77–84
-- `exposure()` — L87–115 — On-demand host inventory, independently verified per role and operation.
-- `chart()` — L117–136 — Closed candles via the managed observers, independent of entry freshness.
+- `status()` — L21–43
+- `section(read, key, keys)` — L46–50
+- `catalogue()` — L53–62
+- `risk()` — L65–68 — Only existing configured policy; never evaluate or authorize an entry.
+- `account_configuration()` — L71–86
+- `account_change(request)` — L89–96
+- `exposure()` — L99–127 — On-demand host inventory, independently verified per role and operation.
+- `chart()` — L129–148 — Closed candles via the managed observers, independent of entry freshness.
 
 ### `src/linux_mt5/dashboard/view.py`
 
-SHA256: `5fa7e6da6b52f791434b19fdec56bee17d4957a9a2262ece7a3a0d88c4ed5363`
+SHA256: `fd5aed64104f7f5ef89dc4dff7b0ad8bd710da51108b6fadabfcb02feb027c9b`
 
 Packaged V39 presentation assets; no executable prototype or broker calls.
 
@@ -908,7 +904,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `af20383d264c1cdadd32971d11ff6b51465f4208375571423a855506be7976d1`
+SHA256: `6d94e85e00639b552099c5fd860a18a3c5db497f764e25787cff73e74da41d5e`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -1712,7 +1708,7 @@ SHA256: `1180812e31e645c96e6604d8b89013d16a8dae081c1350f1f3b15427eeffb5df`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `848415d8f45890b0e38cafdd9c4e9cd600c3c427f90a5637a8dac9aa3b54451f`
+SHA256: `cb62708f5c0776d658ac6291ecf5c95c593dd232b56eb5703b94f4f1fe3adce9`
 
 Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 
@@ -3342,7 +3338,7 @@ Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 
 ### `deploy/accounts/catalogue_v2.py`
 
-SHA256: `9bede0581859502c32ffebc651d41afc48e2ac9e14689cbeda69b918b02abbde`
+SHA256: `5d2251c04d3048b3ed7da3c838d1908b14b091eba0643bc65141923e7b8791e9`
 
 Role-free catalogue and durable planning slots. No runtime switches or orders.
 
@@ -3359,11 +3355,11 @@ Role-free catalogue and durable planning slots. No runtime switches or orders.
 - `write_record(admin, number, value)` — L123–126
 - `protected(number, value, roles)` — L129–135
 - `revision(request, state)` — L138–140
-- `model_choices()` — L143–155 — Keep planning preferences separate from the versioned account ledger.
-- `model_reason(model, slots, profile, phase)` — L158–169
-- `model_planning(slots)` — L172–181
-- `select_model(request, admin, state)` — L184–207
-- `run(request, admin)` — L210–349
+- `model_choices()` — L143–159 — Keep planning preferences separate from the versioned account ledger.
+- `model_reason(model, slots, profile, phase)` — L162–173
+- `model_planning(slots)` — L176–185
+- `select_model(request, admin, state)` — L188–225
+- `run(request, admin)` — L228–367
 
 ### `deploy/accounts/check_systemd_credentials.py`
 
@@ -3454,7 +3450,7 @@ Independent read-only socket service; retains one warm worker per account.
 
 ### `deploy/accounts/profile_engine.py`
 
-SHA256: `0cbb1f921be9f38ab59d3dfa09eca21d6487826629ba110531e90c0cc3fccc47`
+SHA256: `b6a7812edd5f1a96b03d1634eedb6700e35cb1401e73656e132c3094768fc468`
 
 Owner-only execution fence and trusted runtime publication.
 
@@ -3470,24 +3466,24 @@ Owner-only execution fence and trusted runtime publication.
 - `marker_revision(marker)` — L118–119
 - `request_pause(admin, data, profile=None, expected_run=None, expected_token=None)` — L122–134
 - `close_control(profile, marker)` — L137–141
-- `public()` — L144–160
-- `select_run(data, profile=None)` — L163–168
-- `readiness(catalogue, plans, records, roles, admin)` — L171–246 — Read-only mapping of independent slots to existing host identities.
-- `broker_accounts(admin, binding, *, entry=True)` — L249–272 — Resolve both locked slots through the authoritative host selection.
-- `prepare(admin, catalogue, profile, source, request, *, web_control=False)` — L275–325 — Pin owner-supplied existing Chain config and exact current slot identities.
-- `finish(admin, catalogue, data, profile=None)` — L328–360 — Commit a previously persisted, trusted result, idempotently after a crash.
-- `record_result(admin, catalogue, data, result, action, profile=None)` — L363–389
-- `supervisor_lock(profile)` — L393–407
-- `launch(admin, ticket, action, cycles, control=None)` — L410–428
-- `service_unit(profile)` — L431–433
-- `submit_background(admin, profile, marker, cycles)` — L436–449 — Fixed transient unit, no boot enablement or automatic restart.
-- `service_marker(admin, profile, ticket, args)` — L452–460
-- `deployment_idle(workspace=Path('/var/lib/linux-mt5-deployment'))` — L463–491
-- `ticket_granted(ticket)` — L494–504
-- `web_revision(active)` — L507–514
-- `web_launch(request, admin)` — L517–550 — Only start an explicitly root-armed ticket, once per revision.
-- `run(args, admin)` — L553–647 — Root-only launch/arming operations; explicit web grant is separate.
-- `dry_run(admin, role, mode)` — L650–690 — Root-only switch for the selected registered account in profile sessions.
+- `public()` — L144–168
+- `select_run(data, profile=None)` — L171–176
+- `readiness(catalogue, plans, records, roles, admin)` — L179–254 — Read-only mapping of independent slots to existing host identities.
+- `broker_accounts(admin, binding, *, entry=True)` — L257–280 — Resolve both locked slots through the authoritative host selection.
+- `prepare(admin, catalogue, profile, source, request, *, web_control=False)` — L283–333 — Pin owner-supplied existing Chain config and exact current slot identities.
+- `finish(admin, catalogue, data, profile=None)` — L336–368 — Commit a previously persisted, trusted result, idempotently after a crash.
+- `record_result(admin, catalogue, data, result, action, profile=None)` — L371–397
+- `supervisor_lock(profile)` — L401–415
+- `launch(admin, ticket, action, cycles, control=None)` — L418–436
+- `service_unit(profile)` — L439–441
+- `submit_background(admin, profile, marker, cycles)` — L444–457 — Fixed transient unit, no boot enablement or automatic restart.
+- `service_marker(admin, profile, ticket, args)` — L460–468
+- `deployment_idle(workspace=Path('/var/lib/linux-mt5-deployment'))` — L471–499
+- `ticket_granted(ticket)` — L502–512
+- `web_revision(active)` — L515–522
+- `web_launch(request, admin)` — L525–558 — Only start an explicitly root-armed ticket, once per revision.
+- `run(args, admin)` — L561–655 — Root-only launch/arming operations; explicit web grant is separate.
+- `dry_run(admin, role, mode)` — L658–698 — Root-only switch for the selected registered account in profile sessions.
 
 ### `deploy/accounts/profile_plan.py`
 
@@ -3645,23 +3641,23 @@ SHA256: `b5c9d48e4b3bbb60bbfc606f1ab7915f4619168c8f7ae5265a7f819dda4ff3cd`
 
 ### `deploy/accounts/test_catalogue_v2.py`
 
-SHA256: `e0dd0240cdd5cc3e8f2cf17f57fafa45d7431de65360f5ca5a8b2609f117621c`
+SHA256: `aa97356298472f51d57655e7a4bfb679128dd39a97f5b78883108cab9891e256`
 
 Role-free management fixtures; no broker calls, root access or real credential.
 
-- `CatalogueTest` — L14–172
+- `CatalogueTest` — L14–177
 - `CatalogueTest.setUp(self)` — L15–33
 - `CatalogueTest.call(self, action, **kw)` — L35–36
 - `CatalogueTest.add(self, login='90001', server='example.invalid', password='private-password')` — L38–40
 - `CatalogueTest.slot(self, action, number=None, profile='blue', phase=1, side='prop', revision=None)` — L42–45
 - `CatalogueTest.expected(self, n)` — L47–48
-- `CatalogueTest.test_profile_model_preference_is_bound_to_matching_slots(self)` — L50–72
-- `CatalogueTest.test_external_ciphertext_identity_and_retirement(self)` — L74–96
-- `CatalogueTest.test_internal_two_steps_persistence_and_no_broker_binding(self)` — L98–119
-- `CatalogueTest.test_slots_revision_and_legacy_protection(self)` — L121–144
-- `CatalogueTest.test_migration_existing_profile_identity_preserved(self)` — L146–159
-- `CatalogueTest.test_interrupted_registration_never_reuses_id(self)` — L161–163
-- `CatalogueTest.test_invalid_operation_and_corrupt_state_fail_closed(self)` — L165–172
+- `CatalogueTest.test_profile_model_preference_is_bound_to_matching_slots(self)` — L50–77
+- `CatalogueTest.test_external_ciphertext_identity_and_retirement(self)` — L79–101
+- `CatalogueTest.test_internal_two_steps_persistence_and_no_broker_binding(self)` — L103–124
+- `CatalogueTest.test_slots_revision_and_legacy_protection(self)` — L126–149
+- `CatalogueTest.test_migration_existing_profile_identity_preserved(self)` — L151–164
+- `CatalogueTest.test_interrupted_registration_never_reuses_id(self)` — L166–168
+- `CatalogueTest.test_invalid_operation_and_corrupt_state_fail_closed(self)` — L170–177
 
 ### `deploy/accounts/test_install.py`
 

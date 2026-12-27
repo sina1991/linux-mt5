@@ -33,7 +33,7 @@ function updateView(){
   b.classList.toggle('saved-active',Number(b.dataset.phase)===active);
  });
  $('view-label').textContent=profileLabel()+' · Phase 0'+phases[currentProfile];
- renderSlots();renderPhasePlanning();renderModelChoice();
+ renderSlots();renderPhasePlanning();renderModelChoice();renderPlan();renderChoices();
 }
 document.querySelectorAll('[data-profile]').forEach(b=>b.addEventListener('click',()=>{currentProfile=b.dataset.profile;updateView();}));
 document.querySelectorAll('[data-phase]').forEach(b=>b.addEventListener('click',()=>{phases[currentProfile]=Number(b.dataset.phase);updateView();}));
@@ -101,7 +101,7 @@ async function loadMonitoring(key){
  if(!key||monitoringPending.has(key))return;
  monitoringPending.add(key);
  try{monitoringData[key]=await read('/api/monitor/'+key);}catch(e){monitoringData[key]=null;}
- finally{monitoringPending.delete(key);if(monitoringPages[currentSub||currentPage]===key||(key==='events'&&currentPage==='Services'))renderPage();}
+ finally{monitoringPending.delete(key);if(key==='history')renderPlan();if(monitoringPages[currentSub||currentPage]===key||(key==='events'&&currentPage==='Services'))renderPage();}
 }
 function renderPage(){
  if(currentPage==='Overview')return;
@@ -110,7 +110,7 @@ function renderPage(){
  switch(currentSub||currentPage){
  case 'Account Catalogue':
   results=accountPage(c);break;
- case 'Strategy Catalogue':results=[table(c?.strategies,[['Strategy','name'],['Capability','capability'],['Symbol','symbol'],['Timeframe','timeframe']])];break;
+ case 'Strategy Catalogue':results=[catalogueStrategies(c)];break;
  case 'Models':results=[table(c?.models,[['ID','id'],['Name','name'],['Type','type'],['Strategy','strategy'],['Symbol','symbol'],['State','state']])];break;
  case 'Positions & Orders':{
   const roles=monitorSection('exposure')?.roles;
@@ -213,7 +213,8 @@ function renderModelChoice(){
  select.setAttribute('aria-label','Phase model');
  options(select,[['','No model']]);
  for(const item of planning.items){
-  const reason=item.reasons[key];
+  const strategy=planning.strategies?.[key];
+  const reason=item.reasons[key]||(strategy&&strategy!==item.strategy?'MODEL_STRATEGY_MISMATCH':null);
   const option=el('option',item.name+(reason?' · '+reason:''));
   option.value=item.id;
   option.disabled=Boolean(reason);
@@ -502,14 +503,15 @@ async function refresh(){
  const clock='UTC diagnostic · '+show(statusData?.clock?.clock_health);
  $('clock').textContent=clock+' · '+show(statusData?.clock?.blocking_reason||statusData?.clock?.error);
  $('ts-status').textContent=clock;$('footer-clock').textContent=clock;
- if(currentSub!=='Account Catalogue'&&currentPage!=='General Settings')renderPage();pending=false;$('refresh').disabled=false;
+ renderSession();
+ if(currentSub!=='Account Catalogue'&&currentPage!=='General Settings'&&currentSub!=='Strategy Catalogue')renderPage();pending=false;$('refresh').disabled=false;
 }
 async function loadCatalogue(){
  if(loadingCatalogue)return;loadingCatalogue=true;$('catalogue-refresh').disabled=true;
  try{catalogueData=await read('/api/catalogue');}catch(e){catalogueData=null;}
- loadingCatalogue=false;$('catalogue-refresh').disabled=false;if(usesCatalogue()&&!accountEditor)renderPage();
+ loadingCatalogue=false;renderChoices();$('catalogue-refresh').disabled=false;if(usesCatalogue()&&!accountEditor)renderPage();
 }
-async function loadRisk(){if(loadingRisk)return;loadingRisk=true;try{riskData=await read('/api/risk');}catch(e){riskData=null;}loadingRisk=false;if(currentSub==='Risk Manager')renderPage();}
+async function loadRisk(){if(loadingRisk)return;loadingRisk=true;try{riskData=await read('/api/risk');}catch(e){riskData=null;}loadingRisk=false;renderChoices();if(currentSub==='Risk Manager')renderPage();}
 function usesCatalogue(){
  return ['Account Catalogue','Strategy Catalogue','Models'].includes(currentSub);
 }
@@ -522,8 +524,335 @@ function loadCurrentSection(){
  loadMonitoring(monitoringPages[currentSub||currentPage]);
  if(currentPage==='Services')loadMonitoring('events');
 }
-$('refresh').addEventListener('click',()=>{refresh();loadCurrentSection();if(currentPage==='Overview'){loadAccounts();loadChart();}});
+$('refresh').addEventListener('click',()=>{refresh();loadCurrentSection();if(currentPage==='Overview'){loadAccounts();loadChart();loadMonitoring('history');loadRisk();loadCatalogue();}});
 $('catalogue-refresh').addEventListener('click',loadCurrentSection);
-async function poll(){if(!document.hidden){await refresh();}setTimeout(poll,refreshSeconds*1000);}
+async function poll(){
+ if(!document.hidden){
+  await refresh();
+  if(currentPage==='Overview'){
+   loadChart();
+   if(accountConfig?.execution?.runs?.[currentProfile]&&!changing&&!accountEditor){
+    await loadAccounts();
+    loadMonitoring('history');
+   }
+  }
+ }
+ setTimeout(poll,refreshSeconds*1000);
+}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){statusData=null;for(const role of ['personal','prop'])details(role,null);refresh();}});
-updateView();poll();loadAccounts();loadChart();
+
+const svgNS='http://www.w3.org/2000/svg';
+function sv(tag,attrs={},label){const e=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(label!=null)e.textContent=label;return e;}
+function implementedStrategies(c){
+ const section=c?.strategies;
+ return section?.available&&Array.isArray(section.items)?section.items.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&x.capability==='signal-only'):[];
+}
+// Read-only lessons, not a local signal detector. Each case is a fixed,
+// hand-authored illustration of the backend's legacy_m1.py / legacy_signals.py rules.
+const lessonState=new Map();
+const lessonExamples={
+ spike:[
+  {title:'Bullish spike · accepted',bars:[[94,98,93,97],[98,102,97,100],[100,110,100,108]],labels:['Context','Context','Impulse'],accept:true,steps:[
+   {show:2,focus:1,title:'Wait for the latest closed M1',detail:'The earlier candles are context only. Spike examines one latest closed M1 candle.',checks:[]},
+   {show:3,focus:2,title:'Measure the bullish impulse',detail:'Close exceeds open. Range = 10; positive body = 8; close is 8 above the low.',checks:[['Body 8 / 10 = 80% ≥ 60%',true],['Close position 8 / 10 = 80% ≥ 75%',true]]},
+   {show:3,focus:2,title:'Qualified bullish signal',detail:'The candle passes both checks. The backend maps bullish Spike to PROP buy, subject to all timing, risk and authorization gates.',checks:[['Both impulse conditions pass',true]],outcome:'Accepted'}]},
+  {title:'Small body · rejected',bars:[[94,98,93,97],[98,102,97,100],[104,110,100,109]],labels:['Context','Context','Impulse'],accept:false,steps:[
+   {show:2,focus:1,title:'Wait for close',detail:'Only the latest closed M1 is evaluated.',checks:[]},
+   {show:3,focus:2,title:'Body is too small',detail:'Range = 10; body = 5; close is 9 above the low.',checks:[['Body 5 / 10 = 50% ≥ 60%',false],['Close position 9 / 10 = 90% ≥ 75%',true]]},
+   {show:3,focus:2,title:'No qualifying event',detail:'A high close alone is insufficient. Body ratio is below 60%; the detector emits no qualified spike (NO_SIGNAL when other gates pass).',checks:[['Both conditions required',false]],outcome:'Rejected'}]},
+  {title:'Close away from edge · rejected',bars:[[94,98,93,97],[98,102,97,100],[100,110,100,106.5]],labels:['Context','Context','Impulse'],accept:false,steps:[
+   {show:2,focus:1,title:'Wait for close',detail:'Evaluate the completed candle, never an unfinished impulse.',checks:[]},
+   {show:3,focus:2,title:'Strong body, insufficient close position',detail:'Range = 10; body = 6.5; close is 6.5 above the low.',checks:[['Body 6.5 / 10 = 65% ≥ 60%',true],['Close position 6.5 / 10 = 65% ≥ 75%',false]]},
+   {show:3,focus:2,title:'No qualifying event',detail:'The upper-edge threshold is not met even though the body passes. The detector emits no qualified spike.',checks:[['Both conditions required',false]],outcome:'Rejected'}]},
+  {title:'Bearish spike · accepted',bars:[[114,116,112,113],[113,114,108,109],[109,110,100,102]],labels:['Context','Context','Impulse'],accept:true,steps:[
+   {show:2,focus:1,title:'Wait for close',detail:'The latest completed M1 candle determines the event direction.',checks:[]},
+   {show:3,focus:2,title:'Measure the bearish impulse',detail:'Range = 10; negative body magnitude = 7; high minus close = 8.',checks:[['Bearish body 7 / 10 = 70% ≥ 60%',true],['Bearish close position 8 / 10 = 80% ≥ 75%',true]]},
+   {show:3,focus:2,title:'Qualified bearish signal',detail:'The backend maps bearish Spike to PROP sell, subject to timing and the existing execution safeguards.',checks:[['Both impulse conditions pass',true]],outcome:'Accepted'}]}
+ ],
+ immediate:[
+  {title:'Bullish gap · accepted',bars:[[96,100,94,98],[99,111,98,109],[109,112,101,110]],labels:['A','B · Impulse','C'],band:[100,101],accept:true,steps:[
+   {show:1,focus:0,title:'Candle A establishes a boundary',detail:'Immediate uses the latest three consecutive closed M1 candles. Candle A high = 2700.',checks:[]},
+   {show:2,focus:1,title:'Check impulse B',detail:'B range = 13; bullish body = 10; close minus low = 11.',checks:[['Body 10 / 13 = 76.9% ≥ 60%',true],['Close position 11 / 13 = 84.6% ≥ 75%',true]]},
+   {show:3,focus:2,title:'Check the strict gap at C',detail:'C low = 2701; A high = 2700. The comparison is strictly greater, not greater-or-equal.',checks:[['C low 2701 > A high 2700',true],['B meets bullish impulse criteria',true]]},
+   {show:3,focus:2,title:'Qualified bullish gap',detail:'Both gap and B pass. Immediate maps bullish gap to PROP sell (inverse of the detected direction), subject to all other gates.',checks:[['Strict gap and impulse pass',true]],outcome:'Accepted'}]},
+  {title:'Touching boundary · rejected',bars:[[96,100,94,98],[99,111,98,109],[109,112,100,110]],labels:['A','B · Impulse','C'],band:[100,100],accept:false,steps:[
+   {show:1,focus:0,title:'Candle A establishes a boundary',detail:'A high = 2700.',checks:[]},
+   {show:2,focus:1,title:'B passes the impulse tests',detail:'B body and close position both qualify.',checks:[['Body 76.9% ≥ 60%',true],['Close position 84.6% ≥ 75%',true]]},
+   {show:3,focus:2,title:'C touches A high',detail:'C low = A high = 2700. Equality is not a gap.',checks:[['C low 2700 > A high 2700',false]]},
+   {show:3,focus:2,title:'No qualifying gap',detail:'The strict gap condition fails; a strong middle candle cannot replace it. No qualified Immediate event.',checks:[['Strict gap required',false]],outcome:'Rejected'}]},
+  {title:'Gap with weak B · rejected',bars:[[96,100,94,98],[104,111,98,109],[109,112,101,110]],labels:['A','B · Impulse','C'],band:[100,101],accept:false,steps:[
+   {show:1,focus:0,title:'Candle A establishes a boundary',detail:'A high = 2700.',checks:[]},
+   {show:2,focus:1,title:'B lacks sufficient body',detail:'B range = 13; body = 5; close minus low = 11.',checks:[['Body 5 / 13 = 38.5% ≥ 60%',false],['Close position 11 / 13 = 84.6% ≥ 75%',true]]},
+   {show:3,focus:2,title:'C makes a strict gap',detail:'C low = 2701 > A high = 2700, but B fails.',checks:[['Strict gap',true],['B impulse',false]]},
+   {show:3,focus:2,title:'No qualifying event',detail:'Immediate needs both a strict gap and qualifying middle candle in that direction.',checks:[['All pattern conditions required',false]],outcome:'Rejected'}]},
+  {title:'Bearish gap · accepted',bars:[[114,116,110,112],[111,112,99,101],[101,109,98,100]],labels:['A','B · Impulse','C'],band:[109,110],accept:true,steps:[
+   {show:1,focus:0,title:'Candle A establishes a boundary',detail:'A low = 2710.',checks:[]},
+   {show:2,focus:1,title:'B is a bearish impulse',detail:'B range = 13; negative body magnitude = 10; high minus close = 11.',checks:[['Bearish body 10 / 13 = 76.9% ≥ 60%',true],['Bearish close position 11 / 13 = 84.6% ≥ 75%',true]]},
+   {show:3,focus:2,title:'C lies below A',detail:'C high = 2709 < A low = 2710.',checks:[['C high 2709 < A low 2710',true],['B bearish impulse',true]]},
+   {show:3,focus:2,title:'Qualified bearish gap',detail:'Immediate maps bearish gap to PROP buy, inverse of detected direction. The signal is not order authorization.',checks:[['Strict gap and impulse pass',true]],outcome:'Accepted'}]}
+ ]
+};
+const lessonDescription={
+ spike:'One latest closed M1 candle; directional body/range ≥ 60% and close position toward the relevant edge ≥ 75%. PROP direction follows the detected spike.',
+ immediate:'Three consecutive closed M1 candles A–B–C; strict gap between A and C, and middle candle B must qualify as a spike in the gap direction. PROP direction is reversed.'
+};
+function lessonChart(example,step){
+ const svg=sv('svg',{viewBox:'0 0 360 155',role:'img','aria-label':'Illustrative M1 candlesticks · '+step.title,class:'lesson-chart'});
+ const low=Math.min(...example.bars.map(b=>b[2]))-2,high=Math.max(...example.bars.map(b=>b[1]))+2;
+ const y=n=>12+(high-n)/(high-low)*110, x=i=>55+i*94;
+ svg.append(sv('title',{},'Synthetic XAUUSD M1 examples, not market prices'));
+ for(let i=0;i<5;i++){const value=high-(high-low)*i/4,yy=y(value);svg.append(sv('line',{x1:14,x2:303,y1:yy,y2:yy,stroke:'var(--border)','stroke-dasharray':'3 3'}),sv('text',{x:307,y:yy+3,fill:'var(--muted)','font-size':9},(2600+value).toFixed(1)));}
+ if(example.band&&step.show===3){
+  const [lo,hi]=example.band;svg.append(sv('rect',{x:32,y:y(hi),width:250,height:Math.max(1,y(lo)-y(hi)),fill:example.accept?'var(--green)':'var(--red)',opacity:.16}));
+  svg.append(sv('line',{x1:32,x2:282,y1:y(lo),y2:y(lo),stroke:example.accept?'var(--green)':'var(--red)','stroke-dasharray':'5 3'}));
+  svg.append(sv('line',{x1:32,x2:282,y1:y(hi),y2:y(hi),stroke:example.accept?'var(--green)':'var(--red)','stroke-dasharray':'5 3'}));
+ }
+ example.bars.forEach(([o,h,l,c],i)=>{
+  if(i>=step.show)return;
+  const xx=x(i),color=c>=o?'var(--green)':'var(--red)',g=sv('g');
+  if(i===step.focus)g.append(sv('rect',{x:xx-24,y:7,width:48,height:120,rx:5,fill:'none',stroke:'var(--profile)','stroke-width':1.4,'stroke-dasharray':'4 3'}));
+  g.append(sv('line',{x1:xx,x2:xx,y1:y(h),y2:y(l),stroke:color,'stroke-width':2}),sv('rect',{x:xx-12,y:Math.min(y(o),y(c)),width:24,height:Math.max(2,Math.abs(y(c)-y(o))),fill:color,rx:2}),sv('text',{x:xx,y:143,'text-anchor':'middle',fill:'var(--muted)','font-size':10},example.labels[i]));
+  g.append(sv('title',{},'O '+(2600+o)+' · H '+(2600+h)+' · L '+(2600+l)+' · C '+(2600+c)));
+  svg.append(g);
+ });
+ return svg;
+}
+function catalogueStrategies(c){
+ const box=el('section',undefined,'strategy-catalogue lesson-catalogue'),available=implementedStrategies(c);
+ if(!c?.strategies?.available){box.append(note(loadingCatalogue?'Loading strategy catalogue…':'Strategy catalogue unavailable. Refresh to read again.'));return box;}
+ if(!available.length){box.append(note('No implemented signal strategies are available in the catalogue.'));return box;}
+ const grid=el('div',undefined,'strategy-tile-grid lesson-grid');
+ for(const item of available){
+  const cases=lessonExamples[item.id];if(!cases)continue;
+  const key=item.id+':'+item.version;
+  const state=lessonState.get(key)||{scenario:0,step:0};lessonState.set(key,state);
+  const example=cases[state.scenario],step=example.steps[state.step];
+  const tile=el('article',undefined,'page-card strategy-tile lesson-tile'),head=el('div',undefined,'strategy-tile-head'),identity=el('div');
+  identity.append(el('small','v'+item.version+' · '+item.symbol+' · '+item.timeframe),el('h3',item.name,'strategy-tile-title'));
+  head.append(identity,el('span','Signal-only','strategy-capability'));tile.append(head,el('p',lessonDescription[item.id],'lesson-description'));
+  const controls=el('div',undefined,'lesson-controls'),selector=el('select');selector.setAttribute('aria-label',item.name+' educational scenario');options(selector,cases.map((x,i)=>[String(i),x.title]));selector.value=String(state.scenario);
+  selector.onchange=()=>{state.scenario=Number(selector.value);state.step=0;renderPage();};controls.append(selector);tile.append(controls);
+  tile.append(lessonChart(example,step));
+  const progress=el('div',undefined,'lesson-progress');for(let i=0;i<example.steps.length;i++)progress.append(el('span',undefined,i<=state.step?'reached':''));tile.append(progress);
+  const stage=el('div',undefined,'lesson-stage');stage.append(el('small','Step '+(state.step+1)+' / '+example.steps.length),el('strong',step.title),el('p',step.detail));
+  const checks=el('div',undefined,'lesson-checks');for(const [label,pass] of step.checks){const line=el('div',undefined,'lesson-check '+(pass?'pass':'fail'));line.append(el('span',pass?'✓':'×'),el('span',label));checks.append(line);}stage.append(checks);
+  if(step.outcome)stage.append(el('span',step.outcome+' · pattern only','lesson-result '+(step.outcome==='Accepted'?'pass':'fail')));
+  tile.append(stage);
+  const nav=el('div',undefined,'lesson-nav');nav.append(button('‹ Previous',()=>{state.step--;renderPage();},state.step===0),button('Replay ↻',()=>{state.step=0;renderPage();},state.step===0),button('Next ›',()=>{state.step++;renderPage();},state.step===example.steps.length-1));tile.append(nav);grid.append(tile);
+ }
+ box.append(grid);
+ const gates=el('section',undefined,'page-card lesson-gates');
+ gates.append(el('h3','Common signal gates'),el('p','A qualifying candle pattern is only one part of the backend signal path. These lessons assume valid, fresh, consecutive closed M1 data; an active trading session; and arming before confirmation. They do not execute or authorize orders.','lesson-description'));
+ const g=el('div',undefined,'lesson-gate-grid');
+ for(const [title,reason] of [
+  ['Closed data','The latest 1 (Spike) or 3 (Immediate) closed candles must match the exact expected minute timestamps. A stale or incomplete batch is M1_PENDING.'],
+  ['Signal freshness','The signal is valid from confirmation until strictly before 60 seconds later. The source also requires an active legacy session.'],
+  ['Arming','Confirmation must be strictly after armed_at. If equal or earlier: SIGNAL_BEFORE_ARM, even if the candle pattern qualifies.'],
+  ['Session','Weekdays only; from 08:00 Europe/London to before 17:00 America/New_York. Outside this window: SESSION_CLOSED. Time zones follow the backend.']
+ ]){const cell=el('div',undefined,'lesson-gate');cell.append(el('strong',title),el('small',reason));g.append(cell);}
+ gates.append(g,el('small','Rules: backend units/legacy_m1.py and units/legacy_signals.py · hypothetical OHLC illustrations; no strategy code, configuration or orders are run here.'));box.append(gates);
+ return box;
+}
+
+function sampleSlot(r,phase=phases[currentProfile]){const ref=accountConfig?.slots?.[currentProfile+':'+phase+':'+r];return {slot:ref,account:accountConfig?.accounts?.find(x=>x.number===ref?.number)};}
+const cents=n=>Math.round(Number(n)*100),roundCash=n=>Math.round(n),numCash=n=>n/100;
+function sampleBalances(phase){
+ const out={};for(const r of ['prop','personal']){const a=sampleSlot(r,phase).account;if(!a||!Number.isFinite(a.balance)||a.balance<=0||!a.currency)return null;out[r]={start:cents(a.balance),balance:cents(a.balance),currency:a.currency,identity:a.Login};}
+ return out;
+}
+function phaseLedger(phase,carry=null){
+ const sides=carry?Object.fromEntries(['prop','personal'].map(r=>[r,{start:carry.sides[r].balance,balance:carry.sides[r].balance,currency:carry.sides[r].currency,identity:carry.sides[r].identity}])):sampleBalances(phase);
+ const policy=accountConfig?.phase_policy?.[String(phase)];if(!sides||!policy||sides.prop.currency!==sides.personal.currency||Object.values(sides).some(x=>x.balance<=0))return null;
+ return {sides,policy:{...policy},closed:[],day:-1,dayPnl:0,losses:0,target:roundCash(sides.prop.start*(1+Number(policy.target_percent)/100)),carry:!!carry};
+}
+function sampleDay(n){return Math.floor(n/2);}
+function sampleQuote(l,n){
+ const p=l.policy,base=l.sides.prop.start,balance=l.sides.prop.balance,daily=sampleDay(n)===l.day?l.dayPnl:0,phasePnl=balance-base;
+ const budget=Math.floor(Math.min(base,balance)*Number(p.trade_risk_percent)/100),baseline=Math.floor(base*Number(p.trade_risk_percent)/100);
+ if(budget<=0||baseline<=0)return null;
+ // Explicit fictional 1.000-lot baseline + 0.001 volume grid; mirrors phase_policy resizing.
+ const propVolume=Math.floor(Math.min(1,budget/baseline)*1000)/1000,personalBaseline=Number(p.personal_ratio_percent)/100,personalVolume=Math.floor(personalBaseline*propVolume*1000)/1000;
+ const stop=Math.ceil(baseline*propVolume),take=Math.max(0,l.target-balance);
+ if(propVolume<.001||personalVolume<.001||stop>budget||daily-stop< -base*Number(p.daily_loss_percent)/100||phasePnl-stop< -base*Number(p.total_loss_percent)/100||!take)return null;
+ const ratio=personalVolume/propVolume;return {stop,take,ratio,propVolume,personalVolume,guard:roundCash(take*ratio)+cents(p.guard_margin)};
+}
+function evaluateLedger(l){
+ const p=l.policy,b=l.sides.prop.start,pnl=l.sides.prop.balance-b;
+ if(l.sides.personal.balance<=0)return ['fail','PERSONAL_EXHAUSTED'];
+ if(l.sides.prop.balance<=0||pnl<=-b*Number(p.total_loss_percent)/100)return ['fail','TOTAL_LOSS_LIMIT'];
+ if(l.dayPnl<=-b*Number(p.daily_loss_percent)/100)return ['fail','DAILY_LOSS_LIMIT'];
+ if(l.sides.prop.balance>=l.target)return ['pass','TARGET_REACHED'];
+ if(l.closed.length>=Number(p.profiles?.['five-pairs']?.max_pairs??5))return ['fail','PAIR_LIMIT'];
+ if(l.losses>=Number(p.daily_max_losses))return ['day_limit','DAILY_LOSS_COUNT'];return ['active',null];
+}
+function openSample(st,phase){
+ if(!st.ledger)return false;
+ const l=st.ledger,n=st.done,day=sampleDay(n);
+ if(day!==l.day){l.day=day;l.dayPnl=0;l.losses=0;}
+ const q=sampleQuote(l,n);
+ if(!q){st.waiting=false;st.step=-1;st.result='fail';st.reason='SAMPLE_RISK_BLOCKED';return false;}
+ st.step=n;st.waiting=false;return true;
+}
+function settleSample(st,phase,adverse=false){
+ if(st.step<0||!st.ledger)return;
+ const l=st.ledger,n=st.step,q=sampleQuote(l,n);
+ if(!q){st.result='fail';st.reason='SAMPLE_RISK_BLOCKED';st.step=-1;return;}
+ // Deterministic closed-pair observation; each leg has its own commission, no broker prices.
+ const propFee=Math.max(1,roundCash(q.stop*.002)),personalFee=Math.max(1,roundCash(propFee*q.ratio));
+ const fraction=[0,.45,.55,.7,1][n]??1;
+ // The adverse case models an explicit simulated gap beyond the stop, never a new sizing rule.
+ let gross=adverse?-Math.max(q.stop,Math.ceil(l.dayPnl+l.sides.prop.start*Number(l.policy.daily_loss_percent)/100)+100):n===0?-q.stop:roundCash(q.take*fraction)+(n===4?propFee:0);
+ let personalGross=roundCash(-gross*q.ratio);if(personalGross<0)personalGross=Math.max(personalGross,-q.guard);
+ const legs={prop:{gross,commission:-propFee,swap:0},personal:{gross:personalGross,commission:-personalFee,swap:0}};
+ for(const r of ['prop','personal']){const leg=legs[r];leg.net=leg.gross+leg.commission+leg.swap;l.sides[r].balance+=leg.net;leg.balance=l.sides[r].balance;}
+ l.dayPnl+=legs.prop.net;l.losses+=legs.prop.net<0?1:0;l.closed.push({number:n+1,day:l.day+1,legs,quote:q,adverse});
+ st.done=l.closed.length;st.step=-1;
+ const [result,reason]=evaluateLedger(l);st.reason=reason;
+ if(result==='pass'||result==='fail'){st.result=result;st.waiting=false;}
+ else{st.waiting=true;if(result==='day_limit'&&sampleDay(st.done)===l.day){st.waiting=false;st.result='fail';st.reason='DAY_LIMIT_REQUIRES_NEXT_DAY';}}
+}
+
+(function(){
+const theme=document.getElementById('theme-style'),appearance=document.getElementById('theme-appearance'),palette=document.getElementById('theme-light-palette');
+let lastAppearance='dark';
+const variants={
+ ivory:['old','light'],inverse:['old','light'],pastel:['old','light'],
+ 'terra-clay':['solid','light'],'sage-stone':['solid','light'],'slate-navy':['solid','dark'],
+ 'lagoon-glow':['glass','dark'],'amethyst-haze':['glass','dark'],'pearl-prism':['glass','light'],
+ 'retro-silver':['old','light'],'deep-copper':['old','dark'],'vintage-olive':['old','light']
+};
+function apply(){
+ const original=theme.value==='original',variant=variants[theme.value];
+ if(original||variant){appearance.value=original?'dark':variant[1];appearance.disabled=true;}
+ else{appearance.disabled=false;appearance.value=lastAppearance;}
+ document.body.dataset.theme=variant?variant[0]:theme.value;
+ document.body.dataset.variant=variant?theme.value:'';
+ document.body.dataset.appearance=appearance.value;
+ palette.media=(!original&&appearance.value==='light')?'all':'not all';
+}
+theme.addEventListener('change',apply);
+appearance.addEventListener('change',()=>{lastAppearance=appearance.value;apply();});
+apply();
+})();
+
+function renderChoices(){
+ const planning=accountConfig?.model_planning;
+ const profile=currentProfile,phase=phases[profile],key=profile+':'+phase;
+ const selected=planning?.strategies?.[key];
+ const model=planning?.items?.find(item=>item.id===planning.choices[key]);
+ $('overview-choice-summary').textContent=[selected,model?.name].filter(Boolean).join(' · ')||'No saved selection';
+ $('risk-choice').replaceChildren(note(riskData?.risk_percent!=null?'Host policy · '+riskData.risk_percent+'%':'Policy unavailable'));
+ const target=$('strategy-choice');
+ const available=implementedStrategies(catalogueData);
+ if(!planning?.strategies||!available.length){
+  target.replaceChildren(note(selected||'Selection unavailable'));
+  return;
+ }
+ const select=el('select');
+ select.setAttribute('aria-label','Phase strategy');
+ options(select,[['','No strategy'],...available.map(item=>[item.id,item.name])]);
+ select.value=selected||'';
+ select.disabled=Boolean(accountConfig.execution?.runs?.[profile]);
+ const save=button('Save strategy',async()=>{
+  save.disabled=true;
+  await change({action:'select-strategy',revision:accountConfig.revision,model_revision:planning.revision,
+   profile,phase,strategy:select.value||null});
+ },true);
+ const status=note('Planning only');
+ select.addEventListener('change',()=>{
+  const conflict=model&&select.value&&model.strategy!==select.value;
+  status.textContent=conflict?'Clear the incompatible model first.':'Planning only';
+  save.disabled=Boolean(conflict)||select.value===(selected||'');
+ });
+ target.replaceChildren(select,save,status);
+}
+
+function renderSession(){
+ const session=statusData?.session;
+ const run=accountConfig?.execution?.runs?.[currentProfile];
+ const readiness=accountConfig?.execution?.readiness?.[currentProfile];
+ const reasons=[run?.reason,...(readiness?.blockers||[])].filter(Boolean);
+ const windowText=session?[observedAt(session.opens),observedAt(session.closes)].join(' – '):'Unavailable';
+ $('session-window').replaceChildren(row('Entry window · local time',windowText),
+  row('Session',session?(session.active?'Open':'Hold · SESSION_CLOSED'):'Unavailable'),
+  row('Execution blockers',reasons.join(' · ')||'No additional evidence'),
+  row('Run strategy',run?.strategy),
+  row('News gate',run?.news_hold==null?'Unavailable':run.news_hold?'Hold':'Clear'),
+  row('Next scheduled event',observedAt(run?.next_news)),
+  row('Calendar valid until',observedAt(run?.calendar_until)));
+}
+
+let planView='cards';
+function executionRows(phase){
+ const run=accountConfig?.execution?.runs?.[currentProfile];
+ if(!run||run.context?.phase!==phase)return [];
+ const history=monitoringData.history;
+ const rows=[...(history?.local?.items||[]),...(history?.broker?.items||[])];
+ return rows.filter(item=>item.run_id===run.run_id&&item.profile===currentProfile&&item.phase===phase);
+}
+
+function planColumn(phase,simulation){
+ const column=el('section',undefined,'phase-column expanded'+(simulation?' simulator-column':''));
+ const title=simulation?'Simulator':'Phase 0'+phase;
+ column.append(el('div',title,'phase-column-header'));
+ const rows=executionRows(phase);
+ const accounts=['personal','prop'].map(role=>sampleSlot(role,phase));
+ const canSimulate=accounts.every(item=>item.slot?.locked&&item.account);
+ const forecast={ledger:simulation&&canSimulate?phaseLedger(phase):null,done:0,step:-1};
+ if(simulation){
+  if(!forecast.ledger){
+   column.append(note('Lock two accounts with known balances in the same currency.'));
+   return column;
+  }
+  column.append(note('Hypothetical five-pair path · current balances'));
+ }else{
+  for(const {account} of accounts){
+   if(account)column.append(row(account.Name,money(account.balance,account.currency)));
+  }
+ }
+ for(let number=1;number<=5;number++){
+  const matches=rows.filter(item=>item.number===number);
+  const pair=matches.length===1?matches[0]:null;
+  if(simulation&&!forecast.result&&openSample(forecast,phase))settleSample(forecast,phase);
+  const simulated=forecast.ledger?.closed[number-1];
+  const trade=el('details',undefined,planView==='cards'?'standalone-trade-card':'allocation-integrated');
+  trade.open=planView==='allocated';
+  const state=simulation?(simulated?'Simulated':forecast.reason):pair?.status;
+  trade.append(el('summary','Trade '+(phase*100+number)+' · '+(state||'No verified record')));
+  for(const role of ['personal','prop']){
+   const {slot,account}=sampleSlot(role,phase);
+   const leg=pair?.legs?.find(item=>item.role===role);
+   const result=simulation?(simulated?money(numCash(simulated.legs[role].net),account?.currency):'—')
+    :[leg?.status,leg?.net,leg?.reason].filter(x=>x!=null).join(' · ');
+   if(planView==='allocated')trade.append(row(role.toUpperCase(),account?account.Name+(slot.locked?' · Locked':' · Assigned'):'Unassigned'));
+   trade.append(row(role.toUpperCase()+' result',result||'—'));
+  }
+  column.append(trade);
+ }
+ if(simulation){
+  for(const [role,side] of Object.entries(forecast.ledger.sides)){
+   column.append(row(role.toUpperCase(),money(numCash(side.balance),side.currency)));
+  }
+ }
+ return column;
+}
+
+function renderPlan(){
+ const phase=phases[currentProfile],target=$('sample-trades');
+ target.dataset.planView=planView;
+ $('planned-view').setAttribute('aria-pressed',String(planView==='allocated'));
+ $('planned-view-cards').setAttribute('aria-pressed',String(planView==='cards'));
+ $('planned-mini').textContent=profileLabel()+' · Phase 0'+phase+' · Active run records';
+ target.replaceChildren(planColumn(phase,false),planColumn(phase,true));
+ renderSession();
+}
+$('planned-view').addEventListener('click',()=>{planView='allocated';renderPlan();});
+$('planned-view-cards').addEventListener('click',()=>{planView='cards';renderPlan();});
+$('overview-choice-box').addEventListener('toggle',()=>{
+ if($('overview-choice-box').open){loadCatalogue();loadRisk();}
+});
+updateView();
+poll();
+loadAccounts();
+loadChart();
+loadMonitoring('history');

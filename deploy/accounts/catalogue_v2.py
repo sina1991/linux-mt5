@@ -144,10 +144,14 @@ def model_choices():
     """Keep planning preferences separate from the versioned account ledger."""
     path = book.BOOK / 'model-choices-v1.json'
     if not path.exists() and not path.is_symlink():
-        return dict(revision=0, choices={})
+        return dict(revision=0, choices={}, strategies={})
     data = json.loads(book.private_read(path))
     keys = {f'{profile}:{phase}' for profile in PROFILES for phase in (1, 2, 3)}
-    require(isinstance(data, dict) and set(data) == {'revision', 'choices'}
+    require(isinstance(data, dict), 'MODEL_SELECTION_INVALID')
+    data.setdefault('strategies', {})
+    require(set(data) == {'revision', 'choices', 'strategies'}
+            and isinstance(data['strategies'], dict) and set(data['strategies']) <= keys
+            and all(value in ('spike', 'immediate') for value in data['strategies'].values())
             and type(data['revision']) is int and data['revision'] >= 0
             and isinstance(data['choices'], dict) and set(data['choices']) <= keys
             and all(isinstance(value, str) and re.fullmatch('[1-9][0-9]*', value)
@@ -183,7 +187,9 @@ def model_planning(slots):
 
 def select_model(request, admin, state):
     from profile_engine import load as execution_load
-    schema(request, ('revision', 'model_revision', 'profile', 'phase', 'model_id'))
+    strategy_only = request['action'] == 'select-strategy'
+    field = 'strategy' if strategy_only else 'model_id'
+    schema(request, ('revision', 'model_revision', 'profile', 'phase', field))
     revision(request, state)
     profile, phase = request['profile'], request['phase']
     slot_key(profile, phase, 'prop')
@@ -192,8 +198,18 @@ def select_model(request, admin, state):
     require(type(request['model_revision']) is int and request['model_revision'] == data['revision'],
             'MODEL_SELECTION_CHANGED_REFRESH')
     key = f'{profile}:{phase}'
-    number = request['model_id']
-    if number is None:
+    number = request.get('model_id')
+    if strategy_only:
+        value = request['strategy']
+        require(value in ('spike', 'immediate', None), 'STRATEGY_UNSUPPORTED')
+        if value is None:
+            data['strategies'].pop(key, None)
+        else:
+            if key in data['choices']:
+                model = model_book.lookup(model_book.read(), 'id:' + data['choices'][key])
+                require(model['strategy'] == value, 'MODEL_STRATEGY_MISMATCH')
+            data['strategies'][key] = value
+    elif number is None:
         data['choices'].pop(key, None)
     else:
         require(isinstance(number, str) and re.fullmatch('[1-9][0-9]*', number),
@@ -201,6 +217,8 @@ def select_model(request, admin, state):
         model = model_book.lookup(model_book.read(), 'id:' + number)
         reason = model_reason(model, state['slots'], profile, phase)
         require(reason is None, reason)
+        require(key not in data['strategies'] or data['strategies'][key] == model['strategy'],
+                'MODEL_STRATEGY_MISMATCH')
         data['choices'][key] = number
     data['revision'] += 1
     admin.atomic(book.BOOK / 'model-choices-v1.json', (json.dumps(data) + '\n').encode(), 0o600, 0)
@@ -224,7 +242,7 @@ def run(request, admin):
     require(all(s['number'] in items for s in state['slots'].values()),'CATALOGUE_REVIEW_REQUIRED')
     action = request['action']
     plans=profile_plan.load(state['slots'])
-    if action == 'select-model':
+    if action in ('select-model', 'select-strategy'):
         return select_model(request, admin, state)
     if action in profile_plan.ACTIONS:
         return profile_plan.configure(request,admin,state['slots'],state['revision'])

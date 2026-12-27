@@ -36,7 +36,7 @@ const select=s=>s.startsWith('[data-')?all.filter(n=>Object.hasOwn(n.attrs,s.sli
 const phase=n=>select('[data-phase]').find(x=>x.dataset.phase===String(n));
 const profile=n=>select('[data-profile]').find(x=>x.dataset.profile===n);
 const tab=n=>select('[data-tab]').find(x=>x.dataset.tab===n);
-const doc={body:new Node(),hidden:false,getElementById:get,createElement:t=>new Node(t),querySelectorAll:select,querySelector:()=>new Node(),addEventListener:()=>{}};
+const doc={body:new Node(),hidden:false,getElementById:get,createElement:t=>new Node(t),createElementNS:(_,tag)=>new Node(tag),querySelectorAll:select,querySelector:()=>new Node(),addEventListener:()=>{}};
 const payload={roles:{personal:{account:{balance:450,verified:true,stale:false}},prop:{account:{balance:6000,verified:true,stale:false}}},clock:{clock_health:'unknown'},observed_unix:1};
 let calls=[];
 const managed=process.argv.includes('--shared-managed');
@@ -59,7 +59,7 @@ const ctx={document:doc,location:{hash:shared?'':'#test',pathname:shared?'/linux
    '/api/accounts':{accounts:[],slots:{},revision:3},
    '/api/catalogue':{accounts:available([{Name:'<script>unsafe</script>'}]),
                      models:available([{name:'Model fixture'}]),
-                     strategies:available([{name:'Strategy fixture'}])},
+                     strategies:available([{id:'spike',name:'Strategy fixture',capability:'signal-only',symbol:'XAUUSD',timeframe:'M1',version:'1.0'}])},
    '/api/chart':{roles:{
     personal:available([{openTime:'2025-01-03T22:00:00+00:00',open:2000,high:2002,low:1999,close:2000}]),
     prop:available([{openTime:'2025-01-03T22:00:00+00:00',open:2000,high:2002,low:1999,close:2001}])

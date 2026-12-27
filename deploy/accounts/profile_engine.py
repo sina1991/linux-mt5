@@ -155,6 +155,14 @@ def public():
         run['background_launch']=marker.get('launch') if marker else None
         active=data['active'][profile]
         run['web_launch_revision']=web_revision(active) if marker is None else None
+        spec = active['ticket'].get('spec', {})
+        times = spec.get('news_utc')
+        until = spec.get('news_valid_until')
+        if (isinstance(times, list) and type(until) in (float, int)
+                and all(type(stamp) in (float, int) for stamp in times)):
+            run['calendar'] = dict(news_utc=times, news_valid_until=until)
+        if spec.get('strategy') in ('immediate', 'spike'):
+            run['strategy'] = spec['strategy']
     return dict(active=next(iter(runs.values())) if len(runs)==1 else None,
         runs=runs, completed_runs=len(data['history']), balances=data['balances'],
         broker_execution_authorized=False)

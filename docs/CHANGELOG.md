@@ -1,5 +1,9 @@
 # تاریخچه تغییرات
 
+## 2.3.0rc1
+
+Full Automatic dashboard, 27-13 themes, phase planning, strategy lessons and session evidence. See [acceptance](DASHBOARD-27-13.md).
+
 **A2-0008 — Coordinated Deployment:** با مجوز A1 Time Manager در SHA `07f7ce844eae6226fd8d1835de88eefe39edbd9d` در development ادغام شد. شاخهٔ deployment مستقل و هنوز بدون مجوز نصب/ادغام است. [راهنما](COORDINATED-DEPLOYMENT.md). آزمون آفلاین جایگزین شواهد A3 نیست.
 
 
