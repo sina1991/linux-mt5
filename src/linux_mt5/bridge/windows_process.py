@@ -120,6 +120,12 @@ class WindowsProcesses:
             self.kernel.CloseHandle(snapshot)
         return result
 
+    def _in_job(self, handle, job):
+        member = wintypes.BOOL()
+        if not self.kernel.IsProcessInJob(handle, job, ctypes.byref(member)):
+            raise ValueError('PROCESS_JOB_UNVERIFIED')
+        return bool(member.value)
+
     def _launch_member(self, job, expected):
         handle = self.kernel.OpenProcess(0x1000 | 0x100000, False, expected['pid'])
         if not handle:
@@ -134,10 +140,7 @@ class WindowsProcesses:
                 raise ValueError('PROCESS_STATE_UNVERIFIED')
             if not same_process(self.describe(handle, expected['pid']), expected):
                 return None
-            member = wintypes.BOOL()
-            if not self.kernel.IsProcessInJob(handle, job, ctypes.byref(member)):
-                raise ValueError('PROCESS_JOB_UNVERIFIED')
-            return bool(member.value)
+            return self._in_job(handle, job)
         finally:
             self.kernel.CloseHandle(handle)
 
@@ -152,15 +155,30 @@ class WindowsProcesses:
             # Attach before user code executes so descendants inherit the job.
             create_suspended = 0x4
             flags = create_suspended | subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-            process, thread, _, _ = _winapi.CreateProcess(
+            process, thread, pid, _ = _winapi.CreateProcess(
                 path, subprocess.list2cmdline([path, '/portable']), None, None,
                 False, flags, None, None, subprocess.STARTUPINFO())
             try:
-                if (not self.kernel.AssignProcessToJobObject(process, job)
-                        or self.kernel.ResumeThread(thread) != 1):
-                    # Only the process created by this call, via its original handle.
+                assigned = bool(self.kernel.AssignProcessToJobObject(process, job))
+                original = None
+                if not assigned:
+                    # Some native Windows supervisors disallow nested jobs.
+                    # In this case only the original suspended process can qualify.
+                    assign_error = ctypes.get_last_error()
+                    try:
+                        if assign_error != 5 or not self._in_job(process, None):
+                            raise ValueError('TERMINAL_START_JOB_UNAVAILABLE')
+                        original = self.describe(process, pid)
+                    except BaseException:
+                        self.kernel.TerminateProcess(process, 1)
+                        raise
+                self.launch_job_assigned = assigned
+                if self.kernel.ResumeThread(thread) != 1:
+                    # This is the original process from CreateProcess, not an inventory PID.
                     self.kernel.TerminateProcess(process, 1)
-                    raise ValueError('TERMINAL_START_JOB_UNAVAILABLE')
+                    raise ValueError('TERMINAL_START_RESUME_FAILED')
+                if original is not None:
+                    return settle_launch(path, self.find, lambda expected: same_process(expected, original))
                 return settle_launch(path, self.find, lambda expected: self._launch_member(job, expected))
             finally:
                 self.kernel.CloseHandle(thread)

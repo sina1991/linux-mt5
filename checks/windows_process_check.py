@@ -76,9 +76,16 @@ internal static class Program {
         request = self.directory / 'restart.request'
         request.touch()
         try:
-            result = module.terminal_lifecycle('terminal_start', str(self.binary), {}, self.api)
+            try:
+                result = module.terminal_lifecycle('terminal_start', str(self.binary), {}, self.api)
+            except ValueError as exc:
+                if getattr(self.api, 'launch_job_assigned', None) is False:
+                    self.assertEqual(str(exc), 'TERMINAL_START_UNCONFIRMED')
+                    return  # The native supervisor disallowed nested jobs; reject its replacement.
+                raise
             process = result['processes'][0]
             self.assertTrue(result['created'])
+            self.assertTrue(self.api.launch_job_assigned)
             self.assertNotEqual(process['pid'], int(request.with_suffix('.request.pid').read_text()))
             self.assertTrue(module.same_process(process, self.api.find(str(self.binary))[0]))
         finally:

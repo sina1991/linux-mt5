@@ -589,22 +589,23 @@ One bounded process check. No account login, orders, adoption or forced stops.
 
 ### `src/linux_mt5/bridge/windows_process.py`
 
-SHA256: `bc26aab27cd15c703129e5d76f19a7e3c1685aa3ec15fc34c9baf60df3b7db02`
+SHA256: `9610b735271a303612c15f94ed36abb98c61dbdc3bfffb4977431a032aa3d797`
 
 Windows process lifecycle payload, injected with the MT5 worker under Wine/Windows.
 
 - `process_path(path)` — L10–11
 - `settle_launch(path, inventory, is_launch_member, *, clock=time.monotonic, sleep=time.sleep, stable_for=6, timeout=16)` — L14–39 — Select a stable member of this launch before publishing a creation receipt.
-- `WindowsProcesses` — L42–221
+- `WindowsProcesses` — L42–239
 - `WindowsProcesses.__init__(self)` — L43–63
 - `WindowsProcesses.describe(self, handle, pid)` — L65–74
 - `WindowsProcesses.read(self, pid)` — L76–90
 - `WindowsProcesses.find(self, path)` — L92–121
-- `WindowsProcesses._launch_member(self, job, expected)` — L123–142
-- `WindowsProcesses.start(self, path)` — L144–170
-- `WindowsProcesses.stop(self, expected, force, timeout)` — L172–221
-- `same_process(actual, expected)` — L224–226
-- `terminal_lifecycle(operation, path, payload, api=None)` — L229–251
+- `WindowsProcesses._in_job(self, handle, job)` — L123–127
+- `WindowsProcesses._launch_member(self, job, expected)` — L129–145
+- `WindowsProcesses.start(self, path)` — L147–188
+- `WindowsProcesses.stop(self, expected, force, timeout)` — L190–239
+- `same_process(actual, expected)` — L242–244
+- `terminal_lifecycle(operation, path, payload, api=None)` — L247–269
 
 ### `src/linux_mt5/bridge/worker.py`
 
@@ -2599,18 +2600,18 @@ One-terminal recovery with fake Windows inventory and real persistent SQLite.
 
 ### `checks/windows_process_check.py`
 
-SHA256: `51d72d219d656fc448cae1552974eb69453a99bc6c221d96f41dc974494fc1b4`
+SHA256: `90b14388d6becfe4c84c1d29fd08b7a596301e872a5d065f5a3980582c2d2195`
 
 Exercise actual Win32 handles against an executable compiled solely for CI.
 
-- `NativeWindowsTests` — L16–95
+- `NativeWindowsTests` — L16–102
 - `NativeWindowsTests.setUpClass(cls)` — L18–48
 - `NativeWindowsTests.tearDownClass(cls)` — L51–52
 - `NativeWindowsTests.setUp(self)` — L54–55
 - `NativeWindowsTests.tearDown(self)` — L57–59
 - `NativeWindowsTests.test_native_image_creation_time_inventory_and_graceful_stop(self)` — L61–73
-- `NativeWindowsTests.test_native_same_launch_replacement_gets_the_receipt(self)` — L75–86
-- `NativeWindowsTests.test_native_creation_time_mismatch_prevents_force_stop(self)` — L88–95
+- `NativeWindowsTests.test_native_same_launch_replacement_gets_the_receipt(self)` — L75–93
+- `NativeWindowsTests.test_native_creation_time_mismatch_prevents_force_stop(self)` — L95–102
 
 ### `benchmarks/exit_probe.py`
 
