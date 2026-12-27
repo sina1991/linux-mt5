@@ -1,5 +1,7 @@
 # Current work checklist
 
+- [ ] Owner runs the new read-only step 2.3 check and reviews independent observation before shutdown. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending.
 
 Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](DASHBOARD.md). VPS acceptance pending.

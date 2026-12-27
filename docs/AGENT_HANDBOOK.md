@@ -1,5 +1,7 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+For each step ship an offline regression, a sanitized owner-side check, its expected output and a documented stop condition. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending.
 
 Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](DASHBOARD.md). VPS acceptance pending.
@@ -2582,6 +2584,26 @@ Deterministic time policy and real Bridge gates with fake broker observations.
 - `WorkerTimeTests.test_worker_missing_guard_never_sends(self)` — L300–305
 - `WorkerTimeTests.test_final_guard_known_no_send(self)` — L307–315
 
+### `tests/test_vps_check.py`
+
+SHA256: `e469114ffbb10bfd737843cc6649dd61a676324da820ce38eed2720ea263969b`
+
+Offline VPS step checks with synthetic observations and no service actions.
+
+- `reply(role='PROP')` — L18–23
+- `OwnerTests` — L26–175
+- `OwnerTests.test_exact_freshness_boundary(self)` — L27–33
+- `OwnerTests.test_exposure_types_and_protection(self)` — L35–47
+- `OwnerTests.test_identity_failures(self)` — L49–56
+- `OwnerTests.test_no_raw_output(self)` — L58–64
+- `OwnerTests.test_journal_no_replay(self)` — L66–72
+- `OwnerTests.test_real_policy_evidence(self)` — L74–84
+- `OwnerTests.test_paused_watchdog_and_failed_personal(self)` — L86–98
+- `OwnerTests.test_coverage_and_no_live_calls_during_upgrade(self)` — L100–129
+- `OwnerTests.test_backup_manifest_must_cover_both_roles(self)` — L131–157
+- `OwnerTests.test_clock_missing_fails_closed(self)` — L159–166
+- `OwnerTests.test_role_specific_rpc_codes_only(self)` — L168–175
+
 ### `tests/test_watchdog.py`
 
 SHA256: `af0ee3315e84c5a74dfc89fc99a54a1af5784cf224479b325d0f2a6e0733e1e2`
@@ -2744,6 +2766,35 @@ Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 
 - `validate_pe(path, require_x64)` — L10–41
 - `main()` — L44–58
+
+### `scripts/vps_check.py`
+
+SHA256: `7e209920f0b77caa6111ae9bf2f8e53982e8b658bdfe735694bb003645c9bf35`
+
+Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
+
+- `Blocked` — L27–28
+- `check(ok, code)` — L31–33
+- `command(*args)` — L36–39
+- `trusted(path, directory=False)` — L42–47
+- `coordinator()` — L50–64
+- `journal(runner, step)` — L67–73
+- `local(runner)` — L76–88
+- `unit(runner, name, user=False)` — L91–99
+- `services(runner, step)` — L102–142
+- `helpers(runner)` — L145–161
+- `validate(role, p, reply, now)` — L164–185
+- `live(roles)` — L188–208
+- `rollback_gates(runner, installed)` — L211–222
+- `staged(runner)` — L225–245
+- `deployment(runner, count)` — L248–284
+- `installed(runner)` — L287–294
+- `version(runner)` — L297–298
+- `integration(runner)` — L301–313
+- `boot()` — L316–317
+- `evidence(runner)` — L320–328
+- `run(step, before, verify_evidence=False)` — L331–385
+- `main()` — L388–418
 
 ### `deploy/accounts/account_book.py`
 

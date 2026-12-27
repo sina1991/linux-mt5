@@ -1,5 +1,7 @@
 # Linux-MT5 v2.2.0
 
+Owner VPS checks for stages 1–10 [راهنمای آزمون VPS](docs/VPS-STEP-CHECKS.md)
+
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending.
 
 Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](docs/DASHBOARD.md). VPS acceptance pending.
