@@ -55,3 +55,8 @@ Use [scripts/vps_successor.py](../scripts/vps_successor.py) (SHA256 `cefb4f08abe
 After the staging report is reviewed, `--approved-backup` checks retired journal, new staging, backup preflight and both stopped inventories, requests fresh independent-device evidence within 60 seconds, and submits only quiesced and backed_up. Expected: `backup_verified=YES journal_steps=3/9 installation=NOT_STARTED`. `--check 3.2` and `--check 4` are read-only. Never submit broker data in chat; only the sanitized output. Do not start installation, restore services, reboot, or declare Stable from this approval. Rollback execution remains untested on the VPS.
 
 Offline owner-tool suite: 43 tests, 1 skipped (environment prerequisite), including seven new successor tests; candidate full CI is separate from tooling-only changes.
+
+
+### VPS operational checkpoint — 2026-12-27 03:03:11 UTC
+
+Owner report for the approved successor `1f4bb6644aad9f227a0bd18388c85607c8a96d87`: old staging retired without deletion; new staged journal 1/9, no inflight step or rollback; profiles and ledger PASS, execution IDLE; both terminal inventories empty with STOPPED receipts; observers, watchdogs and timers inactive; dashboard socket policy PASS; eight rollback safety files match (rollback execution UNTESTED). PERSONAL wrapper/start remain failed from earlier operational issue. Result REVIEW, no new broker evidence and no backup yet. Owner approval covers stages 3–4 only. Next authorized action: run the pinned successor helper using `--approved-backup`; after backup preflight, collect fresh independent-device evidence for both accounts within the existing 60-second bound. Stop on any blocker; no automatic replay or install. Installed SHA unchanged on the last known evidence.
