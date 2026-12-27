@@ -76,3 +76,7 @@ sudo /usr/bin/python3 -I /usr/local/libexec/linux-mt5-accounts/check_systemd_cre
 ### VPS clipboard regression
 
 In [run 52044838555](https://github.com/sina1991/linux-mt5/actions/runs/52044838555) the mocked PowerShell copy succeeded but the process exited 1 after the expected incomplete-report exception. The test now explicitly requires that exception, checks that the original clipboard survived, and exits successfully only after both assertions. Check the CI job for the marker `Partial report rejected and clipboard preserved`. This is a mock of SSH and clipboard transport. Real device acceptance remains open.
+
+### Step 2.5 lifecycle
+
+Run tests/test_vps_stop.py in the normal offline suite. Six isolated tests cover default inspection, failed PERSONAL topology and managed identities, owner stop order, exact commands, uncertain results, blocked gates and replay protection. Real Wine inventory, systemd stop and post-stop receipt verification require separate owner evidence. [Owner instructions](VPS-STEP-CHECKS.md#step-25).

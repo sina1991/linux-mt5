@@ -127,6 +127,7 @@
 - [scripts/vps_check.py](../scripts/vps_check.py) — Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
 - [scripts/vps_report.ps1](../scripts/vps_report.ps1) — vps_report
 - [scripts/vps_report.sh](../scripts/vps_report.sh) — vps_report
+- [scripts/vps_stop.py](../scripts/vps_stop.py) — Owner step 2.5 for the reviewed failed PERSONAL and active PROP topology.
 - [src/linux_mt5/__init__.py](../src/linux_mt5/__init__.py) — Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 - [src/linux_mt5/__main__.py](../src/linux_mt5/__main__.py) — تعریف linux_mt5
 - [src/linux_mt5/bridge/__init__.py](../src/linux_mt5/bridge/__init__.py) — MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
@@ -284,6 +285,7 @@
 - [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests, StartupReceiptTests
 - [tests/test_time_manager.py](../tests/test_time_manager.py) — Deterministic time policy and real Bridge gates with fake broker observations.
 - [tests/test_vps_check.py](../tests/test_vps_check.py) — Offline VPS step checks with synthetic observations and no service actions.
+- [tests/test_vps_stop.py](../tests/test_vps_stop.py) — Simulate the two owner stop paths without systemd, MT5 or account access.
 - [tests/test_watchdog.py](../tests/test_watchdog.py) — One-terminal recovery with fake Windows inventory and real persistent SQLite.
 - [trade](../trade) — CLI
 - [update.sh](../update.sh) — به‌روزرسانی کنترل‌شده

@@ -1,6 +1,6 @@
 # Module map — read only the affected rows
 
-scripts/vps_check.py and tests/test_vps_check.py cover the owner checkpoints for the pinned deployment. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+scripts/vps_stop.py is a separate owner-only step 2.5 tool with inspection by default and a single-use stop option. See tests/test_vps_stop.py. scripts/vps_check.py and tests/test_vps_check.py cover the owner checkpoints for the pinned deployment. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Same-SHA fresh installer recovery: encrypted-only prepared checkpoint, runtime-ready and accounts-ready checkpoints, retained payload/adapter checks and exact saved binding validation; completed hosts remain rejected. Owner recovered 146e498 with 0b1c8eb helper and post-reboot PASS (PROP restarts=1, PERSONAL=2); no orders, clock evidence and full VPS gates pending. New resume path requires live acceptance.
 

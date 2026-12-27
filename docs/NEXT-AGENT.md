@@ -1,6 +1,6 @@
 # Next agent — v2.2 dashboard
 
-Continue at 2.3. Keep the candidate pinned to c46dd87. No new VPS result is implied by the test suite. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+Owner stopped both observers in 2.4. Check for later owner reports before 2.5. Never replay a stop attempt. Keep the candidate pinned to c46dd87. No new VPS result is implied by the test suite. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending.
 

@@ -199,3 +199,34 @@ printf '\a'
 printf '\a'
 printf '\a'
 ```
+
+## Step 2.5
+
+[ابزار توقف](../scripts/vps_stop.py) مستقل از گزارش‌گیر خواندنی است. بدون آرگومان فقط وضعیت را بررسی می‌کند. گزینهٔ `--approved-stop` فقط برای مالک در پنجرهٔ مصوب با توقف نویسندگان و مشاهدهٔ زندهٔ مستقل هویت و صفر بودن پوزیشن‌ها و سفارش‌های هر دو حساب است. اگر وضعیت تغییر کرد، اجرا نکنید. این مشاهده جایگزین شاهد تازهٔ مرحلهٔ ۳ نیست.
+
+در Termius کاربر root از کامیت تأییدشدهٔ ابزار، فایل scripts/vps_stop.py را با hash زیر در مسیر خصوصی قرار دهید. با وجود دو ناظر خاموش، هر دو Watchdog متوقف، PROP فعال و PERSONAL در وضعیت failed، پس از کنترل پیش‌نیازهای بالا فقط یک بار اجرا کنید. نتیجهٔ مورد انتظار EMPTY_BOTH همراه REVIEW است. نتیجهٔ دیگری نیازمند بازبینی است.
+
+```bash
+clear
+(
+  set -euo pipefail
+  umask 077
+  cd /root
+  read -rp 'Verified tool commit SHA: ' ref
+  [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+  tmp=$(mktemp /root/.stop-check.XXXXXXXX)
+  trap 'rm -f -- "$tmp"' EXIT
+  curl -q -fsSL --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/sina1991/linux-mt5/$ref/scripts/vps_stop.py" -o "$tmp"
+  printf '%s  %s\n' 56d72afeeefecebf61f569c81d244915c06d66adbb47dd20fa4c88f75e4bd04d "$tmp" | sha256sum -c -
+  ln -T "$tmp" /root/mt5-stop-25.py
+  /usr/bin/python3 -I -B /root/mt5-stop-25.py --approved-stop
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```
+
+- پیش از اقدام، بررسی ۲.۴، تطبیق helper و template، وضعیت دقیق واحدها و یک فرایند managed برای هر حساب در همین boot لازم است. در صورت ابهام عملیات متوقف می‌شود. در حالت معمول، PERSONAL با واحد اعتبارنامه‌دار STOP متوقف می‌شود. فرمان systemctl start در این نقطه فقط helper توقف را فراخوانی می‌کند. واحد کاربری failed نمی‌تواند ExecStop مورد انتظار را تضمین کند. هیچ reset یا adopt اجرا نمی‌شود.
+- پس از تأیید inventory خالی و receipt توقف PERSONAL، پیش‌نیازها دوباره بررسی می‌شوند. برای PROP از CLI رسمی mt5 terminal stop و ExecStop استفاده می‌شود. هر دو مسیر از بررسی exposure و نگهداری قصد راه‌اندازی در همان boot استفاده می‌کنند. نبود یا ابهام شاهد، timeout یا stop_pending مانع تکرار خودکار است.
+- قبل از اولین اقدام یک پوشهٔ اختصاصی attempt-2.5 با پسوند SHA ایجاد می‌شود. آن را پاک نکنید. در خطا یا قطع، توقف را دوباره اجرا نکنید. فقط `/usr/bin/python3 -I -B /root/mt5-stop-25.py` بدون گزینه برای بررسی وضعیت استفاده شود. نتیجهٔ ترکیبی خصوصی زیر /root/linux-mt5-reports با پیشوند stop-2.5 ذخیره و با OSC 52 ارسال می‌شود. فرمان last گزارش‌گیر عمومی ممکن است مربوط به آزمون قبلی باشد.
+- این ابزار به Journal چیزی اضافه نمی‌کند و فرمان advance یا Reboot ندارد. پیش از ورود به ۳.۱ مجوز مستقل استقرار لازم است.

@@ -2607,6 +2607,21 @@ Offline VPS step checks with synthetic observations and no service actions.
 - `ClipboardTests.test_bash_transport_and_replay(self)` — L179–223
 - `ClipboardTests.test_powershell_transport_with_mocks(self)` — L225–256
 
+### `tests/test_vps_stop.py`
+
+SHA256: `9426fc12db5ad38a734c5dfa1f8a441f525fb334a8f185b0ae1c3ef4962dde40`
+
+Simulate the two owner stop paths without systemd, MT5 or account access.
+
+- `StopTests` — L15–89
+- `StopTests.setUp(self)` — L16–26
+- `StopTests.test_owner_order_and_no_replay(self)` — L28–33
+- `StopTests.test_inspection_never_stops(self)` — L35–40
+- `StopTests.test_unconfirmed_personal_blocks_prop(self)` — L42–46
+- `StopTests.test_busy_before_dispatch(self)` — L48–53
+- `StopTests.test_stop_commands_and_failure(self)` — L55–64
+- `StopTests.test_topology_and_managed_identity(self)` — L66–89
+
 ### `tests/test_watchdog.py`
 
 SHA256: `af0ee3315e84c5a74dfc89fc99a54a1af5784cf224479b325d0f2a6e0733e1e2`
@@ -2798,6 +2813,23 @@ Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
 - `evidence(runner)` — L320–328
 - `run(step, before, verify_evidence=False)` — L331–385
 - `main()` — L388–418
+
+### `scripts/vps_stop.py`
+
+SHA256: `56d72afeeefecebf61f569c81d244915c06d66adbb47dd20fa4c88f75e4bd04d`
+
+Owner step 2.5 for the reviewed failed PERSONAL and active PROP topology.
+
+- `Halt` — L21–22
+- `require(condition, code)` — L25–27
+- `load_checks()` — L30–37
+- `runtime(runner, cli, *args)` — L40–56
+- `inspect(runner, role)` — L59–73
+- `gate(v, runner, pending)` — L76–92
+- `stop(runner, role)` — L95–103
+- `perform(v, runner, marker)` — L106–117
+- `execute(approved)` — L120–130
+- `main()` — L133–163
 
 ### `deploy/accounts/account_book.py`
 
