@@ -2691,6 +2691,24 @@ Offline staging-only owner workflow and replay protection.
 - `StageTests.test_running_terminal_blocks(self)` — L57–62
 - `StageTests.test_default_is_read_only(self)` — L64–68
 
+### `tests/test_vps_start.py`
+
+SHA256: `943c4c06fa21c5649b69c77bb6850f25dcd138d000a10773200a620d824f309e`
+
+Offline role startup, cgroup and watchdog sequencing tests.
+
+- `StartTests` — L15–70
+- `StartTests.setUp(self)` — L16–30
+- `StartTests.invoke(self, approved=True)` — L32–33
+- `StartTests.test_order_and_checks(self)` — L35–43
+- `StartTests.test_prop_failure_stops_personal_and_timer(self)` — L45–50
+- `StartTests.test_no_blind_replay(self)` — L52–58
+- `StartTests.test_read_only_default(self)` — L60–64
+- `StartTests.test_bad_inventory_blocks_before_start(self)` — L66–70
+- `StatusTests` — L73–97
+- `StatusTests.test_shutdown_hold_allowed_persistent_stop_refused(self)` — L74–86
+- `StatusTests.test_watchdog_fresh_vs_stale(self)` — L88–97
+
 ### `tests/test_vps_stop.py`
 
 SHA256: `9426fc12db5ad38a734c5dfa1f8a441f525fb334a8f185b0ae1c3ef4962dde40`
@@ -2989,6 +3007,27 @@ Owner-authorized step 3.1 only, with private report and post-stage verification.
 - `state(runner, expected, next_step)` — L39–43
 - `stage(stop, approved)` — L46–70
 - `main()` — L73–104
+
+### `scripts/vps_start.py`
+
+SHA256: `e65588a8198d8988242522933beba46638bae12475b0ef6d1cd661155c5357cb`
+
+Owner-authorized sequential terminal, observer and watchdog startup; no reboot or trades.
+
+- `Halt` — L24–25
+- `require(ok, code)` — L28–30
+- `load_install()` — L33–41
+- `names(role)` — L44–49
+- `unit_guard(check, runner, role)` — L52–64
+- `status(stop, runner, role, running)` — L67–97
+- `command(runner, unit, user, timeout)` — L100–106
+- `cgroup(check, runner, role)` — L109–112
+- `watchdog_snapshot(check, runner, role)` — L115–124
+- `wait_watchdogs(check, runner, before, clock=time.monotonic, sleep=time.sleep)` — L127–142
+- `marker(label)` — L145–148
+- `run_start(check, stop, stage, install, runner, approved)` — L151–199
+- `run(mode, before)` — L202–211
+- `main()` — L214–250
 
 ### `scripts/vps_stop.py`
 
