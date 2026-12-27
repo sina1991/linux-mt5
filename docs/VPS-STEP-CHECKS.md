@@ -368,3 +368,6 @@ Under existing stage-7 approval, new [scripts/vps_start_continue.py](../scripts/
 ### Observation checklist for 10a665e
 
 Use the revised pinned `scripts/vps_patch_start.py --check 8` for pre-reboot verification. It checks the installed CLI, broker observations, dashboard socket and host NTP synchronization. Independent UTC attestation is outside this checklist for steps 8, 9 and 10. REVIEW requires browser confirmation of Shared Login and the Linux-MT5 dashboard. HPR is outside scope even if legacy report labels mention it. Steps 9 and 10 require the pre-reboot boot reference. Trade-entry policy remains unchanged. Local owner-tool suite: 85 passed and one skipped.
+
+
+Stage 10 reported DASHBOARD_SOCKET_UNAVAILABLE while the enabled socket and dashboard service were both active/running. The revised checker accepts an active listening socket or an enabled active/running socket paired with an active/running dashboard service. It reports the observed running state explicitly. Local owner-tool suite: 86 passed and one skipped.

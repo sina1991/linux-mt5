@@ -252,6 +252,24 @@ def observation_integration(check, runner):
     print("host_ntp=SYNCHRONIZED")
 
 
+def dashboard_unit_reader(read_unit):
+    """Adapt the legacy listening check for an active socket serving requests."""
+    def read(runner, name, user=False):
+        fields = read_unit(runner, name, user)
+        if (name == "linux-mt5-dashboard.socket" and not user
+                and fields.get("ActiveState") == "active"
+                and fields.get("SubState") == "running"
+                and fields.get("UnitFileState") == "enabled"):
+            service = read_unit(runner, "linux-mt5-dashboard.service", False)
+            require(service.get("ActiveState") == "active"
+                    and service.get("SubState") == "running",
+                    "DASHBOARD_SERVICE_NOT_RUNNING")
+            print("dashboard_socket_state=RUNNING service=RUNNING")
+            return dict(fields, SubState="listening")
+        return fields
+    return read
+
+
 def run(mode, before):
     patch = pinned("mt5-patch-install.py", "b040e4e6191f7b436270304a6a7e22bff622b4d3f3d1cbdb46fd9f188707d612")
     cont = pinned("mt5-start-continue.py", "55a8fd76a2f2ae90c39fb9f5c0eb26a027cad7f5f4b57f52f2e37e7cc8b58c22")
@@ -260,6 +278,8 @@ def run(mode, before):
     require(runner.sha == SHA, "TARGET_CHANGED")
     patch.verify_helper(install, runner, True)
     check.integration = lambda current: observation_integration(check, current)
+    if mode in ("8", "9", "10"):
+        check.unit = dashboard_unit_reader(check.unit)
     stop = install.load_successor().load("stop")
     stop.subprocess = SimpleNamespace(run=read_status, DEVNULL=subprocess.DEVNULL)
     if mode in ("preflight", "start"):

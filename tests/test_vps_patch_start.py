@@ -40,3 +40,12 @@ class PatchStartupTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(startup.Halt, "HOST_NTP_NOT_SYNCHRONIZED"):
             startup.observation_integration(check, runner)
+
+    def test_running_dashboard_socket_requires_running_service(self):
+        socket = {"ActiveState": "active", "SubState": "running", "UnitFileState": "enabled"}
+        service = {"ActiveState": "active", "SubState": "running"}
+        reader = startup.dashboard_unit_reader(Mock(side_effect=[socket, service]))
+        self.assertEqual(reader(None, "linux-mt5-dashboard.socket")["SubState"], "listening")
+        reader = startup.dashboard_unit_reader(Mock(side_effect=[socket, {"ActiveState": "failed"}]))
+        with self.assertRaisesRegex(startup.Halt, "DASHBOARD_SERVICE_NOT_RUNNING"):
+            reader(None, "linux-mt5-dashboard.socket")
