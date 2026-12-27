@@ -2,7 +2,7 @@
 # Owner-run, fixed diagnostic only. stdout is a complete sanitized report.
 set -euo pipefail
 umask 077
-export PATH=/usr/bin:/bin
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export LC_ALL=C
 cd /
 root=/root/linux-mt5-reports

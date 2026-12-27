@@ -26,7 +26,7 @@ clear
   tmp="$(mktemp /root/.mt5-report.XXXXXXXX)"
   trap 'rm -f -- "$tmp"' EXIT
   curl -q -fsSL --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/sina1991/linux-mt5/$ref/scripts/vps_report.sh" -o "$tmp"
-  printf '%s  %s\n' 46252f003b04dfb146f13b172c37f75ef418115556a5b348987272687809b62b "$tmp" | sha256sum -c -
+  printf '%s  %s\n' 042340c498b9ca72a7e64984d2c3785575e7fadd6185ebf2daa2458c0e17add2 "$tmp" | sha256sum -c -
   ln -T "$tmp" /root/mt5-report.sh
   bash /root/mt5-report.sh 2.3
 )
@@ -41,6 +41,38 @@ printf '\a'
 - مسیر گزارش‌ها `/root/linux-mt5-reports` با دسترسی 0700 است. هر گزارش یک فایل مستقل 0600 دارد. `last.txt` آخرین گزارش کامل است. اجرای last برچسب تاریخی اضافه می‌کند و هیچ API حسابی را فراخوانی نمی‌کند. خطاهای دسترسی، انتقال و اجرای ناقص با گزارش قبلی جایگزین نمی‌شوند. فقط stdout کنترل‌شدهٔ ابزار کپی می‌شود. پیام خام stderr و لاگ خصوصی در گزارش نیستند.
 - کد صفر گزارش‌گیر به‌معنی تحویل گزارش است. تصمیم عملیاتی از خط RESULT خوانده می‌شود. PASS، REVIEW و BLOCKED هر سه قابل کپی هستند. در نبود پیام موفق یا در صورت مشاهدهٔ تاریخ اشتباه، محتوای پیشین کلیپ‌بورد را ارسال نکنید.
 - آزمون آفلاین، انتقال متنی و TTY، بازیابی تاریخی، رد آرگومان و hash نامعتبر، و در صورت دسترس بودن pwsh، SSH و کلیپ‌بورد شبیه‌سازی‌شده را می‌سنجد. کارکرد کلیپ‌بورد واقعی دستگاه به آزمون مالک نیاز دارد.
+
+### اصلاح گزارش‌گیر اولیه در گام ۲.۳
+
+در Termius با کاربر root روی همان VPS، فقط اگر هر دو ناظر هنوز فعال و Watchdogها متوقف هستند، این بلوک نسخهٔ اولیه را با کنترل hash اصلاح می‌کند. نسخهٔ اصلاح‌شده بدون تغییر دوباره بررسی می‌شود. در صورت تفاوت محلی فایل، توقف کنید. انتظار می‌رود گزارش از بررسی Ledger عبور کند و در صورت سلامت شرایط، نتیجهٔ REVIEW بدهد. در صورت خطای قبل از ایجاد گزارش، گزارش last قدیمی است.
+
+```bash
+clear
+(
+  set -euo pipefail
+  umask 077
+  cd /root
+  f=mt5-report.sh
+  old=46252f003b04dfb146f13b172c37f75ef418115556a5b348987272687809b62b
+  new=042340c498b9ca72a7e64984d2c3785575e7fadd6185ebf2daa2458c0e17add2
+  [[ $EUID == 0 && -f $f && ! -L $f ]] || { echo REPORT_UNTRUSTED; exit 1; }
+  export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+  command -v runuser >/dev/null || { echo RUNUSER_MISSING; exit 1; }
+  if printf '%s  %s\n' "$old" "$f" | sha256sum -c --status; then
+    tmp=$(mktemp /root/.mt5-fix.XXXXXXXX)
+    trap 'rm -f -- "$tmp"' EXIT
+    sed 's|^export PATH=/usr/bin:/bin$|export PATH=/usr/sbin:/usr/bin:/sbin:/bin|' "$f" >"$tmp"
+    printf '%s  %s\n' "$new" "$tmp" | sha256sum -c -
+    bash -n "$tmp"
+    mv -T "$tmp" "$f"
+  fi
+  printf '%s  %s\n' "$new" "$f" | sha256sum -c -
+  bash "$f" 2.3
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```
 
 ## اجرای مستقیم ابزار بدون گزارش‌گیر
 

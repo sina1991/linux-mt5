@@ -188,7 +188,9 @@ class ClipboardTests(unittest.TestCase):
             root = Path(tmp)
             script = root / "report.sh"
             checker = root / "mt5-vps-check-7e209920.py"
-            checker.write_text(f"""import sys
+            checker.write_text(f"""import sys, subprocess
+for program in ("runuser", "systemctl"):
+    subprocess.run([program, "--version"], check=True, capture_output=True)
 print("UTC=sample step=2.3 target={v.SHA}")
 print("private", file=sys.stderr)
 print("RESULT=REVIEW authorization=NONE")
