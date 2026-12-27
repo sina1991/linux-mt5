@@ -2642,6 +2642,26 @@ Offline VPS step checks with synthetic observations and no service actions.
 - `ClipboardTests.test_bash_transport_and_replay(self)` — L179–223
 - `ClipboardTests.test_powershell_transport_with_mocks(self)` — L225–256
 
+### `tests/test_vps_install.py`
+
+SHA256: `177c357675c81bd23e477ea272f491a116097b11b1bedc40d282d24a0a9c5ffe`
+
+Offline stages 5–6 orchestration: ordered checks, no replay, scoped access.
+
+- `InstallTests` — L17–82
+- `InstallTests.setUp(self)` — L18–33
+- `InstallTests.invoke(self, approved=True)` — L35–36
+- `InstallTests.test_six_steps_each_checked_and_no_activation(self)` — L38–47
+- `InstallTests.test_postcheck_failure_stops_next_step(self)` — L49–54
+- `InstallTests.test_interruption_never_replays(self)` — L56–62
+- `InstallTests.test_preflight_has_no_advance_or_permission_change(self)` — L64–68
+- `InstallTests.test_running_terminal_blocks_before_access(self)` — L70–75
+- `InstallTests.test_backup_check_failure_blocks_all(self)` — L77–82
+- `AccessTests` — L85–124
+- `AccessTests.test_untracked_or_writable_or_symlink_rejected(self)` — L86–94
+- `AccessTests.test_scoped_group_access_and_clean_recheck(self)` — L96–110
+- `AccessTests.test_parent_block_or_no_approval_never_changes_modes(self)` — L112–124
+
 ### `tests/test_vps_links.py`
 
 SHA256: `1db282f6fc302f2cdf9d5ad58029109f2b4d5c322c39ee3cf6809e00a89f5d23`
@@ -2923,6 +2943,27 @@ Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
 - `evidence(runner)` — L320–328
 - `run(step, before, verify_evidence=False)` — L331–385
 - `main()` — L388–418
+
+### `scripts/vps_install.py`
+
+SHA256: `58d188d9ba068294e2073281824d5f68b388b09de164e976f1ecd6e81c6fc31c`
+
+Owner-authorized coordinated steps 5–6; verify each stage, never start services.
+
+- `Halt` — L32–33
+- `require(condition, code)` — L36–38
+- `digest(path)` — L41–43
+- `load_successor()` — L46–54
+- `source_entry(path, tracked, source)` — L57–64
+- `source_paths(runner)` — L67–86
+- `runtime_access(runner, entries)` — L89–98
+- `source_access(check, runner, approved)` — L101–124
+- `baseline(runner)` — L127–131
+- `protected(check, runner)` — L134–157
+- `inventory(stop, runner)` — L160–162
+- `install(check, stop, stage, runner, approved)` — L165–199
+- `run(mode)` — L202–213
+- `main()` — L216–255
 
 ### `scripts/vps_links.py`
 
