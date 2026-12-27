@@ -2,7 +2,7 @@
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
 
-Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](DASHBOARD.md). VPS acceptance pending. The integrated install resumed from encrypted input after an initial account-configuration failure. Both broker connections and dashboard ingress were verified before reboot. Web ingress recovered and the PROP observer started in this boot; PERSONAL ownership review is in progress.
+Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](DASHBOARD.md). VPS acceptance pending. The integrated install resumed from encrypted input after an initial account-configuration failure. Both broker connections and dashboard ingress were verified before reboot. Web ingress recovered and the PROP observer started in this boot; PERSONAL ownership was later recovered manually. See the [VPS debugging log](#vps-debugging-log--2026-12-27-utc).
 
 **پیش‌بررسی ارتقا روی VPS مالک:** برای SHA `c46dd87fcfdf0699dd61b5c4df9cf742bd16417c`، طرح خواندنی میزبان نصب‌شده و وجود هر دو پروفایل و اعتبارنامهٔ رمزگذاری‌شده تأیید شد. فیلتر اصلاح‌شده با کلیدهای uppercase نتیجهٔ `Read-only preflight: PASS` داد. این نسخه هنوز روی VPS اعمال نشده و پذیرش بازیابی خودکار پس از Reboot باز است.
 
@@ -51,6 +51,37 @@ Fresh installer progress: public package/download output and milestone percentag
 - Mission 05 a6 (owner reordered ahead of remaining 04): shared read-only telemetry, recent ledger history/reports, fixed service inventory, clock diagnostics, journal metadata, browser refresh preference and staging-only restore including local ledger. Owner CLI lifecycle and coordinated backup remain authoritative. See [MONITORING](MONITORING.md); exact CI and VPS acceptance separate.
 - Mission 04 a5: independent Blue/Yellow owner runtime fences and concurrent local sessions; read-only external/mixed slot and credential-presence readiness; actual broker dispatch still blocked. Legacy idle journal format retained for rollback.
 - Mission 04 partial (2.2.0a4): local-account Full Automatic engine over existing Chain/Coordinator; root execution ownership across crash/pause; fixed authenticated quote/bar reader; separate durable cash ledger, native broker route untouched; verified local settlement advances phase, explicit local failed-pair resolution and backup gates. No external or mixed account session permitted; existing deployed RC9.1 order gate unchanged. Foreground owner session only; no dashboard/boot auto-start or native local SL/TP guarantee while runtime/feed unavailable. See [Profile execution](PROFILE-EXECUTION.md). Exact-SHA CI and VPS acceptance are separate.
+
+## VPS debugging log — 2026-12-27 UTC
+
+**آخرین وضعیت ثبت‌شده، گام ۲.۲** — هر دو ناظر فعال بودند. تایمرهای Watchdog موقتاً متوقف و همچنان enabled بودند. توقف ترمینال‌ها درخواست نشد. شاهد نگهداری، Backup و استقرار نامزد هنوز انجام نشده‌اند. برای ادامه، وضعیت زنده را دوباره بررسی کنید.
+
+### مبنای کد و CI
+
+- شاخهٔ `develop/v2.3`، نسخهٔ نصب‌شده طبق گزارش مالک [a6f9e71](https://github.com/sina1991/linux-mt5/commit/a6f9e71af14f180d65c3eda0784f8c31a38dba9b). فقط دو فایل نصب‌شدهٔ `bridge/windows_process.py` و `management_cli.py` مستقیماً با blobهای این نسخه تطبیق داده شدند.
+- نامزد ثابت `c46dd87fcfdf0699dd61b5c4df9cf742bd16417c`، [CI نامزد](https://github.com/sina1991/linux-mt5/actions/runs/52040143087) با ۶ کار موفق از ۶ کار. [تغییر بعدی](https://github.com/sina1991/linux-mt5/compare/c46dd87fcfdf0699dd61b5c4df9cf742bd16417c...672b5c9a196e4efc45d35e9caaf85a7537daef9f) فقط مستندات بود. اصلاح [تشخیص فرایند پایدار](../src/linux_mt5/bridge/windows_process.py) هنوز روی این میزبان پس از راه‌اندازی مجدد آزموده نشده است.
+
+### مسیر عیب‌یابی و مشاهدات مالک
+
+| زمان UTC یا گام | مشاهده و اقدام | نتیجه و محدودیت |
+|---|---|---|
+| نصب اولیه | پیکربندی حساب‌ها با `LOCAL_CONFIGURATION_FAILED` متوقف شد. ادامهٔ همان SHA با ورودی رمزگذاری‌شده موفق بود. | اتصال هر دو حساب تأیید شد. علت قطعی خطای اول مشخص نشد. |
+| پس از Reboot نسخهٔ قبلی | دسترسی وب خودکار برگشت. ناظر PROP دستی شروع شد. پس از تغییر هویت فرایند هنگام شروع PERSONAL، مالک با مجوز صریح مالکیت را با `adopt` بازیابی و ناظر را شروع کرد. | بازیابی دستی انجام شد. پذیرش شروع خودکار هر دو نقش همچنان باز است. این سابقه مجوز تکرار adopt نیست. |
+| فیلتر طرح | دسترسی به `roles.prop` باعث `KeyError` در گزارش شد. کلیدهای `plan.roles` برابر `PROP` و `PERSONAL` هستند. آرگومان RPC ناظر lowercase است. | فیلتر اصلاح شد. PASS طرح محلی به‌تنهایی وضعیت Broker را نشان نمی‌دهد. |
+| ۱.۱ | checkout نامزد پاک، هر دو پروفایل و فایل رمزگذاری‌شده موجود، یک Ledger با schema 1 و local_idle، بدون receipt قدیمی یا مبهم، Profile Execution آزاد. | Journal نامزد خالی، بدون inflight، گام بعدی `staged`. |
+| ۰۲:۰۷:۰۸ · ۱.۲ | ناظرهای هر دو نقش running. واحد کاربری PROP در active/exited و START آن running بود. واحد کاربری و START مربوط به PERSONAL هر دو failed بودند. | با وجود failed بودن واحدهای PERSONAL، ناظر مالکیت و اتصال زنده را تأیید کرد. وضعیت واحد به‌تنهایی توقف فرایند را اثبات نمی‌کند. |
+| ۰۲:۱۰:۲۳ · ۲.۱ | پس از مجوز مالک فقط تایمرها متوقف شدند. Watchdog مربوط به PROP ابتدا activating بود و اجرای جاری به‌طور طبیعی پایان یافت. | هر دو تایمر inactive و enabled، هر دو سرویس Watchdog غیرفعال، ناظرها running. بازیابی دوره‌ای تا شروع مجدد تایمرها در دسترس نیست. |
+| ۰۲:۱۲:۰۳ · ۲.۲ | Journal آماده، Ledger و قفل اجرای Profile بدون مانع. paper، pair-watch، monitor و هر دو Watchdog غیرفعال. دو واحد STOP و سه فایل `credential_run.py`، `profiles.py` و `rpc_client.py` با خروجی renderer تطبیق داشتند. | `STOP_HELPERS=PASS` و `STEP_2_2=PASS`. عملکرد واقعی STOP هنوز آزموده نشده است. |
+
+در هر دو نوبت ۱.۲ و ۲.۲، درخواست زندهٔ `exposure` از [سوکت ناظر](../deploy/accounts/rpc_client.py) برای هر نقش، هویت، اتصال و مالکیت معتبر، dry_run روشن، مجوز معامله خاموش، صفر پوزیشن و صفر سفارش را نشان داد. زمان‌های جدول شروع بررسی‌ها هستند. از آن‌ها به‌عنوان `captured_at` استفاده نکنید. هیچ فایل شاهد نگهداری در این بررسی‌ها نوشته نشد.
+
+### تصمیم‌های باز برای ادامه از گام ۲.۳
+
+- [کنترل توقف](../src/linux_mt5/management/system.py) ناظر، Watchdog و نویسنده‌های غیرفعال و واحد کاربری active می‌خواهد. با وضعیت ثبت‌شده، ابتدا `QUIESCE_SERVICES_FIRST` و برای PERSONAL پس از رفع آن همچنان `TERMINAL_REVIEW_REQUIRED` محتمل است. این کدها پیش‌بینی از روی منبع هستند. هیچ فرمان توقف ترمینال اجرا نشده است.
+- [Coordinator](../src/linux_mt5/ops/coordinated.py) پیش از `staged` هم وضعیت واحدهای ترمینال و نویسنده‌ها را بررسی می‌کند. PROP فعال با `SERVICE_MAINTENANCE_NOT_QUIESCENT` مانع پیشروی می‌شود. `failed` بودن PERSONAL از این کنترل عبور می‌کند، ولی مالکیت و توقف واقعی آن باید مستقل بررسی شود.
+- پیش از قطع مسیر مشاهده، روش دریافت شاهد مستقل هر دو حساب و توقف امن هر دو فرایند را تعیین کنید. طبق [راهنمای ارتقا](COORDINATED-DEPLOYMENT.md) نویسنده‌های دستی و خارجی نیز باید متوقف بمانند. [اعتبار شاهد](../src/linux_mt5/ops/deployment_policy.py) هنگام مهر شدن زیر قفل، پس از بررسی Backup و پیش از توقف ناظرها در `quiesced` حداکثر ۶۰ ثانیه است. در صورت قطع مشاهده، ابهام یا انقضا توقف کنید. زمان نمونه را بازنویسی نکنید. مهر فقط در همان boot و حداکثر ۲۴ ساعت معتبر است.
+- در ۱.۱ نسخهٔ جاری managed بود، هر هشت فایل ایمنی Rollback تطبیق داشتند، Ledger محلی Profile و Backup قبلی نامزد وجود نداشتند. بررسی رسمی `backup_preflight()`، snapshot و تطبیق manifest هنوز انجام نشده‌اند. Rollback به تکمیل استقرار و کنترل‌های سازگاری وابسته است. در صورت inflight فقط گزارش خواندنی `recover` را طبق راهنما بررسی کنید. بازپخش خودکار ممنوع است.
+- مجوز معامله خاموش بماند. `CLOCK_EVIDENCE_MISSING` را دور نزنید. بازگشت تایمرها، سلامت دو نقش و پذیرش Reboot باید جدا ثبت شوند. انتشار Stable به پذیرش عملیاتی و تأیید مالک وابسته است.
 
 ## Verified baseline, not a live-order release
 - v2.0.0 exact-SHA CI: [Simulator contracts, six jobs](https://github.com/sina1991/linux-mt5/actions/runs/51712384099), [documentation](https://github.com/sina1991/linux-mt5/actions/runs/51712384197) PASS. Local 504 core tests (503 pass, 1 real-systemd skip), 81 account-adapter tests pass.
