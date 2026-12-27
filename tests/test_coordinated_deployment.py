@@ -743,3 +743,19 @@ class CoordinatedDeploymentTests(unittest.TestCase):
             deploy.journal.read()["steps"])
         self.assertTrue(all(path.read_bytes() == value for path, value in snapshots.items()))
 
+
+    def test_snapshot_preserves_shared_login_socket_enablement(self):
+        base = self.root/"etc/systemd/system"
+        folder = base/"sockets.target.wants"
+        folder.mkdir(parents=True)
+        target = base/"linux-mt5-dashboard.socket"
+        target.write_text("[Socket]\nListenStream=/run/example.socket\n")
+        link = folder/target.name
+        link.symlink_to(target)
+        self.deploy.backup_preflight()
+        self.deploy.snapshot()
+        manifest = json.loads((self.deploy.backup/"manifest.json").read_text())
+        self.assertEqual(manifest["enablement_links"][str(link.relative_to(self.root))], str(target))
+        self.assertIn(str(target.relative_to(self.root)), manifest["files"])
+        self.assertEqual(link.readlink(), target)
+        self.assertEqual((self.deploy.backup/target.relative_to(self.root)).read_bytes(), target.read_bytes())

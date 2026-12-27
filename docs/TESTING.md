@@ -92,3 +92,7 @@ Eight offline tests in tests/test_vps_backup.py cover conservative capture time,
 ### Backup link diagnostic
 
 Three offline tests in tests/test_vps_links.py use the existing Coordinator policy to cover supported relative/absolute enablement links, rejected socket links, outside targets, non-unit links, missing and chained targets, and safe redaction. Tests check that links remain unchanged. No live diagnosis implied.
+
+### Shared Login socket compatibility
+
+Run tests/test_vps_links.py, tests/test_staged_supersession.py, the coordinated deployment snapshot regression, and deployment fence regression in deploy/accounts/test_profile_engine.py. Focused local link and retirement tests passed; the full suites run in exact-SHA CI. No live upgrade implied.

@@ -1,6 +1,6 @@
 # Current project state — v2.2.0
 
-گام ۳.۱ روی VPS موفق و ۳.۲ با BACKUP_SYMLINK_REJECTED در پیش‌بررسی متوقف شد. Journal در آخرین مشاهده ۱/۹ بود. شاهد هنوز نوشته نشده و هیچ advance جدیدی درخواست نشده است. ابتدا تشخیص فقط‌خواندنی پیوندهای Backup را اجرا کنید. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+گام ۳.۲ روی c46dd87 به علت Socket ورود مشترک متوقف است. تشخیص تأییدشدهٔ مالک یک پیوند ناسازگار نشان داد. اصلاح نامزد در توسعه ثبت می‌شود و تغییر SHA روی VPS نیازمند پذیرش CI و مجوز مالک است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
 
@@ -98,6 +98,10 @@ Fresh installer progress: public package/download output and milestone percentag
 **۳.۱، ساعت ۰۲:۴۸:۲۴ UTC** — مالک اجرای staged و بررسی مستقل فایل‌های staging را تأیید کرد. وضعیت Journal یک از نه، Ledger و پروفایل‌ها سالم، تطبیق هشت فایل ایمنی و inventory خالی هر دو نقش و receipt توقف ثبت شد. شاهد تازه هنوز نوشته نشده است. ابزار جدید [۳.۲ و ۴](../scripts/vps_backup.py) فقط پس از تأیید مستقل مالک در همان نشست، quiesced و سپس backed_up را اجرا می‌کند. هشت تست آفلاین موفق شدند؛ آزمون VPS آن هنوز انجام نشده است. زمان شروع مشاهده، کران محافظه‌کارانهٔ زمان capture است و زمان تأیید هر دو نقش جدا ثبت می‌شود. هیچ دادهٔ قدیمی به عنوان شاهد استفاده نمی‌شود.
 
 **۳.۲، ساعت ۰۲:۵۱:۲۳ UTC، BLOCKED** — مالک گزارش داد بررسی staging و هشت فایل ایمنی، دو inventory خالی و receipt توقف موفق بودند. پیش از پرسش READY، تابع backup_preflight با BACKUP_SYMLINK_REJECTED متوقف شد. هیچ شاهد تازه یا درخواست advance ثبت نشده است. علت دقیق پیوند روی میزبان هنوز معلوم نیست. کد نامزد فقط symlinkهای enablement متعلق به واحد service/timer پروژه را با مقصد دقیق مجاز می‌داند؛ symlinkهای خارج از این شرایط نیز رد می‌شوند. [تشخیص پیوندها](../scripts/vps_links.py) با کد واقعی Coordinator آفلاین آزموده شد. گزارش تشخیص باید قبل از هر تصمیم دربارهٔ اصلاح layout یا سازگاری نامزد بررسی شود. Shared Login، HPR و همهٔ پیوندها حفظ شوند.
+
+**تشخیص ۰۲:۵۳:۴۸ UTC** — تنها پیوند ردشده `linux-mt5-dashboard.socket` در `sockets.target.wants` و مقصد همان پوشهٔ systemd بود. هشت پیوند پذیرفته، ۱۰۳ پیوند نامرتبط نادیده گرفته شدند. Journal ۱/۹، هیچ تغییری ایجاد نشد. عیب از محدودیت suffix در Coordinator است، نه از وضعیت واقعی اتصال یا خرابی Socket. اصلاح محدود برای همین Socket در پوشهٔ systemd سیستم با مقصد دقیق و regular ایجاد شد. سایر socketها و مسیرهای خارج همچنان رد می‌شوند. نامزد c46dd87 روی VPS بدون تغییر باقی می‌ماند.
+
+**گذار SHA** — اجرای قدیم فقط staged است. دستور رسمی supersede-staged تحت مجوز مشخص و پس از بررسی staged، نبود inflight/Backup/مهر/manifest و حالت نگهداری، Journal قدیمی را با abandoned_staged و SHA جانشین علامت می‌زند. فایل staging حفظ می‌شود. هیچ مرحلهٔ قدیمی دوباره اجرا نمی‌شود و جانشین هنوز شروع نمی‌شود. گیت Profile Execution تا تکمیل دقیق جانشین بسته می‌ماند. نسخهٔ عقب‌گرد قدیمی که این فیلد را نمی‌شناسد همچنان fail-closed است. تست‌های ۶ سناریوی retirement و ۴ تشخیص پیوند محلی موفق شدند؛ CI و پذیرش VPS باز هستند.
 
 ### کنترل‌های توقف و ادامه از گام ۳.۲
 

@@ -50,6 +50,12 @@ class LinkTests(unittest.TestCase):
         paths = (good, socket, bad, ignored, private)
         before = [p.readlink() for p in paths]
         detail = io.StringIO()
+        # The diagnostic on the VPS is pinned to the old Coordinator.
+        def legacy_policy(item, base):
+            if item.name.endswith(".socket"):
+                raise ValueError("BACKUP_SYMLINK_REJECTED")
+            return Coordinator.systemd_enablement_target(item, base)
+        self.runner.systemd_enablement_target = legacy_policy
         with contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(d.scan(self.runner, detail), 3)
         text = output.getvalue()
@@ -80,3 +86,23 @@ class LinkTests(unittest.TestCase):
         bad = self.link("default.target.wants", "linux-mt5-terminal@PROP.service",
                         "../../linux-mt5-terminal@.service")
         self.assertEqual(d.lexical_reason(bad, self.units), "RELATIVE_TARGET_MISMATCH")
+
+    def test_dashboard_socket_narrow_allowlist(self):
+        target = self.units / "linux-mt5-dashboard.socket"
+        target.touch()
+        good = self.link("sockets.target.wants", target.name, target)
+        self.assertEqual(Coordinator.systemd_enablement_target(good, self.units), target)
+        unknown = self.link("sockets.target.wants", "linux-mt5-other.socket", "../linux-mt5-other.socket")
+        (self.units / unknown.name).touch()
+        bad_parent = self.link("default.target.wants", target.name, target)
+        for link in (unknown, bad_parent):
+            with self.assertRaisesRegex(ValueError, "BACKUP_SYMLINK_REJECTED"):
+                Coordinator.systemd_enablement_target(link, self.units)
+        good.unlink()
+        good.symlink_to("../linux-mt5-dashboard.socket")
+        self.assertEqual(Coordinator.systemd_enablement_target(good, self.units),
+                         Path("../linux-mt5-dashboard.socket"))
+        target.unlink()
+        target.symlink_to("/outside")
+        with self.assertRaisesRegex(ValueError, "BACKUP_SYMLINK_REJECTED"):
+            Coordinator.systemd_enablement_target(good, self.units)

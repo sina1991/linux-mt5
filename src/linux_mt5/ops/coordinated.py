@@ -285,7 +285,13 @@ class Coordinator:
         name = item.name
         suffix = ".timer" if name.endswith(".timer") else ".service" if name.endswith(".service") else None
         if suffix is None:
-            raise ValueError("BACKUP_SYMLINK_REJECTED")
+            # Shared Login owns this system socket. Preserve its enablement
+            # without permitting arbitrary socket units or external targets.
+            if (name != "linux-mt5-dashboard.socket"
+                    or item.parent.name != "sockets.target.wants"
+                    or base.parts[-3:] != ("etc", "systemd", "system")):
+                raise ValueError("BACKUP_SYMLINK_REJECTED")
+            suffix = ".socket"
         template = re.fullmatch(r"(linux-mt5-[a-z0-9-]+@)(PROP|PERSONAL)" + re.escape(suffix), name)
         expected = template.group(1) + suffix if template else name
         if not expected.startswith("linux-mt5-"):
@@ -627,6 +633,53 @@ class Coordinator:
             self.journal.complete(step)
             return {"step": step, "result": result, "source_sha": self.sha}
 
+    def supersede_staged(self, previous_source, previous_sha, authorized=False):
+        """Explicitly retire an untouched staging-only run for this reviewed successor."""
+        if not authorized:
+            raise ValueError("EXPLICIT_MAINTENANCE_AUTHORIZATION_REQUIRED")
+        if previous_sha == self.sha:
+            raise ValueError("SUCCESSOR_SHA_REQUIRED")
+        previous = Coordinator(previous_source, previous_sha, self.root)
+        if previous.run_workspace == previous.workspace:
+            raise ValueError("LEGACY_DEPLOYMENT_REVIEW_REQUIRED")
+        with self.profile_maintenance_lock(), previous.journal.lock():
+            if self.run_workspace.exists() or self.run_workspace.is_symlink():
+                raise ValueError("SUCCESSOR_WORKSPACE_EXISTS")
+            state = previous.journal.read()
+            if (state["steps"] != ["staged"] or state["inflight"] is not None
+                    or state.get("rolled_back") or "abandoned_staged" in state):
+                raise ValueError("STAGED_ABANDONMENT_NOT_ALLOWED")
+            for path in (previous.backup, previous.run_workspace/"maintenance-evidence.json",
+                         previous.run_workspace/"installed-manifest.json"):
+                if path.exists() or path.is_symlink():
+                    raise ValueError("STAGED_ABANDONMENT_ARTIFACT_EXISTS")
+            self.profile_execution_idle()
+            for db in self.ledgers():
+                read_ledger(db)
+            if self.live:
+                if os.geteuid() != 0:
+                    raise ValueError("ROOT_REQUIRED")
+                for name in ("linux-mt5-paper.service", "linux-mt5-pair-watch.service",
+                             "linux-mt5-monitor.service", "linux-mt5-terminal@PROP.service",
+                             "linux-mt5-terminal@PERSONAL.service", "linux-mt5-watchdog@PROP.timer",
+                             "linux-mt5-watchdog@PERSONAL.timer", "linux-mt5-watchdog@PROP.service",
+                             "linux-mt5-watchdog@PERSONAL.service"):
+                    if self.service_state(*self.user_systemctl("show", "--property=LoadState,ActiveState", name)) not in ("inactive", "failed"):
+                        raise ValueError("SERVICE_MAINTENANCE_NOT_QUIESCENT")
+                for role in ROLES:
+                    for name in ("linux-mt5-account-"+role.lower()+".service",
+                                 "linux-mt5-terminal-start-"+role+".service",
+                                 "linux-mt5-terminal-stop-"+role+".service"):
+                        if self.service_state("systemctl", "show", "--property=LoadState,ActiveState", name) not in ("inactive", "failed"):
+                            raise ValueError("SERVICE_MAINTENANCE_NOT_QUIESCENT")
+            if (previous.staging.is_symlink() or not previous.staging.is_dir()
+                    or any(p.is_symlink() for p in previous.staging.rglob("*"))):
+                raise ValueError("STAGED_RENDER_MISMATCH")
+            previous._verify_interrupted("staged")
+            previous.journal.abandon_staged(self.sha)
+            return {"abandoned_staged": previous_sha, "successor_sha": self.sha,
+                    "live_paths_changed": False, "successor_started": False}
+
     def rollback(self, authorized=False):
         """Compatible prior release only; never revert ledgers, profiles or ciphertext."""
         # A previous alpha cannot interpret the local ledger and execution fence.
@@ -867,13 +920,15 @@ class Coordinator:
 
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("plan", "advance", "recover", "rollback", "health"))
+    cli.add_argument("action", choices=("plan", "advance", "recover", "rollback", "health", "supersede-staged"))
     cli.add_argument("--source", required=True)
     cli.add_argument("--sha", required=True)
     cli.add_argument("--root", default="/")
     cli.add_argument("--evidence")
     cli.add_argument("--authorize", action="store_true")
     cli.add_argument("--confirm-verified", action="store_true")
+    cli.add_argument("--previous-source")
+    cli.add_argument("--previous-sha")
     args = cli.parse_args(argv)
     runner = Coordinator(args.source, args.sha, args.root, args.evidence)
     if args.action == "plan":
@@ -882,6 +937,10 @@ def main(argv=None):
         value = runner.advance(authorized=args.authorize)
     elif args.action == "recover":
         value = runner.recovery(confirm_verified=args.confirm_verified, authorized=args.authorize)
+    elif args.action == "supersede-staged":
+        if not args.previous_source or not args.previous_sha:
+            raise ValueError("PREVIOUS_SOURCE_REQUIRED")
+        value = runner.supersede_staged(args.previous_source, args.previous_sha, authorized=args.authorize)
     elif args.action == "rollback":
         value = runner.rollback(authorized=args.authorize)
     else:

@@ -460,18 +460,35 @@ def service_marker(admin,profile,ticket,args):
     return marker
 
 
-def deployment_idle():
-    workspace=Path('/var/lib/linux-mt5-deployment')
+def deployment_idle(workspace=Path('/var/lib/linux-mt5-deployment')):
     require(not workspace.is_symlink(),'DEPLOYMENT_REVIEW_REQUIRED')
     journals=[workspace/'journal.json',*workspace.glob('runs/*/journal.json')]
     expected=['staged','quiesced','backed_up','cli_installed','adapter_installed',
               'units_installed','migrated','verified','complete']
+    records={}
+    retired=[]
     for path in journals:
-        require(not path.is_symlink(),'DEPLOYMENT_REVIEW_REQUIRED')
+        require(not path.is_symlink() and not path.parent.is_symlink(),'DEPLOYMENT_REVIEW_REQUIRED')
         if path.exists():
             journal=json.loads(path.read_text())
-            require(journal.get('schema')==1 and journal.get('steps')==expected
-                    and journal.get('inflight') is None,'DEPLOYMENT_REVIEW_REQUIRED')
+            require(journal.get('schema')==1 and journal.get('inflight') is None,
+                    'DEPLOYMENT_REVIEW_REQUIRED')
+            if 'abandoned_staged' in journal:
+                successor = journal['abandoned_staged']
+                require(path.parent.parent == workspace/'runs' and journal.get('steps')==['staged']
+                        and not journal.get('rolled_back') and journal.get('source_sha')==path.parent.name
+                        and isinstance(successor,str) and re.fullmatch(r'[a-f0-9]{40}',successor)
+                        and successor!=path.parent.name,'DEPLOYMENT_REVIEW_REQUIRED')
+                retired.append(successor)
+            else:
+                require(journal.get('steps')==expected,'DEPLOYMENT_REVIEW_REQUIRED')
+                if path.parent.parent == workspace/'runs':
+                    require(journal.get('source_sha')==path.parent.name,'DEPLOYMENT_REVIEW_REQUIRED')
+                    records[path.parent.name]=journal
+    # Retiring staging is not execution permission. The reviewed successor
+    # must independently have completed and must not have been rolled back.
+    for successor in retired:
+        require(successor in records and not records[successor].get('rolled_back'),'DEPLOYMENT_REVIEW_REQUIRED')
 
 
 def ticket_granted(ticket):

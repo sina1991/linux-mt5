@@ -908,7 +908,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `61c67a7e1440ad1380d8551d55dd307a7da827e1f58bca808bd786486e45dfa6`
+SHA256: `a6d5652fdba99302e7a11a23652e1a29aa70e8ef1132ba2b71561ffe4c2186b4`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -917,7 +917,7 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `backup_database(src, dst)` — L61–73
 - `safe_copy(src, dst)` — L76–82
 - `render_isolated(source, destination, uid, group, home, display)` — L85–107 — Use actual account adapter renderer and user-unit templates, but never live paths.
-- `Coordinator` — L110–865 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator` — L110–918 — One maintenance stage per invocation; interrupted stages never auto-replay.
 - `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L112–149
 - `Coordinator.ensure_run_workspace(self)` — L151–164
 - `Coordinator.ledgers(self)` — L166–167
@@ -929,38 +929,40 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `Coordinator.boot_id()` — L227–232 — Kernel boot identity; never substitute a host wall-clock timestamp.
 - `Coordinator.seal_maintenance_evidence(self)` — L234–256 — Validate broker observation under the deployment lock, before quiescing.
 - `Coordinator.check_maintenance_evidence(self)` — L258–278 — Require one boot and a sealed quiesce stage in the same journal.
-- `Coordinator.systemd_enablement_target(item, base)` — L281–303 — Resolve only matching project unit/template links within the same unit folder.
-- `Coordinator.profile_maintenance_lock(self)` — L306–322
-- `Coordinator.profile_execution_idle(self)` — L324–332
-- `Coordinator.backup_preflight(self)` — L334–394 — Read-only backup feasibility checks before any observers are stopped.
-- `Coordinator.watchdog_state(self, role)` — L396–399
-- `Coordinator.safety(self)` — L401–437
-- `Coordinator.stage(self)` — L439–452
-- `Coordinator.snapshot(self)` — L454–507 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
-- `Coordinator.command(self, *args)` — L509–513
-- `Coordinator.health(self)` — L515–561 — Compare installed executables, account adapter and unit files against source.
-- `Coordinator.advance(self, authorized=False)` — L563–628
-- `Coordinator.rollback(self, authorized=False)` — L630–743 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
-- `Coordinator._verify_interrupted(self, step)` — L745–849 — Check evidence of a finished interrupted stage, never execute it again.
-- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L851–865
-- `main(argv=None)` — L868–890
+- `Coordinator.systemd_enablement_target(item, base)` — L281–309 — Resolve only matching project unit/template links within the same unit folder.
+- `Coordinator.profile_maintenance_lock(self)` — L312–328
+- `Coordinator.profile_execution_idle(self)` — L330–338
+- `Coordinator.backup_preflight(self)` — L340–400 — Read-only backup feasibility checks before any observers are stopped.
+- `Coordinator.watchdog_state(self, role)` — L402–405
+- `Coordinator.safety(self)` — L407–443
+- `Coordinator.stage(self)` — L445–458
+- `Coordinator.snapshot(self)` — L460–513 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
+- `Coordinator.command(self, *args)` — L515–519
+- `Coordinator.health(self)` — L521–567 — Compare installed executables, account adapter and unit files against source.
+- `Coordinator.advance(self, authorized=False)` — L569–634
+- `Coordinator.supersede_staged(self, previous_source, previous_sha, authorized=False)` — L636–681 — Explicitly retire an untouched staging-only run for this reviewed successor.
+- `Coordinator.rollback(self, authorized=False)` — L683–796 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator._verify_interrupted(self, step)` — L798–902 — Check evidence of a finished interrupted stage, never execute it again.
+- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L904–918
+- `main(argv=None)` — L921–949
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
-SHA256: `473afa34f37d776f040a862226bf16b50c62178aecbdda52ddbdcc088cdc62b6`
+SHA256: `a4de0cb9f68b3d6d6abcc54f27f79fee6e17ef56fa281c1ea545870b356cd4d7`
 
 Durable, fsynced multi-step deployment journal; never describes upgrades as atomic.
 
-- `write(path, document)` — L13–32
-- `Journal` — L35–97
-- `Journal.__init__(self, path, sha)` — L36–37
-- `Journal.read(self)` — L39–50
-- `Journal.lock(self)` — L53–62
-- `Journal.next(self)` — L64–70
-- `Journal.begin(self, step)` — L72–77
-- `Journal.complete(self, step)` — L79–85
-- `Journal.next_unchecked(value)` — L88–89
-- `Journal.recovery(self)` — L91–97
+- `write(path, document)` — L14–33
+- `Journal` — L36–121
+- `Journal.__init__(self, path, sha)` — L37–38
+- `Journal.read(self)` — L40–57
+- `Journal.lock(self)` — L60–69
+- `Journal.next(self)` — L71–79
+- `Journal.begin(self, step)` — L81–86
+- `Journal.complete(self, step)` — L88–94
+- `Journal.next_unchecked(value)` — L97–98
+- `Journal.abandon_staged(self, successor_sha)` — L100–110 — Mark a verified staging-only run retired; caller holds deployment locks.
+- `Journal.recovery(self)` — L112–121
 
 ### `src/linux_mt5/ops/deployment_policy.py`
 
@@ -1708,11 +1710,11 @@ SHA256: `cb7a15df1917d89c73543a688172cdc5a4f4dd35aa0131d07495aa03f2876726`
 
 ### `tests/test_coordinated_deployment.py`
 
-SHA256: `f3f3d8e2661b0facedac8ccb2f4a6029acd9c6dd10b6e68dc187409e126107ee`
+SHA256: `d9ff16f7715cf191f67c841c5daebc9ed479df38f5c140a57145a44301d1287f`
 
 Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 
-- `CoordinatedDeploymentTests` — L18–744
+- `CoordinatedDeploymentTests` — L18–761
 - `CoordinatedDeploymentTests.setUp(self)` — L19–43
 - `CoordinatedDeploymentTests.test_read_only_plan_and_independent_roles(self)` — L45–53
 - `CoordinatedDeploymentTests.test_staged_upgrade_preserves_metadata_credentials_and_databases(self)` — L55–73
@@ -1748,6 +1750,7 @@ Isolated A2-0011 RC9 migration and deployment regression; no broker orders.
 - `CoordinatedDeploymentTests.test_interrupted_migration_confirms_only_with_original_receipts(self)` — L634–660
 - `CoordinatedDeploymentTests.test_rollback_requires_complete_verified_backup(self)` — L662–666
 - `CoordinatedDeploymentTests.test_sequential_deployment_seals_run_evidence_recovers_and_preserves_legacy_bytes(self)` — L668–744
+- `CoordinatedDeploymentTests.test_snapshot_preserves_shared_login_socket_enablement(self)` — L747–761
 
 ### `tests/test_coordinator.py`
 
@@ -2369,6 +2372,21 @@ Exact order evidence from fake MT5 history. Never open or close a position.
 - `SplitTests.test_empty_history_and_missing_ack(self)` — L50–55
 - `SplitTests.test_ambiguous_evidence_is_not_a_fill(self)` — L57–66
 
+### `tests/test_staged_supersession.py`
+
+SHA256: `24b00f9f068215013002ad0b64fb3383e6600f2053774dcd9a9e936f054e4e68`
+
+Offline verified staging retirement and successor journal boundaries.
+
+- `Supersession` — L14–74
+- `Supersession.setUp(self)` — L15–24
+- `Supersession.test_explicit_retirement_preserves_stage(self)` — L26–37
+- `Supersession.test_refuse_without_authorization_or_with_artifacts(self)` — L39–48
+- `Supersession.test_refuse_inflight_or_later_step(self)` — L50–56
+- `Supersession.test_failed_stage_verification_does_not_retire(self)` — L58–62
+- `Supersession.test_existing_successor_refused(self)` — L64–67
+- `Supersession.test_malformed_abandonment_fails_closed(self)` — L69–74
+
 ### `tests/test_standard.py`
 
 SHA256: `955e660939ecf94764a60790880af50436d2c7ca271bc581c78b9787e2407280`
@@ -2626,16 +2644,17 @@ Offline VPS step checks with synthetic observations and no service actions.
 
 ### `tests/test_vps_links.py`
 
-SHA256: `fbf924fa83b16c23d75f8b4dff3cddf3b127eed3a687df31f91fc7775fa56619`
+SHA256: `1db282f6fc302f2cdf9d5ad58029109f2b4d5c322c39ee3cf6809e00a89f5d23`
 
 Read-only link diagnosis using the Coordinator's actual policy.
 
-- `LinkTests` — L16–82
+- `LinkTests` — L16–108
 - `LinkTests.setUp(self)` — L17–31
 - `LinkTests.link(self, folder, name, target)` — L33–37
-- `LinkTests.test_exact_systemd_policy_and_redaction(self)` — L39–63
-- `LinkTests.test_target_chain_and_missing_are_distinct(self)` — L65–73
-- `LinkTests.test_relative_parent_and_absolute_valid_target(self)` — L75–82
+- `LinkTests.test_exact_systemd_policy_and_redaction(self)` — L39–69
+- `LinkTests.test_target_chain_and_missing_are_distinct(self)` — L71–79
+- `LinkTests.test_relative_parent_and_absolute_valid_target(self)` — L81–88
+- `LinkTests.test_dashboard_socket_narrow_allowlist(self)` — L90–108
 
 ### `tests/test_vps_stage.py`
 
@@ -3085,7 +3104,7 @@ Independent read-only socket service; retains one warm worker per account.
 
 ### `deploy/accounts/profile_engine.py`
 
-SHA256: `343bc9c323a9f54f0a00cc2caf4fde38624d5bf37d8e223f9ef27a5c6dd91f8e`
+SHA256: `0cbb1f921be9f38ab59d3dfa09eca21d6487826629ba110531e90c0cc3fccc47`
 
 Owner-only execution fence and trusted runtime publication.
 
@@ -3113,12 +3132,12 @@ Owner-only execution fence and trusted runtime publication.
 - `service_unit(profile)` — L431–433
 - `submit_background(admin, profile, marker, cycles)` — L436–449 — Fixed transient unit, no boot enablement or automatic restart.
 - `service_marker(admin, profile, ticket, args)` — L452–460
-- `deployment_idle()` — L463–474
-- `ticket_granted(ticket)` — L477–487
-- `web_revision(active)` — L490–497
-- `web_launch(request, admin)` — L500–533 — Only start an explicitly root-armed ticket, once per revision.
-- `run(args, admin)` — L536–630 — Root-only launch/arming operations; explicit web grant is separate.
-- `dry_run(admin, role, mode)` — L633–673 — Root-only switch for the selected registered account in profile sessions.
+- `deployment_idle(workspace=Path('/var/lib/linux-mt5-deployment'))` — L463–491
+- `ticket_granted(ticket)` — L494–504
+- `web_revision(active)` — L507–514
+- `web_launch(request, admin)` — L517–550 — Only start an explicitly root-armed ticket, once per revision.
+- `run(args, admin)` — L553–647 — Root-only launch/arming operations; explicit web grant is separate.
+- `dry_run(admin, role, mode)` — L650–690 — Root-only switch for the selected registered account in profile sessions.
 
 ### `deploy/accounts/profile_plan.py`
 
@@ -3336,7 +3355,7 @@ SHA256: `c80bc0de68473d17cc3b38366e49dd6359da8b68f26078e2e27ccaba72788438`
 
 ### `deploy/accounts/test_profile_engine.py`
 
-SHA256: `133f457faa95136dd5a2f6f540959fe853fad8f552aba4483b4692110f81d435`
+SHA256: `bc1ac3485711e05c260821ce48d8df734b61d2eaa087d7c49bd522e196db83b2`
 
 Owner execution fencing, local runtime settlement and atomic publication.
 
@@ -3365,6 +3384,8 @@ Owner execution fencing, local runtime settlement and atomic publication.
 - `EngineTests.test_external_route_stays_blocked(self)` — L487–502
 - `EngineTests.test_completed_partial_run_cannot_reset_same_phase(self)` — L504–512
 - `EngineTests.test_wrong_result_and_explicit_empty_finish(self)` — L514–523
+- `DeploymentSupersessionFenceTests` — L530–561
+- `DeploymentSupersessionFenceTests.test_retired_run_requires_completed_exact_successor(self)` — L531–561
 
 ### `deploy/accounts/test_profile_plan.py`
 

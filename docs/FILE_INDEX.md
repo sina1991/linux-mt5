@@ -280,6 +280,7 @@
 - [tests/test_resolution.py](../tests/test_resolution.py) — Accounting review over real SQLite and scripted broker responses.
 - [tests/test_simulation.py](../tests/test_simulation.py) — Offline replay regression and restart equivalence without a broker.
 - [tests/test_split_recovery.py](../tests/test_split_recovery.py) — Exact order evidence from fake MT5 history. Never open or close a position.
+- [tests/test_staged_supersession.py](../tests/test_staged_supersession.py) — Offline verified staging retirement and successor journal boundaries.
 - [tests/test_standard.py](../tests/test_standard.py) — Check project documentation and shell entry points in Git checkouts.
 - [tests/test_startup_coordination.py](../tests/test_startup_coordination.py) — Cross-process startup lock and managed readiness regression tests.
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests

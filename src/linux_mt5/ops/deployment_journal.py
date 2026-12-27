@@ -2,6 +2,7 @@
 import fcntl
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 from contextlib import contextmanager
@@ -47,6 +48,12 @@ class Journal:
                 or not isinstance(value.get("steps"), list)
                 or value["steps"] != list(STEPS[:len(value["steps"])])):
             raise ValueError("JOURNAL_MISMATCH")
+        if "abandoned_staged" in value:
+            successor = value["abandoned_staged"]
+            if (value["steps"] != ["staged"] or value["inflight"] is not None
+                    or value.get("rolled_back") or not isinstance(successor, str)
+                    or re.fullmatch(r"[a-f0-9]{40}", successor) is None or successor == self.sha):
+                raise ValueError("JOURNAL_ABANDONMENT_INVALID")
         return value
 
     @contextmanager
@@ -63,6 +70,8 @@ class Journal:
 
     def next(self):
         value = self.read()
+        if "abandoned_staged" in value:
+            raise ValueError("DEPLOYMENT_STAGED_ABANDONED")
         if value["inflight"]:
             raise ValueError("INTERRUPTED_DEPLOYMENT_REVIEW_REQUIRED")
         if value.get("rolled_back"):
@@ -88,10 +97,25 @@ class Journal:
     def next_unchecked(value):
         return STEPS[len(value["steps"])] if len(value["steps"]) < len(STEPS) else None
 
+    def abandon_staged(self, successor_sha):
+        """Mark a verified staging-only run retired; caller holds deployment locks."""
+        value = self.read()
+        if (value["steps"] != ["staged"] or value["inflight"] is not None
+                or value.get("rolled_back") or "abandoned_staged" in value
+                or not isinstance(successor_sha, str)
+                or re.fullmatch(r"[a-f0-9]{40}", successor_sha) is None
+                or successor_sha == self.sha):
+            raise ValueError("STAGED_ABANDONMENT_NOT_ALLOWED")
+        value["abandoned_staged"] = successor_sha
+        write(self.path, value)
+
     def recovery(self):
         state = self.read()
-        return {"source_sha": self.sha, "completed": state["steps"],
+        report = {"source_sha": self.sha, "completed": state["steps"],
                 "inflight": state["inflight"],
                 "next": None if state["inflight"] else self.next_unchecked(state),
                 "automatic_replay_allowed": False,
                 "rolled_back": bool(state.get("rolled_back"))}
+        if "abandoned_staged" in state:
+            report.update(abandoned_staged=state["abandoned_staged"], next=None)
+        return report

@@ -1,5 +1,7 @@
 # Linux-MT5 changelog
 
+Fix backup compatibility for the exact Shared Login socket. Add explicit staging-only retirement with successor execution fencing. [Coordinated deployment](docs/COORDINATED-DEPLOYMENT.md)
+
 Added a read-only VPS step checker and offline regression tests. No installer or runtime changes. [راهنمای آزمون VPS](docs/VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending.

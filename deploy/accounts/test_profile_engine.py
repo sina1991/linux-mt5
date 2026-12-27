@@ -525,3 +525,37 @@ class EngineTests(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
+
+class DeploymentSupersessionFenceTests(unittest.TestCase):
+    def test_retired_run_requires_completed_exact_successor(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            old, new = "a"*40, "b"*40
+            old_path = workspace/"runs"/old/"journal.json"
+            new_path = workspace/"runs"/new/"journal.json"
+            for path in (old_path, new_path):
+                path.parent.mkdir(parents=True)
+            retired = dict(schema=1, source_sha=old, steps=["staged"], inflight=None,
+                           abandoned_staged=new)
+            old_path.write_text(json.dumps(retired))
+            complete = dict(schema=1, source_sha=new, inflight=None,
+                            steps=["staged","quiesced","backed_up","cli_installed",
+                                   "adapter_installed","units_installed","migrated","verified","complete"])
+            with self.assertRaisesRegex(AdminError, "DEPLOYMENT_REVIEW_REQUIRED"):
+                engine.deployment_idle(workspace)
+            new_path.write_text(json.dumps(complete | {"steps": ["staged"]}))
+            with self.assertRaisesRegex(AdminError, "DEPLOYMENT_REVIEW_REQUIRED"):
+                engine.deployment_idle(workspace)
+            new_path.write_text(json.dumps(complete))
+            engine.deployment_idle(workspace)
+            for update in ({"rolled_back": True}, {"source_sha": old}, {"inflight": "complete"}):
+                new_path.write_text(json.dumps(complete | update))
+                with self.assertRaisesRegex(AdminError, "DEPLOYMENT_REVIEW_REQUIRED"):
+                    engine.deployment_idle(workspace)
+            new_path.write_text(json.dumps(complete))
+            for update in ({"steps": ["staged", "quiesced"]}, {"abandoned_staged": old}):
+                old_path.write_text(json.dumps(retired | update))
+                with self.assertRaisesRegex(AdminError, "DEPLOYMENT_REVIEW_REQUIRED"):
+                    engine.deployment_idle(workspace)
