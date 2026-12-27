@@ -33,7 +33,7 @@ function updateView(){
   b.classList.toggle('saved-active',Number(b.dataset.phase)===active);
  });
  $('view-label').textContent=profileLabel()+' · Phase 0'+phases[currentProfile];
- renderSlots();renderPhasePlanning();
+ renderSlots();renderPhasePlanning();renderModelChoice();
 }
 document.querySelectorAll('[data-profile]').forEach(b=>b.addEventListener('click',()=>{currentProfile=b.dataset.profile;updateView();}));
 document.querySelectorAll('[data-phase]').forEach(b=>b.addEventListener('click',()=>{phases[currentProfile]=Number(b.dataset.phase);updateView();}));
@@ -198,6 +198,50 @@ function renderSlots(){
   if(slot&&!slot.locked&&!protectedSlot)parts.push(button('Clear',()=>slotAction('clear',side)));
   box.replaceChildren(...parts);
  }
+}
+function renderModelChoice(){
+ const target=$('model-choice');
+ const planning=accountConfig?.model_planning;
+ if(!planning?.available){
+  target.replaceChildren(note(shared&&!sharedManagement?'Read-only session':planning?.error||'Model planning unavailable'));
+  return;
+ }
+ const profile=currentProfile,phase=phases[profile],key=profile+':'+phase;
+ const saved=planning.choices[key];
+ const selected=planning.items.find(item=>item.id===saved);
+ const select=el('select');
+ select.setAttribute('aria-label','Phase model');
+ options(select,[['','No model']]);
+ for(const item of planning.items){
+  const reason=item.reasons[key];
+  const option=el('option',item.name+(reason?' · '+reason:''));
+  option.value=item.id;
+  option.disabled=Boolean(reason);
+  select.append(option);
+ }
+ select.value=selected?.id||'';
+ const held=Boolean(accountConfig.execution?.runs?.[profile]);
+ const status=el('small');
+ const save=button('Save model',async()=>{
+  save.disabled=true;
+  const ok=await change({action:'select-model',profile,phase,revision:accountConfig.revision,
+   model_revision:planning.revision,model_id:select.value||null});
+  if(!ok&&currentProfile===profile&&phases[profile]===phase){
+   $('model-choice').append(note($('account-message').textContent||'Refresh and retry.'));
+  }
+ });
+ function preview(){
+  const item=planning.items.find(model=>model.id===select.value);
+  status.textContent=item?[item.strategy,item.symbol,item.timeframe,'Volume '+item.volume,item.reasons[key]].filter(Boolean).join(' · '):'';
+  save.disabled=held||Boolean(item?.reasons[key])||(select.value||null)===(saved||null);
+ }
+ select.disabled=held;
+ select.addEventListener('change',preview);
+ preview();
+ target.replaceChildren(row('Saved model',selected?.name||(saved?'Model unavailable':'None')),select,save,status,
+  note('Planning only · Execution uses the separately approved configuration.'));
+ if(!planning.items.length)target.append(note('No configured models.'));
+ if(held)target.append(note('PROFILE_EXECUTION_HELD'));
 }
 function profileAction(action,extra={}){
  const plan=accountConfig?.profile_plan;if(!plan)return;

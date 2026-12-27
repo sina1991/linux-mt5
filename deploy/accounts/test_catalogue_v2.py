@@ -47,6 +47,30 @@ class CatalogueTest(unittest.TestCase):
     def expected(self,n):
         return {k:x[k] for x in self.call('list')['accounts'] if x['number']==n for k in ('Name','Type','Server','Login')}
 
+    def test_profile_model_preference_is_bound_to_matching_slots(self):
+        prop, personal = self.add(), self.add('90002')
+        model = dict(id='1', name='Plan', type='twoside', state='configured', execution=False,
+                     strategy='spike', symbol='XAUUSD', timeframe='M1', volume='0.1',
+                     accounts=dict(prop=prop, personal=personal))
+        model_book.PATH.write_text(json.dumps(dict(schema_version=1, next_id=2, models={'1':model})))
+        self.slot('assign', personal, side='personal')
+        self.slot('assign', prop)
+        args = dict(revision=v2.load()['revision'], model_revision=0, phase=1, model_id='1')
+        with self.assertRaisesRegex(AdminError, 'PHASE_ACCOUNTS_REQUIRED'):
+            self.call('select-model', profile='yellow', **args)
+        self.call('select-model', profile='blue', **args)
+        planning = self.call('list')['model_planning']
+        self.assertEqual(planning['choices'], {'blue:1':'1'})
+        self.assertNotIn('accounts',planning['items'][0])
+        with self.assertRaisesRegex(AdminError, 'MODEL_SELECTION_CHANGED_REFRESH'):
+            self.call('select-model', profile='blue', **args)
+        self.slot('clear', side='personal')
+        planning = self.call('list')['model_planning']
+        self.assertEqual(planning['items'][0]['reasons']['blue:1'], 'PHASE_ACCOUNTS_REQUIRED')
+        args.update(revision=v2.load()['revision'], model_revision=1, model_id=None)
+        self.call('select-model', profile='blue', **args)
+        self.assertEqual(v2.model_choices()['choices'], {})
+
     def test_external_ciphertext_identity_and_retirement(self):
         n=self.add()
         record=self.call('list')['accounts'][0]

@@ -1,5 +1,7 @@
 # Current project state — v2.2.0
 
+[Dashboard 27-13](DASHBOARD-27-13.md) · Owner confirmed preview access after the Login 404 fix. Per-phase model planning is implemented on develop/dashboard. VPS acceptance of model selection is pending.
+
 **develop/v2.3** — ورود به نمونه‌های تازهٔ تیک نیاز دارد. ثبت دستی شاهد UTC اختیاری است. پذیرش مشاهدهٔ VPS برای `10a665e` ثبت شده و پذیرش نامزد جدید هنوز باز است. [Time Manager](TIME-MANAGER.md)
 
 گام ۳.۲ روی c46dd87 به علت Socket ورود مشترک متوقف است. تشخیص تأییدشدهٔ مالک یک پیوند ناسازگار نشان داد. اصلاح نامزد در توسعه ثبت می‌شود و تغییر SHA روی VPS نیازمند پذیرش CI و مجوز مالک است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)

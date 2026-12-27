@@ -688,7 +688,7 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `b8fa6ab1b1fe24a3c543003df3e9e68a606c37dcc01b26a2e4a47641c027a8dc`
+SHA256: `631983b8847e19713b27a01e90cf734bdd20af03b6b565afcf3c21bef30d5212`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
@@ -3342,24 +3342,28 @@ Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 
 ### `deploy/accounts/catalogue_v2.py`
 
-SHA256: `43a5b17e0a2ffdc083fb37abf304744e587209ac26d27aa4efda6b269e298136`
+SHA256: `9bede0581859502c32ffebc651d41afc48e2ac9e14689cbeda69b918b02abbde`
 
 Role-free catalogue and durable planning slots. No runtime switches or orders.
 
-- `state_path()` — L21–22
-- `slot_key(profile, phase, side)` — L25–28
-- `load()` — L31–62
-- `amount(value)` — L65–73
-- `referenced(number)` — L76–77
-- `persist(admin, state)` — L80–82
-- `public(number, value, roles, state)` — L85–95
-- `schema(request, keys)` — L98–99
-- `items_and_retired()` — L102–105
-- `metadata(request, previous=None)` — L108–119
-- `write_record(admin, number, value)` — L122–125
-- `protected(number, value, roles)` — L128–134
-- `revision(request, state)` — L137–139
-- `run(request, admin)` — L142–274
+- `state_path()` — L22–23
+- `slot_key(profile, phase, side)` — L26–29
+- `load()` — L32–63
+- `amount(value)` — L66–74
+- `referenced(number)` — L77–78
+- `persist(admin, state)` — L81–83
+- `public(number, value, roles, state)` — L86–96
+- `schema(request, keys)` — L99–100
+- `items_and_retired()` — L103–106
+- `metadata(request, previous=None)` — L109–120
+- `write_record(admin, number, value)` — L123–126
+- `protected(number, value, roles)` — L129–135
+- `revision(request, state)` — L138–140
+- `model_choices()` — L143–155 — Keep planning preferences separate from the versioned account ledger.
+- `model_reason(model, slots, profile, phase)` — L158–169
+- `model_planning(slots)` — L172–181
+- `select_model(request, admin, state)` — L184–207
+- `run(request, admin)` — L210–349
 
 ### `deploy/accounts/check_systemd_credentials.py`
 
@@ -3641,22 +3645,23 @@ SHA256: `b5c9d48e4b3bbb60bbfc606f1ab7915f4619168c8f7ae5265a7f819dda4ff3cd`
 
 ### `deploy/accounts/test_catalogue_v2.py`
 
-SHA256: `81882fb5299d50c5124aaad59d8df210216100f7e69e058635d08d5f305c48f2`
+SHA256: `e0dd0240cdd5cc3e8f2cf17f57fafa45d7431de65360f5ca5a8b2609f117621c`
 
 Role-free management fixtures; no broker calls, root access or real credential.
 
-- `CatalogueTest` — L14–148
+- `CatalogueTest` — L14–172
 - `CatalogueTest.setUp(self)` — L15–33
 - `CatalogueTest.call(self, action, **kw)` — L35–36
 - `CatalogueTest.add(self, login='90001', server='example.invalid', password='private-password')` — L38–40
 - `CatalogueTest.slot(self, action, number=None, profile='blue', phase=1, side='prop', revision=None)` — L42–45
 - `CatalogueTest.expected(self, n)` — L47–48
-- `CatalogueTest.test_external_ciphertext_identity_and_retirement(self)` — L50–72
-- `CatalogueTest.test_internal_two_steps_persistence_and_no_broker_binding(self)` — L74–95
-- `CatalogueTest.test_slots_revision_and_legacy_protection(self)` — L97–120
-- `CatalogueTest.test_migration_existing_profile_identity_preserved(self)` — L122–135
-- `CatalogueTest.test_interrupted_registration_never_reuses_id(self)` — L137–139
-- `CatalogueTest.test_invalid_operation_and_corrupt_state_fail_closed(self)` — L141–148
+- `CatalogueTest.test_profile_model_preference_is_bound_to_matching_slots(self)` — L50–72
+- `CatalogueTest.test_external_ciphertext_identity_and_retirement(self)` — L74–96
+- `CatalogueTest.test_internal_two_steps_persistence_and_no_broker_binding(self)` — L98–119
+- `CatalogueTest.test_slots_revision_and_legacy_protection(self)` — L121–144
+- `CatalogueTest.test_migration_existing_profile_identity_preserved(self)` — L146–159
+- `CatalogueTest.test_interrupted_registration_never_reuses_id(self)` — L161–163
+- `CatalogueTest.test_invalid_operation_and_corrupt_state_fail_closed(self)` — L165–172
 
 ### `deploy/accounts/test_install.py`
 

@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 
 import account_book as book
 import profile_plan
+import model_book
 from profiles import require, read_json
 
 SERVER = 'mt5-linux'
@@ -139,6 +140,73 @@ def revision(request,state):
             'CATALOGUE_CHANGED_REFRESH')
 
 
+def model_choices():
+    """Keep planning preferences separate from the versioned account ledger."""
+    path = book.BOOK / 'model-choices-v1.json'
+    if not path.exists() and not path.is_symlink():
+        return dict(revision=0, choices={})
+    data = json.loads(book.private_read(path))
+    keys = {f'{profile}:{phase}' for profile in PROFILES for phase in (1, 2, 3)}
+    require(isinstance(data, dict) and set(data) == {'revision', 'choices'}
+            and type(data['revision']) is int and data['revision'] >= 0
+            and isinstance(data['choices'], dict) and set(data['choices']) <= keys
+            and all(isinstance(value, str) and re.fullmatch('[1-9][0-9]*', value)
+                    for value in data['choices'].values()), 'MODEL_SELECTION_INVALID')
+    return data
+
+
+def model_reason(model, slots, profile, phase):
+    if model['type'] != 'twoside':
+        return 'TWO_SIDE_MODEL_REQUIRED'
+    if model['state'] != 'configured' or model['execution'] is not False:
+        return 'MODEL_BUSY'
+    for side in SIDES:
+        slot = slots.get(slot_key(profile, phase, side))
+        if not slot:
+            return 'PHASE_ACCOUNTS_REQUIRED'
+        if slot['number'] != model['accounts'][side]:
+            return 'MODEL_ACCOUNT_MISMATCH'
+    return None
+
+
+def model_planning(slots):
+    data = model_choices()
+    items = []
+    for model in model_book.read()['models'].values():
+        item = {key: model[key] for key in
+                ('id', 'name', 'type', 'strategy', 'symbol', 'timeframe', 'volume', 'state')}
+        item['reasons'] = {f'{p}:{n}': model_reason(model, slots, p, n)
+                           for p in PROFILES for n in (1, 2, 3)}
+        items.append(item)
+    return dict(data, items=items, available=True)
+
+
+def select_model(request, admin, state):
+    from profile_engine import load as execution_load
+    schema(request, ('revision', 'model_revision', 'profile', 'phase', 'model_id'))
+    revision(request, state)
+    profile, phase = request['profile'], request['phase']
+    slot_key(profile, phase, 'prop')
+    require(profile not in execution_load()['active'], 'PROFILE_EXECUTION_HELD')
+    data = model_choices()
+    require(type(request['model_revision']) is int and request['model_revision'] == data['revision'],
+            'MODEL_SELECTION_CHANGED_REFRESH')
+    key = f'{profile}:{phase}'
+    number = request['model_id']
+    if number is None:
+        data['choices'].pop(key, None)
+    else:
+        require(isinstance(number, str) and re.fullmatch('[1-9][0-9]*', number),
+                'INVALID_MODEL_REFERENCE')
+        model = model_book.lookup(model_book.read(), 'id:' + number)
+        reason = model_reason(model, state['slots'], profile, phase)
+        require(reason is None, reason)
+        data['choices'][key] = number
+    data['revision'] += 1
+    admin.atomic(book.BOOK / 'model-choices-v1.json', (json.dumps(data) + '\n').encode(), 0o600, 0)
+    return dict(model_revision=data['revision'], trading_authorized=False)
+
+
 def run(request, admin):
     require(isinstance(request,dict) and isinstance(request.get('action'),str),
             'INVALID_CATALOGUE_REQUEST')
@@ -156,6 +224,8 @@ def run(request, admin):
     require(all(s['number'] in items for s in state['slots'].values()),'CATALOGUE_REVIEW_REQUIRED')
     action = request['action']
     plans=profile_plan.load(state['slots'])
+    if action == 'select-model':
+        return select_model(request, admin, state)
     if action in profile_plan.ACTIONS:
         return profile_plan.configure(request,admin,state['slots'],state['revision'])
     if action == 'engine-pause':
@@ -179,7 +249,12 @@ def run(request, admin):
                 record.update(balance=None,balance_source='local_execution_held')
             elif number in execution['balances']:
                 record.update(balance=execution['balances'][number],balance_source='local_closed_ledger')
-        return dict(accounts=records,
+        from profiles import AdminError
+        try:
+            planning = model_planning(state['slots'])
+        except (AdminError, OSError, ValueError, TypeError, KeyError):
+            planning = dict(available=False, error='MODEL_CATALOGUE_UNAVAILABLE')
+        return dict(accounts=records, model_planning=planning,
                     pending_internal=[dict(Login=k, currency=v['currency'], opening_balance=v['opening_balance']) for k,v in sorted(state['internal'].items()) if k not in registered],
                     slots=state['slots'], revision=state['revision'], profile_plan=plans, execution=execution, trading_authorized=False)
     if action == 'create':
