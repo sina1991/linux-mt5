@@ -938,3 +938,165 @@ loadMonitoring('history');
  get('hit').addEventListener('click',()=>{const method=get('method').value,i=frames.findIndex((f,n)=>n>index&&f[method].sides);seek(i>=0?i:frames.findIndex(f=>f[method].sides));});
  get('speed').addEventListener('change',()=>{if(timer){pause();play();}});
 })();
+
+/* Mobile UI adapter for 27-13. No API calls, no new account/chain state.
+   Reads the existing display model; forwards only to existing UI controls. */
+(function(){
+'use strict';
+if(typeof matchMedia!=='function')return;
+const by=id=>document.getElementById(id);
+const q=(sel,root=document)=>root.querySelector(sel);
+const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
+const btn=(text,label,cls='mobile-icon')=>{const b=make('button',cls,text);b.type='button';b.setAttribute('aria-label',label);b.title=label;return b;};
+const put=(n,v)=>{v=String(v);if(n.textContent!==v)n.textContent=v;};
+const mq=matchMedia('(max-width: 767px), (max-width: 1100px) and (max-height: 600px) and (pointer: coarse)');
+const body=document.body, overview=by('overview'), header=q('.main-dashboard-header'), chart=by('chart-box'), chain=q('#overview .chain'), sessions=by('sessions37');
+const nav=q('.dashboard-sidebar');
+const top=make('div','mobile-only');top.id='mobile-topbar';
+const navBtn=btn('☰','Open navigation'), systemBtn=btn('⚙','Show dashboard controls');
+navBtn.setAttribute('aria-expanded','false');systemBtn.setAttribute('aria-expanded','false');
+const brand=make('div','mobile-brand');brand.append(make('b',null,'Linux-MT5'),make('small',null,profileLabel()+' · 27-14'));
+top.append(navBtn,brand,make('span','mobile-simulation','Monitor'),systemBtn);header.prepend(top);
+const dismiss=btn('','Close navigation','mobile-only');dismiss.id='mobile-nav-dismiss';dismiss.hidden=true;body.append(dismiss);
+const closeNav=btn('✕ Close','Close navigation','mobile-only');nav.prepend(closeNav);
+function navigation(open){body.classList.toggle('mobile-nav-open',open);navBtn.setAttribute('aria-expanded',String(open));dismiss.hidden=!open;if(open)closeNav.focus();}
+navBtn.onclick=()=>navigation(!body.classList.contains('mobile-nav-open'));dismiss.onclick=closeNav.onclick=()=>{navigation(false);navBtn.focus();};
+nav.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>navigation(false)));
+systemBtn.onclick=()=>{const on=body.classList.toggle('mobile-system-open');systemBtn.setAttribute('aria-expanded',String(on));};
+
+const monitor=make('section','mobile-only');monitor.id='mobile-monitor';monitor.setAttribute('aria-label','Mobile chain monitor');
+const status=make('div','mobile-status-card');
+const headline=make('div','mobile-row');const phaseLabel=make('span','mobile-kicker','Phase —'), tradeLabel=make('span','mobile-kicker','Trade —');headline.append(phaseLabel,tradeLabel);
+const state=make('strong',null,'Loading…');state.id='mobile-state';state.setAttribute('aria-live','polite');
+const detail=make('div');detail.id='mobile-state-detail';
+const route=make('div');route.id='mobile-route';route.setAttribute('aria-label','Trade progress');
+for(let i=0;i<5;i++)route.append(make('span',null,'—'));
+const metrics=make('div','mobile-metrics');
+const daily=make('div'),dayValue=make('b',null,'—');daily.append(make('span',null,'Recorded closed pairs'),dayValue);
+const losses=make('div'),lossValue=make('b',null,'—');losses.append(make('span',null,'Run strategy'),lossValue);metrics.append(daily,losses);
+const hold=make('div');hold.id='mobile-hold';hold.textContent='Session filter · unavailable';
+status.append(headline,state,detail,route,metrics,hold);
+const accounts=make('div');accounts.id='mobile-accounts';const accountNodes={};
+for(const role of ['personal','prop']){
+ const card=make('article','mobile-account '+role);
+ const row=make('div','mobile-row'),roleName=make('span','mobile-role',role.toUpperCase()),accountName=make('span','mobile-account-name','—');row.append(roleName,accountName);
+ const balance=make('div','mobile-balance','—'),pnl=make('div','mobile-pnl','Closed P/L —'),slot=make('small',null,'Terminal —');
+ card.append(row,balance,pnl,slot);accounts.append(card);accountNodes[role]={accountName,balance,pnl,slot};
+}
+monitor.append(status,accounts);overview.prepend(monitor);
+function panelHeading(panel,label,defaultClosed,existingBody,existingToggle){
+ const h=make('div','mobile-only mobile-panel-heading'),toggle=btn('','Toggle '+label,'mobile-collapse'),title=make('span',null,label),sub=make('span','mobile-sub');
+ toggle.append(title,sub);h.append(toggle);panel.prepend(h);
+ panel.classList.toggle('mobile-panel-closed',defaultClosed);
+ toggle.setAttribute('aria-expanded',String(!defaultClosed));
+ function setOpen(open){
+  panel.classList.toggle('mobile-panel-closed',!open);toggle.setAttribute('aria-expanded',String(open));
+  if(open&&existingBody?.hidden)existingToggle?.click();
+  if(panel===chart&&open)requestAnimationFrame(()=>{if(!by('chart-body').hidden)renderChart();});
+ }
+ toggle.onclick=()=>{
+  if(panel===chart&&chart.classList.contains('mobile-fullscreen'))fullscreen(false);
+  setOpen(panel.classList.contains('mobile-panel-closed'));
+ };
+ return {h,toggle,sub,setOpen};
+}
+const chartHead=panelHeading(chart,'Market Chart',false,by('chart-body'),by('chart-toggle'));
+const chartMenu=btn('⋯','Chart controls','mobile-icon mobile-chart-tools-button'),full=btn('⛶','Expand chart fullscreen');
+full.id='mobile-chart-full';chartHead.h.append(chartMenu,full);
+chartMenu.setAttribute('aria-expanded','false');
+chartMenu.onclick=()=>{chartHead.setOpen(true);const on=chart.classList.toggle('mobile-tools-open');chartMenu.setAttribute('aria-expanded',String(on));};
+function fullscreen(on){
+ if(on){chartHead.setOpen(true);navigation(false);}
+ chart.classList.toggle('mobile-fullscreen',on);body.classList.toggle('mobile-chart-full',on);
+ full.textContent=on?'✕':'⛶';full.title=on?'Exit fullscreen chart':'Expand chart fullscreen';full.setAttribute('aria-label',full.title);
+ requestAnimationFrame(()=>{if(mq.matches&&currentPage==='Overview'&&!by('chart-body').hidden)renderChart();});
+}
+full.onclick=()=>fullscreen(!chart.classList.contains('mobile-fullscreen'));
+const planHead=panelHeading(chain,'Planned Trades',true,by('chain-content'),by('planned-toggle'));
+const planTools=btn('⋯','Trade view and controls');planTools.setAttribute('aria-expanded','false');planHead.h.append(planTools);
+planTools.onclick=()=>{planHead.setOpen(true);const on=chain.classList.toggle('mobile-tools-open');planTools.setAttribute('aria-expanded',String(on));};
+const sessionsHead=panelHeading(sessions,'Trading Sessions',true,by('ts-body'),by('ts-toggle'));
+const roleHeads={};for(const r of ['personal','prop'])roleHeads[r]=panelHeading(q('#overview>.role-column.'+r),r.toUpperCase()+' terminal & accounts',true);
+const phasePicker=make('div','mobile-only');phasePicker.id='mobile-phase-picker';const phaseButtons=[];
+for(const n of [1,2,3]){
+ const b=btn('P0'+n,'View Phase 0'+n,'secondary');phaseButtons.push(b);
+ b.onclick=()=>{by('sample-trades').classList.remove('mobile-reference');if(phases[currentProfile]!==n){const original=q('[data-phase="'+n+'"]');original?.click();}schedule();};
+ phasePicker.append(b);
+}
+const sim=btn('Simulator','View reference simulator','secondary');sim.onclick=()=>{by('sample-trades').classList.toggle('mobile-reference');schedule();};phasePicker.append(sim);
+q('.planned-phases').prepend(phasePicker);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mq.matches&&!by('practice').open){if(chart.classList.contains('mobile-fullscreen'))fullscreen(false);else if(body.classList.contains('mobile-nav-open'))navigation(false);else if(body.classList.contains('mobile-system-open'))systemBtn.click();}});
+
+let queued=false;
+function schedule(){if(!mq.matches||queued)return;queued=true;requestAnimationFrame(()=>{queued=false;update();});}
+function update(){
+ if(!mq.matches)return;
+ if(currentPage!=='Overview'){if(chart.classList.contains('mobile-fullscreen'))fullscreen(false);return;}
+ const viewPhase=phases[currentProfile], execution=accountConfig?.execution;
+ const run=execution?.runs?.[currentProfile];
+ const phase=run?.context?.phase??accountConfig?.profile_plan?.profiles?.[currentProfile]?.active_phase;
+ const rows=phase?executionRows(phase):[];
+ const resolved=rows.filter(r=>r.legs?.length===2&&r.legs.every(l=>l.closed===true));
+ const latest=[...rows].sort((a,b)=>b.number-a.number)[0];
+ const blockers=[run?.reason,...(execution?.readiness?.[currentProfile]?.blockers||[])].filter(Boolean);
+ put(brand.lastElementChild,profileLabel()+' · 27-14');
+ put(phaseLabel,phase?'Active phase 0'+phase:'Active phase unavailable');
+ put(tradeLabel,latest?'Last record · '+(phase*100+latest.number):'Trade —');
+ put(state,run?.state||(execution?'No active run':'Execution unavailable'));
+ put(detail,[run?.strategy,latest?.status,...new Set(blockers)].filter(Boolean).join(' · ')||'No additional evidence');
+ status.dataset.tone=blockers.length?'hold':'idle';
+ for(let i=0;i<5;i++){
+  const c=route.children[i], matches=rows.filter(r=>r.number===i+1);
+  const item=matches.length===1?matches[0]:null;
+  c.dataset.state=item&&resolved.includes(item)?'closed':item?.status==='open'?'open':'planned';
+  put(c,(c.dataset.state==='closed'?'✓ ':'')+(phase?phase*100+i+1:'—'));
+  c.title=item?.status||'No verified record';
+ }
+ const history=monitoringData.history?.[run?.backend==='local'?'local':'broker'];
+ put(dayValue,run&&history?.available?resolved.length+(history.truncated?' recorded':''):'—');
+ put(lossValue,run?.strategy||'—');
+ const session=statusData?.session?.active, news=run?.news_hold;
+ const filter=(session==null?'Session unknown':session?'Session open':'Session hold')+' · '+(news==null?'News unknown':news?'News hold':'News clear');
+ hold.dataset.hold=String(session===false||news===true);
+ put(hold,filter+' · Filters only');put(sessionsHead.sub,filter);
+ for(const r of ['personal','prop']){
+  const n=accountNodes[r], host=statusData?.roles?.[r]?.account;
+  const {slot,account}=phase?sampleSlot(r,phase):{};
+  const last=[...resolved].sort((a,b)=>b.number-a.number)[0];
+  const net=last?.legs.find(l=>l.role===r)?.net;
+  put(n.accountName,account?.Name||(host?'Host account':'No verified slot'));
+  put(n.balance,account?money(account.balance,account.currency):host?.verified===true&&host.stale===false?money(host.balance,host.currency):'—');
+  put(n.pnl,'Last pair P/L · '+(net??'—'));
+  n.pnl.classList.toggle('mobile-positive',Number(net)>0);
+  n.pnl.classList.toggle('mobile-negative',Number(net)<0);
+  const connected=host?.verified===true&&host.stale===false?host.connected:null;
+  put(n.slot,'Host · '+(connected==null?'Unverified':connected?'Connected':'Disconnected'));
+  const viewed=sampleSlot(r,viewPhase);
+  put(roleHeads[r].sub,viewed.account?viewed.account.Name+(viewed.slot.locked?' · Locked':' · Assigned'):'Phase 0'+viewPhase);
+ }
+ put(chartHead.sub,'XAUUSD M1 · '+by('chart-role').value.toUpperCase());
+ put(planHead.sub,'View phase 0'+viewPhase);
+ const reference=by('sample-trades').classList.contains('mobile-reference');
+ phaseButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!reference&&viewPhase===i+1)));
+ sim.setAttribute('aria-pressed',String(reference));
+}
+const observer=new MutationObserver(schedule);
+by('chart-role').addEventListener('change',schedule);
+for(const b of document.querySelectorAll('[data-chart-mode]'))b.addEventListener('click',schedule);
+for(const id of ['sample-trades','personal-runtime','prop-runtime','session-window','view-label','chart-content','overview-choice-summary']){
+ const n=by(id);if(n)observer.observe(n,{childList:true,subtree:true,characterData:true});
+}
+observer.observe(overview,{attributes:true,attributeFilter:['hidden']});
+function layout(){
+ if(mq.matches){
+  if(!body.classList.contains('mobile-ui')){body.classList.add('mobile-ui');}
+  if(!chart.classList.contains('mobile-panel-closed')&&by('chart-body').hidden&&currentPage==='Overview')by('chart-toggle').click();
+  schedule();
+ }else if(body.classList.contains('mobile-ui')){
+  navigation(false);fullscreen(false);body.classList.remove('mobile-ui','mobile-system-open');systemBtn.setAttribute('aria-expanded','false');
+  if(currentPage==='Overview'&&!by('chart-body').hidden)requestAnimationFrame(renderChart);
+ }
+}
+if(mq.addEventListener)mq.addEventListener('change',layout);else mq.addListener(layout);
+layout();
+})();

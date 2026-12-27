@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Seeded XAUUSD practice replay and a coordinated dashboard upgrade from 7344ce4.
+Responsive 27-14 mobile controls, seeded XAUUSD practice replay and a coordinated dashboard upgrade from 7344ce4.
 
 ## 2.3.0rc1
 
