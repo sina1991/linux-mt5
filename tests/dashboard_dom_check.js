@@ -46,8 +46,19 @@ const ctx={document:doc,location:{hash:shared?'':'#test',pathname:shared?'/linux
    p=p.slice('/linux-mt5'.length);
   }
   calls.push([p,opts]);
-  const data=p==='/api/status'?payload:{accounts:{available:true,items:[{Name:'<script>unsafe</script>'}]}};
-  return {ok:true,json:async()=>({ok:true,data})};
+  const available=items=>({available:true,items});
+  const inventory={
+   personal:{positions:available([{symbol:'PERSONAL fixture'}]),orders:available([])},
+   prop:{positions:{available:false,items:[]},orders:available([{symbol:'PROP fixture'}])}
+  };
+  const responses={
+   '/api/status':payload,
+   '/api/catalogue':{accounts:available([{Name:'<script>unsafe</script>'}]),
+                     models:available([{name:'Model fixture'}]),
+                     strategies:available([{name:'Strategy fixture'}])},
+   '/api/monitor/exposure':{roles:inventory}
+  };
+  return {ok:true,json:async()=>({schema_version:'2.2',ok:true,data:responses[p]||{}})};
  }};
 
 vm.runInNewContext(fs.readFileSync(path.join(root,'app.js'),'utf8'),ctx);
@@ -59,13 +70,17 @@ get('settings-toggle').click(); // actual markup starts hidden; harness only tes
 tab('Time Manager').click();assert.equal(get('tab-title').textContent,'Time Manager');
 tab('History').click();assert.equal(get('tab-title').textContent,'History & Reports');assert.equal(get('subtabs').children.length,2);
 tab('Accounts').click();assert.equal(get('subtabs').children.length,2);
-assert.equal(get('tab-content').children[0].children.length,4);
-assert.ok(get('tab-content').children[0].children.every(b=>b.disabled));
+if(shared)assert.match(get('tab-content').children[0].textContent,/read-only/);
+else {
+ assert.equal(get('tab-content').children[0].children.length,4);
+ assert.ok(get('tab-content').children[0].children.every(b=>b.disabled));
+}
 for(const page of ['Accounts','Strategies','History','Performance','Services','General Settings']){tab(page).click(); for(const sub of get('subtabs').children)sub.click();}
 tab('Overview').click();assert.equal(get('overview').hidden,false);assert.equal(get('tab-placeholder').hidden,true);
 get('chart-toggle').click();assert.equal(get('chart-body').hidden,true);
 // Inject the management response into the already loaded script context.
 // A phase-view click must not send a mutation or change the persisted active phase.
+if(!shared){
 vm.runInContext(`accountConfig={accounts:[],slots:{},revision:0,profile_plan:{revision:1,profiles:{yellow:{active_phase:1,chain_id:null},blue:{active_phase:3,chain_id:null}},chains:{},events:[]},phase_policy:{1:{target_percent:'8',trade_risk_percent:'2'}}};updateView();`,ctx);
 assert.ok(get('active-phase-label').textContent.includes('Active: Phase 01'));
 const beforeCalls=calls.length;
@@ -77,4 +92,32 @@ profile('blue').click();
 assert.ok(get('active-phase-label').textContent.includes('Active: Phase 03'));
 assert.equal(calls.length,beforeCalls);
 
-setImmediate(()=>{for(const key of ['exposure','reports','services','performance','time','history'])assert.ok(calls.some(([p])=>p==='/api/monitor/'+key),key);assert.ok(calls.every(([p,o])=>['/api/status','/api/accounts','/api/catalogue','/api/monitor/time','/api/monitor/history','/api/monitor/exposure','/api/monitor/reports','/api/monitor/performance','/api/monitor/services','/api/risk'].includes(p)&&(shared?!o.headers.Authorization:o.headers.Authorization==='Bearer test')));console.log('V39 DOM contract passed');});
+}
+const rendered=node=>[node.textContent,...node.children.map(rendered)].join(' ');
+setImmediate(()=>{
+ for(const key of ['exposure','reports','services','events','performance','time','history']){
+  assert.ok(calls.some(([p])=>p==='/api/monitor/'+key),key);
+ }
+ for(const route of ['/api/catalogue','/api/risk'])assert.ok(calls.some(([p])=>p===route),route);
+ assert.equal(calls.some(([p])=>p==='/api/accounts'),!shared);
+ assert.ok(calls.every(([,opts])=>!opts.method&&
+  (shared?!opts.headers.Authorization:opts.headers.Authorization==='Bearer test')));
+ assert.match(rendered(get('personal-runtime')),/450/);
+ assert.match(rendered(get('prop-runtime')),/6,000/);
+ tab('Accounts').click();
+ if(shared)assert.match(rendered(get('tab-content')),/<script>unsafe<\/script>/);
+ get('subtabs').children[1].click();
+ const exposure=rendered(get('tab-content'));
+ assert.match(exposure,/PERSONAL fixture/);
+ assert.match(exposure,/PROP fixture/);
+ assert.match(exposure,/Data unavailable/);
+ assert.match(exposure,/No records/);
+ tab('Strategies').click();
+ assert.match(rendered(get('tab-content')),/Strategy fixture/);
+ get('subtabs').children[1].click();
+ assert.match(rendered(get('tab-content')),/Model fixture/);
+ vm.runInContext("details('personal',null)",ctx);
+ assert.match(rendered(get('personal-runtime')),/Unavailable/);
+ assert.doesNotMatch(rendered(get('personal-runtime')),/Verified/);
+ console.log('V39 DOM contract passed');
+});

@@ -135,3 +135,11 @@ The opt-in authenticated account management mode permits only revision-bound Pau
 
 ### a9 execution control
 Start/Resume is enabled only for an explicitly root-armed local ticket, with a durable one-shot launch revision. No arbitrary configuration, external account execution, close or settlement mutation. Unknown submission or pending exposure requires root review.
+
+## Frontend اتصال به API نسخهٔ نصب‌شده
+
+شاخهٔ `develop/dashboard` روی قرارداد JSON نسخهٔ ۲٫۲ نامزد نصب‌شدهٔ `7344ce4` کار می‌کند. Overview وضعیت هر دو نقش را مستقل نشان می‌دهد. Accounts، Strategy Catalogue و Models هنگام باز شدن کاتالوگ را بارگیری می‌کنند. Risk Manager، Positions & Orders و صفحات پایش از مسیرهای خواندنی موجود استفاده می‌کنند. Services هم وضعیت واحدها و هم metadata مجاز رویدادها را می‌خواند. در Shared Login درخواست `/api/accounts` ارسال نمی‌شود و کاتالوگ از `/api/catalogue` می‌آید. تنظیمات حساب و مدیریت محلی همچنان پشت گزینهٔ مجاز موجود هستند.
+
+برای نمودار زنده یک قرارداد خواندنی محدود برای سری زمانی OHLC با source، symbol، timeframe، زمان مشاهده و وضعیت تازگی لازم است. پاسخ داخلی `engine_market` قرارداد عمومی داشبورد نیست. نمایش مرحله و Slot ذخیره‌شده در Shared Login به projection خواندنی بدون هویت حساس از همان اطلاعات profile-plan نیاز دارد. نمایش وضعیت ورود و session به قرارداد خواندنی برای زمان بازهٔ UTC، وضعیت اعتبار تیک هر نقش و دلیل توقف نیاز دارد. گزارش Clock فعلی تشخیص اختیاری UTC است. این نیازها API جدید فعال نمی‌کنند. هیچ فرمان اجرایی معامله به Shared Login افزوده نشده است.
+
+آزمون متمرکز HTTP و DOM با پاسخ آزمایشی برای PERSONAL و PROP، هر دو شیوهٔ ورود، بارگیری خودکار کاتالوگ و نمایش جداگانهٔ inventory ناموجود و خالی اجرا شد. نسخهٔ نصب‌شده پیش‌تر با Dry Run روشن و Trading Authorization خاموش روی VPS پذیرفته شده بود. اتصال مرورگری همین تغییرات Frontend به حساب‌های واقعی پس از نصب بستهٔ دارایی‌ها هنوز آزموده نشده است.
