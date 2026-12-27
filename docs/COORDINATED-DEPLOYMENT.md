@@ -50,6 +50,42 @@ systemctl --user show linux-mt5-terminal@PROP.service linux-mt5-terminal@PERSONA
 
 `plan` حتی اگر بدون ledgers باشد `fresh_install=true` می‌دهد، اما **این خروجی مجوز نصب نیست**. A3 باید وضعیت واقعی Broker و حساب‌های موجود را بررسی کند.
 
+در JSON فرمان `plan`، کلیدهای `roles` **`PROP` و `PERSONAL`** هستند. آرگومان
+نقش فرمان‌های ناظر با حروف کوچک است. در VPS مالک، استفاده از `roles.prop`
+در فیلتر گزارش باعث `KeyError` شد، درحالی‌که تولید طرح موفق بود. ابتدا schema
+را در SHA مورد استفاده بررسی کنید.
+
+پس از تعیین `ADMIN_CHECKOUT` و `APPROVED_SHA` در بلوک قبل، برای گزارش امن
+وجود پروفایل و فایل اعتبارنامهٔ رمزگذاری‌شده، همین فیلتر را اجرا کنید.
+
+```bash
+clear
+(
+  set -euo pipefail
+  sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -B -m linux_mt5.ops.coordinated \
+    plan --source "$ADMIN_CHECKOUT" --sha "$APPROVED_SHA" |
+  python3 -c '
+import json, sys
+plan = json.load(sys.stdin)
+assert plan["read_only"] is True and plan["fresh_install"] is False
+for role in ("PROP", "PERSONAL"):
+    info = plan["roles"][role]
+    profile = info["profile_present"] is True
+    credential = info["encrypted_credential_present"] is True
+    print(f"{role}: profile={profile}, encrypted_credential={credential}")
+    if not (profile and credential):
+        sys.exit("Upgrade prerequisite is missing.")
+print("Read-only preflight: PASS")
+'
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```
+
+این PASS فقط مربوط به فایل‌های محلی و حالت بررسی بدون تغییر است. برای
+ارتقا، شاهد تازهٔ حساب‌ها و مجوز پنجرهٔ نگهداری در مراحل بعد بررسی می‌شوند.
+
 ### ۲. مدرک مستقل دو حساب
 
 A3 باید از probe خواندنی و تازهٔ **همان حساب** و terminal process احرازشده استفاده کند؛ صرف دادهٔ JSON یا عدد از ساعت VPS، شواهد قطعی نیست. نمونه ساختار (مقادیر زیر placeholder و غیرواقعی‌اند):

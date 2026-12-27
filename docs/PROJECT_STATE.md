@@ -4,6 +4,8 @@ Cold MT5 startup now records the process only after one terminal from the new Wi
 
 Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](DASHBOARD.md). VPS acceptance pending. The integrated install resumed from encrypted input after an initial account-configuration failure. Both broker connections and dashboard ingress were verified before reboot. Web ingress recovered and the PROP observer started in this boot; PERSONAL ownership review is in progress.
 
+**پیش‌بررسی ارتقا روی VPS مالک:** برای SHA `c46dd87fcfdf0699dd61b5c4df9cf742bd16417c`، طرح خواندنی میزبان نصب‌شده و وجود هر دو پروفایل و اعتبارنامهٔ رمزگذاری‌شده تأیید شد. فیلتر اصلاح‌شده با کلیدهای uppercase نتیجهٔ `Read-only preflight: PASS` داد. این نسخه هنوز روی VPS اعمال نشده و پذیرش بازیابی خودکار پس از Reboot باز است.
+
 Shared Login 42 · Fresh interactive installs use one mt5-linux identity selected by the root-owned /etc/30na-mt5-linux marker. Existing hosts retain linux-mt5. Both verified live balances are required. VPS acceptance pending.
 
 **VPS acceptance:** Owner reported first-run fresh-install PASS for `9a39757` and post-reboot PASS for both accounts. Boot-time observer retries and independent clock evidence remain open. See [verification evidence](FRESH-FINAL-VERIFICATION.md).
