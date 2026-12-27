@@ -17,3 +17,5 @@
 ## نصب و برگشت
 
 نامزد 013 از همان installer مستقل Login 27-15 استفاده می‌کند؛ برای تعویض overlay نصب‌شده ابتدا remove مطابق راهنمای Login (فقط با مالک و idle checks)، سپس plan و install با SHA کامل این نامزد. Projects را accept نکنید. اگر نصب یا بررسی ناموفق بود، remove و نصب مجدد نامزد قبلی با SHA کامل `4145f8dc8f2bebace5a95cb450fdceda18dea1c5`. Backend حساب و مجوزها بدون تغییر باقی می‌مانند.
+
+تم پیش‌فرض 013: Old Style UI Kit Light. در صورت عدم مجوز مالک یا خرابی catalogue، Add Broker قابل مشاهده ولی غیرفعال است و علت مشخص در کارت و Retry account access نمایش داده می‌شود. نصب نسخهٔ اصلاحی با `review_013.py` در Login و accept صریح مالک، تنها اسلات Linux-MT5 013 را در Projects منتشر می‌کند.

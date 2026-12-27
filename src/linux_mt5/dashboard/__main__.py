@@ -70,9 +70,14 @@ class LocalServer(HTTPServer):
                 data = dict(data, account_management=self.writer is not None)
             result = 200, json.dumps(dict(schema_version=api.SCHEMA, ok=True, data=data),
                                      allow_nan=False).encode()
-        except Exception:
+        except Exception as error:
+            code = 'DASHBOARD_DATA_UNAVAILABLE'
+            if path == '/api/accounts':
+                code = 'ACCOUNT_CATALOGUE_UNAVAILABLE'
+                if isinstance(error, ManagementError) and isinstance(error.code, str) and re.fullmatch(r'[A-Z][A-Z0-9_]{1,79}', error.code):
+                    code = error.code
             result = 503, json.dumps(dict(schema_version=api.SCHEMA, ok=False,
-                                         error={'code': 'DASHBOARD_DATA_UNAVAILABLE'})).encode()
+                                         error={'code': code})).encode()
         self.cache[path] = (time.monotonic(), result)
         return result
 

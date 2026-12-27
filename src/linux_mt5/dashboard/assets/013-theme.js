@@ -1,7 +1,7 @@
 
 (function(){
 const theme=document.getElementById('theme-style'),appearance=document.getElementById('theme-appearance'),palette=document.getElementById('theme-light-palette');
-let lastAppearance='dark';
+let lastAppearance='light';
 const variants={
  ivory:['old','light'],inverse:['old','light'],pastel:['old','light'],
  'terra-clay':['solid','light'],'sage-stone':['solid','light'],'slate-navy':['solid','dark'],

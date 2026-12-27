@@ -688,24 +688,24 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `0cce8cdd0904cd62cd657569788c843c6076b84b9ef03f1f3fd3f5aefa8370c2`
+SHA256: `3a95c5118b06f1ded4e51160f142b91eca84d752e4e9a3694e5fc0c80433c0ff`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
-- `LocalServer` — L27–82
+- `LocalServer` — L27–87
 - `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L28–58
-- `LocalServer.read(self, path)` — L60–77
-- `LocalServer.get_request(self)` — L79–82
-- `Handler` — L85–208
-- `Handler.log_message(self, *args)` — L86–87
-- `Handler.reply(self, status, content_type, body)` — L89–100
-- `Handler.allowed_origin(self, post=False)` — L102–119
-- `Handler.authenticated(self)` — L121–126
-- `Handler.actor_is_owner(self)` — L128–133
-- `Handler.do_GET(self)` — L135–165
-- `Handler.do_POST(self)` — L167–203
-- `Handler.do_PUT(self)` — L205–206
-- `main()` — L211–242
+- `LocalServer.read(self, path)` — L60–82
+- `LocalServer.get_request(self)` — L84–87
+- `Handler` — L90–213
+- `Handler.log_message(self, *args)` — L91–92
+- `Handler.reply(self, status, content_type, body)` — L94–105
+- `Handler.allowed_origin(self, post=False)` — L107–124
+- `Handler.authenticated(self)` — L126–131
+- `Handler.actor_is_owner(self)` — L133–138
+- `Handler.do_GET(self)` — L140–170
+- `Handler.do_POST(self)` — L172–208
+- `Handler.do_PUT(self)` — L210–211
+- `main()` — L216–247
 
 ### `src/linux_mt5/dashboard/api.py`
 
@@ -1876,13 +1876,13 @@ Read-only local HTTP and service-projection contracts.
 
 ### `tests/test_dashboard_013.py`
 
-SHA256: `88885237a43146f2acb57e7ee60049bca1919aa8c1671d70ea101b9a28ef0303`
+SHA256: `0edd240badb4cccecb69f16ef92ba9c229181da3181fd4c94cee71535a4d57b0`
 
 013 account review: static route and boundary regression (no live orders).
 
-- `Review013` — L7–29
-- `Review013.test_exact_route_and_external_assets(self)` — L8–17
-- `Review013.test_client_write_fence_and_freshness(self)` — L19–29
+- `Review013` — L7–34
+- `Review013.test_exact_route_and_external_assets(self)` — L8–20
+- `Review013.test_client_write_fence_and_freshness(self)` — L22–34
 
 ### `tests/test_fresh_install.py`
 

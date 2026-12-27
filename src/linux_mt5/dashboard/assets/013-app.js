@@ -20,6 +20,7 @@ const monitoringData={}, monitoringPending=new Set(), httpSamples=[];
 let refreshSeconds=5;
 try{const saved=Number(localStorage.getItem('mt5-preview-27-09-yellow-refresh-seconds'));if([5,10,30].includes(saved))refreshSeconds=saved;}catch(e){}
 let sharedManagement=false;
+let accountIssue="Checking owner permissions…";
 let accountConfig=null,changing=false,accountEditor=null,loadingAccounts=false;
 const phases={yellow:1,blue:1}; // View selection only; active phase is persisted by the helper.
 let profileLoaded=false;
@@ -277,10 +278,12 @@ function message(value){$('account-message').textContent=value;}
 function button(title,fn,disabled=false){const b=el('button',title,'secondary');b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
 function expected(a){return Object.fromEntries(['Name','Type','Server','Login'].map(k=>[k,a[k]]));}
 async function loadAccounts(){
- if((shared&&!sharedManagement)||loadingAccounts)return;loadingAccounts=true;
- try{const data=await read('/api/accounts');accountConfig=(!shared||sharedManagement)&&Array.isArray(data.accounts)&&data.slots?data:null;
-  if(!profileLoaded&&accountConfig?.profile_plan){for(const p of ['blue','yellow'])phases[p]=accountConfig.profile_plan.profiles[p].active_phase;profileLoaded=true;}
- }catch(e){accountConfig=null;}
+ if((shared&&!sharedManagement)||loadingAccounts)return;loadingAccounts=true;accountIssue='Loading account catalogue…';
+ try{const data=await read('/api/accounts');if(!sharedManagement||!Array.isArray(data.accounts)||!data.slots||!Number.isInteger(data.revision))throw Error('ACCOUNT_CATALOGUE_SCHEMA_INVALID');
+  accountConfig=data;accountIssue='';
+  const phase=accountConfig.profile_plan?.profiles?.yellow?.active_phase;
+  if(!profileLoaded&&[1,2,3].includes(phase)){phases.yellow=phase;profileLoaded=true;}
+ }catch(e){accountConfig=null;accountIssue=e.message||'ACCOUNT_CATALOGUE_UNAVAILABLE';}
  loadingAccounts=false;updateView();if(currentSub==='Account Catalogue'&&!accountEditor){renderPage();}else if(currentPage==='History')renderPage();
 }
 async function change(request){
@@ -567,25 +570,27 @@ async function requestAPI(path,options={}){
  if(!shared)headers.Authorization='Bearer '+token;
  if(options.method==='POST'&&(path!=='/api/accounts'||!accountWrites.has(JSON.parse(options.body).action)))throw Error('Pending: account connection review only');
  const response=await fetch('/linux-mt5'+path,{...options,cache:'no-store',credentials:'same-origin',headers});
- if(shared && (response.redirected||[401,403].includes(response.status))){
+ if(path==='/api/accounts'&&response.status===403)throw Error('OWNER_ACCOUNT_PERMISSION_REQUIRED');
+ if(shared && (response.redirected||response.status===401)){
   document.body.hidden=true;location.replace('/projects/');
   throw Error('Access denied');
  }
+ if(!response.headers.get('Content-Type')?.includes('application/json'))throw Error('HTTP '+response.status);
  const body=await response.json();
- if(body.schema_version!=='2.2')throw Error('Unavailable');
+ if(body.schema_version!=='2.2')throw Error('API_SCHEMA_INVALID');
  if(!response.ok&&body.ok)throw Error('Unavailable');
  return body;
 }
 async function read(path){
  const body=await requestAPI(path);
- if(!body.ok||!body.data||typeof body.data!=='object')throw Error('Unavailable');
+ if(!body.ok||!body.data||typeof body.data!=='object')throw Error(body.error?.code||'API_DATA_UNAVAILABLE');
  return body.data;
 }
 function updateSharedManagement(enabled){
- if(sharedManagement===enabled)return;
+ if(sharedManagement===enabled){if(!enabled){accountIssue='OWNER_ACCOUNT_PERMISSION_REQUIRED';renderSlots();}return;}
  sharedManagement=enabled;
  if(enabled){loadAccounts();return;}
- accountConfig=null;accountEditor=null;profileLoaded=false;
+ accountConfig=null;accountEditor=null;profileLoaded=false;accountIssue='OWNER_ACCOUNT_PERMISSION_REQUIRED';
  updateView();
  if(currentSub==='Account Catalogue'||currentPage==='General Settings')renderPage();
 }
@@ -719,7 +724,14 @@ renderSlots=function(){
  for(const role of ['personal','prop']){
   const target=$(role+'-terminal'),slotBox=$(role+'-slot'),cards=$(role+'-available'),view=$(role+'-view');
   view.textContent=sideFull[role]?'Full ▴':'Full ▾';view.setAttribute('aria-pressed',String(sideFull[role]));
-  if(!accountConfig){target.replaceChildren(note('Account catalogue unavailable · sign in as owner / Refresh'));slotBox.hidden=true;cards.replaceChildren();continue;}
+  if(!accountConfig){
+   target.replaceChildren(note(accountIssue));
+   slotBox.hidden=true;
+   const head=el('div',undefined,'integrated-card-head');
+   head.append(el('b','Accounts'),button('+ Add Broker',()=>{},true));
+   cards.replaceChildren(head,note(sharedManagement?'Account catalogue unavailable. Retry before registration.':'Sign in with the configured owner account. Project access alone is insufficient.'),button('Retry account access',async()=>{await refresh();await loadAccounts();}));
+   continue;
+  }
   const phase=phases[currentProfile],slot=slotFor(phase,role),bound=accountConfig.accounts.find(x=>x.host_binding===role),occupied=previewTerminalState[role],protectedSlot=slotProtected(phase);
   const related=bound?Object.entries(accountConfig.slots).filter(([,v])=>v.number===bound.number):[],locked=related.some(([,v])=>v.locked);
   const lockEntry=slot&&slot.number===bound?.number?[currentProfile+':'+phase+':'+role,slot]:related[0],lockPhase=lockEntry?Number(lockEntry[0].split(':')[1]):phase,lockProtected=slotProtected(lockPhase);
@@ -750,7 +762,7 @@ renderSlots=function(){
   }
   target.replaceChildren(box);slotBox.hidden=true;slotBox.replaceChildren();
   $(role+'-runtime').hidden=!sideFull[role];$(role+'-positions').hidden=!sideFull[role];
-  cards.replaceChildren();const head=el('div',undefined,'integrated-card-head');head.append(el('b',role==='personal'?'Accounts':'Account tools'),button(role==='personal'?'+ Add Broker':'+ Create Account',()=>launchEditor(role==='personal'?'add':'create',null,role)));cards.append(head);
+  cards.replaceChildren();const head=el('div',undefined,'integrated-card-head');head.append(el('b',role==='personal'?'Accounts':'Account tools'),button('+ Add Broker',()=>launchEditor('add',null,role)));cards.append(head);
   const free=accountConfig.accounts.filter(x=>!x.host_binding);
   // One card per free account; either card can dock into either permitted role.
   for(const [i,x] of free.entries())if(i%2===(role==='personal'?0:1))cards.append(integratedAccount(x,role));

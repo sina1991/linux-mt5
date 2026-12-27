@@ -8,6 +8,9 @@ class Review013(unittest.TestCase):
     def test_exact_route_and_external_assets(self):
         html = ASSETS['/013.html'][1]
         self.assertIn('id="theme-style"', html)
+        self.assertIn('<option value="old" selected>', html)
+        self.assertIn('<option value="light" selected>', html)
+        self.assertIn("lastAppearance='light'", ASSETS['/013-theme.js'][1])
         self.assertIn('id="personal-terminal"', html)
         self.assertIn('id="prop-terminal"', html)
         self.assertNotIn('previewAPI', html)
@@ -24,6 +27,8 @@ class Review013(unittest.TestCase):
         self.assertNotIn('previewAPI(', js)
         self.assertNotIn('previewSelectTerminal(', js)
         self.assertIn('Owner CLI required for guarded terminal binding', js)
+        self.assertIn('OWNER_ACCOUNT_PERMISSION_REQUIRED', js)
+        self.assertIn("button('+ Add Broker',()=>{},true)", js)
         self.assertIn('fresh(bound.observed_unix)&&verifiedRole(role)', js)
         self.assertIn("r.account.connected===true", js)
         self.assertIn("r.terminal?.ownership_verified===true", js)
