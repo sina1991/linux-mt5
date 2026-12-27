@@ -3387,14 +3387,14 @@ Local read-only per-account RPC. No credentials in protocol.
 
 ### `deploy/accounts/start_preflight.py`
 
-SHA256: `d933b06091c8677bf6d0d1a5b4953c314394a0a45457f5b825b52d782b56b700`
+SHA256: `ba1356c08661db5c1226badf3646eeba60e222580c1bdc65aaeaeab0fa7b7bb3`
 
 Fail closed unless the role's START cgroup is ready for a new lifecycle.
 
 - `unit_for(role)` — L7–11
 - `check_inactive(role, run=subprocess.run)` — L14–22
-- `check_owned(role, run=subprocess.run, sleep=time.sleep, clock=time.monotonic)` — L25–67
-- `main(argv=None)` — L70–76
+- `check_owned(role, run=subprocess.run, sleep=time.sleep, clock=time.monotonic)` — L25–70
+- `main(argv=None)` — L73–79
 
 ### `deploy/accounts/switches.py`
 
@@ -3592,15 +3592,17 @@ Profile/phase management contracts; no service, broker or credentials.
 
 ### `deploy/accounts/test_start_preflight.py`
 
-SHA256: `c44fab904cc7f50d7cecc04c4bc12f5d76826b3d2246c2b036a5f00ddc6b2fc5`
+SHA256: `fc3ba461597cea8acab440468bc48f074f730b05fd782de86eeb0aededc304b4`
 
-- `StartPreflightTests` — L11–72
+- `StartPreflightTests` — L11–86
 - `StartPreflightTests.test_only_known_inactive_role_unit_allows_restart(self)` — L12–21
 - `StartPreflightTests.test_owned_accepts_both_named_property_orders(self)` — L23–34
 - `StartPreflightTests.test_owned_rejects_missing_duplicate_or_malformed_properties(self)` — L36–53
 - `StartPreflightTests.test_owned_requires_helper_exit_and_active_child_cgroup(self)` — L55–60
-- `StartPreflightTests.test_invalid_role_fails_without_systemctl(self)` — L62–65
-- `StartPreflightTests.test_main_requires_exactly_one_inactive_role(self)` — L67–72
+- `StartPreflightTests.test_owned_delayed_helper_exit(self)` — L62–68
+- `StartPreflightTests.test_owned_late_success_rejected(self)` — L70–74
+- `StartPreflightTests.test_invalid_role_fails_without_systemctl(self)` — L76–79
+- `StartPreflightTests.test_main_requires_exactly_one_inactive_role(self)` — L81–86
 
 ### `deploy/accounts/test_switches.py`
 

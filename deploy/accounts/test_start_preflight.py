@@ -55,9 +55,23 @@ class StartPreflightTests(unittest.TestCase):
     def test_owned_requires_helper_exit_and_active_child_cgroup(self):
         run = Mock(return_value=SimpleNamespace(
             returncode=0, stdout="MainPID=123\nActiveState=active\n"))
-        ticks = iter((0, 6))
+        ticks = iter((0, 0, 6, 15))
         self.assertFalse(start_preflight.check_owned("prop", run, sleep=Mock(),
                                                      clock=lambda: next(ticks)))
+
+    def test_owned_delayed_helper_exit(self):
+        run = Mock(side_effect=[
+            SimpleNamespace(returncode=0, stdout="MainPID=123\nActiveState=active\n"),
+            SimpleNamespace(returncode=0, stdout="MainPID=0\nActiveState=active\n")])
+        self.assertTrue(start_preflight.check_owned(
+            "personal", run, sleep=Mock(), clock=Mock(side_effect=[0, 0, 5, 6, 6.1])))
+        self.assertEqual(run.call_args.kwargs["timeout"], 9)
+
+    def test_owned_late_success_rejected(self):
+        run = Mock(return_value=SimpleNamespace(
+            returncode=0, stdout="MainPID=0\nActiveState=active\n"))
+        self.assertFalse(start_preflight.check_owned(
+            "personal", run, sleep=Mock(), clock=Mock(side_effect=[0, 14, 15])))
 
     def test_invalid_role_fails_without_systemctl(self):
         run = Mock()

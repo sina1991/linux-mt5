@@ -238,3 +238,10 @@ Owner evidence for installed 1f4bb66. At 06:32 PERSONAL recovered after one MT5_
 ### 2026-12-27 06:55:03 UTC — postboot ownership recheck
 
 Both START units active with MainPID zero and successful current ownership probes. PROP helper exited roughly one second after activation. PERSONAL helper exited in the same displayed second as the five-second ExecStartPost failure, consistent with a deadline race. Subsecond ordering remains unconfirmed. Installed manifest passed. The diagnostic caught Halt before protected() printed success, so no fresh broker query was reached. Collect the specific protection code and compare policy, profiles, encrypted credentials, runtime config and dashboard socket independently. Keep stage 9 blocked pending investigation and a clean automatic boot result.
+
+
+### Stage 9 follow-up — 2026-12-27 UTC
+
+Postboot owner report confirmed both fresh live checks individually with managed identities, dry-run, trading OFF and zero exposure. Dashboard socket active/listening/enabled. PROTECTED_CONFIG_CHANGED remains open. Both profiles and encrypted credentials matched, one of three runtime configuration files changed. Identify the category and compare with backup locally before any repair. Preserve failed wrapper state. Current installed candidate 1f4bb66 remains under review.
+
+Development change extends the ownership wait from five to fifteen seconds with bounded systemctl queries. It still requires active and MainPID zero. The timing race is plausible, not proven. Eight focused tests passed locally including delayed helper exit and late-success rejection. VPS test after separately approved coordinated deployment requires a fresh reboot with no manual intervention, both wrappers active/exited, helper cgroups active and owned, fresh broker and watchdog verification, protected configuration and clock evidence. Full CI and VPS acceptance pending.

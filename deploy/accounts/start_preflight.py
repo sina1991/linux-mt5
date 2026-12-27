@@ -26,17 +26,20 @@ def check_owned(role, run=subprocess.run, sleep=time.sleep, clock=time.monotonic
     unit = unit_for(role)
     if unit is None:
         return False
-    deadline = clock() + 5
+    deadline = clock() + 15
     valid_active_states = {
         "active", "activating", "deactivating", "inactive",
         "failed", "reloading", "maintenance",
     }
-    while clock() < deadline:
-        result = run(["systemctl", "--system", "show",
+    while (remaining := deadline - clock()) > 0:
+        try:
+            result = run(["systemctl", "--system", "show",
                       "--property=ActiveState,MainPID", unit],
                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                     stderr=subprocess.DEVNULL, text=True, timeout=10, check=False)
-        if result.returncode != 0:
+                     stderr=subprocess.DEVNULL, text=True, timeout=min(remaining, 10), check=False)
+        except subprocess.TimeoutExpired:
+            return False
+        if result.returncode != 0 or clock() >= deadline:
             return False
 
         properties = {}
@@ -63,7 +66,7 @@ def check_owned(role, run=subprocess.run, sleep=time.sleep, clock=time.monotonic
             return True
         if active not in ("activating", "active"):
             return False
-        sleep(0.05)
+        sleep(0.2)
     return False
 
 
