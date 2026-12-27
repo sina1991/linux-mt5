@@ -142,3 +142,8 @@ Development change extends the ownership wait from five to fifteen seconds with 
 ### Stage 9 — runtime configuration comparison
 
 Owner isolated the sole changed runtime file to Xauthority. Both other runtime files including bridge.json matched. At installed 1f4bb66, linux-mt5-xvfb.service calls mt5-admin display and ops/services.py display() generates a fresh 16-byte cookie via xauth for :97 on startup. A digest change is consistent with that behavior. Preserve backup verification and require the current file to be regular, private, runtime-owned and functional on :97. Never print or restore its cookie. Existing protected() still compares all bytes. PERSONAL wrapper failure remains open. Development ownership timing change requires independent deployment and acceptance.
+
+
+### Stage 9 — display validation passed
+
+Owner confirmed private runtime-owned Xauthority and successful display access. The new scripts/vps_postboot.py is scoped to the observed reboot and the original pinned startup helper. It checks backup integrity and the previous boot seal, verifies the live Xauthority separately, preserves comparison of all other backed-up configuration files, checks live exposure and reports wrapper states for review. It grants no acceptance. Two offline regression tests cover rotation, altered bridge settings, unsafe permissions and failed display access. The original installation checker retains byte equality during installation. PERSONAL wrapper remediation still needs coordinated deployment and reboot evidence. The 3580c2c CI run failed file_index.py --check. Corrected inventory sorting in this revision.

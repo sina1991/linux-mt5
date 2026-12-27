@@ -128,9 +128,10 @@
 - [scripts/vps_check.py](../scripts/vps_check.py) — Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
 - [scripts/vps_install.py](../scripts/vps_install.py) — Owner-authorized coordinated steps 5–6; verify each stage, never start services.
 - [scripts/vps_links.py](../scripts/vps_links.py) — Read-only, redacted diagnostic for the pinned backup symlink rejection.
+- [scripts/vps_observer_diag.py](../scripts/vps_observer_diag.py) — Read-only diagnostic for the approved stage 7.1 PROP observer failure.
+- [scripts/vps_postboot.py](../scripts/vps_postboot.py) — Read-only postboot protection review for the installed 1f4bb66 deployment.
 - [scripts/vps_report.ps1](../scripts/vps_report.ps1) — vps_report
 - [scripts/vps_report.sh](../scripts/vps_report.sh) — vps_report
-- [scripts/vps_observer_diag.py](../scripts/vps_observer_diag.py) — Read-only diagnostic for the approved stage 7.1 PROP observer failure.
 - [scripts/vps_stage.py](../scripts/vps_stage.py) — Owner-authorized step 3.1 only, with private report and post-stage verification.
 - [scripts/vps_start.py](../scripts/vps_start.py) — Owner-authorized sequential terminal, observer and watchdog startup; no reboot or trades.
 - [scripts/vps_start_continue.py](../scripts/vps_start_continue.py) — Continue approved stage 7 after independently verified PROP observer recovery.
@@ -298,6 +299,7 @@
 - [tests/test_vps_install.py](../tests/test_vps_install.py) — Offline stages 5–6 orchestration: ordered checks, no replay, scoped access.
 - [tests/test_vps_links.py](../tests/test_vps_links.py) — Read-only link diagnosis using the Coordinator's actual policy.
 - [tests/test_vps_observer_diag.py](../tests/test_vps_observer_diag.py) — Observer diagnostics reveal only reviewed error codes, never raw log messages.
+- [tests/test_vps_postboot.py](../tests/test_vps_postboot.py) — Postboot cookie rotation must never conceal protected file changes.
 - [tests/test_vps_stage.py](../tests/test_vps_stage.py) — Offline staging-only owner workflow and replay protection.
 - [tests/test_vps_start.py](../tests/test_vps_start.py) — Offline role startup, cgroup and watchdog sequencing tests.
 - [tests/test_vps_start_continue.py](../tests/test_vps_start_continue.py) — Offline continuation gates and bounded passive observer restart observation.

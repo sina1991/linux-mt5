@@ -2686,6 +2686,17 @@ Observer diagnostics reveal only reviewed error codes, never raw log messages.
 - `DiagnosticTests.test_only_allowlisted_json_codes(self)` — L13–21
 - `DiagnosticTests.test_malformed_and_nonobject_logs_do_not_escape(self)` — L23–24
 
+### `tests/test_vps_postboot.py`
+
+SHA256: `8e6d5a0ddf02ae686bfb55bab0b7e11651f5743822cdbd26edf9c7d44b598a09`
+
+Postboot cookie rotation must never conceal protected file changes.
+
+- `PostbootTests` — L16–47
+- `PostbootTests.setUp(self)` — L17–32
+- `PostbootTests.test_only_exact_cookie_may_rotate(self)` — L34–39
+- `PostbootTests.test_unsafe_cookie_and_failed_display_block(self)` — L41–47
+
 ### `tests/test_vps_stage.py`
 
 SHA256: `050dc1df7dfdcc0a0bb49893da7aac98566bed870e2c9a2b08455c521318e21f`
@@ -3032,6 +3043,19 @@ Read-only diagnostic for the approved stage 7.1 PROP observer failure.
 - `observer_state(check, runner)` — L78–89
 - `run()` — L92–131
 - `main()` — L134–163
+
+### `scripts/vps_postboot.py`
+
+SHA256: `6d2a43af54494132bdd76a8f3f3565baa903fc560254084cf791685212b505bf`
+
+Read-only postboot protection review for the installed 1f4bb66 deployment.
+
+- `Blocked` — L19–20
+- `require(ok, code)` — L23–25
+- `display(path, uid, user)` — L28–36
+- `compare(runner, digest, files, uid)` — L39–55
+- `review()` — L58–86
+- `main()` — L89–104
 
 ### `scripts/vps_stage.py`
 
