@@ -142,11 +142,91 @@ def rollback_after_reboot():
     print("rollback_verified=YES restored_sha=" + BASELINE + " services_started=NO")
 
 
+def activate(restored=False):
+    candidate = checkout(TARGET)
+    installed = checkout(BASELINE) if restored else candidate
+    state = candidate.journal.read()
+    if (state["steps"] != list(STEPS) or state["inflight"]
+            or bool(state.get("rolled_back")) != restored):
+        raise ValueError("ACTIVATION_JOURNAL_REVIEW")
+    scripts = candidate.source/"scripts"
+    check = SimpleNamespace(**runpy.run_path(str(scripts/"vps_check.py")))
+    start = SimpleNamespace(**runpy.run_path(str(scripts/"vps_patch_start.py")))
+    stop = SimpleNamespace(**runpy.run_path(str(scripts/"vps_stop.py")))
+    postboot = SimpleNamespace(**runpy.run_path(str(scripts/"vps_postboot.py")))
+    cont = SimpleNamespace(**runpy.run_path(str(scripts/"vps_start_continue.py")))
+    diag = SimpleNamespace(**runpy.run_path(str(scripts/"vps_observer_diag.py")))
+    check.unit = start.dashboard_unit_reader(check.unit)
+    stop.runtime.__globals__["subprocess"] = SimpleNamespace(
+        run=start.read_status, DEVNULL=subprocess.DEVNULL)
+    roles = ("PROP", "PERSONAL")
+
+    check.installed(installed)
+    check.local(installed)
+    check.services(installed, "2.5")
+    files = json.loads((candidate.backup/"manifest.json").read_text())["files"]
+    postboot.compare(candidate, fingerprint, files, pwd.getpwnam(candidate.user).pw_uid)
+    if json.loads((candidate.admin/"policy.json").read_text()).get("order_execution_authorized") is not False:
+        raise ValueError("TRADING_POLICY_REVIEW")
+    for role in roles:
+        grant = admin("dry-run", role.lower(), "show")
+        if grant.get("entry_permission") is not False or grant.get("dry_run") is not True:
+            raise ValueError("PROFILE_PERMISSION_UNVERIFIED")
+        start.unit_guard(check, installed, role)
+        start.status(stop, installed, role, False)
+        start.delivery(role)
+
+    name = "owner-restored-activation" if restored else "owner-final-activation"
+    marker = candidate.run_workspace/name
+    marker.mkdir(mode=0o700)
+    identities = {}
+    for role, step in zip(roles, ("7.1", "7.2")):
+        wrapper, _, observer, _, _ = start.names(role)
+        print(role, "terminal_start=REQUESTED", flush=True)
+        start.command(installed, wrapper, True, 550)
+        start.cgroup(check, installed, role)
+        identities[role] = start.status(stop, installed, role, True)
+        start.start_observer(cont, diag, check, installed, observer)
+        check.services(installed, step)
+        check.live(tuple(identities))
+        for previous, identity in identities.items():
+            if start.status(stop, installed, previous, True) != identity:
+                raise ValueError("PROCESS_IDENTITY_CHANGED")
+
+    before = {role: start.watchdog_snapshot(check, installed, role)[0] for role in roles}
+    for role in roles:
+        print(role, "watchdog_timer_start=REQUESTED", flush=True)
+        start.command(installed, start.names(role)[3], True, 40)
+    start.wait_watchdogs(check, installed, before)
+    check.services(installed, "7")
+    check.live(roles)
+    for role, identity in identities.items():
+        start.cgroup(check, installed, role)
+        if start.status(stop, installed, role, True) != identity:
+            raise ValueError("PROCESS_IDENTITY_CHANGED")
+    postboot.compare(candidate, fingerprint, files, pwd.getpwnam(candidate.user).pw_uid)
+    dash = check.unit(installed, "linux-mt5-dashboard.socket")
+    if dash.get("ActiveState") != "active" or dash.get("UnitFileState") != "enabled":
+        raise ValueError("DASHBOARD_SOCKET_UNAVAILABLE")
+    start.observation_integration(check, installed)
+    with (marker/"verified.json").open("x") as stream:
+        json.dump({"source_sha": installed.sha, "boot_reference": check.boot()}, stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+    print("activation_verified=YES installed_sha=" + installed.sha + " trading=OFF")
+
+
+def activate_restored():
+    activate(restored=True)
+
+
 def main():
     os.umask(0o077)
     os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
     modes = {"--approved-backup": ("backup", quiesce_and_backup),
-             "--approved-rollback": ("rollback", rollback_after_reboot)}
+             "--approved-rollback": ("rollback", rollback_after_reboot),
+             "--approved-start-restored": ("restored-health", activate_restored),
+             "--approved-start-candidate": ("candidate-health", activate)}
     if len(sys.argv) != 2 or sys.argv[1] not in modes or os.geteuid() != 0:
         return 2
     if (REPORTS.is_symlink() or REPORTS.stat().st_uid != 0
