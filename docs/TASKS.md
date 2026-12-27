@@ -1,5 +1,7 @@
 # Current work checklist
 
+**develop/v2.3** — ورود به نمونه‌های تازهٔ تیک نیاز دارد. ثبت دستی شاهد UTC اختیاری است. پذیرش مشاهدهٔ VPS برای `10a665e` ثبت شده و پذیرش نامزد جدید هنوز باز است. [Time Manager](TIME-MANAGER.md)
+
 - [ ] Owner accepts exact new candidate CI and verifies staged-only supersession, backup, and Shared Login preservation on VPS. [Coordinated deployment](COORDINATED-DEPLOYMENT.md)
 
 - [ ] Owner runs the new read-only step 2.3 check and reviews independent observation before shutdown. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)

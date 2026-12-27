@@ -162,12 +162,13 @@ sudo env PYTHONPATH="$ADMIN_CHECKOUT/src" python3 -m linux_mt5.ops.coordinated r
 
 Rollback قبل از هر تغییری journal، backup، schema، snapshot hash و وجود Time Manager و Desired State در نسخه قبلی را بررسی می‌کند. بازگرداندن یک نسخه فاقد گیت‌های ایمنی ممنوع است. **بازگشت خودکار فقط پس از تکمیل deployment، سلامت journal و backup، حفظ تطبیق SHA256 گیت‌های ایمنی Time Manager/Desired State در نسخه قبلی، وجود نسخهٔ قبلی همهٔ فایل‌های نصب‌شده و توقف قطعی ناظرها/تایمرها مجاز است.** هر عدم‌قطعیت یا قطع میان مرحله، rollback را fail-closed و نیازمند بررسی A1/A3 می‌کند؛ سرویس‌ها خودکار restart نمی‌شوند. این محدودیت به‌جای ادعای نادرست «rollback خودکار کامل» صریح ثبت شده است. هیچ دیتابیس زنده، credential یا تنظیم offset از snapshot قدیمی به‌صورت خودکار روی دادهٔ جدید overwrite نمی‌شود.
 
-## Phase C — عملیات شواهد زمان
+## Time Manager upgrade and rollback
 
-- مقدار پیش‌فرض `clock.evidence_ttl=300s` و `offset_ttl=180s` است. پس از انقضا، ورود Broker باید همچنان fail-closed بماند.
-- پیشنهاد observer مستقل: سرویس کم‌اختیار و جدا از hot path که از مرجع UTC مستقل و قابل اعتبارسنجی، timestamp با uncertainty و capture delay دریافت می‌کند؛ در صورت موفقیت با `trade --backend mt5 time attest --reference-utc ... --uncertainty ... --source ...` اعلام می‌کند و برای هر حساب نمونه‌های ascending tick را به‌صورت read-only تازه می‌کند. میانگین‌گیری از ساعت محلی، offset پیکربندی یا صرف active بودن htpdate **هرگز** شواهد مستقل نیست.
-- اگر منبع مورداعتماد قابل دسترس نیست یا کیفیت اندازه‌گیری کافی نیست، `CLOCK_EVIDENCE_INVALID/STALE` و `OFFSET_UNVERIFIED` باید مانع ورود باقی بمانند. Diagnostics، simulator، protective exits و reconciliation نباید با clock gate متوقف شوند.
-- پیاده‌سازی observer عملیاتی مستقل نیازمند طراحی امنیتی، منبع زمان مشخص، آزمون قطع/اختلاف DST و مجوز جداگانه است؛ **در این مأموریت هیچ منبع UTC قابل‌اعتماد در VPS اثبات نشده است.**
+مبنای VPS برای این تغییر `10a665ec8d5af86f1a10eee951c5b1ecdf8c3ed6` است. پیش از نصب، با SHA کامل نامزد و checkout تمیز تحت مالکیت root، plan خواندنی همین راهنما را اجرا کنید. CI همان نامزد، تطبیق نسخهٔ نصب‌شده با manifest، نبود عملیات نامعلوم و writer بیرونی، شواهد تازهٔ exposure صفر برای هر دو نقش و مجوز جداگانهٔ مالک لازم‌اند. نصب و فعال‌سازی را از مسیر هماهنگ و با آداپتر همان SHA انجام دهید. ابزارهای VPS که SHA قبلی در آن‌ها ثابت است گزارش نامزد جدید تولید نمی‌کنند.
+
+برای بازگشت، از فرمان هماهنگ بخش ۵ و checkout نامزد نصب‌شده استفاده کنید. در پیش‌بررسی، Coordinator جفت هش‌های مرورشدهٔ Time Manager و Worker از `10a665e` را برای نسخهٔ قبلی می‌پذیرد. سایر فایل‌های محافظت‌شده باید با منبع تطبیق داشته باشند. journal، manifest و hash پشتیبان، لینک‌های systemd، آداپتر، schema و نبود عملیات حل‌نشده باید تأیید شوند. Dry Run روشن و مجوز ورود خاموش بماند. نسخهٔ قبلی دوباره شرط شاهد مستقل UTC را برای ورود اعمال می‌کند. نمونه‌های tick نسخهٔ جدید در فضای جداگانهٔ SQLite باقی می‌مانند.
+
+پس از ارتقا یا Rollback مجاز، manifest همان نسخه، واحدها، مالکیت ترمینال، اتصال و exposure هر دو حساب و Shared Login و داشبورد را بررسی کنید. پس از Reboot مجاز Boot ID تازه و بازگشت خودکار هر دو نقش را دوباره ثبت کنید. آزمون شرط جدید زمان فقط متعلق به نامزد جدید است و [با RPC مشاهده](VPS-STEP-CHECKS.md#time-manager-without-attestation) انجام می‌شود.
 
 ## آزمون‌های آفلاین
 

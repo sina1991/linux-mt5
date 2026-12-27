@@ -100,7 +100,7 @@ def parser():
     # Operational diagnostics are separate from the eight trading units.
     tm = groups.add_parser("time").add_subparsers(dest="action",required=True)
     tm.add_parser("status")
-    attest = tm.add_parser("attest")
+    attest = tm.add_parser("attest", help="Record an optional independent UTC diagnostic")
     attest.add_argument("--reference-utc",type=float,required=True)
     attest.add_argument("--uncertainty",type=float,required=True)
     attest.add_argument("--source",required=True)

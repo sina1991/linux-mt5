@@ -48,7 +48,7 @@ class TimeManager:
 
     def key(self, alias, symbol, entry, profile):
         identity = [alias,entry.get('login'),entry.get('server'),entry.get('terminal'),entry.get('time_revision',0),profile,symbol]
-        return 'time:offset:v1:'+hashlib.sha256(encode(identity).encode()).hexdigest()
+        return 'time:offset:v2:'+hashlib.sha256(encode(identity).encode()).hexdigest()
 
     def offset(self, alias, minutes, *, automatic_detection=None, validation=None, history_source=None, manual_history_offset=None):
         require(type(minutes) is int and -840 <= minutes <= 840,'TICK_OFFSET_INVALID','Offset must be integer minutes from -840 to 840.')
@@ -89,19 +89,19 @@ class TimeManager:
     def samples(self, alias, symbol, observation):
         entry, profile = self.account(alias)
         samples = self.store.state(self.key(alias,symbol,entry,profile),[])
-        evidence = self.store.state(CLOCK_KEY) or {}
-        return [s for s in samples if s['boot']==observation['boot'] and s.get('clock_mono')==evidence.get('mono')
+        if not observation['boot']:
+            return []
+        return [s for s in samples if s['boot']==observation['boot']
                 and 0 <= observation['mono']-s['mono'] < self.thresholds['offset_ttl']
                 and abs(observation['wall']-s['wall']-(observation['mono']-s['mono'])) <= self.thresholds['max_step']]
 
     def show(self, alias, symbol='XAUUSD'):
         obs = self.clock.observe()
-        _, profile = self.account(alias)
         samples = self.samples(alias,symbol,obs)
         result = tm_samples(samples,self.thresholds)
         clock = self.status(obs)
         entry, profile = self.account(alias)
-        reason = clock['blocking_reason'] or ('OFFSET_VALIDATION_DISABLED' if not profile['offset_validation'] else
+        reason = ('OFFSET_VALIDATION_DISABLED' if not profile['offset_validation'] else
                   'HISTORY_TIME_UNVERIFIED' if entry.get('daily_rules') and profile['history_source']!='utc_epoch' else
                   None if result['validation_status']=='validated' else 'OFFSET_UNVERIFIED')
         latest = self.store.state(self.key(alias,symbol,entry,profile)+':diagnostic',{})
@@ -129,25 +129,19 @@ class TimeManager:
                     'CLOCK_DISCONTINUITY','Clock or observation interval changed.')
             report = tm_tick(raw.get('time'),raw.get('time_msc'),after['wall'],profile,self.thresholds)
             key = self.key(alias,symbol,entry,profile)
-            health = self.status(after)
-            clock_evidence = self.store.state(CLOCK_KEY)
-            samples = self.samples(alias,symbol,after)
-            # Observations never change configuration. Invalid/new seasonal series
-            # replace prior validation immediately; duplicate quotes add no evidence.
-            if health['clock_health']=='healthy' and profile['offset_validation'] and clock_evidence:
-                if report.get('raw_tick_age') is None or (samples and raw['time_msc'] < samples[-1]['raw_timestamp_ms']):
+            with self.store.transaction():
+                samples = self.samples(alias,symbol,after)
+                # Invalid quotes or a changed offset invalidate earlier samples.
+                if not after['boot'] or not profile['offset_validation'] or report.get('raw_tick_age') is None:
+                    samples = []
+                elif samples and raw['time_msc'] < samples[-1]['raw_timestamp_ms']:
                     samples = []
                 else:
                     if samples and (report['validation_status'] != samples[-1]['validation_status']
                             or round(-report['raw_tick_age']/60) != round(-samples[-1]['raw_tick_age']/60)):
                         samples = []
                     if not samples or raw['time_msc'] > samples[-1]['raw_timestamp_ms']:
-                        samples = (samples+[dict(report,**after,clock_mono=clock_evidence['mono'])])[-20:]
-            else:
-                samples = []
-            with self.store.transaction():
-                if self.store.state(CLOCK_KEY) != clock_evidence:
-                    samples = []
+                        samples = (samples+[dict(report,**after)])[-20:]
                 self.store.set_state(key,samples)
                 self.store.set_state(key+':diagnostic',dict(report,**after))
             return dict(self.show(alias,symbol), observation=report, roundtrip_seconds=elapsed)
@@ -155,35 +149,20 @@ class TimeManager:
     def suggest(self, alias, symbol='XAUUSD'):
         result = self.show(alias,symbol)
         # Explicit request permits a suggestion even when background detection is off.
-        if result['clock_health']=='healthy':
-            result.update(tm_samples(self.samples(alias,symbol,self.clock.observe()),self.thresholds))
-        else:
-            result['suggested_offset']=None
+        result.update(tm_samples(self.samples(alias,symbol,self.clock.observe()),self.thresholds))
         result['automatic_change']=False
         return result
-
-    def require_clock(self):
-        health = self.status()
-        require(health['clock_health']=='healthy',health['blocking_reason'] or 'CLOCK_UNVERIFIED',
-                'New entries require current UTC evidence.')
-        return health
 
     def entry_guard(self, alias, symbol):
         require(isinstance(symbol,str) and bool(symbol),'INVALID_SYMBOL','A timestamp-validated symbol is required.')
         obs = self.clock.observe()
         entry, profile = self.account(alias)
-        evidence = self.store.state(CLOCK_KEY)
-        health = self.status(obs)
-        require(health['clock_health']=='healthy', health['blocking_reason'] or 'CLOCK_UNVERIFIED','New entries require current UTC evidence.')
         require(profile['offset_validation'],'OFFSET_VALIDATION_DISABLED','New entries require offset validation.')
         require(not entry.get('daily_rules') or profile['history_source']=='utc_epoch',
                 'HISTORY_TIME_UNVERIFIED','Daily risk requires explicitly verified UTC-native deal history.')
         samples = self.samples(alias,symbol,obs)
         require(tm_samples(samples,self.thresholds)['validation_status']=='validated',
                 'OFFSET_UNVERIFIED','Validate fresh advancing ticks for this account and symbol.')
-        require(self.store.state(CLOCK_KEY)==evidence,'CLOCK_EVIDENCE_STALE','Clock evidence changed during validation.')
-        remaining = min(self.thresholds['evidence_ttl']-(obs['mono']-evidence['mono']),
-                        self.thresholds['offset_ttl']-(obs['mono']-samples[0]['mono']))
-        require(remaining>0,'CLOCK_EVIDENCE_STALE','Time evidence expired.')
+        remaining = self.thresholds['offset_ttl']-(obs['mono']-samples[0]['mono'])
         return dict(profile=profile,thresholds=self.thresholds,issued_utc=obs['wall'],
                     expires_utc=obs['wall']+remaining)

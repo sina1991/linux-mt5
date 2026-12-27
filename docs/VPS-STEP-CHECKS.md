@@ -371,3 +371,104 @@ Use the revised pinned `scripts/vps_patch_start.py --check 8` for pre-reboot ver
 
 
 Stage 10 reported DASHBOARD_SOCKET_UNAVAILABLE while the enabled socket and dashboard service were both active/running. The revised checker accepts an active listening socket or an enabled active/running socket paired with an active/running dashboard service. It reports the observed running state explicitly. Local owner-tool suite: 86 passed and one skipped.
+
+## Time Manager without attestation
+
+در Termius روی VPS و با root اجرا کنید. پیش‌نیاز، نصب مجاز و manifest تأییدشدهٔ نامزد، checkout همان SHA در `/opt/linux-mt5-reviewed`، ناظرهای فعال، بازار باز، NTP همگام و سیاست پیش‌فرض نمونه‌گیری است. بررسی با مجوز ورود خاموش، Dry Run فعال و بدون سفارش انجام می‌شود. `engine_market` فقط تیک و کندل می‌خواند و cache اعتبارسنجی را به‌روز می‌کند. در نمونه‌های اولیه `OFFSET_UNVERIFIED` پذیرفتنی است. نتیجهٔ نهایی مورد انتظار برای هر دو نقش `tick_gate=PASS` و `RESULT=PASS trading=OFF` است. در صورت وضعیت نامعلوم، ساعت ناهمگام، تاریخچهٔ تأییدنشده یا ناکافی ماندن نمونه‌ها، آزمون متوقف می‌شود. گزارش تنها وضعیت‌های ثابت را ثبت می‌کند. پذیرش خروج حفاظتی و reconciliation از آزمون آفلاین می‌آید.
+
+```bash
+clear
+(
+  set -eu
+  umask 077
+  report="$(mktemp /root/linux-mt5-time-check.XXXXXXXX)"
+  rc=0
+  PYTHONPATH=/opt/linux-mt5-reviewed/src python3 -B - >"$report" 2>/dev/null <<'PY' || rc=$?
+import time
+from subprocess import check_output
+from linux_mt5.management.accounts import admin, observe, rpc
+
+class CheckBlocked(Exception):
+    pass
+
+def require(condition, code):
+    if not condition:
+        raise CheckBlocked(code)
+
+def check():
+    require(check_output(['/usr/bin/timedatectl', 'show', '-p', 'NTPSynchronized', '--value'],
+                         text=True, timeout=10).strip() == 'yes', 'NTP_UNVERIFIED')
+    roles = ('prop', 'personal')
+    for role in roles:
+        grant = admin('dry-run', role, 'show')
+        require(grant.get('entry_permission') is False and grant.get('dry_run') is True,
+                'PROFILE_PERMISSION_UNVERIFIED')
+        observed = observe(role)
+        require(observed.get('terminal_ownership_verified') is True, 'OWNERSHIP_UNVERIFIED')
+    pending = set(roles)
+    for poll in range(7):
+        for role in roles:
+            if role not in pending:
+                continue
+            result = rpc(role, 'engine_market')
+            require(result.get('ok') is True and result.get('stale') is False
+                    and result.get('trading_authorized') is False
+                    and result.get('observed', {}).get('dry_run') is True
+                    and result.get('terminal_ownership_verified') is True, 'MARKET_RPC_BLOCKED')
+            if result.get('entry_allowed') is True:
+                print(f'role={role} tick_gate=PASS', flush=True)
+                pending.remove(role)
+            else:
+                reason = result.get('entry_blocking_reason')
+                require(reason == 'OFFSET_UNVERIFIED',
+                        reason if reason in ('HISTORY_TIME_UNVERIFIED', 'BARS_UNAVAILABLE',
+                                             'OFFSET_VALIDATION_DISABLED') else 'TICK_GATE_BLOCKED')
+        if not pending:
+            print('RESULT=PASS trading=OFF')
+            return
+        if poll < 6:
+            time.sleep(5)
+    raise CheckBlocked('OFFSET_UNVERIFIED')
+
+try:
+    check()
+except CheckBlocked as error:
+    print('RESULT=BLOCKED code=' + str(error))
+    raise SystemExit(2)
+except Exception:
+    print('RESULT=BLOCKED code=READ_CHECK_FAILED')
+    raise SystemExit(2)
+PY
+  if [ "$rc" -ne 0 ] && ! grep -q '^RESULT=BLOCKED ' "$report"; then
+    printf 'RESULT=BLOCKED code=CHECK_INTERRUPTED\n' >>"$report"
+  fi
+  cat "$report"
+  if [ -t 1 ]; then
+    printf '\033]52;c;%s\a\n' "$(base64 -w0 "$report")"
+  fi
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```
+
+برای بازخوانی آخرین گزارش خصوصی بدون تکرار آزمون، در همان Termius و با root اجرا کنید. خروجی با `REPLAY=YES` مشخص می‌شود.
+
+```bash
+clear
+(
+  report="$(ls -1t /root/linux-mt5-time-check.* 2>/dev/null | sed -n '1p')"
+  if [ -n "$report" ] && [ -f "$report" ] && [ ! -L "$report" ]; then
+    printf 'REPLAY=YES\n'
+    cat "$report"
+    if [ -t 1 ]; then
+      printf '\033]52;c;%s\a\n' "$( { printf 'REPLAY=YES\n'; cat "$report"; } | base64 -w0 )"
+    fi
+  else
+    printf 'RESULT=BLOCKED code=NO_REPORT\n'
+  fi
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```

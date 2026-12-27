@@ -123,6 +123,9 @@ class TimeManagerTests(unittest.TestCase):
                     outer.assertTrue(identity['time_guard_required'])
                     outer.assertIn('profile',identity['time_guard'])
                     return {'state':'filled'}
+                if op=='positions':
+                    outer.assertNotIn('time_guard',identity)
+                    return {'state':'positions','positions':[]}
                 if op=='close':
                     outer.assertNotIn('time_guard',identity)
                     return {'state':'closed'}
@@ -148,22 +151,32 @@ class TimeManagerTests(unittest.TestCase):
         return self.manager.attest(self.wall,.1,'independent fixture UTC')
 
     def validate_roles(self,*roles):
-        self.attest()
         for i in range(3):
             for role in roles:
                 self.manager.validate(role)
             if i<2:self.advance(5)
 
-    def test_unknown_clock_and_raw_diagnostics_no_entry_but_close(self):
+    def test_unknown_clock_and_raw_diagnostics_requires_samples_but_allows_close(self):
         self.assertEqual('unknown',self.manager.status()['clock_health'])
         report = self.manager.validate('PROP')
         self.assertEqual('valid',report['observation']['validation_status'])
         self.assertEqual(UTC,report['normalized_utc_timestamp'])
         self.assertEqual('unknown',report['clock_health'])
-        with self.assertRaisesRegex(TradeError,'current UTC evidence'):
+        with self.assertRaisesRegex(TradeError,'Validate fresh advancing ticks'):
             self.b.request('PROP','open',{'symbol':'XAUUSD'},request_id='missing')
         self.assertNotIn(('PROP','open'),self.operations)
         self.assertEqual('closed',self.b.request('PROP','close',{},request_id='protective-exit')['state'])
+
+    def test_reconciliation_without_attestation_or_ticks_keeps_unknown_reserved(self):
+        from linux_mt5.bridge.executor import BrokerExecutor
+        executor = BrokerExecutor(self.b)
+        request_id = 'uncertain-entry'
+        payload = json.dumps(dict(action='entry',identity=executor.identity('PROP')))
+        executor.reserve(request_id,'PROP',payload)
+        result = executor.reconcile(request_id)
+        self.assertEqual('unknown',result['status'])
+        self.assertFalse(result['resend'])
+        self.assertEqual([('PROP','positions')],self.operations)
 
     def test_clock_health_steps_staleness_and_reboot(self):
         self.assertEqual('healthy',self.attest()['clock_health'])
@@ -185,6 +198,7 @@ class TimeManagerTests(unittest.TestCase):
 
     def test_independent_offsets_entry_guard_no_network_and_replay(self):
         self.validate_roles('PROP','PERSONAL')
+        self.assertIsNone(self.b.store.state('time:clock:v1'))
         self.assertEqual('validated',self.manager.show('PROP')['validation_status'])
         self.assertEqual('validated',self.manager.show('PERSONAL')['validation_status'])
         with patch('socket.create_connection',side_effect=AssertionError('network forbidden')):
@@ -192,6 +206,30 @@ class TimeManagerTests(unittest.TestCase):
         self.advance(301)
         self.assertTrue(self.b.request('PROP','open',{'symbol':'XAUUSD'},request_id='entry')['replayed'])
         self.assertEqual(1,self.operations.count(('PROP','open')))
+
+    def test_legacy_samples_and_attestation_are_optional(self):
+        self.attest()
+        self.validate_roles('PROP')
+        entry, profile = self.manager.account('PROP')
+        key = self.manager.key('PROP','XAUUSD',entry,profile)
+        with self.b.store.transaction():
+            self.b.store.set_state(key.replace(':v2:', ':v1:'), self.b.store.state(key))
+            self.b.store.set_state(key, [])
+        self.assertEqual('OFFSET_UNVERIFIED', self.manager.show('PROP')['entry_blocking_reason'])
+        self.validate_roles('PROP')
+        self.manager.attest(self.wall-30,.1,'optional diagnostic')
+        self.assertEqual('unsafe', self.manager.status()['clock_health'])
+        self.manager.entry_guard('PROP','XAUUSD')
+
+    def test_offset_samples_require_current_boot_and_continuous_wall_clock(self):
+        self.validate_roles('PROP')
+        self.wall += 5
+        with self.assertRaisesRegex(TradeError, 'Validate fresh advancing ticks'):
+            self.manager.entry_guard('PROP','XAUUSD')
+        self.wall -= 5
+        self.boot = 'boot-2'
+        with self.assertRaisesRegex(TradeError, 'Validate fresh advancing ticks'):
+            self.manager.entry_guard('PROP','XAUUSD')
 
     def test_offset_changes_one_account_and_preserves_zero(self):
         self.validate_roles('PROP','PERSONAL')
@@ -235,13 +273,13 @@ class TimeManagerTests(unittest.TestCase):
         self.assertEqual(0,self.manager.show('PROP')['manual_history_offset_minutes'])
         self.manager.entry_guard('PROP','XAUUSD')
 
-    def test_executor_missing_evidence_does_not_reserve_or_probe(self):
+    def test_executor_missing_samples_does_not_reserve_or_probe(self):
         from linux_mt5.bridge.executor import BrokerExecutor
         executor=BrokerExecutor(self.b)
         intent=OrderIntent('blocked','PROP','XAUUSD','buy','.1','10','20','cash',time.time()+60)
         with self.assertRaises(TradeError) as error:
             executor.entry(intent)
-        self.assertEqual('CLOCK_EVIDENCE_MISSING',error.exception.code)
+        self.assertEqual('OFFSET_UNVERIFIED',error.exception.code)
         self.assertEqual(0,self.b.store.db.execute('SELECT count(*) FROM broker_jobs').fetchone()[0])
         self.assertEqual([],self.operations)
 

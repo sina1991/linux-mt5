@@ -488,6 +488,30 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertEqual(self.deploy.user_systemctl("show-environment")[-3:],
                          ("systemctl", "--user", "show-environment"))
 
+    def test_rollback_allows_reviewed_time_files_only_as_a_pair(self):
+        from unittest.mock import patch
+        from linux_mt5.ops.coordinated import (
+            PRE_OPTIONAL_ATTEST_FILES, fingerprint, rollback_code_compatible,
+        )
+        prior = self.root/'prior'
+        required = (*PRE_OPTIONAL_ATTEST_FILES, 'src/linux_mt5/bridge/desired_state.py')
+        legacy = {}
+        for name in required:
+            target = prior/name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((SOURCE/name).read_bytes())
+            if name in PRE_OPTIONAL_ATTEST_FILES:
+                target.write_text('reviewed prior ' + name)
+                legacy[name] = fingerprint(target)
+        with patch('linux_mt5.ops.coordinated.PRE_OPTIONAL_ATTEST_FILES', legacy):
+            self.assertTrue(rollback_code_compatible(prior, SOURCE, required))
+            changed = required[0]
+            (prior/changed).write_bytes((SOURCE/changed).read_bytes())
+            self.assertFalse(rollback_code_compatible(prior, SOURCE, required))
+            (prior/changed).write_text('reviewed prior ' + changed)
+            (prior/required[-1]).write_text('unexpected change')
+            self.assertFalse(rollback_code_compatible(prior, SOURCE, required))
+
     def test_incompatible_rc9_rollback_is_blocked(self):
         self.deploy.stage()
         self.deploy.snapshot()

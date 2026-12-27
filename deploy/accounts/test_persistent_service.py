@@ -48,7 +48,7 @@ class ServiceTests(unittest.TestCase):
    self.assertEqual(r['orders'],[])
    b.request.assert_called_once_with('PERSONAL','observer_orders')
    self.assertNotIn('orders',s.snapshot)
- def test_engine_market_uses_only_read_operations_and_existing_time_evidence(self):
+ def test_engine_market_uses_only_read_operations_and_pending_tick_validation(self):
   from unittest.mock import Mock
   from linux_mt5.contracts import TradeError
   s,p=self.setup_service()
@@ -60,15 +60,15 @@ class ServiceTests(unittest.TestCase):
   manager=Mock()
   manager.account.return_value=({},dict(effective_offset_minutes=0))
   manager.thresholds={}
-  manager.show.return_value=dict(entry_blocking_reason='CLOCK_EVIDENCE_MISSING')
-  manager.entry_guard.side_effect=TradeError('CLOCK_EVIDENCE_MISSING','test')
+  manager.show.return_value=dict(entry_blocking_reason='OFFSET_UNVERIFIED')
+  manager.entry_guard.side_effect=TradeError('OFFSET_UNVERIFIED','test')
   with patch.object(ps,'profile',return_value=p),patch.object(ps,'permitted'),patch.object(ps,'match_bridge'),patch.object(ps,'bridge',return_value=b),patch.object(ps,'verify',return_value=dict(login=p['login'],server=p['server'],terminal='fixture')),patch('linux_mt5.bridge.time_manager.TimeManager',return_value=manager),patch('linux_mt5.bridge.time_policy.tm_tick',return_value=dict(validation_status='valid',normalized_utc=now)):
    result=s.query('engine_market')
    self.assertFalse(result['entry_allowed'])
    self.assertTrue(result['quote']['timestamp_verified'])
    self.assertFalse(result['trading_authorized'])
    self.assertEqual([x.args[1] for x in b.request.call_args_list],['configuration','bars_m1'])
-   manager.validate.assert_not_called()
+   manager.validate.assert_called_once_with(p['alias'],'XAUUSD')
    self.assertIsNone(s.snapshot)
  def test_rpc_rejects_order_before_socket(self):
   with self.assertRaisesRegex(profiles.AdminError,'READ_ONLY_OPERATION_REQUIRED'):rpc_client.call('personal','open')

@@ -667,7 +667,7 @@ def time_guard_check(mt, symbol, guard, origin):
 def execute(mt, c, op, p):
     guard = c.get('time_guard') if op=='open' else None
     if op=='open' and c.get('time_guard_required') and not guard:
-        return dict(state='time_blocked',submitted=False,time_error='CLOCK_EVIDENCE_MISSING')
+        return dict(state='time_blocked',submitted=False,time_error='TIME_GUARD_MISSING')
     origin = c.get('_time_origin') or (time.time(),time.monotonic()) if guard else None
     if guard:
         if 'daily_gate' in p and guard['profile'].get('history_source') != 'utc_epoch':
@@ -1091,7 +1091,7 @@ def serve():
         started = time.monotonic_ns()
         if operation=='open':
             if not identity.get('time_guard'):
-                print(json.dumps(dict(state='time_blocked',submitted=False,time_error='CLOCK_EVIDENCE_MISSING',
+                print(json.dumps(dict(state='time_blocked',submitted=False,time_error='TIME_GUARD_MISSING',
                                       worker_ms=(time.monotonic_ns()-started)/1e6)),flush=True)
                 continue
             identity['time_guard_required'] = True

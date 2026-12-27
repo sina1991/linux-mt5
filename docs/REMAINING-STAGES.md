@@ -1,5 +1,7 @@
 # Remaining stages and release gates
 
+**develop/v2.3** — ورود به نمونه‌های تازهٔ تیک نیاز دارد. ثبت دستی شاهد UTC اختیاری است. پذیرش مشاهدهٔ VPS برای `10a665e` ثبت شده و پذیرش نامزد جدید هنوز باز است. [Time Manager](TIME-MANAGER.md)
+
 The old staging-only run is blocked by Shared Login socket compatibility. New candidate and owner-approved supersession required. [Coordinated deployment](COORDINATED-DEPLOYMENT.md)
 
 VPS evidence remains open from step 2.3. Track the manual gates separately. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
@@ -42,7 +44,7 @@ Mission 01 stages 1–4 implemented as read-only V39 integration. Owner accepted
 
 Mission 05 was moved ahead of finishing 04 by owner approval; a6 implements independent management telemetry and staged recovery ([MONITORING](MONITORING.md)). Return to outstanding 04 before Mission 06.
 
-UTC and independent offset validation are separate from read-only management readiness. Keep `CLOCK_EVIDENCE_MISSING` entry gate closed; stale quote does not itself invalidate a fresh authenticated account balance. Protective exits/reconciliation remain independent of entry gate. Release labels describe management readiness, not authorized or verified live trading.
+Tick validation is an entry prerequisite. `CLOCK_EVIDENCE_MISSING` describes optional UTC diagnostics. A stale quote does not itself invalidate a fresh authenticated account balance. Protective exits/reconciliation remain independent of entry gate. Release labels describe management readiness, not authorized or verified live trading.
 
 If a gate fails, report exact SHA, reason, evidence and next action; fix the smallest relevant component and retest, do not reset user data or release flags. Owner requested v2.2.0 software publication ahead of host acceptance. Main promotion still requires host evidence. Existing VPS uses [coordinated upgrade](COORDINATED-DEPLOYMENT.md), not fresh bootstrap.
 

@@ -1,5 +1,7 @@
 # Linux-MT5 v2.2.0
 
+**develop/v2.3** — ورود به نمونه‌های تازهٔ تیک نیاز دارد. ثبت دستی شاهد UTC اختیاری است. پذیرش مشاهدهٔ VPS برای `10a665e` ثبت شده و پذیرش نامزد جدید هنوز باز است. [Time Manager](docs/TIME-MANAGER.md)
+
 Coordinated backup now recognizes the exact Shared Login dashboard socket enablement and supports explicit staged-only supersession. [Coordinated deployment](docs/COORDINATED-DEPLOYMENT.md)
 
 Owner VPS checks for stages 1–10 [راهنمای آزمون VPS](docs/VPS-STEP-CHECKS.md)

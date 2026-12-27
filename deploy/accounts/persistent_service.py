@@ -63,7 +63,6 @@ class AccountService:
                     if bars.get('state')!='bars_m1' or bars.get('symbol')!='XAUUSD':bars={}
                 except TradeError:
                     bars={}
-                # Existing independent clock evidence is mandatory, never created here.
                 # Gather advancing offset samples only when validation is missing.
                 try:
                     if tm.show(p['alias'])['entry_blocking_reason']=='OFFSET_UNVERIFIED':

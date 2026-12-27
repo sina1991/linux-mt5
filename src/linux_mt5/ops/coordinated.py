@@ -32,9 +32,24 @@ CHECKED_CODE = ("src/linux_mt5/bridge/time_manager.py",
                 "scripts/deploy.py", "deploy/accounts/install.py")
 
 
+# 10a665e observation-mode baseline. These files must be restored together.
+PRE_OPTIONAL_ATTEST_FILES = {
+    "src/linux_mt5/bridge/time_manager.py": "dbb5b220f1eeb90a206df0d528c38a7423b9ed097cf3164eb290d32a2733dd04",
+    "src/linux_mt5/bridge/worker.py": "88d3895961bc87ae21f2031d2bf0255b423f394f4513ec6613840c94ad25c3e9",
+}
+
+
 def fingerprint(path):
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def rollback_code_compatible(prior, source, required):
+    if any(not (prior/name).is_file() or (prior/name).is_symlink() for name in required):
+        return False
+    actual = {name: fingerprint(prior/name) for name in required}
+    expected = {name: fingerprint(source/name) for name in required}
+    return actual == expected or actual == (expected | PRE_OPTIONAL_ATTEST_FILES)
 
 
 def verified_source(path, sha, production=False):
@@ -720,8 +735,7 @@ class Coordinator:
             releases = (self.home/".local/opt/linux-mt5/releases").resolve(strict=True)
             if prior.parent != releases or not (prior/".managed").is_file():
                 raise ValueError("PREVIOUS_RELEASE_UNTRUSTED")
-            if any(not (prior/name).is_file() or fingerprint(prior/name) != fingerprint(self.source/name)
-                   for name in required):
+            if not rollback_code_compatible(prior, self.source, required):
                 raise ValueError("ROLLBACK_SAFETY_GATES_INCOMPATIBLE")
             # Verify that every staged installed root/user file has a restorable original.
             replacements = []

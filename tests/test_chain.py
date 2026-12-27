@@ -19,7 +19,6 @@ class ChainTests(unittest.TestCase):
         self.enterContext(patch('time.time', side_effect=lambda:self.now))
         # Historical scenarios deliberately jump wall time; synthetic clock evidence.
         self.enterContext(patch('linux_mt5.bridge.time_manager.TimeManager.entry_guard',return_value={'fixture':'scenario clock'}))
-        self.enterContext(patch('linux_mt5.bridge.time_manager.TimeManager.require_clock',return_value={'clock_health':'healthy'}))
         self.enterContext(patch.dict(os.environ, {'CHAIN_TEST':'fake'}))
         home = self.enterContext(tempfile.TemporaryDirectory())
         path = Path(home)/'client.json'

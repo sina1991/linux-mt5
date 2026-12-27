@@ -99,11 +99,8 @@ class Chain:
             from .emergency import status
             if status(self.unit.store)['halted']:
                 return dict(status='hold',reason='ENTRY_HALTED')
-            from ..bridge.time_manager import TimeManager
             if self.unit.execution:
                 self.unit.execution.entry_guard()
-            else:
-                TimeManager(self.unit.bridge).require_clock()
         if state['status'] not in ('active','day_limit'):
             return state
         if state['day'] == session['day'] and state['status']=='day_limit':

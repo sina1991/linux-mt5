@@ -1,5 +1,7 @@
 # Current project state — v2.2.0
 
+**develop/v2.3** — ورود به نمونه‌های تازهٔ تیک نیاز دارد. ثبت دستی شاهد UTC اختیاری است. پذیرش مشاهدهٔ VPS برای `10a665e` ثبت شده و پذیرش نامزد جدید هنوز باز است. [Time Manager](TIME-MANAGER.md)
+
 گام ۳.۲ روی c46dd87 به علت Socket ورود مشترک متوقف است. تشخیص تأییدشدهٔ مالک یک پیوند ناسازگار نشان داد. اصلاح نامزد در توسعه ثبت می‌شود و تغییر SHA روی VPS نیازمند پذیرش CI و مجوز مالک است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
@@ -295,3 +297,11 @@ The owner confirmed automatic recovery without manual starts and dashboard acces
 ### Final observation-mode VPS report for 10a665e
 
 Stage 10 at 08:08 UTC passed all automated checks and returned REVIEW for release acceptance. Both managed accounts recovered automatically and reported fresh verified broker identity, zero positions and zero orders, dry run on and trading authorization off. Both wrappers and observers were active and watchdog timers were active. The owner confirmed dashboard access and automatic recovery. The corrected dashboard check passed with the enabled socket and service both running. Installed manifest, CLI version, host NTP and ownership helper checks passed. Candidate CI run 52072156760 and documentation run 52072156783 belong to the exact runtime candidate. Rollback execution remains untested. VPS observation-mode acceptance is complete. Stable publication remains pending explicit owner approval.
+
+### نامزد Time Manager در develop/v2.3
+
+مبنای توسعه `da4ac9bfef3f53449662b302ba32954b4061db3e` است. نمونه‌های تازهٔ تیک شرط ورودند. `time attest` و JSON تشخیصی قبلی حفظ شده‌اند. cache جدید از داده‌های `v1` جداست و بعد از ارتقا برای هر حساب و نماد دوباره پر می‌شود. مجوز معامله، خروج حفاظتی و reconciliation همان کنترل‌های اجرایی را دارند.
+
+آزمون آفلاین محلی ۶۸۵ موفق و دو skip از ۶۸۷ تست Core و ۱۲۸ موفق در آداپتر. دو skip به مدیر systemd فعال و PowerShell نیاز داشتند. آزمون ورود بدون شاهد، cache قدیمی، پرش ساعت و Boot ID، خروج حفاظتی، reconciliation بدون ارسال مجدد، مجوز ورود خاموش و سازگاری Rollback پوشش داده شد. بررسی handbook، file index و دستورهای Termius موفق بود. در دو اجرای ۵۰۰ نمونهٔ مصنوعی، میانه و p95 بررسی gate از ۳۶٫۰ و ۵۱٫۷ به ۱۸٫۳ و ۴۲٫۹ میکروثانیه رسید. اندازه‌گیری شامل اتصال بروکر یا order_send نیست.
+
+SHA کامیت این بخش را در هر دو workflow بررسی کنید. شواهد عملیاتی نصب‌شده برای `10a665e` باقی می‌ماند. پذیرش نامزد و اجرای واقعی Rollback روی VPS پس از مجوز جداگانه ثبت می‌شوند. [راهنمای نامزد](COORDINATED-DEPLOYMENT.md#time-manager-upgrade-and-rollback) و [آزمون مشاهده](VPS-STEP-CHECKS.md#time-manager-without-attestation)
