@@ -295,6 +295,7 @@
 - [tests/test_vps_stage.py](../tests/test_vps_stage.py) — Offline staging-only owner workflow and replay protection.
 - [tests/test_vps_stop.py](../tests/test_vps_stop.py) — Simulate the two owner stop paths without systemd, MT5 or account access.
 - [tests/test_vps_successor.py](../tests/test_vps_successor.py) — Offline successor orchestration tests; no VPS or broker operations.
+- [tests/test_vps_tty.py](../tests/test_vps_tty.py) — Reproduce queued pasted shell lines consuming interactive VPS confirmations.
 - [tests/test_watchdog.py](../tests/test_watchdog.py) — One-terminal recovery with fake Windows inventory and real persistent SQLite.
 - [trade](../trade) — CLI
 - [update.sh](../update.sh) — به‌روزرسانی کنترل‌شده

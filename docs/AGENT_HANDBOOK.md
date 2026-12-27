@@ -2703,6 +2703,17 @@ Offline successor orchestration tests; no VPS or broker operations.
 - `SuccessorTests.test_inspect_and_backup_dispatch(self)` — L70–80
 - `SuccessorTests.test_exact_pinned_helpers(self)` — L82–87
 
+### `tests/test_vps_tty.py`
+
+SHA256: `3bca88e14065d439a1ab09e846cfeb0d627891bea088c814b6a522dde92a2bf7`
+
+Reproduce queued pasted shell lines consuming interactive VPS confirmations.
+
+- `VpsTtyTests` — L14–53
+- `VpsTtyTests.exchange(self, continued)` — L15–47
+- `VpsTtyTests.test_separate_pasted_line_consumed_as_attestation(self)` — L49–50
+- `VpsTtyTests.test_continued_shell_command_waits_for_owner(self)` — L52–53
+
 ### `tests/test_watchdog.py`
 
 SHA256: `af0ee3315e84c5a74dfc89fc99a54a1af5784cf224479b325d0f2a6e0733e1e2`
