@@ -185,6 +185,7 @@
 - [src/linux_mt5/dashboard/assets/index.html](../src/linux_mt5/dashboard/assets/index.html) — index
 - [src/linux_mt5/dashboard/assets/light.css](../src/linux_mt5/dashboard/assets/light.css) — light
 - [src/linux_mt5/dashboard/assets/themes.css](../src/linux_mt5/dashboard/assets/themes.css) — themes
+- [src/linux_mt5/dashboard/practice.py](../src/linux_mt5/dashboard/practice.py) — Reproducible, synthetic M1 practice. Only pure signal evaluation, no dispatch.
 - [src/linux_mt5/dashboard/view.py](../src/linux_mt5/dashboard/view.py) — Packaged V39 presentation assets; no executable prototype or broker calls.
 - [src/linux_mt5/management/__init__.py](../src/linux_mt5/management/__init__.py) — Shared management API. No dependency from the trading execution path.
 - [src/linux_mt5/management/accounts.py](../src/linux_mt5/management/accounts.py) — Read-only warm observer transport and fixed privileged account helper.

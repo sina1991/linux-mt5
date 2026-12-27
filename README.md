@@ -7,7 +7,7 @@
 | وضعیت توسعه و پذیرش | [وضعیت پروژه](docs/PROJECT_STATE.md) |
 | سرور خام | [نصب اولیه](docs/FRESH-INSTALL.md) |
 | سرور فعال | [ارتقا و بازگشت](docs/COORDINATED-DEPLOYMENT.md) |
-| پنل و ورود | [Dashboard](docs/DASHBOARD.md) |
+| پنل، تمرین بدون معامله و ورود | [Dashboard](docs/DASHBOARD.md) |
 | اجرای اتوماتیک | [Full Automatic](docs/PROFILE-EXECUTION.md) |
 | خط فرمان | [CLI](docs/CLI-V2-IMPLEMENTATION.md) |
 | توسعه و عیب‌یابی | [فهرست همهٔ مستندات](docs/INDEX.md) |

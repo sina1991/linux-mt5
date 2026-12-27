@@ -554,7 +554,10 @@ class Coordinator:
             deployed = current.resolve(strict=True)
             if deployed.parent == releases.resolve() and (deployed/".managed").is_file():
                 sources = list((self.source/"src/linux_mt5").rglob("*.py"))
-                sources += [self.source/"src/linux_mt5/dashboard/assets"/name for name in ("index.html","app.css","light.css","themes.css","app.js")]
+                assets = ("index.html", "app.css", "light.css", "themes.css", "app.js")
+                if self.sha == "7344ce47c24e1a678b6ce0cb5e9cea76fdd7019d":
+                    assets = ("index.html", "app.css", "app.js")
+                sources += [self.source/"src/linux_mt5/dashboard/assets"/name for name in assets]
                 sources += [self.source/name for name in ("trade", "mt5-admin", "mt5", "mt5-dashboard")]
                 sources += [p for p in (self.source/"systemd").glob("linux-mt5-*")
                             if p.suffix in (".service", ".timer")]

@@ -2,6 +2,28 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two Sides Trades | Linux-MT5</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" id="theme-light-palette" href="light.css" media="not all"><link rel="stylesheet" href="themes.css"><script defer src="app.js"></script></head>
 <body>
+<dialog id="practice" dir="rtl" lang="fa" aria-labelledby="practice-title">
+ <div class="pr-row"><strong id="practice-title">تمرین نمودار · طلای فرضی</strong><button id="pr-exit">خروج از تمرین ×</button></div>
+ <p>قیمت‌ها ساختگی‌اند. این تمرین سفارشی نمی‌فرستد و اجرای قبلی حساب‌ها را متوقف نمی‌کند.</p>
+ <div class="pr-row">
+  <label>روش <select id="pr-method"><option value="spike">Spike</option><option value="immediate">Immediate</option></select></label>
+  <button id="pr-random">نمودار تصادفی جدید</button>
+  <label>کد نمودار <input id="pr-code" dir="ltr" inputmode="numeric" maxlength="6" size="6"></label><button id="pr-load">نمایش کد</button>
+ </div>
+ <div id="pr-msg" role="status"></div>
+ <section id="pr-run" hidden>
+  <div id="pr-plot" dir="ltr"></div>
+  <input id="pr-range" type="range" dir="ltr" min="1" max="60" value="1" aria-label="انتخاب کندل">
+  <div class="pr-row">
+   <button id="pr-play">پخش</button><button id="pr-prev">قبلی</button><button id="pr-next">بعدی</button>
+   <button id="pr-reset">از ابتدا</button><button id="pr-hit">سیگنال بعدی</button>
+   <label>سرعت <select id="pr-speed"><option value="1200">۱×</option><option value="600">۲×</option><option value="300">۴×</option></select></label>
+  </div>
+  <p id="pr-time"></p><strong id="pr-signal"></strong>
+  <div id="pr-why"></div><div id="pr-effect"></div>
+  <small>مثلث‌ها جهت پیشنهادی پراپ را نشان می‌دهند. اینجا فقط سیگنال و تغییر قیمت بررسی می‌شود. سود، هزینه و اجرای بروکر محاسبه نمی‌شود. برای گزارش ایراد، کد نمودار، روش و شمارهٔ کندل را یادداشت کنید.</small>
+ </section>
+</dialog>
 <aside class="dashboard-sidebar" aria-label="Dashboard navigation">
 <button class="sidebar-toggle" id="sidebar-toggle" aria-expanded="true" title="Collapse sidebar"><span class="nav-icon">☰</span><span class="nav-label">Dashboard</span></button>
 <button data-tab="Overview" aria-current="page" title="Overview"><span class="nav-icon">▦</span><span class="nav-label">Overview</span></button>
@@ -29,7 +51,7 @@
 <section class="overview-choice-tile"><b>Model</b><div id="model-choice"></div></section>
 <section class="overview-choice-tile"><b>Risk</b><div id="risk-choice"></div></section></div></details>
 <div class="panel-heading compact route-panel"><div id="day-route" class="route"><span class="step" id="view-label">profile Yellow · Phase 01</span><span class="line"></span><small id="active-phase-label">Active phase unavailable</small></div></div>
-<section id="chart-box"><div class="chart-tools"><button id="chart-toggle" class="chart-toggle" aria-expanded="true" aria-controls="chart-body">▾ Market Chart</button><select id="chart-role" aria-label="Chart terminal"><option value="personal">PERSONAL</option><option value="prop">PROP</option><option value="dual">Dual</option></select><small class="feed">XAUUSD · M1</small></div><div id="chart-body" class="standard-resize"><div id="chart-content" class="chart-resize"></div></div></section>
+<section id="chart-box"><div class="chart-tools"><button id="chart-toggle" class="chart-toggle" aria-expanded="true" aria-controls="chart-body">▾ Market Chart</button><button id="practice-open" type="button" aria-haspopup="dialog">تمرین بدون معامله · Replay</button><select id="chart-role" aria-label="Chart terminal"><option value="personal">PERSONAL</option><option value="prop">PROP</option><option value="dual">Dual</option></select><small class="feed">XAUUSD · M1</small></div><div id="chart-body" class="standard-resize"><div id="chart-content" class="chart-resize"></div></div></section>
 <section id="sessions37"><div class="ts-head"><button id="ts-toggle" class="chart-toggle" aria-expanded="true" aria-controls="ts-body">▾ Trading Sessions</button><span id="ts-status">Clock unknown</span><button class="secondary" id="time-page">⚙</button></div><div id="ts-body" class="standard-resize"><p id="clock">Clock evidence unavailable.</p><div id="session-window"></div></div></section>
 <section class="chain"><div class="panel-heading planned-heading"><button id="planned-toggle" class="chart-toggle" aria-expanded="true" aria-controls="chain-content">▾ Planned Trades</button><div class="controls"><div class="plan-view-picker" role="group" aria-label="Planned Trades view"><button id="planned-view-cards" class="secondary" aria-pressed="true">Trade Cards</button><button id="planned-view" class="secondary" aria-pressed="false">Allocated</button></div></div></div>
 <div id="planned-mini"></div><div id="chain-content" class="standard-resize">

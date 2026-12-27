@@ -25,3 +25,11 @@ Open the URL printed by the dashboard (including the private fragment token) in 
 - GET /api/risk: configured host risk percent and evaluation flag only, from the existing CLI service; no entry evaluation or permission.
 - All JSON routes require the ephemeral Bearer token; static assets do not expose data. Responses use schema 2.2, no-store, same-origin CSP, strict host/origin checks. No mutating route in default mode. No credentials or live broker requests in default mode.
 - Browser status polling every five seconds when visible, one outstanding request; shared server cache throttles repeated queries. Catalogue loaded manually. Cached snapshots can be stale; no unknown state becomes a verified state. No background query when dashboard is unused.
+
+## تمرین بدون معامله
+
+در Overview کنار Market Chart، «تمرین بدون معامله» را بزنید. نمودار کامل ۶۰ دقیقهٔ فرضی را می‌بینید. «پخش» از ابتدای نمودار کامل شروع می‌کند. نوار زمان را جابه‌جا کنید، «سیگنال بعدی» را بزنید یا روی همان کندل بین Spike و Immediate جابه‌جا شوید. برای مقایسه، کد 123456 و Immediate را انتخاب کنید و کندل سوم و پنجم را ببینید.
+
+کد شش رقمی، نام روش، شمارهٔ کندل، نتیجهٔ مورد انتظار، نتیجهٔ دیده‌شده و نسخه را برای گزارش ایراد نگه دارید. مشخصات حساب لازم نیست. خروج از پنجره پخش را می‌بندد. برای بازسازی از همان نسخه و کد استفاده کنید.
+
+مسیر احراز هویت‌شدهٔ `GET /api/chart/practice/{code}` دادهٔ ساختگی را در حافظه تولید می‌کند. زمان در یک جلسهٔ فرضی ثابت است. تابع اصلی `legacy_signals.generate` فقط کندل‌های بسته تا همان لحظه را دریافت می‌کند. جهت‌ها از طرح دوطرفه می‌آیند. اختلاف قیمت پس از سیگنال، سود یا زیان معامله نیست. این تمرین کنترل ریسک، اخبار، تأخیر، اسلیپیج یا اجرای بروکر را اعتبارسنجی نمی‌کند. تنظیمات حساب، پروفایل و روش عملیاتی تغییر نمی‌کنند. تمرین به اجرای مستقل قبلی فرمان توقف نمی‌دهد.

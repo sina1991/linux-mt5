@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import secrets
 import time
-from . import api, view
+from . import api, view, practice
 from ..management import monitoring
 from ..management.system import runtime_user
 from ..management.errors import ManagementError
@@ -124,6 +124,17 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path in ASSETS:
             mime, content = ASSETS[self.path]
             self.reply(200, mime, content.encode())
+        elif re.fullmatch(r'/api/chart/practice/[1-9][0-9]{5}', self.path):
+            if not self.authenticated():
+                self.reply(401, 'application/json', b'{"ok":false,"error":{"code":"AUTH_REQUIRED"}}')
+                return
+            try:
+                data = practice.replay(int(self.path.rsplit('/', 1)[1]))
+                body = json.dumps(dict(schema_version=api.SCHEMA, ok=True, data=data), allow_nan=False)
+            except Exception:
+                self.reply(503, 'application/json', b'{"ok":false,"error":{"code":"PRACTICE_UNAVAILABLE"}}')
+                return
+            self.reply(200, 'application/json', body.encode())
         elif self.path in self.server.readers:
             if not self.authenticated():
                 self.reply(401, 'application/json', b'{"ok":false,"error":{"code":"AUTH_REQUIRED"}}')

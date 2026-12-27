@@ -628,3 +628,17 @@ body{--profile:#eab308} .dashboard-sidebar button[aria-current=page]{border-colo
 
 .market-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
 .market-role{min-width:0}
+
+#practice{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:clamp(12px,3vw,26px);width:min(94vw,850px);max-height:92dvh;overflow:auto;line-height:1.85;font:15px/1.85 Tahoma,Arial,sans-serif}
+#practice::backdrop{background:#071225ad}
+#practice .pr-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#practice-title{margin-inline-end:auto;font-size:18px}
+#practice :is(button,input,select){font:inherit;color:inherit;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:5px 10px;min-height:40px}
+#practice button:hover,#practice-open{border-color:var(--blue)}
+#practice #pr-play{background:#175bc3;color:white;min-width:84px}
+#practice button:disabled{opacity:.5}
+#practice #pr-range{display:block;width:100%;padding:0;accent-color:var(--blue)}
+#pr-plot svg{display:block;width:100%;background:var(--bg);border-radius:12px;margin-top:12px}
+#practice small{display:block;margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+#practice #pr-signal{display:block;padding:7px 12px;border-inline-start:4px solid var(--blue);background:var(--bg)}
+#practice [hidden]{display:none!important}

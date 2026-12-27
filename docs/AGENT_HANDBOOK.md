@@ -85,6 +85,7 @@ CLI → bridge/watchdog.py → Terminals.inspect و start_locked. قفل‌ها 
 units/risk.py — بودجه ریسک، بررسی Simulator و BrokerRisk و guard_limits. bridge/daily_math.py — محاسبات history و روز بدون وابستگی به CLI. bridge/daily.py — DailyGate و latch روز. bridge/guard.py — خروج مبتنی بر PnL پوزیشن مدیریت‌شده. ورود و خروج دو مسیر مستقل‌اند؛ بستن نباید با محدودیت ورود مسدود شود. هیچ آستانه‌ای به تنهایی جایگزین شواهد broker نیست. docs/daily-risk.md و docs/risk-guard.md مرجع تعریف سیاست و تست هستند.
 
 ## فصل ۷ — Strategy و داده M1
+تمرین نمودار با [کد سناریو](DASHBOARD.md) فقط طرح سیگنال را در حافظه ارزیابی می‌کند.
 برای افزودن استراتژی فقط [راهنمای موضوعی](ADD-STRATEGY.md) و فایل‌های مرتبط را بخوانید.
 
 units/strategy.py — واسط استراتژی پایه. units/strategy_engine.py — registry نسخه‌دار، strict_json، StrategyPlan، StrategyRunner، receipt سیگنال و dispatch به backend. units/legacy_m1.py — Detector و Session. units/legacy_signals.py — ساخت Signal ID، validate_source، generate و prop_side. Immediate خلاف جهت شکاف و Spike هم‌جهت حرکت است. expiry در دقیقه بعد از تأیید است. زمان پژوهشی تنها در generate مجاز است. generate-live داده بسته از Worker می‌گیرد و صرفا تولید سیگنال می‌کند. نسخه ۱ strategy pair به مسیر قدیمی محدود است. برای اتصال آزمایشی از phase chain استفاده کنید.
@@ -684,7 +685,7 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `c8a5b8cddb1b4baf871d67c3d8fd29f74a8ef4c6f03deac5ff32f1ded43f0ebc`
+SHA256: `9af6cea3c6ab194097d9224c98be8ca2d4837746c6523534501732b78f811741`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
@@ -692,15 +693,15 @@ Dashboard transport for loopback and the owner-authenticated Shared Login socket
 - `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L24–51
 - `LocalServer.read(self, path)` — L53–70
 - `LocalServer.get_request(self)` — L72–75
-- `Handler` — L78–177
+- `Handler` — L78–188
 - `Handler.log_message(self, *args)` — L79–80
 - `Handler.reply(self, status, content_type, body)` — L82–93
 - `Handler.allowed_origin(self, post=False)` — L95–112
 - `Handler.authenticated(self)` — L114–119
-- `Handler.do_GET(self)` — L121–134
-- `Handler.do_POST(self)` — L136–172
-- `Handler.do_PUT(self)` — L174–175
-- `main()` — L180–210
+- `Handler.do_GET(self)` — L121–145
+- `Handler.do_POST(self)` — L147–183
+- `Handler.do_PUT(self)` — L185–186
+- `main()` — L191–221
 
 ### `src/linux_mt5/dashboard/api.py`
 
@@ -717,6 +718,14 @@ Explicit display projections: no credential, identity or execution payloads.
 - `account_change(request)` — L89–96
 - `exposure()` — L99–127 — On-demand host inventory, independently verified per role and operation.
 - `chart()` — L129–148 — Closed candles via the managed observers, independent of entry freshness.
+
+### `src/linux_mt5/dashboard/practice.py`
+
+SHA256: `3f130259567ab96b484345e3c15dff0eaca90afedfa3c02c0d185fef99adfb34`
+
+Reproducible, synthetic M1 practice. Only pure signal evaluation, no dispatch.
+
+- `replay(seed)` — L8–40
 
 ### `src/linux_mt5/dashboard/view.py`
 
@@ -904,7 +913,7 @@ Administrative command router. Does not instantiate a trading client.
 
 ### `src/linux_mt5/ops/coordinated.py`
 
-SHA256: `6d94e85e00639b552099c5fd860a18a3c5db497f764e25787cff73e74da41d5e`
+SHA256: `c0deab35829d6148b20cffa6aa69cb54b5f6434bcf679c19bbf029fb8f3831e6`
 
 Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline plans.
 
@@ -914,7 +923,7 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `backup_database(src, dst)` — L76–88
 - `safe_copy(src, dst)` — L91–97
 - `render_isolated(source, destination, uid, group, home, display)` — L100–122 — Use actual account adapter renderer and user-unit templates, but never live paths.
-- `Coordinator` — L125–980 — One maintenance stage per invocation; interrupted stages never auto-replay.
+- `Coordinator` — L125–983 — One maintenance stage per invocation; interrupted stages never auto-replay.
 - `Coordinator.__init__(self, source, sha, root='/', evidence=None)` — L127–164
 - `Coordinator.ensure_run_workspace(self)` — L166–179
 - `Coordinator.ledgers(self)` — L181–182
@@ -935,14 +944,14 @@ Coordinated SHA-pinned maintenance; explicit, auditable steps and safe offline p
 - `Coordinator.stage(self)` — L460–473
 - `Coordinator.snapshot(self)` — L475–528 — Online SQLite copies after quiesce; protected configs and ciphertext copied.
 - `Coordinator.command(self, *args)` — L530–534
-- `Coordinator.health(self)` — L536–582 — Compare installed executables, account adapter and unit files against source.
-- `Coordinator.advance(self, authorized=False)` — L584–649
-- `Coordinator.supersede_staged(self, previous_source, previous_sha, authorized=False)` — L651–696 — Explicitly retire an untouched staging-only run for this reviewed successor.
-- `Coordinator.rollback(self, authorized=False, *, fresh_window=False)` — L698–818 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
-- `Coordinator.archive_rolled_back(self, baseline_source, baseline_sha, *, authorized=False)` — L820–858 — Preserve the completed rollback before a second installation of this SHA.
-- `Coordinator._verify_interrupted(self, step)` — L860–964 — Check evidence of a finished interrupted stage, never execute it again.
-- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L966–980
-- `main(argv=None)` — L983–1018
+- `Coordinator.health(self)` — L536–585 — Compare installed executables, account adapter and unit files against source.
+- `Coordinator.advance(self, authorized=False)` — L587–652
+- `Coordinator.supersede_staged(self, previous_source, previous_sha, authorized=False)` — L654–699 — Explicitly retire an untouched staging-only run for this reviewed successor.
+- `Coordinator.rollback(self, authorized=False, *, fresh_window=False)` — L701–821 — Compatible prior release only; never revert ledgers, profiles or ciphertext.
+- `Coordinator.archive_rolled_back(self, baseline_source, baseline_sha, *, authorized=False)` — L823–861 — Preserve the completed rollback before a second installation of this SHA.
+- `Coordinator._verify_interrupted(self, step)` — L863–967 — Check evidence of a finished interrupted stage, never execute it again.
+- `Coordinator.recovery(self, *, confirm_verified=False, authorized=False)` — L969–983
+- `main(argv=None)` — L986–1021
 
 ### `src/linux_mt5/ops/deployment_journal.py`
 
@@ -1834,7 +1843,7 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_dashboard.py`
 
-SHA256: `3dcac6fe9c1508df53eb6a4765df8b67faa16e2fad4f97cabadb20b5fb1c55fa`
+SHA256: `41301e61ce0d0adcac35489181a185832f5692947784fbb9d9b0546b18a42b47`
 
 Read-only local HTTP and service-projection contracts.
 
@@ -1847,17 +1856,18 @@ Read-only local HTTP and service-projection contracts.
 - `ViewTests` — L82–113
 - `ViewTests.test_v39_shell_and_no_prototype_runtime(self)` — L83–106
 - `ViewTests.test_js_behavior(self)` — L109–113
-- `HTTPTests` — L116–166
+- `HTTPTests` — L116–187
 - `HTTPTests.setUp(self)` — L117–132
 - `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L134–143
 - `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L145–159
-- `HTTPTests.test_assets_and_generic_error(self)` — L161–166
-- `AccountHTTPTests` — L169–226
-- `AccountHTTPTests.test_terminal_actions_require_confirmation_and_use_existing_guard(self)` — L170–179
-- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L181–226
-- `SharedLoginTests` — L229–307
-- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L230–250
-- `SharedLoginTests.test_shared_manager_requires_owner_origin_and_existing_action(self)` — L252–307
+- `HTTPTests.test_practice_replay_is_reproducible_and_read_only(self)` — L161–180
+- `HTTPTests.test_assets_and_generic_error(self)` — L182–187
+- `AccountHTTPTests` — L190–247
+- `AccountHTTPTests.test_terminal_actions_require_confirmation_and_use_existing_guard(self)` — L191–200
+- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L202–247
+- `SharedLoginTests` — L250–328
+- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L251–271
+- `SharedLoginTests.test_shared_manager_requires_owner_origin_and_existing_action(self)` — L273–328
 
 ### `tests/test_fresh_install.py`
 
@@ -3251,19 +3261,20 @@ Owner-authorized transition to the reviewed dashboard-socket fix; no installatio
 
 ### `scripts/vps_time_upgrade.py`
 
-SHA256: `71b574d599d97010cfc2c596eb79dd5bbbe0fa2d2bc0f6001f05c54575c0c39e`
+SHA256: `5a1830a39eac8f729435409d5665c97d7dcc1f6c63622d3bb2f01be2a31b503b`
 
 Owner-run quiesce and backup for the pinned Time Manager candidate.
 
-- `checkout(sha)` — L22–23
-- `quiesce(candidate, installed, marker)` — L26–76
-- `quiesce_and_backup(target=TARGET, baseline_sha=BASELINE, marker=None)` — L79–100
-- `rollback_after_reboot()` — L103–143
-- `activate(restored=False)` — L146–217
-- `activate_restored()` — L220–221
-- `reinstall_and_activate()` — L224–274
-- `backup_dashboard_upgrade()` — L277–288
-- `main()` — L291–325
+- `checkout(sha)` — L24–25
+- `quiesce(candidate, installed, marker)` — L28–78
+- `quiesce_and_backup(target=TARGET, baseline_sha=BASELINE, marker=None)` — L81–102
+- `rollback_after_reboot(target=TARGET, baseline_sha=BASELINE, *, dashboard=False)` — L105–146
+- `restore_dashboard(sha)` — L149–153
+- `activate(restored=False, target=TARGET, baseline_sha=BASELINE)` — L156–227
+- `activate_restored()` — L230–231
+- `reinstall_and_activate(target=TARGET, baseline_sha=BASELINE, *, dashboard=False)` — L234–308
+- `backup_dashboard_upgrade()` — L311–322
+- `main()` — L325–368
 
 ### `scripts/vps_window.py`
 

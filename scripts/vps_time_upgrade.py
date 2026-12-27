@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import runpy
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import tempfile
 from types import SimpleNamespace
 
 from linux_mt5.management.accounts import admin
+from linux_mt5.ops.deployment_journal import Journal
 from linux_mt5.ops.coordinated import Coordinator, STEPS, fingerprint
 
 TARGET = "7344ce47c24e1a678b6ce0cb5e9cea76fdd7019d"
@@ -100,9 +102,9 @@ def quiesce_and_backup(target=TARGET, baseline_sha=BASELINE, marker=None):
     print("backup_verified=YES journal_steps=3/9 installation=NOT_STARTED")
 
 
-def rollback_after_reboot():
-    candidate = checkout(TARGET)
-    baseline = checkout(BASELINE)
+def rollback_after_reboot(target=TARGET, baseline_sha=BASELINE, *, dashboard=False):
+    candidate = checkout(target)
+    baseline = checkout(baseline_sha)
     state = candidate.journal.read()
     if state["steps"] != list(STEPS) or state["inflight"] or state.get("rolled_back"):
         raise ValueError("ROLLBACK_JOURNAL_REVIEW")
@@ -111,8 +113,9 @@ def rollback_after_reboot():
     scripts = candidate.source/"scripts"
     check = runpy.run_path(str(scripts/"vps_check.py"))
     postboot = runpy.run_path(str(scripts/"vps_postboot.py"))
-    saved = json.loads((candidate.run_workspace/"owner-activation-attempt/pre-reboot.json").read_text())
-    if saved.get("source_sha") != TARGET or saved.get("boot_reference") == check["boot"]():
+    record = "owner-final-activation/verified.json" if dashboard else "owner-activation-attempt/pre-reboot.json"
+    saved = json.loads((candidate.run_workspace/record).read_text())
+    if saved.get("source_sha") != target or not saved.get("boot_reference") or saved["boot_reference"] == check["boot"]():
         raise ValueError("FRESH_BOOT_UNVERIFIED")
     candidate._verify_interrupted("backed_up")
     files = json.loads((candidate.backup/"manifest.json").read_text())["files"]
@@ -133,19 +136,26 @@ def rollback_after_reboot():
     print("rollback_baseline=VERIFIED backup=PASS trading=OFF", flush=True)
 
     backup, ask = quiesce(candidate, candidate, "time-rollback-pause")
-    evidence = backup["attestation"](TARGET, ask)
+    evidence = backup["attestation"](target, ask)
     candidate.evidence = backup["save_evidence"](evidence)
     result = candidate.rollback(authorized=True, fresh_window=True)
     if result.get("rollback") != "completed" or not candidate.journal.read().get("rolled_back"):
         raise ValueError("ROLLBACK_RESULT_UNVERIFIED")
     check["installed"](baseline)
     postboot["compare"](candidate, fingerprint, files, pwd.getpwnam(candidate.user).pw_uid)
-    print("rollback_verified=YES restored_sha=" + BASELINE + " services_started=NO")
+    print("rollback_verified=YES restored_sha=" + baseline_sha + " services_started=NO")
 
 
-def activate(restored=False):
-    candidate = checkout(TARGET)
-    installed = checkout(BASELINE) if restored else candidate
+def restore_dashboard(sha):
+    rollback_after_reboot(sha, TARGET, dashboard=True)
+    subprocess.run(["systemctl", "try-restart", "linux-mt5-dashboard.service"],
+                   check=True, capture_output=True, timeout=90)
+    activate(True, sha, TARGET)
+
+
+def activate(restored=False, target=TARGET, baseline_sha=BASELINE):
+    candidate = checkout(target)
+    installed = checkout(baseline_sha) if restored else candidate
     state = candidate.journal.read()
     if (state["steps"] != list(STEPS) or state["inflight"]
             or bool(state.get("rolled_back")) != restored):
@@ -221,9 +231,9 @@ def activate_restored():
     activate(restored=True)
 
 
-def reinstall_and_activate():
-    candidate = checkout(TARGET)
-    baseline = checkout(BASELINE)
+def reinstall_and_activate(target=TARGET, baseline_sha=BASELINE, *, dashboard=False):
+    candidate = checkout(target)
+    baseline = checkout(baseline_sha)
     scripts = candidate.source/"scripts"
     check = SimpleNamespace(**runpy.run_path(str(scripts/"vps_check.py")))
     start = SimpleNamespace(**runpy.run_path(str(scripts/"vps_patch_start.py")))
@@ -233,18 +243,39 @@ def reinstall_and_activate():
     stop.runtime.__globals__["subprocess"] = SimpleNamespace(
         run=start.read_status, DEVNULL=subprocess.DEVNULL)
 
-    verified = candidate.run_workspace/"owner-restored-activation/verified.json"
-    if verified.is_symlink() or not verified.is_file() or verified.stat().st_uid != 0:
-        raise ValueError("RESTORED_HEALTH_RECORD_MISSING")
-    if json.loads(verified.read_text()) != {"source_sha": BASELINE, "boot_reference": check.boot()}:
-        raise ValueError("RESTORED_HEALTH_RECORD_STALE")
-    check.installed(baseline)
-    check.services(baseline, "7")
-    check.live(("PROP", "PERSONAL"))
-    candidate.archive_rolled_back(baseline.source, BASELINE, authorized=True)
-    print("first_install_and_rollback=ARCHIVED", flush=True)
+    if not dashboard:
+        verified = candidate.run_workspace/"owner-restored-activation/verified.json"
+        if verified.is_symlink() or not verified.is_file() or verified.stat().st_uid != 0:
+            raise ValueError("RESTORED_HEALTH_RECORD_MISSING")
+        if json.loads(verified.read_text()) != {"source_sha": BASELINE, "boot_reference": check.boot()}:
+            raise ValueError("RESTORED_HEALTH_RECORD_STALE")
+        check.installed(baseline)
+        check.services(baseline, "7")
+        check.live(("PROP", "PERSONAL"))
+        candidate.archive_rolled_back(baseline.source, BASELINE, authorized=True)
+        print("first_install_and_rollback=ARCHIVED", flush=True)
 
-    quiesce_and_backup()
+        quiesce_and_backup()
+    else:
+        state = candidate.journal.read()
+        if state["steps"] or state["inflight"] or state.get("rolled_back"):
+            raise ValueError("JOURNAL_NOT_EMPTY")
+        for path in (candidate.workspace/"runs").glob("*/journal.json"):
+            prior = Journal(path, path.parent.name).read()
+            if prior.get("inflight") or (prior["steps"] and prior["steps"] != list(STEPS)
+                                         and not prior.get("rolled_back") and not prior.get("abandoned_staged")):
+                raise ValueError("OTHER_DEPLOYMENT_UNFINISHED")
+        check.installed(baseline)
+        if json.loads((candidate.admin/"policy.json").read_text()).get("order_execution_authorized") is not False:
+            raise ValueError("TRADING_POLICY_REVIEW")
+        if check.command("timedatectl", "show", "--property=NTPSynchronized", "--value") != "yes":
+            raise ValueError("HOST_NTP_NOT_SYNCHRONIZED")
+        socket = check.unit(candidate, "linux-mt5-dashboard.socket")
+        if socket["ActiveState"] != "active" or socket["SubState"] != "listening" or socket["UnitFileState"] != "enabled":
+            raise ValueError("DASHBOARD_SOCKET_UNAVAILABLE")
+        candidate.backup_preflight()
+        install.source_access(SimpleNamespace(coordinator=lambda: checkout(candidate.sha)), candidate, approved=True)
+        quiesce_and_backup(candidate.sha, baseline.sha, "dashboard-upgrade-pause")
     state = candidate.journal.read()
     if state["steps"] != list(STEPS[:3]) or state["inflight"]:
         raise ValueError("REINSTALL_BACKUP_UNVERIFIED")
@@ -262,7 +293,7 @@ def reinstall_and_activate():
         print("advance=" + step + " REQUESTED", flush=True)
         result = candidate.advance(authorized=True)
         state = candidate.journal.read()
-        if (result.get("step") != step or result.get("source_sha") != TARGET
+        if (result.get("step") != step or result.get("source_sha") != candidate.sha
                 or state["steps"] != list(STEPS[:count]) or state["inflight"]):
             raise ValueError("INSTALL_STAGE_UNCONFIRMED")
         candidate._verify_interrupted(step)
@@ -271,7 +302,10 @@ def reinstall_and_activate():
         print(f"step={step} PASS journal_steps={count}/9", flush=True)
     check.installed(candidate)
     print("reinstallation_verified=YES journal_steps=9/9", flush=True)
-    activate()
+    if dashboard:
+        subprocess.run(["systemctl", "try-restart", "linux-mt5-dashboard.service"],
+                       check=True, capture_output=True, timeout=90)
+    activate(target=candidate.sha, baseline_sha=baseline.sha)
 
 
 def backup_dashboard_upgrade():
@@ -297,7 +331,15 @@ def main():
              "--approved-start-candidate": ("candidate-health", activate),
              "--approved-reinstall": ("reinstall", reinstall_and_activate),
              "--approved-dashboard-backup": ("dashboard-backup", backup_dashboard_upgrade)}
-    if len(sys.argv) != 2 or sys.argv[1] not in modes or os.geteuid() != 0:
+    dashboard = len(sys.argv) == 3 and sys.argv[1] in ("--approved-dashboard-install", "--approved-dashboard-rollback")
+    if dashboard:
+        sha = sys.argv[2]
+        if (not re.fullmatch("[0-9a-f]{40}", sha)
+                or Path(__file__).resolve() != Path("/opt/linux-mt5", "review-"+sha, "scripts", "vps_time_upgrade.py")):
+            return 2
+        modes["--approved-dashboard-install"] = ("dashboard-install", lambda: reinstall_and_activate(sha, TARGET, dashboard=True))
+        modes["--approved-dashboard-rollback"] = ("dashboard-rollback", lambda: restore_dashboard(sha))
+    if (len(sys.argv) != 2 and not dashboard) or sys.argv[1] not in modes or os.geteuid() != 0:
         return 2
     if (REPORTS.is_symlink() or REPORTS.stat().st_uid != 0
             or REPORTS.stat().st_mode & 0o777 != 0o700):
@@ -307,7 +349,7 @@ def main():
         rc = 0
         with redirect_stdout(report), open(os.devnull, "w") as sink, redirect_stderr(sink):
             if stage != "dashboard-backup":
-                print("target=" + TARGET, flush=True)
+                print("target=" + (sha if dashboard else TARGET), flush=True)
             try:
                 fd = os.open(REPORTS/".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
                 with os.fdopen(fd, "a") as lock:
@@ -321,6 +363,7 @@ def main():
                     reason = "CHECK_FAILED_" + type(error).__name__
                 print("RESULT=BLOCKED stage=" + stage + " code=" + reason)
                 rc = 2
+    print("Private report:", report.name)
     print(Path(report.name).read_text(), end="")
     return rc
 

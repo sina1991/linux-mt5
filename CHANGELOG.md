@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## Unreleased
+
+Seeded XAUUSD practice replay and a coordinated dashboard upgrade from 7344ce4.
+
 ## 2.3.0rc1
 
 Full Automatic dashboard, 27-13 themes, phase planning, strategy lessons and session evidence. See [acceptance](docs/DASHBOARD-27-13.md).

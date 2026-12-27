@@ -856,3 +856,85 @@ poll();
 loadAccounts();
 loadChart();
 loadMonitoring('history');
+
+// A modal keeps account controls inert. No writes or shared live-chart state.
+(function practiceReplay(){
+ const modal=$('practice'), get=id=>$('pr-'+id);
+ let frames=[], index=0, timer=null, generation=0, seed;
+ function pause(){
+  clearInterval(timer);timer=null;get('play').textContent='پخش';
+ }
+ function draw(){
+  const method=get('method').value, visible=frames.slice(0,index+1);
+  const frame=visible[index], bar=frame.bar, decision=frame[method];
+  const high=Math.max(...visible.map(f=>f.bar.high)),low=Math.min(...visible.map(f=>f.bar.low));
+  const y=p=>197-(p-low)*162/(high-low||1);
+  const plot=sv('svg',{viewBox:'0 0 760 234',role:'img','aria-label':'کندل‌های فرضی یک دقیقه‌ای و سیگنال پراپ'});
+  for(let n=0;n<=3;n++){
+   const p=low+n*(high-low)/3;
+   plot.append(sv('line',{x1:8,x2:680,y1:y(p),y2:y(p),stroke:'currentColor',opacity:.14}),
+    sv('text',{x:686,y:y(p)+5,fill:'currentColor','font-size':15},p.toFixed(2)));
+  }
+  let count=0,last=-1;
+  visible.forEach((f,i)=>{
+   const b=f.bar,x=15+i*11.1,color=b.close>=b.open?'#119c80':'#e45361';
+   plot.append(sv('line',{x1:x,x2:x,y1:y(b.high),y2:y(b.low),stroke:color}),
+    sv('rect',{x:x-3.5,y:y(Math.max(b.open,b.close)),width:7,height:Math.max(1,Math.abs(y(b.open)-y(b.close))),fill:color}));
+   if(f[method].sides){
+    count++;
+    if(i<index)last=i;
+    const buy=f[method].sides[0]==='buy';
+    plot.append(sv('text',{x,y:buy?y(b.low)+17:y(b.high)-7,'text-anchor':'middle',fill:'currentColor','font-size':12},buy?'▲':'▼'));
+   }
+  });
+  get('plot').replaceChildren(plot);
+  get('range').value=index+1;get('prev').disabled=!index;get('next').disabled=index===59;
+  get('hit').disabled=!frames.some(f=>f[method].sides);
+  get('time').textContent='کد '+seed+' · کندل '+(index+1)+' از ۶۰ · ساعت فرضی '+bar.openTime.slice(11,16)+' · بسته شدن '+bar.close.toFixed(2)+' · تعداد سیگنال '+count;
+  const side=s=>s==='buy'?'خرید':'فروش';
+  get('signal').textContent=decision.sides?'پراپ: '+side(decision.sides[0])+'  |  شخصی: '+side(decision.sides[1]):'صبر کنید · سیگنال تازه‌ای نیست';
+  get('why').textContent=decision.reason==='M1_PENDING'?'این روش به سه کندل بسته نیاز دارد. به کندل بعدی بروید.':
+   method==='spike'?(decision.sides?'کندل قوی است. پراپ هم‌جهت حرکت کندل است.':'بدنه یا محل بسته شدن برای یک حرکت قوی کافی نیست.'):
+   (decision.sides?'بین کندل اول و سوم فاصله افتاده و کندل وسط قوی است. پراپ خلاف جهت حرکت است.':'شرط فاصله بین دو کندل و قدرت کندل میانی هم‌زمان برقرار نیست.');
+  let effect='';
+  if(last>=0){
+   const delta=bar.close-visible[last].bar.close;
+   const move=visible[last][method].sides[0]==='buy'?delta:-delta;
+   effect='از سیگنال کندل '+(last+1)+' تا اینجا قیمت '+Math.abs(delta).toFixed(2)+' واحد '+(move===0?'تغییر کرده (بدون حرکت).':move>0?'به نفع پراپ و خلاف جهت شخصی حرکت کرده.':'به نفع شخصی و خلاف جهت پراپ حرکت کرده.');
+  }
+  get('effect').textContent=effect;
+ }
+ function seek(i){pause();index=i;draw();}
+ function play(){
+  if(timer)return pause();
+  if(index===59)seek(0);
+  get('play').textContent='مکث';
+  timer=setInterval(()=>{index++;draw();if(index===59)pause();},Number(get('speed').value));
+ }
+ async function load(code){
+  const id=++generation;pause();frames=[];get('run').hidden=true;get('plot').replaceChildren();
+  if(!/^[1-9][0-9]{5}$/.test(code)){get('msg').textContent='کد شش رقمی معتبر وارد کنید.';return;}
+  get('code').value=code;get('msg').textContent='در حال ساخت نمودار تمرینی…';
+  try{
+   const data=await read('/api/chart/practice/'+code);
+   if(id!==generation)return;
+   if(data.synthetic!==true||String(data.seed)!==code||data.frames.length!==60)throw Error();
+   frames=data.frames;seed=code;get('msg').textContent='پخش را بزنید یا با نوار زیر نمودار یک کندل را انتخاب کنید.';
+   seek(59);get('run').hidden=false;
+  }catch(e){if(id===generation)get('msg').textContent='تمرین بارگذاری نشد. اتصال را بررسی کنید و دوباره تلاش کنید.';}
+ }
+ const random=()=>load(String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000));
+ $('practice-open').addEventListener('click',()=>{modal.showModal();random();});
+ modal.addEventListener('close',()=>{generation++;pause();frames=[];get('run').hidden=true;get('plot').replaceChildren();get('code').value='';});
+ get('exit').addEventListener('click',()=>modal.close());
+ get('load').addEventListener('click',()=>load(get('code').value.trim().replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776))));
+ get('random').addEventListener('click',random);
+ get('method').addEventListener('change',()=>{if(frames.length)seek(index);});
+ get('play').addEventListener('click',play);
+ get('prev').addEventListener('click',()=>seek(Math.max(0,index-1)));
+ get('next').addEventListener('click',()=>seek(Math.min(59,index+1)));
+ get('reset').addEventListener('click',()=>seek(0));
+ get('range').addEventListener('input',()=>seek(Number(get('range').value)-1));
+ get('hit').addEventListener('click',()=>{const method=get('method').value,i=frames.findIndex((f,n)=>n>index&&f[method].sides);seek(i>=0?i:frames.findIndex(f=>f[method].sides));});
+ get('speed').addEventListener('change',()=>{if(timer){pause();play();}});
+})();

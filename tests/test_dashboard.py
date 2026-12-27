@@ -158,6 +158,27 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request('/api/status')[0],200)
         self.assertEqual(self.calls,1)
 
+    def test_practice_replay_is_reproducible_and_read_only(self):
+        path = '/api/chart/practice/123456'
+        self.assertEqual(self.request(path, authenticated=False)[0], 401)
+        self.assertEqual(self.request(path, 'POST')[0], 405)
+        self.assertEqual(self.request(path+'0')[0], 404)
+        status, body, _ = self.request(path)
+        self.assertEqual(status, 200)
+        self.assertEqual(body, self.request(path)[1])
+        self.assertNotEqual(body, self.request('/api/chart/practice/123457')[1])
+        data = json.loads(body)['data']
+        self.assertTrue(data['synthetic'])
+        self.assertEqual(len(data['frames']), 60)
+        self.assertEqual(data['frames'][0]['immediate'], {'reason':'M1_PENDING'})
+        for method in ('spike', 'immediate'):
+            hits = [f[method]['sides'] for f in data['frames'] if 'sides' in f[method]]
+            self.assertTrue(hits)
+            self.assertTrue(all(sorted(hit) == ['buy','sell'] for hit in hits))
+        self.assertNotIn(b'account_id', body)
+        self.assertNotIn(b'order', body)
+        self.assertEqual(self.calls, 0)
+
     def test_assets_and_generic_error(self):
         self.assertEqual(self.request('/', authenticated=False)[0], 200)
         self.assertIn(b'textContent',self.request('/app.js')[1])
