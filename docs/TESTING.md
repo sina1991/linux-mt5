@@ -88,3 +88,7 @@ Five offline tests in tests/test_vps_stage.py verify one staged advance, rejecti
 ### Quiesce and backup
 
 Eight offline tests in tests/test_vps_backup.py cover conservative capture time, both roles, refusal/expiry/clock jump, private evidence, two ordered advances, failed postcheck, read-only inspection and no installation. They use mocked host operations plus the actual exposure validator. No live evidence implied.
+
+### Backup link diagnostic
+
+Three offline tests in tests/test_vps_links.py use the existing Coordinator policy to cover supported relative/absolute enablement links, rejected socket links, outside targets, non-unit links, missing and chained targets, and safe redaction. Tests check that links remain unchanged. No live diagnosis implied.

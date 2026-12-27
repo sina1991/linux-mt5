@@ -290,3 +290,27 @@ printf '\a'
 printf '\a'
 printf '\a'
 ```
+
+## Backup symlink diagnosis — step 3.2 blocked
+
+در ۰۲:۵۱:۲۳ UTC مرحلهٔ ۳.۲ پیش از تولید شاهد و advance با BACKUP_SYMLINK_REJECTED متوقف شد. در Termius با root، ابزار فقط‌خواندنی زیر از همان کد نامزد برای گروه‌بندی symlinkها استفاده می‌کند. ابتدا Journal staged و سرویس‌ها را بررسی می‌کند. هیچ فایل یا پیوند عملیاتی تغییر نمی‌کند. نتیجهٔ مورد انتظار REVIEW با علت هر پیوند ردشده است. نقشهٔ خام مسیرها تنها در فایل خصوصی link-private-map روی VPS ثبت می‌شود. آن را به چت نفرستید. در گزارش عمومی فقط اسامی شناخته‌شدهٔ واحدها و شکل مقصد چاپ می‌شوند.
+
+```bash
+clear
+(
+  set -euo pipefail
+  umask 077
+  read -rp 'Verified tool commit SHA: ' ref
+  [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+  tmp=$(mktemp /root/.links-check.XXXXXXXX)
+  trap 'rm -f -- "$tmp"' EXIT
+  curl -q -fsSL --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/sina1991/linux-mt5/$ref/scripts/vps_links.py" -o "$tmp"
+  printf '%s  %s\n' 66ae8835ef9b103d7455d0142b47e6ef15fc42177cd9ec34f43caa4cc6589c90 "$tmp" | sha256sum -c -
+  /usr/bin/python3 -I -B "$tmp"
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```
+
+نتیجهٔ NO_REJECTED_LINK_FOUND نیز نیازمند بازبینی است. از حذف پیوند، دور زدن بررسی یا تکرار خودکار ۳.۲ خودداری کنید. نامزد و Journal فعلی به SHA قبلی پین شده‌اند؛ تغییر سازگاری به تصمیم جداگانه نیاز دارد.

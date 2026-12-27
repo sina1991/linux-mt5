@@ -2624,6 +2624,19 @@ Offline VPS step checks with synthetic observations and no service actions.
 - `ClipboardTests.test_bash_transport_and_replay(self)` — L179–223
 - `ClipboardTests.test_powershell_transport_with_mocks(self)` — L225–256
 
+### `tests/test_vps_links.py`
+
+SHA256: `fbf924fa83b16c23d75f8b4dff3cddf3b127eed3a687df31f91fc7775fa56619`
+
+Read-only link diagnosis using the Coordinator's actual policy.
+
+- `LinkTests` — L16–82
+- `LinkTests.setUp(self)` — L17–31
+- `LinkTests.link(self, folder, name, target)` — L33–37
+- `LinkTests.test_exact_systemd_policy_and_redaction(self)` — L39–63
+- `LinkTests.test_target_chain_and_missing_are_distinct(self)` — L65–73
+- `LinkTests.test_relative_parent_and_absolute_valid_target(self)` — L75–82
+
 ### `tests/test_vps_stage.py`
 
 SHA256: `050dc1df7dfdcc0a0bb49893da7aac98566bed870e2c9a2b08455c521318e21f`
@@ -2860,6 +2873,18 @@ Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
 - `evidence(runner)` — L320–328
 - `run(step, before, verify_evidence=False)` — L331–385
 - `main()` — L388–418
+
+### `scripts/vps_links.py`
+
+SHA256: `66ae8835ef9b103d7455d0142b47e6ef15fc42177cd9ec34f43caa4cc6589c90`
+
+Read-only, redacted diagnostic for the pinned backup symlink rejection.
+
+- `allowed_names(source)` — L21–27
+- `lexical_reason(link, base)` — L30–48
+- `describe(item, base, names)` — L51–61
+- `scan(runner, detail)` — L64–106
+- `main()` — L109–145
 
 ### `scripts/vps_stage.py`
 
