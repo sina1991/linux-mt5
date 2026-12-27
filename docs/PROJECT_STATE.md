@@ -1,6 +1,6 @@
 # Current project state — v2.2.0
 
-ابزار بررسی ۱۰ مرحله آمادهٔ آزمون مالک است. آخرین شاهد VPS همچنان ۲.۲ است. بررسی بعدی ۲.۳ است. گزارش‌گیر امن با تاریخچهٔ خصوصی و کپی برای Termius و PowerShell آمادهٔ آزمون مالک است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+آخرین آزمون مالک در گام ۲.۳ با گزارش‌گیر Termius انجام شد. بررسی‌های ماشینی موفق و تصمیم عملیاتی در وضعیت REVIEW است. پیش از گام ۲.۴ مسیر شاهد تازه و توقف نویسندگان خارجی را تعیین کنید. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
 
@@ -58,7 +58,11 @@ Fresh installer progress: public package/download output and milestone percentag
 
 **آخرین گام موفق، ۲.۲** — هر دو ناظر فعال بودند. تایمرهای Watchdog موقتاً متوقف و همچنان enabled بودند. توقف ترمینال‌ها درخواست نشد. شاهد نگهداری، Backup و استقرار نامزد هنوز انجام نشده‌اند. برای ادامه، وضعیت زنده را دوباره بررسی کنید.
 
-**گام ۲.۳، ۲۰۲۶-۱۲-۲۷، ساعت ۰۲:۳۴:۳۰ و ۰۲:۳۵:۰۱ UTC** — هر دو بار Journal صفر، پروفایل‌ها و Ledger سالم و اجرای Profile آزاد بود. هر دو اجرا پیش از گزارش سرویس‌ها با `CHECK_FAILED_FileNotFoundError` متوقف شدند. در این دو اجرا شاهد تازهٔ Broker به دست نیامد. در آزمون محلی PATH گزارش‌گیر اولیه فقط /usr/bin و /bin بود. اولین بررسی واحد کاربر به runuser نیاز دارد که در /usr/sbin قرار دارد. خطا بازتولید شد. آزمون اجرای runuser و systemctl با --version داخل گزارش‌گیر قبل از اصلاح شکست خورد و بعد از افزودن /usr/sbin و /sbin موفق شد. [اصلاح و آزمون مالک](VPS-STEP-CHECKS.md) هنوز روی VPS تأیید نشده است. نامزد ارتقا و وضعیت سرویس‌ها با این اصلاح تغییر نمی‌کنند.
+**گام ۲.۳، ۲۰۲۶-۱۲-۲۷، ساعت ۰۲:۳۴:۳۰ و ۰۲:۳۵:۰۱ UTC** — هر دو بار Journal صفر، پروفایل‌ها و Ledger سالم و اجرای Profile آزاد بود. هر دو اجرا پیش از گزارش سرویس‌ها با `CHECK_FAILED_FileNotFoundError` متوقف شدند. در این دو اجرا شاهد تازهٔ Broker به دست نیامد. در آزمون محلی PATH گزارش‌گیر اولیه فقط /usr/bin و /bin بود. اولین بررسی واحد کاربر به runuser نیاز دارد که در /usr/sbin قرار دارد. خطا بازتولید شد. آزمون اجرای runuser و systemctl با --version داخل گزارش‌گیر قبل از اصلاح شکست خورد و بعد از افزودن /usr/sbin و /sbin موفق شد. [اصلاح گزارش‌گیر](https://github.com/sina1991/linux-mt5/commit/c8b2e2e439cff6151cde296f4733f9f117b451cc) در آزمون بعدی مالک تأیید شد.
+
+**گام ۲.۳، ساعت ۰۲:۳۶:۴۳ UTC، نتیجهٔ REVIEW** — گزارش‌گیر از بررسی سرویس‌ها عبور کرد. Journal نامزد ۰ از ۹، پروفایل‌ها و Ledger سالم، اجرای Profile آزاد و helperها مطابق بودند. برای هر دو نقش ناظر فعال، تایمر و سرویس Watchdog غیرفعال، اتصال و مالکیت تأییدشده، dry_run روشن، مجوز معامله خاموش و پوزیشن و سفارش صفر ثبت شد. زمان تک‌نمونهٔ probe برای PROP برابر ۲۵۵٫۰ و برای PERSONAL برابر ۱۵۵٫۴ میلی‌ثانیه بود. wrapper و START برای PROP فعال و برای PERSONAL همچنان failed بودند. تطبیق ۸ از ۸ فایل ایمنی انجام شد. اجرای Rollback آزمایش نشده است.
+
+[آزمون ۲.۳](../scripts/vps_check.py) پس از موفقیت بررسی‌های ماشینی همواره `INDEPENDENT_EVIDENCE_ROUTE_AND_EXTERNAL_WRITERS` را برای بررسی مالک برمی‌گرداند. این خروجی شاهد نگهداری تولید نمی‌کند. پیش از قطع ناظرها، توقف واقعی فعالیت دستی و نویسنده‌های خارج از پروژه و روش معتبر مشاهدهٔ مستقل هر دو حساب در زمان لازم را احراز کنید. اعتبار حداکثر ۶۰ ثانیه در زمان مهر زیر قفل بررسی می‌شود. هیچ مجوز ارتقا یا پذیرش Reboot از این گزارش نتیجه نمی‌شود.
 
 ### مبنای کد و CI
 
