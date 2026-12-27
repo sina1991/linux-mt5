@@ -2586,7 +2586,7 @@ Deterministic time policy and real Bridge gates with fake broker observations.
 
 ### `tests/test_vps_check.py`
 
-SHA256: `e469114ffbb10bfd737843cc6649dd61a676324da820ce38eed2720ea263969b`
+SHA256: `df3bb72aaa3208dac2c685afb95c1e3b1dbfeeecc54176d08dab7705367fa2d9`
 
 Offline VPS step checks with synthetic observations and no service actions.
 
@@ -2603,6 +2603,9 @@ Offline VPS step checks with synthetic observations and no service actions.
 - `OwnerTests.test_backup_manifest_must_cover_both_roles(self)` — L131–157
 - `OwnerTests.test_clock_missing_fails_closed(self)` — L159–166
 - `OwnerTests.test_role_specific_rpc_codes_only(self)` — L168–175
+- `ClipboardTests` — L178–247
+- `ClipboardTests.test_bash_transport_and_replay(self)` — L179–221
+- `ClipboardTests.test_powershell_transport_with_mocks(self)` — L223–247
 
 ### `tests/test_watchdog.py`
 

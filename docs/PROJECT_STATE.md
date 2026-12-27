@@ -1,6 +1,6 @@
 # Current project state — v2.2.0
 
-ابزار بررسی ۱۰ مرحله آمادهٔ آزمون مالک است. آخرین شاهد VPS همچنان ۲.۲ است. بررسی بعدی ۲.۳ است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+ابزار بررسی ۱۰ مرحله آمادهٔ آزمون مالک است. آخرین شاهد VPS همچنان ۲.۲ است. بررسی بعدی ۲.۳ است. گزارش‌گیر امن با تاریخچهٔ خصوصی و کپی برای Termius و PowerShell آمادهٔ آزمون مالک است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
 

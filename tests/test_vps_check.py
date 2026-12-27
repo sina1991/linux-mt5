@@ -173,3 +173,75 @@ class OwnerTests(unittest.TestCase):
         row.update(error="sensitive raw data")
         with self.assertRaisesRegex(v.Blocked, "^PROP_RPC_FAILED$"):
             v.validate("PROP", p, row, 101)
+
+
+class ClipboardTests(unittest.TestCase):
+    def test_bash_transport_and_replay(self):
+        import base64
+        import hashlib
+        import os
+        import subprocess
+        import shutil
+        if not sys.platform.startswith("linux") or not shutil.which("script"):
+            self.skipTest("Linux tty required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = root / "report.sh"
+            checker = root / "mt5-vps-check-7e209920.py"
+            checker.write_text(f"""import sys
+print("UTC=sample step=2.3 target={v.SHA}")
+print("private", file=sys.stderr)
+print("RESULT=REVIEW authorization=NONE")
+sys.exit(3)
+""")
+            checker.chmod(0o600)
+            text = (ROOT / "scripts/vps_report.sh").read_text()
+            self.assertIn(hashlib.sha256((ROOT / "scripts/vps_check.py").read_bytes()).hexdigest(), text)
+            text = text.replace("/root/", tmp + "/").replace("$EUID == 0", "$EUID == " + str(os.getuid()))
+            text = text.replace("== 0:", "== " + str(os.getuid()) + ":")
+            text = text.replace(hashlib.sha256((ROOT / "scripts/vps_check.py").read_bytes()).hexdigest(),
+                                hashlib.sha256(checker.read_bytes()).hexdigest())
+            script.write_text(text.replace("/usr/bin/python3", sys.executable))
+            result = subprocess.run(["bash", script, "2.3"], capture_output=True, check=True)
+            last = root / "linux-mt5-reports/last.txt"
+            self.assertEqual(last.read_bytes(), result.stdout)
+            self.assertEqual(last.stat().st_mode & 0o777, 0o600)
+            self.assertNotIn(b"private", result.stdout + result.stderr)
+            self.assertNotIn(b"\x1b", result.stdout)
+            terminal = subprocess.check_output(["script", "-qec", f"bash {script} 2.3", "/dev/null"])
+            payload = terminal.split(b"\x1b]52;c;")[1].split(b"\x07")[0]
+            self.assertEqual(base64.b64decode(payload), result.stdout)
+            checker.write_text("raise SystemExit(0)")
+            for bad in ("2.3", "../bad", "last;true"):
+                error = subprocess.run(["bash", script, bad], capture_output=True)
+                self.assertNotEqual(error.returncode, 0)
+                self.assertFalse(error.stdout)
+            replay = subprocess.run(["bash", script, "last"], capture_output=True, check=True)
+            self.assertEqual(replay.stdout, b"REPLAY=YES HISTORICAL_ONLY\n" + result.stdout)
+            self.assertEqual(last.read_bytes(), result.stdout)
+
+    def test_powershell_transport_with_mocks(self):
+        import shutil
+        import subprocess
+        if not shutil.which("pwsh"):
+            self.skipTest("PowerShell unavailable")
+        code = r"""
+$ErrorActionPreference = 'Stop'
+. ./scripts/vps_report.ps1
+function Clear-Host {}
+function Set-Clipboard { param($Value, $ErrorAction) $script:clip = $Value }
+function Get-Clipboard { param([switch]$Raw, $ErrorAction) $script:clip }
+function ssh.exe {
+    $global:LASTEXITCODE = 0
+    'UTC=sample step=2.3 target=c46dd87fcfdf0699dd61b5c4df9cf742bd16417c'
+    if (-not $script:broken) { 'RESULT=REVIEW authorization=NONE' }
+}
+Copy-Mt5VpsReport 2.3
+if ($script:clip -notmatch 'RESULT=REVIEW') { throw 'Copy failed' }
+$script:broken = $true
+$script:clip = 'before'
+try { Copy-Mt5VpsReport 2.3 } catch { if ($_.Exception.Message -notmatch 'failed|Incomplete') { throw } }
+if ($script:clip -ne 'before') { throw 'Partial output copied' }
+"""
+        subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", code],
+                       cwd=ROOT, timeout=30, check=True)
