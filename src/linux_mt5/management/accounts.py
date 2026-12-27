@@ -140,6 +140,22 @@ def catalogue_request(request):
     try:
         payload = json.dumps(request, allow_nan=False).encode()
         require(len(payload)<=16384, 'INVALID_CATALOGUE_REQUEST')
+        if os.getenv('MT5_PRIVATE_CATALOGUE') == '1':
+            # Only mounted in the dashboard namespace. Never retry a mutation
+            # through sudo if the socket fails or its reply is ambiguous.
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+                peer.settimeout(15)
+                peer.connect('/run/mt5-catalogue-2711.sock')
+                peer.sendall(payload)
+                peer.shutdown(socket.SHUT_WR)
+                with peer.makefile('rb') as reply:
+                    raw = reply.read(4194305)
+                require(len(raw)<=4194304, 'INVALID_ADMIN_RESPONSE')
+                value = json.loads(raw)
+                require(isinstance(value,dict), 'INVALID_ADMIN_RESPONSE')
+                require(value.get('ok') is not False,
+                        value.get('error','ADMIN_HELPER_UNAVAILABLE_OR_PERMISSION_REQUIRED'))
+                return value
         result = subprocess.run(command, input=payload, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, timeout=15)
         value = json.loads(result.stdout)

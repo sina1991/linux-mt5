@@ -745,7 +745,7 @@ Shared management API. No dependency from the trading execution path.
 
 ### `src/linux_mt5/management/accounts.py`
 
-SHA256: `47d074a15fda01a693ba71cdd176c6dbadcd82502af66830c5ad823a6e303daa`
+SHA256: `181446702cba87169ab8d7994b338a80e304c1c8b8e716b6e973ab4b80962d83`
 
 Read-only warm observer transport and fixed privileged account helper.
 
@@ -755,9 +755,9 @@ Read-only warm observer transport and fixed privileged account helper.
 - `resolve(ref)` — L99–109
 - `account_read(ref, action)` — L112–119
 - `list_accounts()` — L121–132
-- `catalogue_request(request)` — L135–151 — Fixed root adapter, JSON on stdin only; never prompt or log secrets.
-- `catalogue_observed(value)` — L153–191 — Project authenticated host snapshots into role-free route readiness.
-- `broker_binding_preflight(value, profile, *, transport=None)` — L193–255 — Fixed, on-demand current exposure evidence for a prepared profile.
+- `catalogue_request(request)` — L135–167 — Fixed root adapter, JSON on stdin only; never prompt or log secrets.
+- `catalogue_observed(value)` — L169–207 — Project authenticated host snapshots into role-free route readiness.
+- `broker_binding_preflight(value, profile, *, transport=None)` — L209–271 — Fixed, on-demand current exposure evidence for a prepared profile.
 
 ### `src/linux_mt5/management/broker_profile_run.py`
 
