@@ -245,3 +245,45 @@ class LifecycleTests(unittest.TestCase):
         self.assert_code('TERMINAL_MANAGED', lambda: BrokerAccounts(self.b).remove_terminal('T01'))
         self.terminals.stop('T01')
         self.assertFalse(BrokerAccounts(self.b).remove_terminal('T01')['files_deleted'])
+
+
+class StartupReceiptTests(unittest.TestCase):
+    def settle(self, samples, membership):
+        from linux_mt5.bridge.windows_process import settle_launch
+
+        elapsed = [0.0]
+        def sleep(seconds):
+            elapsed[0] += seconds
+        return settle_launch("terminal", lambda _: samples(elapsed[0]), membership,
+                             clock=lambda: elapsed[0], sleep=sleep)
+
+    def test_registered_launch_child_can_replace_initial_process_before_receipt(self):
+        initial = {'pid': 996, 'created': '10', 'path': 'terminal'}
+        replacement = {'pid': 1012, 'created': '20', 'path': 'terminal'}
+        observed = self.settle(lambda now: [initial if now < 4.75 else replacement],
+                               lambda process: process in (initial, replacement))
+        self.assertEqual(observed, replacement)
+
+    def test_process_outside_launch_job_cannot_receive_receipt(self):
+        outsider = {'pid': 1012, 'created': '20', 'path': 'terminal'}
+        with self.assertRaisesRegex(ValueError, 'TERMINAL_START_UNCONFIRMED'):
+            self.settle(lambda _: [outsider], lambda _: False)
+
+    def test_process_that_exits_during_membership_check_restarts_observation(self):
+        initial = {'pid': 996, 'created': '10', 'path': 'terminal'}
+        replacement = {'pid': 1012, 'created': '20', 'path': 'terminal'}
+        observed = self.settle(lambda now: [initial if now < .5 else replacement],
+                               lambda process: True if process == replacement else None)
+        self.assertEqual(observed, replacement)
+
+    def test_duplicate_inventory_fails_closed_even_if_both_are_job_members(self):
+        processes = [{'pid': pid, 'created': str(pid), 'path': 'terminal'} for pid in (1, 2)]
+        with self.assertRaisesRegex(ValueError, 'DUPLICATE_TERMINAL'):
+            self.settle(lambda _: processes, lambda _: True)
+
+    def test_short_overlap_of_proven_launch_members_can_settle(self):
+        initial = {'pid': 996, 'created': '10', 'path': 'terminal'}
+        replacement = {'pid': 1012, 'created': '20', 'path': 'terminal'}
+        observed = self.settle(lambda now: [initial, replacement] if now < 1 else [replacement],
+                               lambda _: True)
+        self.assertEqual(observed, replacement)

@@ -20,10 +20,23 @@ class NativeWindowsTests(unittest.TestCase):
         cls.directory = Path(cls.tmp.name)
         cls.binary = cls.directory / 'terminal64.exe'
         source = cls.directory / 'Fixture.cs'
-        source.write_text('''using System; using System.Windows.Forms;
+        source.write_text('''using System; using System.Windows.Forms; using System.IO; using System.Diagnostics;
 internal static class Program {
  [STAThread] static void Main() {
-  Application.Run(new Form { Text = "Linux MT5 isolated lifecycle fixture" });
+  var form = new Form { Text = "Linux MT5 isolated lifecycle fixture" };
+  var request = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "restart.request");
+  if (File.Exists(request)) {
+   File.Delete(request);
+   File.WriteAllText(request + ".pid", Process.GetCurrentProcess().Id.ToString());
+   var timer = new Timer { Interval = 750 };
+   timer.Tick += (s, e) => {
+    timer.Stop();
+    using (Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = false })) { }
+    form.Close();
+   };
+   timer.Start();
+  }
+  Application.Run(form);
  }
 }''')
         root = Path(os.environ['WINDIR']) / 'Microsoft.NET'
@@ -58,6 +71,19 @@ internal static class Program {
         stopped = module.terminal_lifecycle('terminal_stop', str(self.binary), {'expected': process, 'timeout': 10}, self.api)
         self.assertEqual('stopped', stopped['state'])
         self.assertEqual([], self.api.find(str(self.binary)))
+
+    def test_native_same_launch_replacement_gets_the_receipt(self):
+        request = self.directory / 'restart.request'
+        request.touch()
+        try:
+            result = module.terminal_lifecycle('terminal_start', str(self.binary), {}, self.api)
+            process = result['processes'][0]
+            self.assertTrue(result['created'])
+            self.assertNotEqual(process['pid'], int(request.with_suffix('.request.pid').read_text()))
+            self.assertTrue(module.same_process(process, self.api.find(str(self.binary))[0]))
+        finally:
+            request.unlink(missing_ok=True)
+            request.with_suffix('.request.pid').unlink(missing_ok=True)
 
     def test_native_creation_time_mismatch_prevents_force_stop(self):
         result = module.terminal_lifecycle('terminal_start', str(self.binary), {}, self.api)

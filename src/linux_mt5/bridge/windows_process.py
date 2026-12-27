@@ -11,6 +11,34 @@ def process_path(path):
     return ntpath.normcase(ntpath.normpath(path.removeprefix('\\\\?\\')))
 
 
+def settle_launch(path, inventory, is_launch_member, *, clock=time.monotonic, sleep=time.sleep,
+                  stable_for=6, timeout=16):
+    """Select a stable member of this launch before publishing a creation receipt."""
+    deadline = clock() + timeout
+    candidate = None
+    stable_since = None
+    ambiguous = False
+    while clock() < deadline:
+        processes = inventory(path)
+        memberships = [is_launch_member(process) for process in processes]
+        if False in memberships:
+            raise ValueError('TERMINAL_START_UNCONFIRMED')
+        now = clock()
+        ambiguous = len(processes) > 1
+        if memberships != [True]:
+            # Never publish a receipt during a gap or an overlap. A disappeared
+            # member is also re-observed instead of being assigned ownership.
+            candidate = None
+        else:
+            current = processes[0]
+            if candidate is None or not same_process(current, candidate):
+                candidate, stable_since = current, now
+            elif now - stable_since >= stable_for and now < deadline:
+                return current
+        sleep(max(0, min(.25, deadline - clock())))
+    raise ValueError('DUPLICATE_TERMINAL' if ambiguous else 'TERMINAL_START_UNCONFIRMED')
+
+
 class WindowsProcesses:
     def __init__(self):
         if os.name != 'nt':
@@ -24,6 +52,10 @@ class WindowsProcesses:
             'GetProcessTimes': ([wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4, wintypes.BOOL),
             'WaitForSingleObject': ([wintypes.HANDLE, wintypes.DWORD], wintypes.DWORD),
             'TerminateProcess': ([wintypes.HANDLE, wintypes.UINT], wintypes.BOOL),
+            'CreateJobObjectW': ([ctypes.c_void_p, wintypes.LPCWSTR], wintypes.HANDLE),
+            'AssignProcessToJobObject': ([wintypes.HANDLE, wintypes.HANDLE], wintypes.BOOL),
+            'IsProcessInJob': ([wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)], wintypes.BOOL),
+            'ResumeThread': ([wintypes.HANDLE], wintypes.DWORD),
             'CreateToolhelp32Snapshot': ([wintypes.DWORD, wintypes.DWORD], wintypes.HANDLE),
         }
         for name, (arguments, result) in specs.items():
@@ -88,16 +120,54 @@ class WindowsProcesses:
             self.kernel.CloseHandle(snapshot)
         return result
 
+    def _launch_member(self, job, expected):
+        handle = self.kernel.OpenProcess(0x1000 | 0x100000, False, expected['pid'])
+        if not handle:
+            if ctypes.get_last_error() == 87:
+                return None
+            raise ValueError('PROCESS_ACCESS_DENIED')
+        try:
+            state = self.kernel.WaitForSingleObject(handle, 0)
+            if state == 0:
+                return None
+            if state != 258:
+                raise ValueError('PROCESS_STATE_UNVERIFIED')
+            if not same_process(self.describe(handle, expected['pid']), expected):
+                return None
+            member = wintypes.BOOL()
+            if not self.kernel.IsProcessInJob(handle, job, ctypes.byref(member)):
+                raise ValueError('PROCESS_JOB_UNVERIFIED')
+            return bool(member.value)
+        finally:
+            self.kernel.CloseHandle(handle)
+
     def start(self, path):
         if not os.path.isfile(path):
             raise ValueError('TERMINAL_BINARY_NOT_FOUND')
-        process = subprocess.Popen([path, '/portable'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, close_fds=True,
-                                   creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
-        info = self.read(process.pid)
-        if info is None or process_path(info['path']) != process_path(path):
-            raise ValueError('TERMINAL_START_UNCONFIRMED')
-        return info
+        import _winapi
+        job = self.kernel.CreateJobObjectW(None, None)
+        if not job:
+            raise ValueError('TERMINAL_START_JOB_UNAVAILABLE')
+        try:
+            # Attach before user code executes so descendants inherit the job.
+            create_suspended = 0x4
+            flags = create_suspended | subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            process, thread, _, _ = _winapi.CreateProcess(
+                path, subprocess.list2cmdline([path, '/portable']), None, None,
+                False, flags, None, None, subprocess.STARTUPINFO())
+            try:
+                if (not self.kernel.AssignProcessToJobObject(process, job)
+                        or self.kernel.ResumeThread(thread) != 1):
+                    # Only the process created by this call, via its original handle.
+                    self.kernel.TerminateProcess(process, 1)
+                    raise ValueError('TERMINAL_START_JOB_UNAVAILABLE')
+                return settle_launch(path, self.find, lambda expected: self._launch_member(job, expected))
+            finally:
+                self.kernel.CloseHandle(thread)
+                self.kernel.CloseHandle(process)
+        finally:
+            # This job does not set KILL_ON_JOB_CLOSE. systemd owns host cleanup.
+            self.kernel.CloseHandle(job)
 
     def stop(self, expected, force, timeout):
         pid = expected['pid']

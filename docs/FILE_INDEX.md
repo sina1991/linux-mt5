@@ -277,7 +277,7 @@
 - [tests/test_strategy_engine.py](../tests/test_strategy_engine.py) — آزمون request, PlanTests, SimulatorRunnerTests, BrokerRunnerTests
 - [tests/test_systemd_cgroup_ownership.py](../tests/test_systemd_cgroup_ownership.py) — Real systemd cgroup ownership regression; skipped when no suitable manager exists.
 - [tests/test_terminal_desired_state.py](../tests/test_terminal_desired_state.py) — Persistent desired state, boot-scoped holds and independent lifecycle concurrency.
-- [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests
+- [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests, StartupReceiptTests
 - [tests/test_time_manager.py](../tests/test_time_manager.py) — Deterministic time policy and real Bridge gates with fake broker observations.
 - [tests/test_watchdog.py](../tests/test_watchdog.py) — One-terminal recovery with fake Windows inventory and real persistent SQLite.
 - [trade](../trade) — CLI

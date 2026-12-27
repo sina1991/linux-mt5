@@ -1,5 +1,7 @@
 # Current project state — v2.2.0
 
+Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
+
 Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](DASHBOARD.md). VPS acceptance pending. The integrated install resumed from encrypted input after an initial account-configuration failure. Both broker connections and dashboard ingress were verified before reboot. Web ingress recovered and the PROP observer started in this boot; PERSONAL ownership review is in progress.
 
 Shared Login 42 · Fresh interactive installs use one mt5-linux identity selected by the root-owned /etc/30na-mt5-linux marker. Existing hosts retain linux-mt5. Both verified live balances are required. VPS acceptance pending.
