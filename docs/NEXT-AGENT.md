@@ -172,3 +172,8 @@ Owner reported WINDOW_RESULT=PASS. Fresh checks of both roles passed before obse
 ### 10a665e activation and acceptance
 
 The owner reported completed installation (9/9), verified backup checksums and the 15-second ownership helper. Activation and reboot remained pending. Run `scripts/vps_patch_start.py --approved-start` on the VPS during the approved window. Both encrypted credentials must load before starting PROP and PERSONAL in sequence. The tool checks live broker observations, fresh watchdog cycles and clock health, then pauses for browser verification and reboot approval. HPR is outside acceptance scope. On a blocker, inspect the saved report before any new action. After the approved reboot, verify automatic recovery on both roles before recording acceptance. Local owner suite ran 85 tests with one skip.
+
+
+### Read-only VPS acceptance for 10a665e
+
+The owner excluded independent UTC attestation from VPS acceptance in observation mode. The production trade-entry clock guard and trading authorization remain unchanged. The owner reported stage 7.3 PASS, fresh broker identity and zero exposure for both roles, dashboard socket and CLI version PASS, and synchronized OS NTP. Step 8 still requires browser confirmation of Shared Login and the Linux-MT5 dashboard. The legacy checker reports CLOCK_BLOCKED because its criteria include trading clock evidence. Preserve that result and record observation-mode acceptance separately. After reboot approval, verify a changed boot ID, automatic recovery and wrapper health for both accounts, fresh watchdog and broker observations, synchronized OS NTP, and web access before final acceptance.
