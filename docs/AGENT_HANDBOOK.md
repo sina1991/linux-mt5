@@ -589,23 +589,23 @@ One bounded process check. No account login, orders, adoption or forced stops.
 
 ### `src/linux_mt5/bridge/windows_process.py`
 
-SHA256: `3396b222ada0ec03026f8e4dc6fc871d73a4655e83d04517118c21b22a25f3dd`
+SHA256: `db135115a1dd7857792b69f5429dd1a2364f577dc3e87bfaa1d3313302acf280`
 
 Windows process lifecycle payload, injected with the MT5 worker under Wine/Windows.
 
 - `process_path(path)` — L10–11
 - `settle_launch(path, inventory, is_launch_member, *, clock=time.monotonic, sleep=time.sleep, stable_for=6, timeout=16)` — L14–39 — Select a stable member of this launch before publishing a creation receipt.
-- `WindowsProcesses` — L42–235
+- `WindowsProcesses` — L42–236
 - `WindowsProcesses.__init__(self)` — L43–63
 - `WindowsProcesses.describe(self, handle, pid)` — L65–74
 - `WindowsProcesses.read(self, pid)` — L76–90
 - `WindowsProcesses.find(self, path)` — L92–121
 - `WindowsProcesses._in_job(self, handle, job)` — L123–127
-- `WindowsProcesses._launch_member(self, job, expected)` — L129–145
-- `WindowsProcesses.start(self, path)` — L147–184
-- `WindowsProcesses.stop(self, expected, force, timeout)` — L186–235
-- `same_process(actual, expected)` — L238–240
-- `terminal_lifecycle(operation, path, payload, api=None)` — L243–265
+- `WindowsProcesses._launch_member(self, job, expected)` — L129–146
+- `WindowsProcesses.start(self, path)` — L148–185
+- `WindowsProcesses.stop(self, expected, force, timeout)` — L187–236
+- `same_process(actual, expected)` — L239–241
+- `terminal_lifecycle(operation, path, payload, api=None)` — L244–266
 
 ### `src/linux_mt5/bridge/worker.py`
 

@@ -127,7 +127,8 @@ class WindowsProcesses:
         return bool(member.value)
 
     def _launch_member(self, job, expected):
-        handle = self.kernel.OpenProcess(0x1000 | 0x100000, False, expected['pid'])
+        # Wine 11 requires PROCESS_QUERY_INFORMATION for IsProcessInJob.
+        handle = self.kernel.OpenProcess(0x0400 | 0x100000, False, expected['pid'])
         if not handle:
             if ctypes.get_last_error() == 87:
                 return None
