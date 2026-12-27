@@ -250,7 +250,19 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         profile_state.write_text('{}')
         models=self.root/"etc/linux-mt5/models-v1.json"
         models.write_text('{"schema_version":1,"next_id":1,"models":{}}')
-        done = self.deploy.rollback(authorized=True)
+        evidence = self.root/"rollback-exposure.json"
+        value = {"schema": 1, "source_sha": SHA, "captured_at": time.time()-120,
+                 "accounts": {role: dict(positions=0, orders=0, identity_verified=True, fresh=True)
+                              for role in ("PROP", "PERSONAL")}}
+        evidence.write_text(json.dumps(value))
+        self.deploy.evidence = evidence
+        with self.assertRaisesRegex(ValueError, "EXPOSURE_EVIDENCE_EXPIRED"):
+            self.deploy.rollback(authorized=True, fresh_window=True)
+        self.assertIsNone(self.deploy.journal.read()["inflight"])
+        value["captured_at"] = time.time()
+        evidence.write_text(json.dumps(value))
+        done = self.deploy.rollback(authorized=True, fresh_window=True)
+        self.assertEqual(self.deploy.journal.read()["rollback_window"]["window"], "rollback")
         self.assertFalse(model_helper.exists())
         self.assertFalse(catalogue_helper.exists())
         self.assertFalse(profile_helper.exists())
@@ -265,6 +277,29 @@ class CoordinatedDeploymentTests(unittest.TestCase):
         self.assertEqual(read_ledger(ledger)["schema"], 1)
         with self.assertRaisesRegex(ValueError, "INCOMPLETE"):
             self.deploy.rollback(authorized=True)
+
+    def test_archive_preserves_rolled_back_run_for_same_sha_reinstall(self):
+        from linux_mt5.ops.deployment_journal import STEPS, write
+        baseline_sha = "b"*40
+        baseline = Coordinator(SOURCE, baseline_sha, self.root)
+        for runner, rolled_back in ((self.deploy, False), (baseline, False)):
+            runner.ensure_run_workspace()
+            write(runner.journal.path, dict(schema=1, source_sha=runner.sha, steps=list(STEPS),
+                                           inflight=None, rolled_back=rolled_back))
+        with patch.object(Coordinator, "health", return_value={"local_checks_passed": True}):
+            with self.assertRaisesRegex(ValueError, "ROLLBACK_NOT_COMPLETE"):
+                self.deploy.archive_rolled_back(SOURCE, baseline_sha, authorized=True)
+            record = self.deploy.journal.read()
+            record["rolled_back"] = True
+            write(self.deploy.journal.path, record)
+            saved = self.deploy.journal.path.read_bytes()
+            self.deploy.archive_rolled_back(SOURCE, baseline_sha, authorized=True)
+        archive = self.deploy.workspace/"rolled-back"/SHA/"journal.json"
+        self.assertEqual(archive.read_bytes(), saved)
+        self.assertEqual(self.deploy.journal.next(), "staged")
+        self.deploy.advance(authorized=True)
+        self.assertEqual(self.deploy.journal.read()["steps"], ["staged"])
+        self.assertEqual(archive.read_bytes(), saved)
 
     def test_profile_execution_blocks_maintenance(self):
         state=self.root/"etc/linux-mt5/account-book/profile-execution-v1.json"

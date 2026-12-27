@@ -140,6 +140,7 @@
 - [scripts/vps_start_continue.py](../scripts/vps_start_continue.py) — Continue approved stage 7 after independently verified PROP observer recovery.
 - [scripts/vps_stop.py](../scripts/vps_stop.py) — Owner step 2.5 for the reviewed failed PERSONAL and active PROP topology.
 - [scripts/vps_successor.py](../scripts/vps_successor.py) — Owner-authorized transition to the reviewed dashboard-socket fix; no installation.
+- [scripts/vps_time_upgrade.py](../scripts/vps_time_upgrade.py) — Owner-run quiesce and backup for the pinned Time Manager candidate.
 - [scripts/vps_window.py](../scripts/vps_window.py) — Read-only admission checks for the 10a665e maintenance window.
 - [src/linux_mt5/__init__.py](../src/linux_mt5/__init__.py) — Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 - [src/linux_mt5/__main__.py](../src/linux_mt5/__main__.py) — تعریف linux_mt5

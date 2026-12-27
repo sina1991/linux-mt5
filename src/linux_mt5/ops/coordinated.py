@@ -419,14 +419,14 @@ class Coordinator:
             "show", "--property=LoadState,ActiveState",
             "linux-mt5-watchdog@"+role+".timer"), optional_timer=True)
 
-    def safety(self):
+    def safety(self, *, fresh_rollback_window=False):
         self.profile_execution_idle()
         if self.live:
             if os.geteuid() != 0:
                 raise ValueError("ROOT_REQUIRED")
             state = self.journal.read()
             quiesced = "quiesced" in state["steps"] or state.get("inflight") == "quiesced"
-            if quiesced:
+            if quiesced and not fresh_rollback_window:
                 self.check_maintenance_evidence()
             elif state["steps"] == ["staged"] and not state.get("inflight") and not self.evidence:
                 raise ValueError("INDEPENDENT_EXPOSURE_EVIDENCE_REQUIRED")
@@ -695,7 +695,7 @@ class Coordinator:
             return {"abandoned_staged": previous_sha, "successor_sha": self.sha,
                     "live_paths_changed": False, "successor_started": False}
 
-    def rollback(self, authorized=False):
+    def rollback(self, authorized=False, *, fresh_window=False):
         """Compatible prior release only; never revert ledgers, profiles or ciphertext."""
         # A previous alpha cannot interpret the local ledger and execution fence.
         if (self.state/"profile-local/simulator.sqlite").exists():
@@ -703,10 +703,14 @@ class Coordinator:
         if not authorized:
             raise ValueError("EXPLICIT_ROLLBACK_AUTHORIZATION_REQUIRED")
         with self.profile_maintenance_lock(), self.journal.lock():
-            self.safety()
             history = self.journal.read()
-            if history["inflight"] or "complete" not in history["steps"] or history.get("rolled_back"):
+            if history["inflight"] or history["steps"] != list(STEPS) or history.get("rolled_back"):
                 raise ValueError("INTERRUPTED_OR_INCOMPLETE_DEPLOYMENT")
+            self.safety(fresh_rollback_window=fresh_window)
+            if fresh_window and self.live:
+                self._verify_interrupted("complete")
+                if not self.health()["local_checks_passed"]:
+                    raise ValueError("INSTALLED_CONTENT_MISMATCH")
             manifest = json.loads((self.backup/"manifest.json").read_text())
             if manifest.get("schema") != 1 or not isinstance(manifest.get("files"), dict):
                 raise ValueError("BACKUP_MANIFEST_INVALID")
@@ -775,6 +779,10 @@ class Coordinator:
                     state = self.watchdog_state(role)
                     if state not in ("inactive", "failed", "absent"):
                         raise ValueError("WATCHDOG_TIMER_ACTIVE")
+            if fresh_window:
+                # Bind a newly observed, quiescent window to this rollback intent.
+                seal = self.seal_maintenance_evidence()
+                history["rollback_window"] = dict(seal, window="rollback", journal_step="rollback")
             # Persist intent before crossing service-manager and filesystem boundaries.
             history["inflight"] = "rollback"
             write(self.journal.path, history)
@@ -809,6 +817,46 @@ class Coordinator:
                     "account_profiles_preserved": True,
                     "broker_verified": False, "services_restarted": False}
 
+    def archive_rolled_back(self, baseline_source, baseline_sha, *, authorized=False):
+        """Preserve the completed rollback before a second installation of this SHA."""
+        if not authorized:
+            raise ValueError("EXPLICIT_MAINTENANCE_AUTHORIZATION_REQUIRED")
+        baseline = Coordinator(baseline_source, baseline_sha, self.root)
+        if baseline_sha == self.sha or self.run_workspace.parent != self.workspace/"runs":
+            raise ValueError("ARCHIVE_LAYOUT_UNSUPPORTED")
+        with self.profile_maintenance_lock(), self.journal.lock():
+            self.profile_execution_idle()
+            state = self.journal.read()
+            if (state["steps"] != list(STEPS) or state["inflight"] is not None
+                    or state.get("rolled_back") is not True):
+                raise ValueError("ROLLBACK_NOT_COMPLETE")
+            original = baseline.journal.read()
+            if (original["steps"] != list(STEPS) or original["inflight"] is not None
+                    or original.get("rolled_back") or not baseline.health()["local_checks_passed"]):
+                raise ValueError("RESTORED_BASELINE_UNVERIFIED")
+            for path in self.run_workspace.parent.glob("*/journal.json"):
+                if path.is_symlink() or path.parent.is_symlink():
+                    raise ValueError("JOURNAL_UNTRUSTED")
+                if json.loads(path.read_text()).get("abandoned_staged") == self.sha:
+                    raise ValueError("ROLLBACK_ARCHIVE_REFERENCED")
+            archives = self.workspace/"rolled-back"
+            archives.mkdir(mode=0o700, exist_ok=True)
+            info = archives.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
+                raise ValueError("ROLLBACK_ARCHIVE_UNTRUSTED")
+            destination = archives/self.sha
+            if os.path.lexists(destination):
+                raise ValueError("ROLLBACK_ARCHIVE_ALREADY_EXISTS")
+            self.run_workspace.rename(destination)
+            for directory in (archives, self.run_workspace.parent):
+                fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            return {"rollback_archived": True, "source_sha": self.sha,
+                    "restored_sha": baseline_sha, "install_started": False}
+
     def _verify_interrupted(self, step):
         """Check evidence of a finished interrupted stage, never execute it again."""
         if step == "staged":
@@ -828,7 +876,7 @@ class Coordinator:
                 return
             self.check_maintenance_evidence()
             for role in ("prop", "personal"):
-                state = self.service_state("systemctl", "show", "--property=ActiveState", "--value",
+                state = self.service_state("systemctl", "show", "--property=LoadState,ActiveState",
                                            "linux-mt5-account-"+role+".service")
                 if state not in ("inactive", "failed"):
                     raise ValueError("ACCOUNT_OBSERVER_ACTIVE")
@@ -934,16 +982,19 @@ class Coordinator:
 
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("plan", "advance", "recover", "rollback", "health", "supersede-staged"))
+    cli.add_argument("action", choices=("plan", "advance", "recover", "rollback", "health", "supersede-staged", "archive-rolled-back"))
     cli.add_argument("--source", required=True)
     cli.add_argument("--sha", required=True)
     cli.add_argument("--root", default="/")
     cli.add_argument("--evidence")
     cli.add_argument("--authorize", action="store_true")
+    cli.add_argument("--fresh-rollback-window", action="store_true")
     cli.add_argument("--confirm-verified", action="store_true")
     cli.add_argument("--previous-source")
     cli.add_argument("--previous-sha")
     args = cli.parse_args(argv)
+    if args.fresh_rollback_window and args.action != "rollback":
+        cli.error("--fresh-rollback-window requires rollback")
     runner = Coordinator(args.source, args.sha, args.root, args.evidence)
     if args.action == "plan":
         value = runner.plan()
@@ -956,7 +1007,11 @@ def main(argv=None):
             raise ValueError("PREVIOUS_SOURCE_REQUIRED")
         value = runner.supersede_staged(args.previous_source, args.previous_sha, authorized=args.authorize)
     elif args.action == "rollback":
-        value = runner.rollback(authorized=args.authorize)
+        value = runner.rollback(authorized=args.authorize, fresh_window=args.fresh_rollback_window)
+    elif args.action == "archive-rolled-back":
+        if not args.previous_source or not args.previous_sha:
+            raise ValueError("PREVIOUS_SOURCE_REQUIRED")
+        value = runner.archive_rolled_back(args.previous_source, args.previous_sha, authorized=args.authorize)
     else:
         value = runner.health()
     print(json.dumps(value, indent=2, allow_nan=False))
