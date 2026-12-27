@@ -1,8 +1,10 @@
 """Owner-run quiesce and backup for the pinned Time Manager candidate."""
 from contextlib import redirect_stderr, redirect_stdout
 import fcntl
+import json
 import os
 from pathlib import Path
+import pwd
 import runpy
 import subprocess
 import sys
@@ -10,7 +12,7 @@ import tempfile
 from types import SimpleNamespace
 
 from linux_mt5.management.accounts import admin
-from linux_mt5.ops.coordinated import Coordinator
+from linux_mt5.ops.coordinated import Coordinator, STEPS, fingerprint
 
 TARGET = "7344ce47c24e1a678b6ce0cb5e9cea76fdd7019d"
 BASELINE = "10a665ec8d5af86f1a10eee951c5b1ecdf8c3ed6"
@@ -21,12 +23,7 @@ def checkout(sha):
     return Coordinator(Path("/opt/linux-mt5")/("review-"+sha), sha)
 
 
-def quiesce_and_backup():
-    candidate = checkout(TARGET)
-    baseline = checkout(BASELINE)
-    state = candidate.journal.read()
-    if state["steps"] or state["inflight"] or state.get("rolled_back"):
-        raise ValueError("JOURNAL_NOT_EMPTY")
+def quiesce(candidate, installed, marker):
     check = runpy.run_path(str(candidate.source/"scripts/vps_check.py"))
     stop = runpy.run_path(str(candidate.source/"scripts/vps_stop.py"))
     maintenance = runpy.run_path(str(candidate.source/"scripts/vps_maintenance.py"))
@@ -34,47 +31,60 @@ def quiesce_and_backup():
     backup = runpy.run_path(str(candidate.source/"scripts/vps_backup.py"))
     ask = runpy.run_path(str(candidate.source/"scripts/vps_successor.py"))["ask"]
     roles = ("PROP", "PERSONAL")
-    check["installed"](baseline)
+    check["installed"](installed)
     check["local"](candidate)
-    check["helpers"](baseline)
-    check["services"](baseline, "1")
+    check["helpers"](installed)
+    check["services"](installed, "1")
     checks = SimpleNamespace(**check)
+    stop["runtime"].__globals__["subprocess"] = SimpleNamespace(
+        run=start["read_status"], DEVNULL=subprocess.DEVNULL)
     for role in roles:
         grant = admin("dry-run", role.lower(), "show")
         if grant.get("entry_permission") is not False or grant.get("dry_run") is not True:
             raise ValueError("PROFILE_PERMISSION_UNVERIFIED")
-        start["unit_guard"](checks, baseline, role)
-        start["cgroup"](checks, baseline, role)
+        start["unit_guard"](checks, installed, role)
+        start["cgroup"](checks, installed, role)
 
     if ask("Confirm independent device ready and all external writers paused. Type PAUSE: ") != "PAUSE":
         raise ValueError("OWNER_PAUSE_CANCELLED")
     check["live"](roles)
     for role in roles:
-        if stop["inspect"](baseline, role) != "running":
+        if stop["inspect"](installed, role) != "running":
             raise ValueError("TERMINAL_NOT_MANAGED")
-    archived = candidate.workspace/"rolled-back"/TARGET/"journal.json"
-    backup["marker"](candidate, "time-reinstall-pause" if archived.is_file() else "time-upgrade-pause")
-    maintenance["pause"](checks, baseline)
+    backup["marker"](candidate, marker)
+    maintenance["pause"](checks, installed)
     for role in ("PERSONAL", "PROP"):
-        check["services"](baseline, "2.4")
-        if stop["inspect"](baseline, role) != "running":
+        check["services"](installed, "2.4")
+        if stop["inspect"](installed, role) != "running":
             raise ValueError("TERMINAL_NOT_MANAGED")
         wrapper, helper = start["names"](role)[:2]
-        status = check["unit"](baseline, wrapper, True)
+        status = check["unit"](installed, wrapper, True)
         if status["ActiveState"] == "active":
-            subprocess.run(baseline.user_systemctl("stop", wrapper), capture_output=True,
+            subprocess.run(installed.user_systemctl("stop", wrapper), capture_output=True,
                            stdin=subprocess.DEVNULL, check=True, timeout=420)
         elif status["ActiveState"] == "failed" and role == "PERSONAL":
-            stop["stop"](baseline, role)
+            stop["stop"](installed, role)
         else:
             raise ValueError("TERMINAL_WRAPPER_REVIEW")
-        if (stop["inspect"](baseline, role) != "stopped"
-                or check["unit"](baseline, helper)["ActiveState"] != "inactive"):
+        if (stop["inspect"](installed, role) != "stopped"
+                or check["unit"](installed, helper)["ActiveState"] != "inactive"):
             raise ValueError("TERMINAL_STOP_UNCONFIRMED")
-    check["services"](baseline, "2.5")
+    check["services"](installed, "2.5")
     for role in roles:
-        if stop["inspect"](baseline, role) != "stopped":
+        if stop["inspect"](installed, role) != "stopped":
             raise ValueError("TERMINAL_STOP_UNCONFIRMED")
+    return backup, ask
+
+
+def quiesce_and_backup():
+    candidate = checkout(TARGET)
+    baseline = checkout(BASELINE)
+    state = candidate.journal.read()
+    if state["steps"] or state["inflight"] or state.get("rolled_back"):
+        raise ValueError("JOURNAL_NOT_EMPTY")
+    archived = candidate.workspace/"rolled-back"/TARGET/"journal.json"
+    marker = "time-reinstall-pause" if archived.is_file() else "time-upgrade-pause"
+    backup, ask = quiesce(candidate, baseline, marker)
     if candidate.advance(authorized=True).get("step") != "staged":
         raise ValueError("STAGE_UNCONFIRMED")
     candidate._verify_interrupted("staged")
@@ -89,14 +99,60 @@ def quiesce_and_backup():
     print("backup_verified=YES journal_steps=3/9 installation=NOT_STARTED")
 
 
+def rollback_after_reboot():
+    candidate = checkout(TARGET)
+    baseline = checkout(BASELINE)
+    state = candidate.journal.read()
+    if state["steps"] != list(STEPS) or state["inflight"] or state.get("rolled_back"):
+        raise ValueError("ROLLBACK_JOURNAL_REVIEW")
+    if os.path.lexists(candidate.state/"profile-local/simulator.sqlite"):
+        raise ValueError("PROFILE_LOCAL_LEDGER_REQUIRES_COMPATIBLE_ROLLBACK")
+    scripts = candidate.source/"scripts"
+    check = runpy.run_path(str(scripts/"vps_check.py"))
+    postboot = runpy.run_path(str(scripts/"vps_postboot.py"))
+    saved = json.loads((candidate.run_workspace/"owner-activation-attempt/pre-reboot.json").read_text())
+    if saved.get("source_sha") != TARGET or saved.get("boot_reference") == check["boot"]():
+        raise ValueError("FRESH_BOOT_UNVERIFIED")
+    candidate._verify_interrupted("backed_up")
+    files = json.loads((candidate.backup/"manifest.json").read_text())["files"]
+    postboot["compare"](candidate, fingerprint, files, pwd.getpwnam(candidate.user).pw_uid)
+    if json.loads((candidate.admin/"policy.json").read_text()).get("order_execution_authorized") is not False:
+        raise ValueError("TRADING_POLICY_REVIEW")
+    prefix = candidate.home/".local/opt/linux-mt5"
+    link = prefix/"previous"
+    if not link.is_symlink():
+        raise ValueError("PREVIOUS_RELEASE_UNAVAILABLE")
+    prior = link.resolve(strict=True)
+    if prior.parent != (prefix/"releases").resolve() or not (prior/".managed").is_file():
+        raise ValueError("PREVIOUS_RELEASE_UNTRUSTED")
+    for path in (baseline.source/"src/linux_mt5").rglob("*.py"):
+        old = prior/path.relative_to(baseline.source)
+        if not old.is_file() or old.is_symlink() or fingerprint(path) != fingerprint(old):
+            raise ValueError("PREVIOUS_RELEASE_CONTENT_MISMATCH")
+    print("rollback_baseline=VERIFIED backup=PASS trading=OFF", flush=True)
+
+    backup, ask = quiesce(candidate, candidate, "time-rollback-pause")
+    evidence = backup["attestation"](TARGET, ask)
+    candidate.evidence = backup["save_evidence"](evidence)
+    result = candidate.rollback(authorized=True, fresh_window=True)
+    if result.get("rollback") != "completed" or not candidate.journal.read().get("rolled_back"):
+        raise ValueError("ROLLBACK_RESULT_UNVERIFIED")
+    check["installed"](baseline)
+    postboot["compare"](candidate, fingerprint, files, pwd.getpwnam(candidate.user).pw_uid)
+    print("rollback_verified=YES restored_sha=" + BASELINE + " services_started=NO")
+
+
 def main():
     os.umask(0o077)
     os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
-    if sys.argv[1:] != ["--approved-backup"] or os.geteuid() != 0:
+    modes = {"--approved-backup": ("backup", quiesce_and_backup),
+             "--approved-rollback": ("rollback", rollback_after_reboot)}
+    if len(sys.argv) != 2 or sys.argv[1] not in modes or os.geteuid() != 0:
         return 2
     if (REPORTS.is_symlink() or REPORTS.stat().st_uid != 0
             or REPORTS.stat().st_mode & 0o777 != 0o700):
         return 2
+    stage, action = modes[sys.argv[1]]
     with tempfile.NamedTemporaryFile(mode="w", dir=REPORTS, prefix="time-upgrade-", delete=False) as report:
         rc = 0
         with redirect_stdout(report), open(os.devnull, "w") as sink, redirect_stderr(sink):
@@ -105,14 +161,14 @@ def main():
                 fd = os.open(REPORTS/".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
                 with os.fdopen(fd, "a") as lock:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    quiesce_and_backup()
-                print("RESULT=PASS stage=backup")
+                    action()
+                print("RESULT=PASS stage=" + stage)
             except Exception as error:
                 reason = error.args[0] if error.args else ""
                 if (not isinstance(reason, str) or not reason.isascii()
                         or not reason.replace("_", "").isalnum() or not reason.isupper()):
                     reason = "CHECK_FAILED_" + type(error).__name__
-                print("RESULT=BLOCKED stage=backup code=" + reason)
+                print("RESULT=BLOCKED stage=" + stage + " code=" + reason)
                 rc = 2
     print(Path(report.name).read_text(), end="")
     return rc
