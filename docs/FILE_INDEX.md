@@ -128,6 +128,7 @@
 - [scripts/vps_check.py](../scripts/vps_check.py) — Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
 - [scripts/vps_install.py](../scripts/vps_install.py) — Owner-authorized coordinated steps 5–6; verify each stage, never start services.
 - [scripts/vps_links.py](../scripts/vps_links.py) — Read-only, redacted diagnostic for the pinned backup symlink rejection.
+- [scripts/vps_maintenance.py](../scripts/vps_maintenance.py) — Owner window for 10a665e: pause, stop, stage, attest and verify backup.
 - [scripts/vps_observer_diag.py](../scripts/vps_observer_diag.py) — Read-only diagnostic for the approved stage 7.1 PROP observer failure.
 - [scripts/vps_postboot.py](../scripts/vps_postboot.py) — Read-only postboot protection review for the installed 1f4bb66 deployment.
 - [scripts/vps_report.ps1](../scripts/vps_report.ps1) — vps_report
@@ -299,6 +300,7 @@
 - [tests/test_vps_check.py](../tests/test_vps_check.py) — Offline VPS step checks with synthetic observations and no service actions.
 - [tests/test_vps_install.py](../tests/test_vps_install.py) — Offline stages 5–6 orchestration: ordered checks, no replay, scoped access.
 - [tests/test_vps_links.py](../tests/test_vps_links.py) — Read-only link diagnosis using the Coordinator's actual policy.
+- [tests/test_vps_maintenance.py](../tests/test_vps_maintenance.py) — Simulate maintenance gates for failed PERSONAL wrapper with active helper.
 - [tests/test_vps_observer_diag.py](../tests/test_vps_observer_diag.py) — Observer diagnostics reveal only reviewed error codes, never raw log messages.
 - [tests/test_vps_postboot.py](../tests/test_vps_postboot.py) — Postboot cookie rotation must never conceal protected file changes.
 - [tests/test_vps_stage.py](../tests/test_vps_stage.py) — Offline staging-only owner workflow and replay protection.

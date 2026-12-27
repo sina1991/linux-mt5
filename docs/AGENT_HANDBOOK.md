@@ -2676,6 +2676,19 @@ Read-only link diagnosis using the Coordinator's actual policy.
 - `LinkTests.test_relative_parent_and_absolute_valid_target(self)` — L81–88
 - `LinkTests.test_dashboard_socket_narrow_allowlist(self)` — L90–108
 
+### `tests/test_vps_maintenance.py`
+
+SHA256: `d102898725b586c3682bebd3cb8c3991bd41332eda0397043525b6823550c18c`
+
+Simulate maintenance gates for failed PERSONAL wrapper with active helper.
+
+- `MaintenanceTests` — L12–42
+- `MaintenanceTests.setUp(self)` — L13–17
+- `MaintenanceTests.test_order_and_verify(self)` — L19–22
+- `MaintenanceTests.test_uncertain_stop_blocks_prop(self)` — L24–28
+- `MaintenanceTests.test_fresh_check_failure_keeps_observers(self)` — L30–37
+- `MaintenanceTests.test_default_no_dispatch(self)` — L39–42
+
 ### `tests/test_vps_observer_diag.py`
 
 SHA256: `ae1e038cfc0f75d3ade41ff6bf96284cbbca5dd3d30747c4ccc00c6ff1cb4122`
@@ -3041,6 +3054,19 @@ Read-only, redacted diagnostic for the pinned backup symlink rejection.
 - `describe(item, base, names)` — L51–61
 - `scan(runner, detail)` — L64–106
 - `main()` — L109–145
+
+### `scripts/vps_maintenance.py`
+
+SHA256: `aae53d68cce64a83b31fbc68c6ef7401a79ce7be2e40b816d7354c25c9bbe6cd`
+
+Owner window for 10a665e: pause, stop, stage, attest and verify backup.
+
+- `require(ok, code)` — L19–21
+- `load_window()` — L24–33
+- `pause(check, runner)` — L36–54
+- `stop_both(check, stop, start, runner)` — L57–76
+- `execute(approved)` — L79–108
+- `main()` — L111–139
 
 ### `scripts/vps_observer_diag.py`
 
