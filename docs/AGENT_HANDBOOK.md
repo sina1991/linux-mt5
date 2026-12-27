@@ -2792,6 +2792,16 @@ Reproduce queued pasted shell lines consuming interactive VPS confirmations.
 - `VpsTtyTests.test_separate_pasted_line_consumed_as_attestation(self)` — L49–50
 - `VpsTtyTests.test_continued_shell_command_waits_for_owner(self)` — L52–53
 
+### `tests/test_vps_window.py`
+
+SHA256: `125b143035ea95d40ea52848678ecbd52133b53fdac14542a2eecd97037fcf7f`
+
+Admission requires the observed failed wrapper with a healthy START unit.
+
+- `WindowTests` — L12–23
+- `WindowTests.test_failed_personal_wrapper_with_active_start(self)` — L13–17
+- `WindowTests.test_old_topology_rejected(self)` — L19–23
+
 ### `tests/test_watchdog.py`
 
 SHA256: `af0ee3315e84c5a74dfc89fc99a54a1af5784cf224479b325d0f2a6e0733e1e2`
@@ -3143,6 +3153,18 @@ Owner-authorized transition to the reviewed dashboard-socket fix; no installatio
 - `run(mode, ask)` — L119–146
 - `ask(prompt)` — L149–159
 - `main()` — L162–204
+
+### `scripts/vps_window.py`
+
+SHA256: `cf9a4fcc7d95b293fb661f4647d656ccb3177ed2b63942328d5cb3e0dc4628fc`
+
+Read-only admission checks for the 10a665e maintenance window.
+
+- `require(ok, code)` — L16–18
+- `load(name, digest)` — L21–29
+- `topology(check, runner, role)` — L32–40
+- `review()` — L43–78
+- `main()` — L81–103
 
 ### `deploy/accounts/account_book.py`
 
