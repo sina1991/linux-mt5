@@ -1,6 +1,6 @@
 # Current project state — v2.2.0
 
-توقف کنترل‌شدهٔ هر دو ترمینال در ۲.۵ تأیید شد. آخرین Journal صفر از ۹ است. ناظرها و تایمرها متوقف‌اند. مالک اجرای مراحل ۳ و ۴ را تأیید کرد. شاهد مستقل تازه برای ۳.۲ هنوز لازم است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+گام ۳.۱ روی VPS موفق شد. Journal برابر ۱/۹ و هر دو ترمینال و ناظر و Watchdog متوقف‌اند. مجوز مراحل ۳ و ۴ ثبت شده است. شاهد تازه برای ۳.۲ هنوز نوشته نشده. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
 
@@ -95,7 +95,9 @@ Fresh installer progress: public package/download output and milestone percentag
 
 **مجوز ۳ و ۴** — مالک آماده‌سازی استقرار، شاهد مستقل و پشتیبان‌گیری و بررسی سازگاری Rollback را تأیید کرد. نصب CLI یا Reboot مجاز نیست. ابزار [گام ۳.۱](../scripts/vps_stage.py) فقط یک advance به staged را پس از بررسی Journal، وضعیت سرویس‌ها، رسیدها، inventory و گیت‌های Rollback انجام می‌دهد؛ پنج تست اختصاصی آفلاین موفق شدند. اجرای VPS هنوز گزارش نشده است. CI نامزد ثابت سبز است و CI کامیت ابزار STOP نیز [موفق شد](https://github.com/sina1991/linux-mt5/actions/runs/52046038768).
 
-### کنترل‌های توقف و ادامه از گام ۳.۱
+**۳.۱، ساعت ۰۲:۴۸:۲۴ UTC** — مالک اجرای staged و بررسی مستقل فایل‌های staging را تأیید کرد. وضعیت Journal یک از نه، Ledger و پروفایل‌ها سالم، تطبیق هشت فایل ایمنی و inventory خالی هر دو نقش و receipt توقف ثبت شد. شاهد تازه هنوز نوشته نشده است. ابزار جدید [۳.۲ و ۴](../scripts/vps_backup.py) فقط پس از تأیید مستقل مالک در همان نشست، quiesced و سپس backed_up را اجرا می‌کند. هشت تست آفلاین موفق شدند؛ آزمون VPS آن هنوز انجام نشده است. زمان شروع مشاهده، کران محافظه‌کارانهٔ زمان capture است و زمان تأیید هر دو نقش جدا ثبت می‌شود. هیچ دادهٔ قدیمی به عنوان شاهد استفاده نمی‌شود.
+
+### کنترل‌های توقف و ادامه از گام ۳.۲
 
 - [کنترل توقف](../src/linux_mt5/management/system.py) ناظر، Watchdog و نویسنده‌های غیرفعال و واحد کاربری active می‌خواهد. با وضعیت ثبت‌شده، ابتدا `QUIESCE_SERVICES_FIRST` و برای PERSONAL پس از رفع آن همچنان `TERMINAL_REVIEW_REQUIRED` محتمل است. این کدها پیش‌بینی از روی منبع هستند. هیچ فرمان توقف ترمینال اجرا نشده است.
 - [Coordinator](../src/linux_mt5/ops/coordinated.py) پیش از `staged` هم وضعیت واحدهای ترمینال و نویسنده‌ها را بررسی می‌کند. PROP فعال با `SERVICE_MAINTENANCE_NOT_QUIESCENT` مانع پیشروی می‌شود. `failed` بودن PERSONAL از این کنترل عبور می‌کند، ولی مالکیت و توقف واقعی آن باید مستقل بررسی شود.

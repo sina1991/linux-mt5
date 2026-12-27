@@ -2584,6 +2584,23 @@ Deterministic time policy and real Bridge gates with fake broker observations.
 - `WorkerTimeTests.test_worker_missing_guard_never_sends(self)` — L300–305
 - `WorkerTimeTests.test_final_guard_known_no_send(self)` — L307–315
 
+### `tests/test_vps_backup.py`
+
+SHA256: `8ae8594f72db7a1e9d36eb72d1882da52d3016d01d4a37bf5e6559b59c7c0268`
+
+Offline attestation, quiesce and backup gates without host or broker actions.
+
+- `BackupTests` — L15–99
+- `BackupTests.setUp(self)` — L16–35
+- `BackupTests.test_attestation_uses_conservative_start_and_both_roles(self)` — L37–46
+- `BackupTests.test_reject_negative_expired_and_wall_jump(self)` — L48–56
+- `BackupTests.test_advance_order_and_private_evidence(self)` — L58–68
+- `BackupTests.test_expired_evidence_never_dispatches(self)` — L70–73
+- `BackupTests.test_quiesce_failure_never_starts_backup(self)` — L75–80
+- `BackupTests.test_failed_quiesce_postcheck_blocks_backup(self)` — L82–86
+- `BackupTests.test_inspection_no_input_no_mutation(self)` — L88–93
+- `BackupTests.test_backup_error_never_reaches_install(self)` — L95–99
+
 ### `tests/test_vps_check.py`
 
 SHA256: `e17c1d9a82affc9348bf383df8b1935f9e6ca32a0c95dd95ec90cc21c9ab45d3`
@@ -2799,6 +2816,21 @@ Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 
 - `validate_pe(path, require_x64)` — L10–41
 - `main()` — L44–58
+
+### `scripts/vps_backup.py`
+
+SHA256: `755fc5430802dd4fb99d20c7c8e74c7b355fdac4002708482b4abc38499b1c11`
+
+Owner steps 3.2 and 4: independent timed attestation, quiesce, verified backup.
+
+- `Halt` — L21–22
+- `require(condition, code)` — L25–27
+- `load_stage()` — L30–38
+- `attestation(sha, ask, clock=time.time, monotonic=time.monotonic)` — L41–61
+- `marker(runner, step)` — L64–67
+- `save_evidence(evidence)` — L70–76
+- `run(stage, approved, ask)` — L79–123
+- `main()` — L126–165
 
 ### `scripts/vps_check.py`
 

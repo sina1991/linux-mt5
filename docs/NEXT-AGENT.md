@@ -1,6 +1,6 @@
 # Next agent — v2.2 dashboard
 
-Owner verified both inventories empty and both receipts stopped at 02:43:59 UTC in step 2.5. No deployment or maintenance evidence yet. Never replay stop. Owner approved stages 3 and 4. Use the staged-only tool with one owner invocation and postcheck; never issue a parallel Coordinator command. Capture fresh independent broker observations at 3.2. Keep the candidate pinned to c46dd87. No new VPS result is implied by the test suite. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+Owner verified both inventories empty and both receipts stopped at 02:43:59 UTC in step 2.5. No deployment or maintenance evidence yet. Never replay stop. Owner approved stages 3 and 4. Owner verified staged at 02:48:24 UTC; journal 1/9. Use the 3.2/4 tool with fresh independent observations and explicit local attestations. Never issue a parallel Coordinator command. Capture fresh independent broker observations at 3.2. Keep the candidate pinned to c46dd87. No new VPS result is implied by the test suite. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending.
 

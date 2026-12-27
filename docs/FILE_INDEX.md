@@ -124,6 +124,7 @@
 - [scripts/update_handbook.py](../scripts/update_handbook.py) — Refresh and verify the source API inventory in the agent handbook.
 - [scripts/validate_mt5_source.py](../scripts/validate_mt5_source.py) — Validate the extracted MT5 binaries before a Wine setup prefix is reused.
 - [scripts/vps_acceptance.sh](../scripts/vps_acceptance.sh) — vps_acceptance
+- [scripts/vps_backup.py](../scripts/vps_backup.py) — Owner steps 3.2 and 4: independent timed attestation, quiesce, verified backup.
 - [scripts/vps_check.py](../scripts/vps_check.py) — Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
 - [scripts/vps_report.ps1](../scripts/vps_report.ps1) — vps_report
 - [scripts/vps_report.sh](../scripts/vps_report.sh) — vps_report
@@ -285,6 +286,7 @@
 - [tests/test_terminal_desired_state.py](../tests/test_terminal_desired_state.py) — Persistent desired state, boot-scoped holds and independent lifecycle concurrency.
 - [tests/test_terminal_lifecycle.py](../tests/test_terminal_lifecycle.py) — آزمون FakeProcesses, LifecycleTests, StartupReceiptTests
 - [tests/test_time_manager.py](../tests/test_time_manager.py) — Deterministic time policy and real Bridge gates with fake broker observations.
+- [tests/test_vps_backup.py](../tests/test_vps_backup.py) — Offline attestation, quiesce and backup gates without host or broker actions.
 - [tests/test_vps_check.py](../tests/test_vps_check.py) — Offline VPS step checks with synthetic observations and no service actions.
 - [tests/test_vps_stage.py](../tests/test_vps_stage.py) — Offline staging-only owner workflow and replay protection.
 - [tests/test_vps_stop.py](../tests/test_vps_stop.py) — Simulate the two owner stop paths without systemd, MT5 or account access.

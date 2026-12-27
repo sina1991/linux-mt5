@@ -263,3 +263,30 @@ printf '\a'
 printf '\a'
 printf '\a'
 ```
+
+## Step 3.2 and 4 — fresh independent evidence and backup
+
+مالک ۳ و ۴ را مجاز دانست و ۳.۱ موفق شد. [ابزار](../scripts/vps_backup.py) با کنترل hash ابزار قبلی و همان SHA نامزد، وضعیت جاری، inventory، مرحلهٔ staged و پیش‌نیازهای Backup را دوباره بررسی می‌کند. هیچ دستور Coordinator هم‌زمان مجاز نیست. در حالت --approved-quiesce-backup بعد از پیش‌بررسی، از کاربر در ترمینال مستقل تأیید می‌گیرد.
+
+قبل از READY دستگاه جداگانه را آماده کنید. بعد از هر پرسش همان حساب را تازه مشاهده کنید و هویت، اتصال و خالی بودن Positions و Orders را بررسی کنید. فقط اگر همهٔ موارد درست هستند YES وارد کنید. فعالیت نویسنده‌های دستی و خارجی باید متوقف مانده باشد. اگر وضعیت مبهم است NO وارد کنید. ساعت شروع مشاهده قبل از دریافت هر دو نمونه به عنوان کران محافظه‌کارانه captured_at ثبت می‌شود؛ زمان تأیید هر نقش جدا ثبت می‌شود. همهٔ نمونه‌ها پس از آن شروع شده‌اند و TTL زیر قفل با همان کران زودتر از زمان واقعی هر نمونه سنجیده می‌شود. زمانی از نمونهٔ گذشته جایگزین نمی‌شود. شاهد attestation مالک است و اثبات رمزنگاری‌شدهٔ Broker نیست. CLOCK_EVIDENCE_MISSING برای معاملات دور زده نمی‌شود.
+
+پس از مهر quiesced و موفقیت آزمون ۳.۲، با مجوز ثبت‌شده فقط backed_up اجرا و تست ۴ شامل hash، لینک‌ها، DB و سازگاری Rollback انجام می‌شود. هیچ نصب یا Reboot وجود ندارد. در صورت خطا، قطع ارتباط، انقضا یا inflight فرمان تغییردهنده را تکرار نکنید. برای مشاهده از همان ابزار بدون گزینه استفاده کنید. نتیجهٔ مطلوب backup_verified=YES و journal_steps=3/9 است. گزارش و فایل شاهد خصوصی در پوشهٔ گزارش‌ها ثبت می‌شوند.
+
+```bash
+clear
+(
+  set -euo pipefail
+  umask 077
+  read -rp 'Verified tool commit SHA: ' ref
+  [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+  tmp=$(mktemp /root/.backup-check.XXXXXXXX)
+  trap 'rm -f -- "$tmp"' EXIT
+  curl -q -fsSL --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/sina1991/linux-mt5/$ref/scripts/vps_backup.py" -o "$tmp"
+  printf '%s  %s\n' 755fc5430802dd4fb99d20c7c8e74c7b355fdac4002708482b4abc38499b1c11 "$tmp" | sha256sum -c -
+  ln -T "$tmp" /root/mt5-backup-34.py
+  /usr/bin/python3 -I -B /root/mt5-backup-34.py --approved-quiesce-backup
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```

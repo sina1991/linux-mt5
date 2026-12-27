@@ -84,3 +84,7 @@ Run tests/test_vps_stop.py in the normal offline suite. Six isolated tests cover
 ### Stage 3.1
 
 Five offline tests in tests/test_vps_stage.py verify one staged advance, rejection of inflight or completed stages, no replay after failure, stopped-inventory gating and inspection mode. No VPS stage result is implied.
+
+### Quiesce and backup
+
+Eight offline tests in tests/test_vps_backup.py cover conservative capture time, both roles, refusal/expiry/clock jump, private evidence, two ordered advances, failed postcheck, read-only inspection and no installation. They use mocked host operations plus the actual exposure validator. No live evidence implied.
