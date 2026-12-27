@@ -285,3 +285,8 @@ The owner reported completed installation (9/9), verified backup checksums and t
 ### Read-only VPS acceptance for 10a665e
 
 The owner excluded independent UTC attestation from VPS acceptance in observation mode. The production trade-entry clock guard and trading authorization remain unchanged. The owner reported stage 7.3 PASS, fresh broker identity and zero exposure for both roles, dashboard socket and CLI version PASS, and synchronized OS NTP. Step 8 still requires browser confirmation of Shared Login and the Linux-MT5 dashboard. The legacy checker reports CLOCK_BLOCKED because its criteria include trading clock evidence. Preserve that result and record observation-mode acceptance separately. After reboot approval, verify a changed boot ID, automatic recovery and wrapper health for both accounts, fresh watchdog and broker observations, synchronized OS NTP, and web access before final acceptance.
+
+
+### 10a665e observation-mode reboot acceptance
+
+The owner confirmed automatic recovery without manual starts and dashboard access after reboot. Initial stage 9 sampling found PROP observer activating. Subsequent systemd checks showed both wrappers active/exited with success, both START units active with zero restarts, observers active/running after two automatic restarts each, and both timers active/waiting. Fresh postboot broker checks passed identity, ownership and zero positions/orders for both roles. Dry run remained on and trading authorization off. Installed manifest, CLI version, dashboard socket and host NTP checks passed. PERSONAL wrapper recovered successfully in this boot with the 15-second helper. Stage 9 accepted for observation mode. Final stage 10 report and release acceptance remain pending. Rollback execution was not tested.
