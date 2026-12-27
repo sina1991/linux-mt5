@@ -64,6 +64,7 @@
 - [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0 — unified CLI management implementation
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — نصب و مهاجرت هماهنگ Linux-MT5 — A2-0011 / Stage 10.1.12
+- [docs/DASHBOARD-27-13.md](DASHBOARD-27-13.md) — Linux-MT5 27-13
 - [docs/DASHBOARD.md](DASHBOARD.md) — Dashboard — 2.2.0
 - [docs/DEPLOYMENT.md](DEPLOYMENT.md) — نصب، به‌روزرسانی و بازگشت
 - [docs/FILE_INDEX.md](FILE_INDEX.md) — فهرست خودکار فایل‌ها
@@ -114,6 +115,9 @@
 - [mt5](../mt5) — mt5
 - [mt5-admin](../mt5-admin) — مدیریت استقرار
 - [mt5-dashboard](../mt5-dashboard) — mt5-dashboard
+- [previews/27-13/index.html](../previews/27-13/index.html) — index
+- [previews/27-13/linux-mt5-preview-27-13.html](../previews/27-13/linux-mt5-preview-27-13.html) — linux-mt5-preview-27-13
+- [previews/27-13/slot-01/linux-mt5-preview-27-07.html](../previews/27-13/slot-01/linux-mt5-preview-27-07.html) — linux-mt5-preview-27-07
 - [pyproject.toml](../pyproject.toml) — مشخصات بسته
 - [scripts/deploy.py](../scripts/deploy.py) — Versioned, offline, user-scoped CLI deployment. No access to trading state.
 - [scripts/file_index.py](../scripts/file_index.py) — Generate the tracked file map and check standard documentation.
