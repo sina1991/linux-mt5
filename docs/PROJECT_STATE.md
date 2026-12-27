@@ -1,5 +1,7 @@
 # Current project state — v2.2.0
 
+Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](DASHBOARD.md). VPS acceptance pending. The integrated install resumed from encrypted input after an initial account-configuration failure. Both broker connections and dashboard ingress were verified before reboot. Web ingress recovered and the PROP observer started in this boot; PERSONAL ownership review is in progress.
+
 Shared Login 42 · Fresh interactive installs use one mt5-linux identity selected by the root-owned /etc/30na-mt5-linux marker. Existing hosts retain linux-mt5. Both verified live balances are required. VPS acceptance pending.
 
 **VPS acceptance:** Owner reported first-run fresh-install PASS for `9a39757` and post-reboot PASS for both accounts. Boot-time observer retries and independent clock evidence remain open. See [verification evidence](FRESH-FINAL-VERIFICATION.md).

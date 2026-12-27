@@ -44,7 +44,7 @@ def command_parser():
         q=groups.add_parser(name).add_subparsers(dest='action',required=True)
         q.add_parser(action)
         if name=='terminal':
-            for operation in ('start','stop'):
+            for operation in ('start','stop','release'):
                 t=q.add_parser(operation,help='Existing guarded terminal wrapper; quiesce observers/watchdogs/writers first')
                 t.add_argument('--role',choices=accounts.ROLES,required=True)
                 t.add_argument('--confirm-quiesced',action='store_true',required=True)
@@ -140,7 +140,9 @@ def dispatch(a):
     if op=='restore':return system.restore(a.source,a.destination)
     if op=='monitor':return getattr(monitoring,action)()
     if op=='logs':return system.logs()
-    if op=='terminal':return system.terminal_status() if action=='status' else system.terminal_lifecycle(action,a.role)
+    if op=='terminal':
+        if action=='status':return system.terminal_status()
+        return system.terminal_lifecycle('stop' if action=='release' else action,a.role)
     if op=='watchdog':return system.watchdog_status()
     if op=='time':return system.time_diagnose() if action=='diagnose' else system.time_status()
     if op=='report':return system.reports()

@@ -1,5 +1,7 @@
 # Linux-MT5 v2.2.0
 
+Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](docs/DASHBOARD.md). VPS acceptance pending.
+
 Shared Login 42 · Fresh interactive installs use one mt5-linux identity selected by the root-owned /etc/30na-mt5-linux marker. Existing hosts retain linux-mt5. Both verified live balances are required. VPS acceptance pending.
 
 **VPS acceptance:** Owner reported first-run fresh-install PASS for `9a39757` and post-reboot PASS for both accounts. Boot-time observer retries and independent clock evidence remain open. See [verification evidence](docs/FRESH-FINAL-VERIFICATION.md).

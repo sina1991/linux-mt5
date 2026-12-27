@@ -19,6 +19,13 @@ class InterfaceTests(unittest.TestCase):
             code=main(list(args)+['--json'])
         return code,json.loads(out.getvalue())
 
+    def test_terminal_release_uses_guarded_stop(self):
+        with patch.object(system, 'terminal_lifecycle', return_value={'trading_authorized': False}) as lifecycle:
+            self.assertEqual(self.invoke('terminal','release','--role','personal')[0],2)
+            lifecycle.assert_not_called()
+            self.assertEqual(self.invoke('terminal','release','--role','personal','--confirm-quiesced')[0],0)
+            lifecycle.assert_called_once_with('stop','personal')
+
     def test_profile_commands_share_catalogue_revision_and_no_execution(self):
         plan={'revision':3,'profiles':{'blue':{'active_phase':1}}}
         with patch.object(accounts,'catalogue_request',side_effect=[{'revision':7,'profile_plan':plan},{'revision':4}]) as adapter:

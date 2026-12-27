@@ -62,6 +62,8 @@ trade --backend mt5 mt5 terminal stop PROP
 
 برای PERSONAL مستقل تکرار شود. `enabled off` پس از توقف امن است، نه فرمان kill. `autostart off` یا `recovery off` فرایند جاری را نمی‌بندد. `watchdog PROP --recover` همچنان مجوز جداگانه اجرای recovery لازم دارد. systemctl enable/disable و mt5-admin service enable/disable فقط enablement unit را تغییر می‌دهند. Account monitor و dry_run بدون تغییر هستند.
 
+فرمان `mt5 terminal release --role personal --confirm-quiesced` و دکمهٔ **Release terminal** در داشبورد محلی، توقف کنترل‌شدهٔ همان نقش را اجرا می‌کنند. این عمل binding حساب یا دادهٔ ثبت‌شده را تغییر نمی‌دهد. پیش از اجرا، نویسنده‌ها، ناظر و watchdog باید طبق روال نگهداری متوقف باشند.
+
 ## systemd و reboot
 
 User manager: ExecStart اکنون `start %i --require-managed --autostart` و ExecStop اکنون `stop %i --shutdown` است. systemd start/restart از start policy عبور می‌کند؛ برای رفع hold در همان بوت یا stop دائمی، ابتدا resume صریح CLI لازم است. systemctl stop از دید lifecycle توقف service-scoped مانند shutdown است؛ برای توقف دائمی از CLI stop استفاده شود. systemd دلیل توقف واحد را به صورت قابل اتکا در ExecStop تعیین نمی‌کند؛ همه ExecStopها عمداً intent دائمی را حفظ می‌کنند. در همان بوت hold مانع watchdog/auto-start است. در بوت جدید، autostart همچنان باید روشن باشد و unit نیز باید طبق سیاست اپراتور enabled باشد. نتیجه skipped در ExecStart موفقیت command است، نه شاهد وجود فرایند؛ unit oneshot ممکن است active/exited باشد ولی process missing است. account monitor همان gate مشترک را دارد و receipt جاری managed لازم است. shutdown اجباری سیستم خارج از کنترل lifecycle است؛ هیچ تضمین توقف امن OS با exposure زنده ادعا نمی‌شود.

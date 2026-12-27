@@ -41,6 +41,14 @@ PYTHONPATH=src python3 -m linux_mt5.dashboard --port 8765 --manage-accounts
 
 The account-management mode adds GET/POST /api/accounts. POST requires a matching Origin, bearer token, bounded JSON and an explicit allowlisted action. Unknown routes, account identity changes, ambiguous IDs and stale slot revisions fail closed. No management writes occur in default mode. Existing read-only routes remain compatible.
 
+### Release a registered terminal
+
+In the local dashboard launched with `mt5-dashboard --manage-accounts`, open **Accounts → Account Catalogue → Terminal lifecycle**. Select **Release terminal** for PROP or PERSONAL to stop the managed process, or **Start terminal** to start it. Use the existing maintenance workflow to pause writers, observers and the watchdog first. The credential-backed stop checks broker exposure and pending local work. Wait for confirmed stop before assuming the executable is free.
+
+The command-line equivalent is `mt5 terminal release --role personal --confirm-quiesced` as the runtime user. Release keeps the registered account and role binding. Use the existing guarded `mt5 account select <ref> personal` workflow to replace a broker binding while its current terminal can verify exposure. Use the dashboard's account catalogue to add a new record or retire an eligible unused record. Referenced or active records remain protected.
+
+The Shared Login dashboard remains a read-only viewer for users with project access. Lifecycle controls are available on the authenticated loopback dashboard.
+
 ## Mission 03 — stages 10–15 (profiles, phases and chain planning)
 
 - Exactly `profile Blue` and `profile Yellow`. Both have phases 1–3 and exactly one saved active phase (initially 1). A phase/tab view changes only presentation; **Activate Phase** is an explicit confirmed configuration change. Full Automatic is the only mode in the saved contract; the other three mode buttons remain disabled. No mode or activation grants trading permission.

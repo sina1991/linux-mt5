@@ -1,5 +1,7 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+Guarded terminal release and start are available through the runtime CLI and local management dashboard. See [Dashboard](DASHBOARD.md). VPS acceptance pending.
+
 Shared Login 42 · Fresh interactive installs use one mt5-linux identity selected by the root-owned /etc/30na-mt5-linux marker. Existing hosts retain linux-mt5. Both verified live balances are required. VPS acceptance pending.
 
 [Fresh final verification recovery](FRESH-FINAL-VERIFICATION.md) — Owner observed TERMINAL_BUSY at final verification of 82dd673 on 26 Dec 2026; both accounts subsequently authenticated and empty via the live observer. Verified-only recovery and bounded busy retry added. Completion and reboot evidence pending.
@@ -680,7 +682,7 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `d4515dbc1ae045289375819955a5a89ce9313549618b36ff983a66785aa0b3f7`
+SHA256: `5fa9961c96588cf77c8c2c23a546aa97b44c59184cb46d4106039d380f2e0df7`
 
 Loopback-only, opt-in preview. No daemon or runtime integration.
 
@@ -688,19 +690,19 @@ Loopback-only, opt-in preview. No daemon or runtime integration.
 - `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None)` — L21–43
 - `LocalServer.read(self, path)` — L45–60
 - `LocalServer.get_request(self)` — L62–65
-- `Handler` — L68–161
+- `Handler` — L68–162
 - `Handler.log_message(self, *args)` — L69–70
 - `Handler.reply(self, status, content_type, body)` — L72–83
 - `Handler.allowed_origin(self, post=False)` — L85–97
 - `Handler.authenticated(self)` — L99–104
 - `Handler.do_GET(self)` — L106–119
-- `Handler.do_POST(self)` — L121–156
-- `Handler.do_PUT(self)` — L158–159
-- `main()` — L164–189
+- `Handler.do_POST(self)` — L121–157
+- `Handler.do_PUT(self)` — L159–160
+- `main()` — L165–190
 
 ### `src/linux_mt5/dashboard/api.py`
 
-SHA256: `cef5e7de89af07c565ae02a80f9b2c1c8fcd8fe2d03377772455d8cff47f0169`
+SHA256: `d2d644e917f4ccbb1b8d6700f9e1f626627f87c80087eab391f9fafbc8c3e301`
 
 Explicit display projections: no credential, identity or execution payloads.
 
@@ -710,8 +712,8 @@ Explicit display projections: no credential, identity or execution payloads.
 - `catalogue()` — L52–61
 - `risk()` — L64–67 — Only existing configured policy; never evaluate or authorize an entry.
 - `account_configuration()` — L70–74
-- `account_change(request)` — L77–78
-- `exposure()` — L81–109 — On-demand host inventory, independently verified per role and operation.
+- `account_change(request)` — L77–84
+- `exposure()` — L87–115 — On-demand host inventory, independently verified per role and operation.
 
 ### `src/linux_mt5/dashboard/view.py`
 
@@ -869,7 +871,7 @@ Bounded management queries; no Bridge, Store or order execution client.
 
 ### `src/linux_mt5/management_cli.py`
 
-SHA256: `cc9623e4b8c9800286fb2b99c364f19501af7190511599239b6a5c4e3162a82d`
+SHA256: `dd15a6807148915161e9bbe98badabbf935833fdd186ffe5c1a4e64f8be3868a`
 
 Unified CLI v2.1: presentation only; management services remain independent.
 
@@ -877,10 +879,10 @@ Unified CLI v2.1: presentation only; management services remain independent.
 - `Parser.error(self, message)` — L15–17
 - `command_parser()` — L20–113
 - `normalize(argv)` — L116–129
-- `dispatch(a)` — L132–204
-- `render(data, json_mode)` — L207–225
-- `render_status(data, json_mode, full=False)` — L228–243
-- `main(argv=None)` — L246–287
+- `dispatch(a)` — L132–206
+- `render(data, json_mode)` — L209–227
+- `render_status(data, json_mode, full=False)` — L230–245
+- `main(argv=None)` — L248–289
 
 ### `src/linux_mt5/ops/__init__.py`
 
@@ -1822,7 +1824,7 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_dashboard.py`
 
-SHA256: `8d10a885d9633e70b8200ae4efd19fd0ee5c74ccfbdbfa6442f5e62e483f6292`
+SHA256: `7ba25dcacfaf28ab11be36d0f54126815f902046c8ff0ebeb19c11cdd2b47c66`
 
 Read-only local HTTP and service-projection contracts.
 
@@ -1839,10 +1841,11 @@ Read-only local HTTP and service-projection contracts.
 - `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L120–129
 - `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L131–145
 - `HTTPTests.test_assets_and_generic_error(self)` — L147–152
-- `AccountHTTPTests` — L155–196
-- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L156–196
-- `SharedLoginTests` — L199–220
-- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L200–220
+- `AccountHTTPTests` — L155–212
+- `AccountHTTPTests.test_terminal_actions_require_confirmation_and_use_existing_guard(self)` — L156–165
+- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L167–212
+- `SharedLoginTests` — L215–236
+- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L216–236
 
 ### `tests/test_fresh_install.py`
 
@@ -1993,24 +1996,25 @@ SHA256: `31471716a03aa3aca663f189075424d6d8b78b282595d31302e01bccffbe942b`
 
 ### `tests/test_management_cli.py`
 
-SHA256: `7867ec61b18586f10ce07bf25ec3ef7497fc1cb35097a344c9f89c5fc32fca29`
+SHA256: `aec527daa5f04ef9c53400156cfffb04090091367e73b5f3dacfe7af54e387d4`
 
 Offline v2.1 management interface and privilege/fail-closed contracts.
 
-- `InterfaceTests` — L16–170
+- `InterfaceTests` — L16–177
 - `InterfaceTests.invoke(self, *args)` — L17–20
-- `InterfaceTests.test_profile_commands_share_catalogue_revision_and_no_execution(self)` — L22–33
-- `InterfaceTests.test_profile_controls_pin_run_and_revision(self)` — L35–48
-- `InterfaceTests.test_profile_readiness_uses_authenticated_observation_not_authorization(self)` — L50–71
-- `InterfaceTests.test_broker_preflight_fresh_identity_empty_exposure(self)` — L73–101
-- `InterfaceTests.test_strategy_catalogue_labels(self)` — L103–110
-- `InterfaceTests.test_invalid_args_and_no_order(self)` — L112–119
-- `InterfaceTests.test_ref_first_and_role(self)` — L121–125
-- `InterfaceTests.test_account_data_requires_authenticated_fresh_status(self)` — L127–140
-- `InterfaceTests.test_unknown_not_connected_or_synthetic_balance(self)` — L142–149
-- `InterfaceTests.test_lifecycle_routes_only_observer(self)` — L151–156
-- `InterfaceTests.test_no_read_mutation(self)` — L158–161
-- `InterfaceTests.test_account_admin_fixed_argv(self)` — L163–170
+- `InterfaceTests.test_terminal_release_uses_guarded_stop(self)` — L22–27
+- `InterfaceTests.test_profile_commands_share_catalogue_revision_and_no_execution(self)` — L29–40
+- `InterfaceTests.test_profile_controls_pin_run_and_revision(self)` — L42–55
+- `InterfaceTests.test_profile_readiness_uses_authenticated_observation_not_authorization(self)` — L57–78
+- `InterfaceTests.test_broker_preflight_fresh_identity_empty_exposure(self)` — L80–108
+- `InterfaceTests.test_strategy_catalogue_labels(self)` — L110–117
+- `InterfaceTests.test_invalid_args_and_no_order(self)` — L119–126
+- `InterfaceTests.test_ref_first_and_role(self)` — L128–132
+- `InterfaceTests.test_account_data_requires_authenticated_fresh_status(self)` — L134–147
+- `InterfaceTests.test_unknown_not_connected_or_synthetic_balance(self)` — L149–156
+- `InterfaceTests.test_lifecycle_routes_only_observer(self)` — L158–163
+- `InterfaceTests.test_no_read_mutation(self)` — L165–168
+- `InterfaceTests.test_account_admin_fixed_argv(self)` — L170–177
 
 ### `tests/test_management_rc2.py`
 

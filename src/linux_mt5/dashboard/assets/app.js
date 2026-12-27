@@ -148,7 +148,10 @@ async function change(request){
   if(shared)throw Error('Read-only session');
   const response=await fetch('/api/accounts',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(request)});
   const body=await response.json();if(!response.ok||!body.ok)throw Error(body.error?.code||'ACCOUNT_OPERATION_FAILED');
-  accountEditor=null;message(request.action==='create'?'Internal account created. Select mt5-linux in Add Account.':request.action==='engine-pause'?'Pause requested. Pending exposure is not yet verified empty.':request.action==='engine-launch'?'Background launch requested; verify service status.':'Saved. No runtime binding changed.');
+  accountEditor=null;
+  if(request.action==='terminal-release')message(request.role.toUpperCase()+' terminal stopped. Account record retained.');
+  else if(request.action==='terminal-start')message(request.role.toUpperCase()+' terminal started. Verify observer status.');
+  else message(request.action==='create'?'Internal account created. Select mt5-linux in Add Account.':request.action==='engine-pause'?'Pause requested. Pending exposure is not yet verified empty.':request.action==='engine-launch'?'Background launch requested; verify service status.':'Saved. No runtime binding changed.');
   await loadAccounts();return true;
  }catch(e){message('Not saved or result uncertain: '+e.message+' · refresh before retrying.');await loadAccounts();return false;}
  finally{changing=false;}
@@ -297,6 +300,19 @@ function editor(action,a){
  }
  renderPage();
 }
+function terminalControls(){
+ const controls=el('div',undefined,'subtabs');
+ for(const role of ['prop','personal']){
+  for(const [action,label] of [['terminal-release','Release terminal'],['terminal-start','Start terminal']]){
+   controls.append(button(label+' · '+role.toUpperCase(),()=>{
+    if(confirm(label+' for '+role.toUpperCase()+'? Confirm that manual and external writers are paused and the role observer and watchdog are stopped.')){
+     change({action,role,confirm_quiesced:true});
+    }
+   }));
+  }
+ }
+ return card('Terminal lifecycle',[controls,note('Release stops the managed terminal after the existing exposure checks. Account bindings and history are retained.')]);
+}
 function accountPage(c){
  if(!accountConfig){
   const controls=el('div',undefined,'subtabs');for(const title of ['Add Account','Create Account','Edit Account','Remove Account'])controls.append(button(title,()=>{},true));
@@ -311,7 +327,7 @@ function accountPage(c){
   for(const side of ['personal','prop'])actions.append(button('Assign '+side.toUpperCase(),()=>{slotAction('assign',side,a.number);},Object.values(accountConfig.slots).some(s=>s.number===a.number)));
   label.append(actions);return label;
  });
- return [controls,note(profileLabel()+' · Phase 0'+phases[currentProfile]+' · Choose accounts for each slot on Overview.'),...(accountEditor?[accountEditor]:[]),...rows];
+ return [controls,terminalControls(),note(profileLabel()+' · Phase 0'+phases[currentProfile]+' · Choose accounts for each slot on Overview.'),...(accountEditor?[accountEditor]:[]),...rows];
 }
 function settings(open){$('settings-menu').hidden=!open;$('settings-toggle').setAttribute('aria-expanded',String(open));$('settings-toggle').querySelector('.menu-arrow').textContent=open?'▾':'▸';}
 function navigate(page){

@@ -153,6 +153,17 @@ class HTTPTests(unittest.TestCase):
 
 
 class AccountHTTPTests(unittest.TestCase):
+    def test_terminal_actions_require_confirmation_and_use_existing_guard(self):
+        for action, expected in (('terminal-start', 'start'), ('terminal-release', 'stop')):
+            request = {'action': action, 'role': 'personal', 'confirm_quiesced': True}
+            with patch.object(api.system, 'terminal_lifecycle', return_value={'trading_authorized': False}) as lifecycle:
+                for invalid in (dict(request, confirm_quiesced=1), dict(request, force=True)):
+                    with self.assertRaisesRegex(ManagementError, 'CONFIRM_QUIESCED_REQUIRED'):
+                        api.account_change(invalid)
+                lifecycle.assert_not_called()
+                self.assertFalse(api.account_change(request)['trading_authorized'])
+                lifecycle.assert_called_once_with(expected, 'personal')
+
     def test_mutation_auth_origin_and_no_order(self):
         calls=[]
         def write(request):
@@ -178,6 +189,8 @@ class AccountHTTPTests(unittest.TestCase):
                 self.assertEqual(post(payload={'action':'order'})[0],400)
                 self.assertEqual(post(payload={'action':'verified_pass'})[0],400)
                 self.assertEqual(post(payload={'action':'advance_verified'})[0],400)
+                self.assertEqual(post(token=False,payload={'action':'terminal-release'})[0],401)
+                self.assertEqual(post(origin=False,payload={'action':'terminal-release'})[0],403)
                 self.assertEqual(calls,[])
                 status,body=post()
                 self.assertEqual(status,200)
@@ -191,6 +204,9 @@ class AccountHTTPTests(unittest.TestCase):
                 self.assertEqual(post(payload={'action':'background-resume'})[0],400)
                 self.assertEqual(post(payload={'action':'engine-launch'})[0],200)
                 self.assertEqual(calls[-1]['action'],'engine-launch')
+                release={'action':'terminal-release','role':'personal','confirm_quiesced':True}
+                self.assertEqual(post(payload=release)[0],200)
+                self.assertEqual(calls[-1],release)
             finally:
                 server.shutdown()
                 worker.join()

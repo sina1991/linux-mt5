@@ -75,6 +75,12 @@ def account_configuration():
 
 
 def account_change(request):
+    if request.get('action') in ('terminal-start', 'terminal-release'):
+        if (set(request) != {'action', 'role', 'confirm_quiesced'}
+                or request['confirm_quiesced'] is not True):
+            raise ManagementError('CONFIRM_QUIESCED_REQUIRED')
+        action = 'start' if request['action'] == 'terminal-start' else 'stop'
+        return system.terminal_lifecycle(action, request['role'])
     return accounts.catalogue_request(request)
 
 

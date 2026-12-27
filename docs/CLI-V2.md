@@ -8,6 +8,7 @@
 | `mt5 status [--live] [--interval 1] [--json]` | Aggregate verified runtime/account/service/clock status; cached or stale visibly labelled; live view read-only, bounded polling, Ctrl+C; no implicit login/start/order |
 | `mt5 start`, `mt5 stop`, `mt5 restart` | Explicit managed lifecycle, per-role independence, normal exposure checks, preserve desired/manual stop/boot hold; operational services only, not trading activation |
 | `mt5 doctor`, `mt5 logs`, `mt5 backup` | Existing diagnostic/snapshot/log mechanisms, finite/redacted output, backup destination validation; no root bypass |
+| `mt5 terminal release --role personal --confirm-quiesced` | Guarded process stop through the existing credential-backed helper after observers, watchdogs and writers are paused. Account catalogue and bindings are retained. |
 | `mt5 terminal status`, `mt5 watchdog status`, `mt5 time status` / `diagnose` | Existing independent ownership, health and clock gates; distinguish unavailable/unknown/active |
 | `mt5 risk status`, `mt5 simulator status`, `mt5 report list` | Read-only existing risk/simulator/report contracts; exact capability from source or explicit unsupported; no ledger writes on status |
 
