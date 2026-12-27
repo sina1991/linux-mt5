@@ -2676,6 +2676,16 @@ Read-only link diagnosis using the Coordinator's actual policy.
 - `LinkTests.test_relative_parent_and_absolute_valid_target(self)` — L81–88
 - `LinkTests.test_dashboard_socket_narrow_allowlist(self)` — L90–108
 
+### `tests/test_vps_observer_diag.py`
+
+SHA256: `ae1e038cfc0f75d3ade41ff6bf96284cbbca5dd3d30747c4ccc00c6ff1cb4122`
+
+Observer diagnostics reveal only reviewed error codes, never raw log messages.
+
+- `DiagnosticTests` — L12–24
+- `DiagnosticTests.test_only_allowlisted_json_codes(self)` — L13–21
+- `DiagnosticTests.test_malformed_and_nonobject_logs_do_not_escape(self)` — L23–24
+
 ### `tests/test_vps_stage.py`
 
 SHA256: `050dc1df7dfdcc0a0bb49893da7aac98566bed870e2c9a2b08455c521318e21f`
@@ -2994,6 +3004,18 @@ Read-only, redacted diagnostic for the pinned backup symlink rejection.
 - `describe(item, base, names)` — L51–61
 - `scan(runner, detail)` — L64–106
 - `main()` — L109–145
+
+### `scripts/vps_observer_diag.py`
+
+SHA256: `71f3f4f1b1cac516501305780508e16174883a4e491b019279370077a4d097ec`
+
+Read-only diagnostic for the approved stage 7.1 PROP observer failure.
+
+- `load_start()` — L45–53
+- `journal_codes(raw)` — L56–75
+- `observer_state(check, runner)` — L78–89
+- `run()` — L92–131
+- `main()` — L134–163
 
 ### `scripts/vps_stage.py`
 

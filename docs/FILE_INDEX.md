@@ -130,6 +130,7 @@
 - [scripts/vps_links.py](../scripts/vps_links.py) — Read-only, redacted diagnostic for the pinned backup symlink rejection.
 - [scripts/vps_report.ps1](../scripts/vps_report.ps1) — vps_report
 - [scripts/vps_report.sh](../scripts/vps_report.sh) — vps_report
+- [scripts/vps_observer_diag.py](../scripts/vps_observer_diag.py) — Read-only diagnostic for the approved stage 7.1 PROP observer failure.
 - [scripts/vps_stage.py](../scripts/vps_stage.py) — Owner-authorized step 3.1 only, with private report and post-stage verification.
 - [scripts/vps_start.py](../scripts/vps_start.py) — Owner-authorized sequential terminal, observer and watchdog startup; no reboot or trades.
 - [scripts/vps_stop.py](../scripts/vps_stop.py) — Owner step 2.5 for the reviewed failed PERSONAL and active PROP topology.
@@ -295,6 +296,7 @@
 - [tests/test_vps_check.py](../tests/test_vps_check.py) — Offline VPS step checks with synthetic observations and no service actions.
 - [tests/test_vps_install.py](../tests/test_vps_install.py) — Offline stages 5–6 orchestration: ordered checks, no replay, scoped access.
 - [tests/test_vps_links.py](../tests/test_vps_links.py) — Read-only link diagnosis using the Coordinator's actual policy.
+- [tests/test_vps_observer_diag.py](../tests/test_vps_observer_diag.py) — Observer diagnostics reveal only reviewed error codes, never raw log messages.
 - [tests/test_vps_stage.py](../tests/test_vps_stage.py) — Offline staging-only owner workflow and replay protection.
 - [tests/test_vps_start.py](../tests/test_vps_start.py) — Offline role startup, cgroup and watchdog sequencing tests.
 - [tests/test_vps_stop.py](../tests/test_vps_stop.py) — Simulate the two owner stop paths without systemd, MT5 or account access.
