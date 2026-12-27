@@ -149,8 +149,6 @@ class WindowsProcesses:
             raise ValueError('TERMINAL_BINARY_NOT_FOUND')
         import _winapi
         job = self.kernel.CreateJobObjectW(None, None)
-        if not job:
-            raise ValueError('TERMINAL_START_JOB_UNAVAILABLE')
         try:
             # Attach before user code executes so descendants inherit the job.
             create_suspended = 0x4
@@ -159,15 +157,12 @@ class WindowsProcesses:
                 path, subprocess.list2cmdline([path, '/portable']), None, None,
                 False, flags, None, None, subprocess.STARTUPINFO())
             try:
-                assigned = bool(self.kernel.AssignProcessToJobObject(process, job))
+                assigned = bool(job and self.kernel.AssignProcessToJobObject(process, job))
                 original = None
                 if not assigned:
-                    # Some native Windows supervisors disallow nested jobs.
-                    # In this case only the original suspended process can qualify.
-                    assign_error = ctypes.get_last_error()
+                    # If containment is unavailable, the original suspended
+                    # process is still proven by the handle from CreateProcess.
                     try:
-                        if assign_error != 5 or not self._in_job(process, None):
-                            raise ValueError('TERMINAL_START_JOB_UNAVAILABLE')
                         original = self.describe(process, pid)
                     except BaseException:
                         self.kernel.TerminateProcess(process, 1)
@@ -185,7 +180,8 @@ class WindowsProcesses:
                 self.kernel.CloseHandle(process)
         finally:
             # This job does not set KILL_ON_JOB_CLOSE. systemd owns host cleanup.
-            self.kernel.CloseHandle(job)
+            if job:
+                self.kernel.CloseHandle(job)
 
     def stop(self, expected, force, timeout):
         pid = expected['pid']

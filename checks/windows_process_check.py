@@ -81,7 +81,7 @@ internal static class Program {
             except ValueError as exc:
                 if getattr(self.api, 'launch_job_assigned', None) is False:
                     self.assertEqual(str(exc), 'TERMINAL_START_UNCONFIRMED')
-                    return  # The native supervisor disallowed nested jobs; reject its replacement.
+                    return  # The runtime could not establish a job; reject the replacement.
                 raise
             process = result['processes'][0]
             self.assertTrue(result['created'])
