@@ -58,4 +58,6 @@ class BrokerDelegate(unittest.TestCase):
             self.assertEqual(call('/api/accounts',['delegate'],{'action':'add','Server':'Broker'})[0],200)
             self.assertEqual(call('/api/accounts',['delegate'],{'action':'edit','number':'1','expected':{'Server':'Broker'}})[0],200)
             self.assertEqual(call('/api/accounts',['owner'],{'action':'engine-launch'})[0],200)
-            self.assertEqual(writes,['add','edit','engine-launch'])
+            self.assertEqual(call('/api/accounts',['delegate'],{'action':'terminal-connect'})[0],200)
+            self.assertEqual(call('/api/accounts',['delegate'],{'action':'terminal-release-job'})[0],200)
+            self.assertEqual(writes,['add','edit','engine-launch','terminal-connect','terminal-release-job'])

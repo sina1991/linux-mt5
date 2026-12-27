@@ -688,32 +688,32 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `e513d4b6807234ffad7d282573cbeff66d8a21abf537c6928bb08e0b54aabcfc`
+SHA256: `7977b839cf1cf42c310e439eb41ef7c9b8bb0f9a39619d8ad15fa9bd8aadad86`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
-- `LocalServer` — L27–93
-- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None, account_delegates=())` — L28–64
-- `LocalServer.read(self, path)` — L66–88
-- `LocalServer.get_request(self)` — L90–93
-- `Handler` — L96–272
-- `Handler.log_message(self, *args)` — L97–98
-- `Handler.reply(self, status, content_type, body)` — L100–111
-- `Handler.allowed_origin(self, post=False)` — L113–130
-- `Handler.authenticated(self)` — L132–137
-- `Handler.actor_is_owner(self)` — L139–144
-- `Handler.actor_is_account_delegate(self)` — L146–151
-- `Handler.actor_can_manage_accounts(self)` — L153–154
-- `Handler.delegated_broker_request(request)` — L157–169
-- `Handler.delegated_catalogue(data)` — L172–181
-- `Handler.do_GET(self)` — L183–226
-- `Handler.do_POST(self)` — L228–267
-- `Handler.do_PUT(self)` — L269–270
-- `main()` — L275–307
+- `LocalServer` — L27–94
+- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None, account_delegates=())` — L28–65
+- `LocalServer.read(self, path)` — L67–89
+- `LocalServer.get_request(self)` — L91–94
+- `Handler` — L97–275
+- `Handler.log_message(self, *args)` — L98–99
+- `Handler.reply(self, status, content_type, body)` — L101–112
+- `Handler.allowed_origin(self, post=False)` — L114–131
+- `Handler.authenticated(self)` — L133–138
+- `Handler.actor_is_owner(self)` — L140–145
+- `Handler.actor_is_account_delegate(self)` — L147–152
+- `Handler.actor_can_manage_accounts(self)` — L154–155
+- `Handler.delegated_broker_request(request)` — L158–172
+- `Handler.delegated_catalogue(data)` — L175–184
+- `Handler.do_GET(self)` — L186–229
+- `Handler.do_POST(self)` — L231–270
+- `Handler.do_PUT(self)` — L272–273
+- `main()` — L278–310
 
 ### `src/linux_mt5/dashboard/api.py`
 
-SHA256: `e23d709e9549b5baafd5acc2f1a70e5788b1bcf7d59ba7727f3cef7e7d728157`
+SHA256: `376976cf7ebf18e702fc16160ca738e52ff297ed412dbda103a743ca69040031`
 
 Explicit display projections: no credential, identity or execution payloads.
 
@@ -722,10 +722,11 @@ Explicit display projections: no credential, identity or execution payloads.
 - `section(read, key, keys)` — L47–51
 - `catalogue()` — L54–63
 - `risk()` — L66–69 — Only existing configured policy; never evaluate or authorize an entry.
-- `account_configuration()` — L72–88
-- `account_change(request)` — L94–122
-- `exposure()` — L125–153 — On-demand host inventory, independently verified per role and operation.
-- `chart()` — L155–174 — Closed candles via the managed observers, independent of entry freshness.
+- `account_control(request=None)` — L72–97 — Fixed private socket; no command string, credential or trading payload.
+- `account_configuration()` — L100–116
+- `account_change(request)` — L122–159
+- `exposure()` — L162–190 — On-demand host inventory, independently verified per role and operation.
+- `chart()` — L192–211 — Closed candles via the managed observers, independent of entry freshness.
 
 ### `src/linux_mt5/dashboard/practice.py`
 
@@ -1880,20 +1881,20 @@ Read-only local HTTP and service-projection contracts.
 
 ### `tests/test_dashboard_013.py`
 
-SHA256: `0edd240badb4cccecb69f16ef92ba9c229181da3181fd4c94cee71535a4d57b0`
+SHA256: `8b996f5f2972cde4e4c57cd04aa783b60fcc8455810c2378cc419050a37e5c32`
 
 013 account review: static route and boundary regression (no live orders).
 
-- `Review013` — L7–34
+- `Review013` — L7–35
 - `Review013.test_exact_route_and_external_assets(self)` — L8–20
-- `Review013.test_client_write_fence_and_freshness(self)` — L22–34
+- `Review013.test_client_write_fence_and_freshness(self)` — L22–35
 
 ### `tests/test_dashboard_broker_delegate.py`
 
-SHA256: `5a065b726ed56ab62ed12f8cc10cb4626b56b9cd2b85a54a272bd78928f237c9`
+SHA256: `568de8e3034eeba612d306016e359e1c22aeed0e670e4e50ea45c34614ad14df`
 
-- `BrokerDelegate` — L7–61
-- `BrokerDelegate.test_isolated_actor_scope_and_no_trading(self)` — L8–61
+- `BrokerDelegate` — L7–63
+- `BrokerDelegate.test_isolated_actor_scope_and_no_trading(self)` — L8–63
 
 ### `tests/test_fresh_install.py`
 
@@ -2897,6 +2898,18 @@ One-terminal recovery with fake Windows inventory and real persistent SQLite.
 - `WatchdogTests.test_legacy_recovery_budget_migrates_conservatively(self)` — L68–82
 - `WatchdogTests.test_other_executor_owns_lock(self)` — L84–91
 
+### `tests/test_web_account_control.py`
+
+SHA256: `65118e06346a47847bd414b2a7cc80d3ebc9b5d5a63ae130ce2d39ee815a5e5a`
+
+- `request(**changes)` — L18–20
+- `Jobs` — L23–111
+- `Jobs.test_strict_request(self)` — L24–31
+- `Jobs.test_atomic_submission_and_duplicate(self)` — L33–55
+- `Jobs.test_preflight_engine_slots_exposure_ownership(self)` — L57–74
+- `Jobs.test_release_uses_fixed_units_and_does_not_change_binding(self)` — L76–85
+- `Jobs.test_worker_calls_existing_selector_once_and_holds_failed_mutation(self)` — L88–111
+
 ### `checks/windows_process_check.py`
 
 SHA256: `b0d9334cf32715b3e7115a26f52fdccb639c13a54bb2f9ef9b8e2d063f0ffc16`
@@ -3851,3 +3864,30 @@ Route bounded watchdog recovery through the fixed credential-backed START unit.
 - `query(role, action, run=subprocess.run)` — L15–36
 - `unit_state(unit, scope, run=subprocess.run)` — L39–50
 - `command(role, run=subprocess.run)` — L53–93
+
+### `deploy/accounts/web_account_control.py`
+
+SHA256: `b5660ccd7b3f754ac7fdbf9a5badfc90601587a8a8360df34941b551834186ba`
+
+Fixed, asynchronous broker connection/terminal lifecycle adapter.
+
+- `Blocked` — L27–28
+- `need(ok, code)` — L31–33
+- `root_path(path)` — L36–39
+- `lock()` — L43–49
+- `read_job()` — L52–57
+- `write_atomic(path, job)` — L60–75
+- `receipt_path(request_id)` — L78–84
+- `read_receipt(request_id)` — L87–92
+- `persist(job)` — L95–99
+- `boot()` — L102–103
+- `worker_state()` — L106–111
+- `validate(request)` — L114–133
+- `projection(job)` — L136–145
+- `handle(request)` — L148–171
+- `get_state(admin, book, unit, user=True)` — L174–184
+- `preflight(request, admin, book, engine, catalogue)` — L187–205
+- `release(request, admin, book)` — L208–230
+- `work()` — L233–275
+- `acknowledge()` — L278–295
+- `main()` — L298–314

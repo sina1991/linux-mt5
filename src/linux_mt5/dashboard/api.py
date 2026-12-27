@@ -69,6 +69,34 @@ def risk():
     return fields(value, ('risk_percent', 'evaluation_performed')) | {'trading_authorized': False}
 
 
+def account_control(request=None):
+    """Fixed private socket; no command string, credential or trading payload."""
+    import os
+    import socket
+    import json
+    if os.getenv('MT5_013_ACCOUNT_CONTROL') != '1':
+        return dict(available=False,error='ACCOUNT_CONTROL_NOT_INSTALLED')
+    try:
+        payload=json.dumps(request or {'action':'status'}, allow_nan=False).encode()
+        if len(payload)>8192:
+            raise ManagementError('INVALID_ACCOUNT_JOB')
+        with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as peer:
+            peer.settimeout(15)
+            peer.connect('/run/mt5-013-control.sock')
+            peer.sendall(payload)
+            peer.shutdown(socket.SHUT_WR)
+            with peer.makefile('rb') as reply:
+                raw=reply.read(65537)
+        if len(raw)>65536:
+            raise ManagementError('INVALID_ACCOUNT_CONTROL_RESPONSE')
+        value=json.loads(raw)
+        if not isinstance(value,dict):
+            raise ManagementError('INVALID_ACCOUNT_CONTROL_RESPONSE')
+        return value
+    except (OSError,ValueError):
+        return dict(available=False,error='ACCOUNT_CONTROL_UNAVAILABLE')
+
+
 def account_configuration():
     from ..units.phase_policy import defaults
     value = accounts.catalogue_request({'action':'list'})
@@ -92,6 +120,15 @@ _confirmations = {}
 
 
 def account_change(request):
+    if request.get('action') in ('terminal-connect','terminal-release-job'):
+        if (set(request)!={'action','request_id','role','number','expected_bound','confirm_quiesced'}
+                or request['role'] not in ('personal','prop')
+                or request['confirm_quiesced'] is not True):
+            raise ManagementError('INVALID_ACCOUNT_JOB')
+        result=account_control(request)
+        if result.get('available') is not True:
+            raise ManagementError(result.get('error','ACCOUNT_CONTROL_UNAVAILABLE'))
+        return result
     if request.get('action') in ('engine-confirm', 'engine-launch'):
         profile = request.get('profile')
         if profile not in ('blue', 'yellow') or type(request.get('revision')) is not int:

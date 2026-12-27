@@ -8,7 +8,7 @@ const show=v=>v===null||v===undefined?'Unknown':v===true?'Yes':v===false?'No':St
 const money=(v,c)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+(c?' '+c:''):'Unknown';
 const shared=true;
 let token=''; // Shared Login authenticates every request.
-const accountWrites=new Set(['add','edit','remove','terminal-start','terminal-release']);
+const accountWrites=new Set(['add','edit','remove','terminal-start','terminal-release','terminal-connect','terminal-release-job']);
 const terminalState=role=>statusData?.roles?.[role]?.terminal?.state??'unknown';
 const fresh=stamp=>Number.isFinite(stamp)&&Date.now()/1000-stamp>=0&&Date.now()/1000-stamp<=5;
 const verifiedRole=role=>{const r=statusData?.roles?.[role];return r?.account?.verified===true&&r.account.connected===true&&r.account.stale===false&&fresh(r.account.observed_unix)&&r.terminal?.ownership_verified===true;};
@@ -20,6 +20,7 @@ const monitoringData={}, monitoringPending=new Set(), httpSamples=[];
 let refreshSeconds=5;
 try{const saved=Number(localStorage.getItem('mt5-preview-27-09-yellow-refresh-seconds'));if([5,10,30].includes(saved))refreshSeconds=saved;}catch(e){}
 let sharedManagement=false,accountScope="none";
+let controlState=null,controlPending=false,jobSubmitting=false;
 let accountIssue="Checking owner permissions…";
 let accountConfig=null,changing=false,accountEditor=null,loadingAccounts=false;
 const phases={yellow:1,blue:1}; // View selection only; active phase is persisted by the helper.
@@ -278,7 +279,7 @@ function message(value){$('account-message').textContent=value;}
 function button(title,fn,disabled=false){const b=el('button',title,'secondary');b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
 function expected(a){return Object.fromEntries(['Name','Type','Server','Login'].map(k=>[k,a[k]]));}
 async function loadAccounts(){
- if((shared&&!sharedManagement)||loadingAccounts)return;loadingAccounts=true;accountIssue='Loading account catalogue…';
+ if((shared&&!sharedManagement)||loadingAccounts||jobBusy())return;loadingAccounts=true;accountIssue='Loading account catalogue…';
  try{const data=await read('/api/accounts');if(!sharedManagement||!Array.isArray(data.accounts)||!data.slots||!Number.isInteger(data.revision))throw Error('ACCOUNT_CATALOGUE_SCHEMA_INVALID');
   accountConfig=data;accountIssue='';
   const phase=accountConfig.profile_plan?.profiles?.yellow?.active_phase;
@@ -287,7 +288,7 @@ async function loadAccounts(){
  loadingAccounts=false;updateView();if(currentSub==='Account Catalogue'&&!accountEditor){renderPage();}else if(currentPage==='History')renderPage();
 }
 async function change(request){
- if(accountScope==='broker'&&!['add','edit','remove'].includes(request.action)){message('Account delegate · broker registration / edit / remove only. Owner controls terminal and trading.');return false;}if(!accountWrites.has(request.action)){message('Pending · account connection review only. No engine action sent.');return false;}if(changing||!accountConfig||(shared&&!sharedManagement))return false;changing=true;
+ if(accountScope==='broker'&&!['add','edit','remove'].includes(request.action)){message('Account delegate · broker management and guarded connection jobs only; owner controls trading.');return false;}if(!accountWrites.has(request.action)){message('Pending · account connection review only. No engine action sent.');return false;}if(changing||!accountConfig||(shared&&!sharedManagement)||jobBusy())return false;changing=true;
  try{
   const body=await requestAPI('/api/accounts',{method:'POST',
    headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
@@ -448,12 +449,36 @@ function makeDropZone(node,onDrop){
  node.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();node.classList.remove('drop-active');const n=e.dataTransfer.getData('text/plain');if(accountConfig?.accounts?.some(a=>a.number===n))onDrop(n);else allocationMessage('Unknown registered account.');});
 }
 const dockFlash=new Set();
-async function dropTerminalAccount(role,number){
- const a=accountConfig?.accounts?.find(x=>x.number===number);
- if(!a||a.kind!=='broker'||!/^\d+$/.test(String(a.number))){allocationMessage('Select a registered broker account.');return;}
- if(a.host_binding&&a.host_binding!==role){allocationMessage('Account already bound to another terminal.');return;}
- allocationMessage('Owner CLI required for guarded terminal binding: mt5 account select '+a.number+' '+role+' — complete the prompts on VPS, then Refresh. No connection has been changed.');
+function jobBusy(){return jobSubmitting||['queued','running'].includes(controlState?.job?.state);}
+function roleJobBusy(role){return jobSubmitting||(['queued','running'].includes(controlState?.job?.state)&&controlState.job.role===role);}
+function jobBlocked(){return jobBusy()||controlState?.job?.state==='review_required'||controlState?.available!==true;}
+function jobSummary(){const j=controlState?.job;return j?j.role.toUpperCase()+' · '+j.action.replace('terminal-','')+' · '+j.state+(j.error?' · '+j.error:''):controlState?.error||'';}
+async function loadAccountControl(){
+ if(!sharedManagement||controlPending)return;
+ controlPending=true;
+ try{const before=controlState?.job?.state;controlState=await read('/api/account-control');
+  if(['queued','running'].includes(before)&&!jobBusy()){message(jobSummary());statusData=null;await loadAccounts();await refresh();}
+ }catch(e){controlState={available:false,error:e.message};}
+ finally{controlPending=false;if(!accountEditor)renderSlots();}
 }
+async function submitAccountJob(action,role,number){
+ if(jobBlocked()||!accountConfig){allocationMessage(jobSummary()||'Account control unavailable');return;}
+ const bound=accountConfig.accounts.find(x=>x.host_binding===role);
+ const selected=accountConfig.accounts.find(x=>x.number===number);
+ if(!selected||selected.kind!=='broker'){allocationMessage('Select a registered broker account.');return;}
+ if(selected.host_binding&&selected.host_binding!==role){allocationMessage('Account already bound to another terminal.');return;}
+ if(Object.values(accountConfig.slots).some(x=>x.number===number||x.number===bound?.number)){allocationMessage('Clear the account phase allocation before changing its connection.');return;}
+ const prompt=action==='terminal-connect'?'Connect '+selected.Name+' to '+role.toUpperCase()+'?':'Release '+role.toUpperCase()+' terminal? Binding and registered account are retained.';
+ if(!confirm(prompt+' Confirm that all manual/external writers for this role are paused. Backend checks independent exposure, allocation and engine state; no orders will be sent.'))return;
+ jobSubmitting=true;
+ const request={action,role,number:String(number),expected_bound:bound?.number??null,request_id:crypto.randomUUID(),confirm_quiesced:true};
+ try{const body=await requestAPI('/api/accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
+  if(!body.ok)throw Error(body.error?.code||'ACCOUNT_JOB_NOT_ACCEPTED');
+  controlState=body.data;allocationMessage(jobSummary()+' · no connection asserted until verified');
+ }catch(e){allocationMessage('Result uncertain or blocked: '+e.message+' · checking job status; do not retry blindly');controlState={available:false,error:e.message};}
+ finally{jobSubmitting=false;await loadAccountControl();}
+}
+async function dropTerminalAccount(role,number){return submitAccountJob('terminal-connect',role,number);}
 function slotFor(phase,role){return accountConfig.slots[currentProfile+':'+phase+':'+role];}
 function slotProtected(phase){const p=accountConfig.profile_plan?.profiles?.[currentProfile];return p?.active_phase===phase&&accountConfig.profile_plan?.chains?.[p?.chain_id]?.status==='prepared';}
 async function dropPhaseAccount(phase,role,number){
@@ -465,7 +490,7 @@ async function dropPhaseAccount(phase,role,number){
  if(await accountAction('assign',{profile:currentProfile,phase,side:role,number}))allocationMessage('Account assigned to '+role.toUpperCase()+' · Phase 0'+phase+' (all five trades).');
 }
 function terminalControls(onlyRole){
- const section=accountSection('Terminal Lifecycle','Two managed MT5 roles · owner CLI binding');
+ const section=accountSection('Terminal Lifecycle','Two managed MT5 roles · guarded account connection');
  const grid=el('div',undefined,'terminal-grid');
  for(const role of (onlyRole?[onlyRole]:['personal','prop'])){
   const occupied=previewTerminalState[role],bound=accountConfig.accounts.find(x=>x.host_binding===role),exposed=previewExposure[role];
@@ -476,21 +501,21 @@ function terminalControls(onlyRole){
   exposure.append(el('small','Broker exposure'),el('strong',exposed?'Unknown / open':'Verified empty'),el('small',exposed?'Release blocked':'No open positions or orders'));
   metrics.append(connection,exposure);box.append(metrics);
   const actions=el('div',undefined,'managed-actions');
-  const release=actionStyle(button('Release',async()=>{if(confirm('Release '+role.toUpperCase()+' terminal? Confirm writers, observer and watchdog are quiesced.')){await change({action:'terminal-release',role,confirm_quiesced:true});await refresh();}} ,!occupied||exposed),'warning-action');
+  const release=actionStyle(button('Release',()=>submitAccountJob('terminal-release-job',role,bound.number),!bound||!occupied||jobBlocked()),'warning-action');
   release.title=exposed?'Cannot release: exposure unknown or not empty':'Release through the existing guarded lifecycle action';
-  const start=actionStyle(button('Start',async()=>{if(confirm('Start '+role.toUpperCase()+' using its retained binding? Confirm writers, observer and watchdog are quiesced.')){await change({action:'terminal-start',role,confirm_quiesced:true});await refresh();}},occupied||!bound),'primary-action');
+  const start=actionStyle(button('Connect',()=>dropTerminalAccount(role,bound.number),occupied||!bound||jobBlocked()),'primary-action');
   actions.append(release,start);box.append(actions);
   const selectRow=el('div',undefined,'terminal-select'),select=el('select');select.setAttribute('aria-label','Select broker account for '+role.toUpperCase());
   options(select,[['','Select broker account'],...accountConfig.accounts.filter(x=>x.kind==='broker'&&(!x.host_binding||x.host_binding===role)).map(x=>[x.number,x.Name+' · '+x.Login])]);select.disabled=false;
-  const assign=button('Show CLI connection command',()=>select.value&&dropTerminalAccount(role,select.value),true);assign.title='Owner CLI required: existing guarded mt5 account select workflow';
-  select.onchange=()=>assign.disabled=!select.value;selectRow.append(select,assign);box.append(selectRow);
-  box.append(el('div',occupied?'Drop blocked · Release first / ابتدا ترمینال را آزاد کنید':'Drop a broker account here','terminal-drop-note'));
+  const assign=button('Connect',()=>select.value&&dropTerminalAccount(role,select.value),true);assign.title='Guarded broker connection job';
+  select.onchange=()=>assign.disabled=!select.value||jobBlocked();selectRow.append(select,assign);box.append(selectRow);
+  box.append(el('div',occupied?'Drop a registered broker account to request guarded selection':'Drop a broker account here','terminal-drop-note'));
   makeDropZone(box,number=>dropTerminalAccount(role,number));
   box.append(detailsBox(role,terminalOpen,'Terminal details',[row('State',terminalState(role)),row('Bound account',bound?.Name??'None'),row('Login',bound?.Login??'—'),row('Server',bound?.Server??'—'),row('Exposure',exposed?'Unknown / open · guarded':'Verified empty'),row('Rebinding','Existing CLI: mt5 account select <ref> '+role),row('Release','Existing terminal-release route')]));
   if(onlyRole)return box;
   grid.append(box);
  }
- section.box.append(grid,el('p','Release requires empty exposure and quiescence. It retains the account record. Account selection requires the existing guarded owner CLI; no broker switch is performed here.','section-note'));return section.box;
+ section.box.append(grid,el('p','Release requires empty exposure and quiescence. It retains the account record. Connect creates a guarded background account-selection job; the same terminal is verified before showing live balance.','section-note'));return section.box;
 }
 for(const btn of document.querySelectorAll('[data-profile]'))btn.addEventListener('click',()=>{if(currentSub==='Account Catalogue'){accountEditor=null;renderPage();}});
 function settings(open){$('settings-menu').hidden=!open;$('settings-toggle').setAttribute('aria-expanded',String(open));$('settings-toggle').querySelector('.menu-arrow').textContent=open?'▾':'▸';}
@@ -589,7 +614,7 @@ async function read(path){
 function updateSharedManagement(enabled){
  if(sharedManagement===enabled){if(!enabled){accountIssue='OWNER_ACCOUNT_PERMISSION_REQUIRED';renderSlots();}return;}
  sharedManagement=enabled;
- if(enabled){loadAccounts();return;}
+ if(enabled){loadAccounts();loadAccountControl();return;}
  accountConfig=null;accountEditor=null;profileLoaded=false;accountIssue='OWNER_ACCOUNT_PERMISSION_REQUIRED';
  updateView();
  if(currentSub==='Account Catalogue'||currentPage==='General Settings')renderPage();
@@ -633,7 +658,7 @@ $('refresh').addEventListener('click',()=>{refresh();loadCurrentSection();if(cur
 $('catalogue-refresh').addEventListener('click',loadCurrentSection);
 $('overview-choice-box').addEventListener('toggle',()=>{if($('overview-choice-box').open){renderOverviewChoices();loadCatalogue();loadRisk();}});
 
-async function poll(){if(!document.hidden){await refresh();if(!accountEditor)await loadAccounts();}setTimeout(poll,refreshSeconds*1000);}
+async function poll(){if(!document.hidden){await refresh();if(!accountEditor)await loadAccounts();await loadAccountControl();}setTimeout(poll,refreshSeconds*1000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){statusData=null;for(const role of ['personal','prop'])details(role,null);refresh();}});
 /* V39 Overview presentation adapter; original API and other tabs remain intact. */
 const overviewViews={personal:{count:31,offset:0,scale:1},prop:{count:31,offset:0,scale:1}};
@@ -711,12 +736,12 @@ function integratedAccount(a,role){
  const top=el('div',undefined,'managed-card-top'),ident=el('div');ident.append(el('b',a.Name),el('small',a.Login+' · '+(a.kind==='internal'?'mt5-linux':'Broker')));top.append(ident,el('span',slots.length?'Assigned':'⠿ Available','account-tag'));node.append(top,el('div',money(a.kind==='internal'||(a.verified===true&&fresh(a.observed_unix))?a.balance:null,a.currency),'balance'));
  for(const [k,v] of slots)node.append(el('span',k.replaceAll(':',' · ').toUpperCase()+(v.locked?' · 🔒':' · Assigned'),'slot-chip'));
  if(a.host_binding)node.append(el('small','Retained binding · '+a.host_binding.toUpperCase()));
- node.append(accountEditActions(a,role));
+ node.append(accountEditActions(a,role));if(a.kind==='broker'&&!a.host_binding)node.append(button('Connect PERSONAL',()=>dropTerminalAccount('personal',a.number),jobBlocked()||slots.length>0),button('Connect PROP',()=>dropTerminalAccount('prop',a.number),jobBlocked()||slots.length>0));
  if(full)node.append(detailsBox(a.number,accountOpen,'Account details',[row('ID',a.number),row('Type',a.Type),row('Server',a.Server),row('Login',a.Login),row('Currency',a.currency),row('Balance source',a.balance_source),row('Verified',a.verified),row('Host binding',a.host_binding||'None')]));
  return node;
 }
 function terminalBalance(bound,role){
- return bound.kind==='broker'&&bound.verified===true&&fresh(bound.observed_unix)&&verifiedRole(role)?statusData.roles[role].account.balance:null;
+ return !roleJobBusy(role)&&bound.kind==='broker'&&bound.verified===true&&fresh(bound.observed_unix)&&verifiedRole(role)?bound.balance:null;
 }
 function sampleEngaged(){return false;}
 renderSlots=function(){
@@ -736,24 +761,24 @@ renderSlots=function(){
   const related=bound?Object.entries(accountConfig.slots).filter(([,v])=>v.number===bound.number):[],locked=related.some(([,v])=>v.locked);
   const lockEntry=slot&&slot.number===bound?.number?[currentProfile+':'+phase+':'+role,slot]:related[0],lockPhase=lockEntry?Number(lockEntry[0].split(':')[1]):phase,lockProtected=slotProtected(lockPhase);
   const box=el('section',undefined,'terminal-monitor'+(occupied?' occupied':' free')+(locked?' locked':''));
-  const status=el('div',verifiedRole(role)&&bound?.verified===true&&fresh(bound.observed_unix)?'● Connected · verified':terminalState(role)==='inactive'?'Terminal Stopped':'Terminal · unverified','terminal-status');status.title='Broker identity and runtime verified separately; no simulated connection';box.append(status);
+  const status=el('div',roleJobBusy(role)?'Account connection job · pending':verifiedRole(role)&&bound?.verified===true&&fresh(bound.observed_unix)?'● Connected · verified':terminalState(role)==='inactive'?'Terminal Stopped':'Terminal · unverified','terminal-status');status.title='Broker identity and runtime verified separately; no simulated connection';box.append(status);
   const screen=el('div',undefined,'terminal-screen');
   if(bound){
     const dock=el('article',undefined,'docked-account'+(dockFlash.has(role)?' snap-in':''));dockFlash.delete(role);
     const balance=terminalBalance(bound,role);
-    dock.append(el('small',bound.Login+' · '+bound.Server),el('b',bound.Name),el('strong',money(balance,bound.currency)),el('small','Equity '+money(balance===null?null:statusData.roles[role].account.equity,bound.currency)));
+    dock.append(el('small',bound.Login+' · '+bound.Server),el('b',bound.Name),el('strong',money(balance,bound.currency)),el('small','Equity '+money(balance===null||balance!==statusData.roles[role].account.balance?null:statusData.roles[role].account.equity,bound.currency)));
     dock.draggable=true;dock.ondragstart=e=>{e.dataTransfer.setData('application/x-mt5-terminal-role',role);e.dataTransfer.setData('text/plain',bound.number);e.dataTransfer.effectAllowed='move';};
     screen.append(dock);
   }
   makeDropZone(screen,number=>dropTerminalAccount(role,number));box.append(screen);
   const controls=el('div',undefined,'terminal-actions');
-  const release=button('Release',async()=>{if(sampleEngaged()){message('Stop the sample chain before release.');return;}if(confirm('Release terminal? Confirm manual/external writers, observer and watchdog are quiesced.')&&await change({action:'terminal-release',role,confirm_quiesced:true})){await refresh();await loadChart();await loadOverviewExposure();}},accountScope==='broker'||!occupied||locked||lockProtected||previewExposure[role]||sampleEngaged());
-  release.title=locked?'Unlock the phase account first':sampleEngaged()?'Stop the sample chain before release':previewExposure[role]?'Open exposure blocks release':'Release and return account to palette';
+  const release=button('Release',()=>submitAccountJob('terminal-release-job',role,bound.number),!bound||!occupied||locked||lockProtected||jobBlocked()||related.length>0);
+  release.title=jobBlocked()?jobSummary()||'Account control unavailable':related.length?'Clear phase allocation first':'Guarded release retains registered account and binding; checks empty exposure';
   const lock=button(locked?'Unlock':'Lock',()=>{if(sampleEngaged()){message('Account cannot be changed while sample chain is active.');return;}accountAction(locked?'unlock':'lock',{profile:currentProfile,phase:lockPhase,side:role});},!occupied||!lockEntry||lockProtected||sampleEngaged());lock.title=locked?'Unlock assigned account':'Lock assigned phase account';lock.setAttribute('aria-pressed',String(locked));
-  release.dataset.guardDisabled=String(accountScope==='broker'||!occupied||locked||lockProtected||previewExposure[role]);lock.dataset.guardDisabled='true';controls.append(release,lock);box.append(controls);
+  release.dataset.guardDisabled=String(!bound||!occupied||locked||lockProtected||jobBlocked()||related.length>0);lock.dataset.guardDisabled='true';controls.append(release,lock);box.append(controls);if(controlState?.job?.role===role||controlState?.available===false)box.append(note(jobSummary()));
   if(sideFull[role]){
     const full=el('div',undefined,'terminal-full');
-    if(true){const sel=el('select');options(sel,[['','Select account'],...accountConfig.accounts.filter(x=>x.kind==='broker'&&(!x.host_binding||x.host_binding===role)).map(x=>[x.number,x.Name+' · '+x.Login])]);sel.setAttribute('aria-label','Select account to dock');sel.onchange=()=>{if(sel.value)dropTerminalAccount(role,sel.value);};full.append(sel);}
+    {const prior=target.querySelector('select[aria-label="Select account to connect"]')?.value;const sel=el('select');options(sel,[['','Select account'],...accountConfig.accounts.filter(x=>x.kind==='broker'&&(!x.host_binding||x.host_binding===role)).map(x=>[x.number,x.Name+' · '+x.Login])]);sel.setAttribute('aria-label','Select account to connect');const connect=button('Connect',()=>{if(sel.value)dropTerminalAccount(role,sel.value);},true);if(prior&&Array.from(sel.options).some(o=>o.value===prior))sel.value=prior;sel.onchange=()=>connect.disabled=!sel.value||jobBlocked();sel.onchange();full.append(sel,connect);}
     if(bound){full.append(row('Provider',bound.kind==='internal'?'mt5-linux':bound.Server),row('Balance source',bound.kind==='internal'?'Internal ledger':'Authenticated broker snapshot'),row('Phase slot',lockEntry?'Phase 0'+lockPhase:'Not allocated'),accountEditActions(bound,role));
 
       if(lockEntry&&!locked&&!lockProtected&&!sampleEngaged())full.append(button('Clear',()=>accountAction('clear',{profile:currentProfile,phase:lockPhase,side:role})));
@@ -762,7 +787,7 @@ renderSlots=function(){
   }
   target.replaceChildren(box);slotBox.hidden=true;slotBox.replaceChildren();
   $(role+'-runtime').hidden=!sideFull[role];$(role+'-positions').hidden=!sideFull[role];
-  cards.replaceChildren();const head=el('div',undefined,'integrated-card-head');head.append(el('b',role==='personal'?'Accounts':'Account tools'),button('+ Add Broker',()=>launchEditor('add',null,role)));cards.append(head);
+  cards.replaceChildren();const head=el('div',undefined,'integrated-card-head');head.append(el('b',role==='personal'?'Accounts':'Account tools'),button('+ Add Broker',()=>launchEditor('add',null,role),jobBusy()));cards.append(head);
   const free=accountConfig.accounts.filter(x=>!x.host_binding);
   // One card per free account; either card can dock into either permitted role.
   for(const [i,x] of free.entries())if(i%2===(role==='personal'?0:1))cards.append(integratedAccount(x,role));

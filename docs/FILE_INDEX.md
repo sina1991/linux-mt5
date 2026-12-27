@@ -56,6 +56,7 @@
 - [deploy/accounts/test_switches.py](../deploy/accounts/test_switches.py) — No host services or credentials are accessed.
 - [deploy/accounts/test_watchdog_systemd.py](../deploy/accounts/test_watchdog_systemd.py) — Recovery routing remains credential-backed and honours persisted intent.
 - [deploy/accounts/watchdog_systemd.py](../deploy/accounts/watchdog_systemd.py) — Route bounded watchdog recovery through the fixed credential-backed START unit.
+- [deploy/accounts/web_account_control.py](../deploy/accounts/web_account_control.py) — Fixed, asynchronous broker connection/terminal lifecycle adapter.
 - [docs/ADD-STRATEGY.md](ADD-STRATEGY.md) — راهنمای افزودن استراتژی به Linux-MT5
 - [docs/AGENT-HANDBOOK.md](AGENT-HANDBOOK.md) — مرجع AGENT-HANDBOOK
 - [docs/AGENT_HANDBOOK.md](AGENT_HANDBOOK.md) — دفترچه توسعه و تحویل Linux MT5
@@ -345,5 +346,6 @@
 - [tests/test_vps_tty.py](../tests/test_vps_tty.py) — Reproduce queued pasted shell lines consuming interactive VPS confirmations.
 - [tests/test_vps_window.py](../tests/test_vps_window.py) — Admission requires the observed failed wrapper with a healthy START unit.
 - [tests/test_watchdog.py](../tests/test_watchdog.py) — One-terminal recovery with fake Windows inventory and real persistent SQLite.
+- [tests/test_web_account_control.py](../tests/test_web_account_control.py) — آزمون request, Jobs
 - [trade](../trade) — CLI
 - [update.sh](../update.sh) — به‌روزرسانی کنترل‌شده

@@ -21,12 +21,13 @@ class Review013(unittest.TestCase):
 
     def test_client_write_fence_and_freshness(self):
         js = ASSETS['/013-app.js'][1]
-        self.assertIn("new Set(['add','edit','remove','terminal-start','terminal-release'])", js)
+        self.assertIn("new Set(['add','edit','remove','terminal-start','terminal-release','terminal-connect','terminal-release-job'])", js)
         self.assertIn("!accountWrites.has(JSON.parse(options.body).action)", js)
         self.assertIn("fetch('/linux-mt5'+path", js)
         self.assertNotIn('previewAPI(', js)
         self.assertNotIn('previewSelectTerminal(', js)
-        self.assertIn('Owner CLI required for guarded terminal binding', js)
+        self.assertIn('submitAccountJob',js)
+        self.assertIn('crypto.randomUUID()',js)
         self.assertIn('OWNER_ACCOUNT_PERMISSION_REQUIRED', js)
         self.assertIn("button('+ Add Broker',()=>{},true)", js)
         self.assertIn('fresh(bound.observed_unix)&&verifiedRole(role)', js)

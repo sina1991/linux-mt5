@@ -60,13 +60,14 @@ class LocalServer(HTTPServer):
         self.writer = writer
         if writer is not None and readers is None:
             self.readers['/api/accounts'] = api.account_configuration
+            self.readers['/api/account-control'] = api.account_control
         self.cache = {}
         self.token = secrets.token_urlsafe(32)
 
     def read(self, path):
         now = time.monotonic()
         # Shared throttle across tabs: no background polling inside the server.
-        ttl = 1 if path == '/api/status' else 5
+        ttl = 1 if path in ('/api/status','/api/account-control') else 5
         cached = self.cache.get(path)
         if cached and now-cached[0] < ttl:
             return cached[1]
@@ -156,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
     @staticmethod
     def delegated_broker_request(request):
         action = request.get('action')
+        if action in ('terminal-connect','terminal-release-job'):
+            return True  # Fixed worker revalidates exact request and all account/lifecycle guards.
         if action == 'add':
             server = request.get('Server')
         elif action in ('edit', 'remove'):
@@ -183,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed_origin():
             self.reply(403, 'text/plain', b'Forbidden')
-        elif self.path == '/api/accounts' and not self.actor_can_manage_accounts():
+        elif self.path in ('/api/accounts','/api/account-control') and not self.actor_can_manage_accounts():
             self.reply(403, 'text/plain', b'Forbidden')
         elif self.path in ASSETS:
             mime, content = ASSETS[self.path]
@@ -244,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
             request=json.loads(self.rfile.read(int(lengths[0])))
             if not isinstance(request,dict) or request.get('action') not in (
                     'add','create','edit','remove','assign','lock','unlock','clear',
-                    'terminal-start','terminal-release','select-model','select-strategy',
+                    'terminal-start','terminal-release','terminal-connect','terminal-release-job','select-model','select-strategy',
                     'phase-activate','chain-prepare','chain-bind','chain-transfer','chain-archive','engine-pause','engine-launch','engine-confirm','engine-stop'):
                 raise ManagementError('INVALID_CATALOGUE_REQUEST')
             if not self.actor_is_owner() and not self.delegated_broker_request(request):
