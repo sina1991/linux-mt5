@@ -72,3 +72,7 @@ sudo /usr/bin/python3 -I /usr/local/libexec/linux-mt5-accounts/check_systemd_cre
 ```
 
 برای [بنچمارک](RC8-LATENCY.md) و [دموی مجاز](RC9-DEMO.md) گزارش جداگانه تهیه کنید. وضعیت health شبیه‌ساز تأیید اتصال بروکر نیست.
+
+### VPS clipboard regression
+
+In [run 52044838555](https://github.com/sina1991/linux-mt5/actions/runs/52044838555) the mocked PowerShell copy succeeded but the process exited 1 after the expected incomplete-report exception. The test now explicitly requires that exception, checks that the original clipboard survived, and exits successfully only after both assertions. Check the CI job for the marker `Partial report rejected and clipboard preserved`. This is a mock of SSH and clipboard transport. Real device acceptance remains open.

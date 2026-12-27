@@ -240,8 +240,15 @@ Copy-Mt5VpsReport 2.3
 if ($script:clip -notmatch 'RESULT=REVIEW') { throw 'Copy failed' }
 $script:broken = $true
 $script:clip = 'before'
-try { Copy-Mt5VpsReport 2.3 } catch { if ($_.Exception.Message -notmatch 'failed|Incomplete') { throw } }
+$rejected = $false
+try { Copy-Mt5VpsReport 2.3 } catch {
+    if ($_.Exception.Message -notmatch 'failed|Incomplete') { throw }
+    $rejected = $true
+}
+if (-not $rejected) { throw 'Partial report accepted' }
 if ($script:clip -ne 'before') { throw 'Partial output copied' }
+Write-Output 'Partial report rejected and clipboard preserved'
+exit 0
 """
         subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", code],
                        cwd=ROOT, timeout=30, check=True)
