@@ -373,13 +373,17 @@ for(const [id,body,label] of [['chart-toggle','chart-body','Market Chart'],['ts-
  $(id).addEventListener('click',()=>{const section=$(body);section.hidden=!section.hidden;$(id).setAttribute('aria-expanded',String(!section.hidden));$(id).textContent=(section.hidden?'▸':'▾')+' '+label;if(id==='chart-toggle'&&!section.hidden&&!chartData)loadChart();});
 }
 let chartData=null,chartPending=false;
-function renderChart(){
- const target=$('chart-content');
- const section=chartData?.roles?.[$('chart-role').value||'personal'];
+function renderRoleChart(role){
+ const panel=el('section',undefined,'market-role');
+ const account=statusData?.roles?.[role]?.account;
+ const state=account?.verified===true&&account.stale===false
+  ?(account.connected===true?'Connected':account.connected===false?'Disconnected':'Unknown'):'Unverified';
+ panel.append(el('strong',role.toUpperCase()),note(state));
+ const section=chartData?.roles?.[role];
  const bars=(section?.items||[]).filter(bar=>[bar.open,bar.high,bar.low,bar.close].every(Number.isFinite));
  if(!section?.available||!bars.length){
-  target.replaceChildren(note(chartPending?'Loading closed candles…':'Closed candles unavailable.'));
-  return;
+  panel.append(note(chartPending?'Loading closed candles…':'Closed candles unavailable.'));
+  return panel;
  }
  const canvas=el('canvas',undefined,'market-candles');
  canvas.width=640;canvas.height=240;
@@ -396,7 +400,15 @@ function renderChart(){
   ctx.beginPath();ctx.moveTo(x,y(bar.high));ctx.lineTo(x,y(bar.low));ctx.stroke();
   ctx.fillRect(x-spacing/4,Math.min(y(bar.open),y(bar.close)),spacing/2,Math.max(1,Math.abs(y(bar.open)-y(bar.close))));
  }
- target.replaceChildren(canvas,note(label),note('Closed candles from the selected terminal. Live price freshness is not checked here.'));
+ panel.append(canvas,note(label));
+ return panel;
+}
+function renderChart(){
+ const target=$('chart-content'),selected=$('chart-role').value;
+ const roles=selected==='dual'?['personal','prop']:[selected||'personal'];
+ const panels=el('div',undefined,'market-panels');
+ panels.append(...roles.map(renderRoleChart));
+ target.replaceChildren(panels,note('Closed candles. The timestamps reflect the last received bars.'));
 }
 async function loadChart(){
  if(chartPending||currentPage!=='Overview'||$('chart-body').hidden)return;
@@ -442,6 +454,7 @@ async function refresh(){
   $('health').textContent='Updated '+new Date(statusData.observed_unix*1000).toLocaleTimeString();
  }catch(e){statusData=null;if(shared)updateSharedManagement(false);$('health').textContent='Status unavailable · retrying';$('latency').textContent='HTTP —';}
  for(const role of ['personal','prop'])details(role,statusData?.roles?.[role]);
+ if(currentPage==='Overview'&&!$('chart-body').hidden)renderChart();
  const clock='UTC diagnostic · '+show(statusData?.clock?.clock_health);
  $('clock').textContent=clock+' · '+show(statusData?.clock?.blocking_reason||statusData?.clock?.error);
  $('ts-status').textContent=clock;$('footer-clock').textContent=clock;

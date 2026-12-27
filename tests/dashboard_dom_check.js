@@ -116,6 +116,11 @@ setImmediate(async()=>{
  get('chart-role').value='prop';
  get('chart-role').handlers.change();
  assert.match(rendered(get('chart-content')),/Close 2001/);
+ get('chart-role').value='dual';
+ get('chart-role').handlers.change();
+ const dualChart=rendered(get('chart-content'));
+ assert.match(dualChart,/PERSONAL.*Close 2000/);
+ assert.match(dualChart,/PROP.*Close 2001/);
  tab('Accounts').click();
  if(shared&&!managed)assert.match(rendered(get('tab-content')),/<script>unsafe<\/script>/);
  if(managed){
