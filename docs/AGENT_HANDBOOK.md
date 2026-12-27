@@ -2712,6 +2712,16 @@ Verify the second window stops on wrong target, helper mismatch or replay.
 - `PatchTests.test_helper_mismatch_blocks_before_units(self)` — L42–46
 - `PatchTests.test_wrong_sha_blocks(self)` — L48–52
 
+### `tests/test_vps_patch_start.py`
+
+SHA256: `1d23538be3069248b04362d97cfb5f98ed7d43f3592e46d64a22a6d014b3dc83`
+
+Offline checks for credential delivery and bounded status retries.
+
+- `PatchStartupTests` — L9–28
+- `PatchStartupTests.test_delivery_failure_stops_startup(self, run)` — L11–15
+- `PatchStartupTests.test_only_read_only_busy_is_retried(self, run, sleep)` — L19–28
+
 ### `tests/test_vps_postboot.py`
 
 SHA256: `8e6d5a0ddf02ae686bfb55bab0b7e11651f5743822cdbd26edf9c7d44b598a09`
@@ -3105,6 +3115,30 @@ Coordinated 1f4bb66 to 10a665e installation with explicit ownership-helper verif
 - `advance(install, check, stop, stage, runner)` — L56–81
 - `run(mode)` — L84–107
 - `main()` — L110–144
+
+### `scripts/vps_patch_start.py`
+
+SHA256: `cdbb00490c4cb73a084261010ca4622b2c09dae1cb45cc945a9439361f372d57`
+
+Owner-authorized sequential terminal, observer and watchdog startup; no reboot or trades.
+
+- `Halt` — L24–25
+- `require(ok, code)` — L28–30
+- `pinned(name, digest)` — L33–41
+- `delivery(role)` — L44–53
+- `read_status(args, *pos, **kwargs)` — L56–68
+- `start_observer(cont, diag, check, runner, unit)` — L71–81
+- `names(role)` — L84–89
+- `unit_guard(check, runner, role)` — L92–104
+- `status(stop, runner, role, running)` — L107–137
+- `command(runner, unit, user, timeout)` — L140–146
+- `cgroup(check, runner, role)` — L149–152
+- `watchdog_snapshot(check, runner, role)` — L155–164
+- `wait_watchdogs(check, runner, before, clock=time.monotonic, sleep=time.sleep)` — L167–182
+- `marker(label)` — L185–188
+- `run_start(check, stop, stage, install, runner, approved, cont, diag)` — L191–241
+- `run(mode, before)` — L244–259
+- `main()` — L262–298
 
 ### `scripts/vps_postboot.py`
 
