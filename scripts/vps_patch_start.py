@@ -241,6 +241,17 @@ def run_start(check, stop, stage, install, runner, approved, cont, diag):
     return 0
 
 
+def observation_integration(check, runner):
+    """Check the installed CLI and host NTP for observation-mode acceptance."""
+    cli = str(runner.home / ".local/bin/mt5")
+    version = check.command(*runner.user_exec("env", "PYTHONDONTWRITEBYTECODE=1", cli, "--version"))
+    require(version == check.version(runner), "CLI_VERSION_MISMATCH")
+    print("cli_version=PASS")
+    synchronized = check.command("timedatectl", "show", "--property=NTPSynchronized", "--value")
+    require(synchronized == "yes", "HOST_NTP_NOT_SYNCHRONIZED")
+    print("host_ntp=SYNCHRONIZED")
+
+
 def run(mode, before):
     patch = pinned("mt5-patch-install.py", "b040e4e6191f7b436270304a6a7e22bff622b4d3f3d1cbdb46fd9f188707d612")
     cont = pinned("mt5-start-continue.py", "55a8fd76a2f2ae90c39fb9f5c0eb26a027cad7f5f4b57f52f2e37e7cc8b58c22")
@@ -248,6 +259,7 @@ def run(mode, before):
     install, check, _, stage, old, runner = patch.tools()
     require(runner.sha == SHA, "TARGET_CHANGED")
     patch.verify_helper(install, runner, True)
+    check.integration = lambda current: observation_integration(check, current)
     stop = install.load_successor().load("stop")
     stop.subprocess = SimpleNamespace(run=read_status, DEVNULL=subprocess.DEVNULL)
     if mode in ("preflight", "start"):

@@ -1,7 +1,8 @@
 """Offline checks for credential delivery and bounded status retries."""
+from pathlib import Path
 import subprocess
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from scripts import vps_patch_start as startup
 
@@ -26,3 +27,16 @@ class PatchStartupTests(unittest.TestCase):
         with self.assertRaisesRegex(startup.Halt, "STATUS_ONLY"):
             startup.read_status(["terminal", "start", "PROP"])
         self.assertEqual(run.call_count, 2)
+
+    def test_observation_integration_checks_ntp_without_attestation(self):
+        runner = Mock(home=Path("/home/test"))
+        runner.user_exec.return_value = ["mt5", "--version"]
+        check = Mock()
+        check.version.return_value = "version"
+        check.command.side_effect = ["version", "yes", "version", "no"]
+        startup.observation_integration(check, runner)
+        check.command.assert_called_with(
+            "timedatectl", "show", "--property=NTPSynchronized", "--value"
+        )
+        with self.assertRaisesRegex(startup.Halt, "HOST_NTP_NOT_SYNCHRONIZED"):
+            startup.observation_integration(check, runner)
