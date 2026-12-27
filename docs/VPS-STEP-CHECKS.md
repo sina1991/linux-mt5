@@ -314,3 +314,14 @@ printf '\a'
 ```
 
 نتیجهٔ NO_REJECTED_LINK_FOUND نیز نیازمند بازبینی است. از حذف پیوند، دور زدن بررسی یا تکرار خودکار ۳.۲ خودداری کنید. نامزد و Journal فعلی به SHA قبلی پین شده‌اند؛ تغییر سازگاری به تصمیم جداگانه نیاز دارد.
+
+
+## Approved successor — 2026-12-27 UTC
+
+Owner explicitly approved changing the deployment candidate from `c46dd87fcfdf0699dd61b5c4df9cf742bd16417c` to `1f4bb6644aad9f227a0bd18388c85607c8a96d87` and continuing only stages 3–4 after passing CI. Candidate CI [52047496997](https://github.com/sina1991/linux-mt5/actions/runs/52047496997) completed successfully (Python 3.11/3.12/3.13, pair-stress, Ubuntu, Windows); documentation CI [52047497003](https://github.com/sina1991/linux-mt5/actions/runs/52047497003) succeeded. Installed baseline is still `a6f9e71af14f180d65c3eda0784f8c31a38dba9b` per last operational report. No new VPS result or backup yet. Old candidate has completed only staged; earlier backup preflight rejected the dashboard socket enablement link, before evidence and quiescence. Leave that link intact.
+
+Use [scripts/vps_successor.py](../scripts/vps_successor.py) (SHA256 `cefb4f08abed559c49470a9ddca9f09145253bb9017b5f0ecb7892667823dbb1`) from its reviewed tooling commit, not the deployment candidate. Clone the exact successor SHA to its separate root-owned review directory; keep the old checkout and old staging. Run the pinned helper via Python 3 isolated mode. `--approved-transition` checks both stopped inventories, local safety, rollback files and dashboard socket policy, explicitly retires the old staged journal through the new coordinator API, and stages the new candidate only. Expected: `old_staged_retired=YES`, `stage_verified=YES journal_steps=1/9 evidence=NOT_WRITTEN`, `RESULT=REVIEW authorization=NONE`. No blind replay if interrupted: default mode or `--check 3.1` is read-only. Report is private and emitted to clipboard using OSC 52 when the terminal supports it.
+
+After the staging report is reviewed, `--approved-backup` checks retired journal, new staging, backup preflight and both stopped inventories, requests fresh independent-device evidence within 60 seconds, and submits only quiesced and backed_up. Expected: `backup_verified=YES journal_steps=3/9 installation=NOT_STARTED`. `--check 3.2` and `--check 4` are read-only. Never submit broker data in chat; only the sanitized output. Do not start installation, restore services, reboot, or declare Stable from this approval. Rollback execution remains untested on the VPS.
+
+Offline owner-tool suite: 43 tests, 1 skipped (environment prerequisite), including seven new successor tests; candidate full CI is separate from tooling-only changes.

@@ -2686,6 +2686,23 @@ Simulate the two owner stop paths without systemd, MT5 or account access.
 - `StopTests.test_stop_commands_and_failure(self)` — L55–64
 - `StopTests.test_topology_and_managed_identity(self)` — L66–89
 
+### `tests/test_vps_successor.py`
+
+SHA256: `0727f20bf958a1715cb194c407b6888f59b9122ddb8d351b942d6f07e3a2af01`
+
+Offline successor orchestration tests; no VPS or broker operations.
+
+- `SuccessorTests` — L15–87
+- `SuccessorTests.setUp(self)` — L16–30
+- `SuccessorTests.transition(self)` — L32–33
+- `SuccessorTests.test_retire_and_stage_only(self)` — L35–40
+- `SuccessorTests.test_wrong_inventory_blocks(self)` — L42–47
+- `SuccessorTests.test_failed_retirement_no_stage_or_retry(self)` — L49–56
+- `SuccessorTests.test_existing_workspace_blocks(self)` — L58–62
+- `SuccessorTests.test_wrong_retirement_blocks_stage(self)` — L64–68
+- `SuccessorTests.test_inspect_and_backup_dispatch(self)` — L70–80
+- `SuccessorTests.test_exact_pinned_helpers(self)` — L82–87
+
 ### `tests/test_watchdog.py`
 
 SHA256: `af0ee3315e84c5a74dfc89fc99a54a1af5784cf224479b325d0f2a6e0733e1e2`
@@ -2934,6 +2951,25 @@ Owner step 2.5 for the reviewed failed PERSONAL and active PROP topology.
 - `perform(v, runner, marker)` — L106–117
 - `execute(approved)` — L120–130
 - `main()` — L133–163
+
+### `scripts/vps_successor.py`
+
+SHA256: `cefb4f08abed559c49470a9ddca9f09145253bb9017b5f0ecb7892667823dbb1`
+
+Owner-authorized transition to the reviewed dashboard-socket fix; no installation.
+
+- `Halt` — L27–28
+- `require(ok, code)` — L31–33
+- `source(sha)` — L36–37
+- `trusted(path)` — L40–44
+- `load(name)` — L47–55
+- `helpers()` — L58–65
+- `previous(check, runner)` — L68–79
+- `retired(old)` — L82–87
+- `transition(check, stop, stage, old, runner)` — L90–114
+- `run(mode, ask)` — L117–137
+- `ask(prompt)` — L140–144
+- `main()` — L147–189
 
 ### `deploy/accounts/account_book.py`
 

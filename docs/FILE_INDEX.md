@@ -131,6 +131,7 @@
 - [scripts/vps_report.sh](../scripts/vps_report.sh) — vps_report
 - [scripts/vps_stage.py](../scripts/vps_stage.py) — Owner-authorized step 3.1 only, with private report and post-stage verification.
 - [scripts/vps_stop.py](../scripts/vps_stop.py) — Owner step 2.5 for the reviewed failed PERSONAL and active PROP topology.
+- [scripts/vps_successor.py](../scripts/vps_successor.py) — Owner-authorized transition to the reviewed dashboard-socket fix; no installation.
 - [src/linux_mt5/__init__.py](../src/linux_mt5/__init__.py) — Linux MT5 modular CLI with simulator and configured MT5 worker transport.
 - [src/linux_mt5/__main__.py](../src/linux_mt5/__main__.py) — تعریف linux_mt5
 - [src/linux_mt5/bridge/__init__.py](../src/linux_mt5/bridge/__init__.py) — MT5 Windows Python bridge adapted from the pinned trading-2sides worker.
@@ -293,6 +294,7 @@
 - [tests/test_vps_links.py](../tests/test_vps_links.py) — Read-only link diagnosis using the Coordinator's actual policy.
 - [tests/test_vps_stage.py](../tests/test_vps_stage.py) — Offline staging-only owner workflow and replay protection.
 - [tests/test_vps_stop.py](../tests/test_vps_stop.py) — Simulate the two owner stop paths without systemd, MT5 or account access.
+- [tests/test_vps_successor.py](../tests/test_vps_successor.py) — Offline successor orchestration tests; no VPS or broker operations.
 - [tests/test_watchdog.py](../tests/test_watchdog.py) — One-terminal recovery with fake Windows inventory and real persistent SQLite.
 - [trade](../trade) — CLI
 - [update.sh](../update.sh) — به‌روزرسانی کنترل‌شده
