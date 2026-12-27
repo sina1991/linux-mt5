@@ -1,6 +1,6 @@
 # Current project state — v2.2.0
 
-مالک گام ۲.۴ را با موفقیت اجرا کرد. ناظرها و تایمرهای هر دو نقش متوقف‌اند. پیش از گام ۲.۵ وضعیت مستقل بروکر را دوباره بررسی کنید. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+توقف کنترل‌شدهٔ هر دو ترمینال در ۲.۵ تأیید شد. آخرین Journal صفر از ۹ است. ناظرها و تایمرها متوقف‌اند. مجوز مالک برای شروع مرحلهٔ ۳ و شاهد مستقل تازه برای ۳.۲ هنوز لازم‌اند. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
 
@@ -56,7 +56,7 @@ Fresh installer progress: public package/download output and milestone percentag
 
 ## VPS debugging log — 2026-12-27 UTC
 
-**آخرین گام موفق، ۲.۲** — هر دو ناظر فعال بودند. تایمرهای Watchdog موقتاً متوقف و همچنان enabled بودند. توقف ترمینال‌ها درخواست نشد. شاهد نگهداری، Backup و استقرار نامزد هنوز انجام نشده‌اند. برای ادامه، وضعیت زنده را دوباره بررسی کنید.
+**آخرین مشاهدهٔ مالک، ۲.۵** — هر دو مسیر ترمینال بدون فرایند و دارای رسید توقف بودند. توقف را تکرار نکنید. برای بررسی مجدد از حالت مشاهدهٔ ابزار بدون گزینهٔ توقف استفاده کنید.
 
 **گام ۲.۳، ۲۰۲۶-۱۲-۲۷، ساعت ۰۲:۳۴:۳۰ و ۰۲:۳۵:۰۱ UTC** — هر دو بار Journal صفر، پروفایل‌ها و Ledger سالم و اجرای Profile آزاد بود. هر دو اجرا پیش از گزارش سرویس‌ها با `CHECK_FAILED_FileNotFoundError` متوقف شدند. در این دو اجرا شاهد تازهٔ Broker به دست نیامد. در آزمون محلی PATH گزارش‌گیر اولیه فقط /usr/bin و /bin بود. اولین بررسی واحد کاربر به runuser نیاز دارد که در /usr/sbin قرار دارد. خطا بازتولید شد. آزمون اجرای runuser و systemctl با --version داخل گزارش‌گیر قبل از اصلاح شکست خورد و بعد از افزودن /usr/sbin و /sbin موفق شد. [اصلاح گزارش‌گیر](https://github.com/sina1991/linux-mt5/commit/c8b2e2e439cff6151cde296f4733f9f117b451cc) در آزمون بعدی مالک تأیید شد.
 
@@ -67,6 +67,10 @@ Fresh installer progress: public package/download output and milestone percentag
 **تصمیم پیش از ۲.۴** — مالک نبود معاملهٔ دستی و ربات دیگر و دسترسی به هر دو حساب روی دستگاه جدا را اعلام کرد. دسترسی با شاهد تازهٔ تأییدشده تفاوت دارد. قبل از توقف ناظرها، مالک باید روی دستگاه جدا اتصال، هویت و خالی بودن Positions و Orders هر دو حساب را ببیند. در صورت ابهام پیشروی ممنوع است. [فرمان گام ۲.۴](VPS-STEP-CHECKS.md#step-24) روی دادهٔ شبیه‌سازی‌شده برای رد پیش‌بررسی، توقف موفق و خطای توقف آزموده شد. شاهد نگهداری و مجوز advance هنوز ثبت نشده‌اند.
 
 **۲.۴، ساعت ۰۲:۳۹:۵۰ UTC** — مالک stop_rc=0 ثبت کرد. ناظرها، سرویس و تایمر Watchdog هر دو نقش inactive، Ledger و پروفایل‌ها سالم، Profile Execution آزاد و Journal صفر از ۹ بود. وضعیت wrapper و START در PROP فعال و در PERSONAL همچنان failed بود. REVIEW مربوط به مشاهدهٔ مستقل بروکر است. این آزمون اتصال یا وضعیت فرایندهای Windows را پس از توقف ناظرها ثابت نمی‌کند.
+
+**۲.۵، ساعت ۰۲:۴۳:۵۹ UTC، حالت STOP** — [ابزار f75ced5](https://github.com/sina1991/linux-mt5/blob/f75ced5110f3b0506db06c6d90cd2b669d2b1948/scripts/vps_stop.py) ابتدا برای هر نقش یک فرایند managed تشخیص داد. توقف PERSONAL با helper و سپس PROP با مسیر عادی تأیید شد. پیش از توقف PROP، خالی بودن PERSONAL دوباره کنترل شد. در پایان برای هر دو نقش inventory=EMPTY و receipt=STOPPED با stopped_receipts=PASS ثبت شد. wrapper و START در PROP غیرفعال و در PERSONAL همچنان failed بودند. ناظرها، تایمرها و Watchdogها غیرفعال، پروفایل‌ها و Ledger سالم و اجرای Profile آزاد بودند. نیازی به پاک‌کردن وضعیت failed برای ادامه نیست.
+
+**مرز شواهد** — `CONFIRM_EMPTY_PROCESS_INVENTORY_AND_FRESH_EVIDENCE` یادآوری آزمون است. خروجی `EMPTY_BOTH` بخش موجودی فرایند را در همان لحظه تأیید می‌کند. شاهد مستقل Broker نوشته نشده، استقرار شروع نشده و Journal برابر ۰/۹ است. هیچ نتیجه‌ای دربارهٔ وضعیت فعلی سفارش‌ها یا پذیرش خودکار Reboot از این گزارش استخراج نکنید.
 
 **تفاوت دو نقش** — در PROP شروع ترمینال موفق گزارش شد ولی ناظر پس از Reboot دستی برگشت. در PERSONAL تغییر هویت فرایند در شروع گزارش شد و مالک با adopt صریح مالکیت را بازیابی کرد. این اقدام وضعیت failed واحد را تغییر نداد. در ۰۲:۳۶:۴۳ هر دو ناظر اتصال و مالکیت را تأیید کردند. علت دقیق تفاوت رفتار دو اجرا هنوز اثبات نشده و نامزد هنوز نصب نشده است.
 
@@ -89,7 +93,7 @@ Fresh installer progress: public package/download output and milestone percentag
 
 در هر دو نوبت ۱.۲ و ۲.۲، درخواست زندهٔ `exposure` از [سوکت ناظر](../deploy/accounts/rpc_client.py) برای هر نقش، هویت، اتصال و مالکیت معتبر، dry_run روشن، مجوز معامله خاموش، صفر پوزیشن و صفر سفارش را نشان داد. زمان‌های جدول شروع بررسی‌ها هستند. از آن‌ها به‌عنوان `captured_at` استفاده نکنید. هیچ فایل شاهد نگهداری در این بررسی‌ها نوشته نشد.
 
-### تصمیم‌های باز برای ادامه از گام ۲.۳
+### کنترل‌های توقف و ادامه از گام ۳.۱
 
 - [کنترل توقف](../src/linux_mt5/management/system.py) ناظر، Watchdog و نویسنده‌های غیرفعال و واحد کاربری active می‌خواهد. با وضعیت ثبت‌شده، ابتدا `QUIESCE_SERVICES_FIRST` و برای PERSONAL پس از رفع آن همچنان `TERMINAL_REVIEW_REQUIRED` محتمل است. این کدها پیش‌بینی از روی منبع هستند. هیچ فرمان توقف ترمینال اجرا نشده است.
 - [Coordinator](../src/linux_mt5/ops/coordinated.py) پیش از `staged` هم وضعیت واحدهای ترمینال و نویسنده‌ها را بررسی می‌کند. PROP فعال با `SERVICE_MAINTENANCE_NOT_QUIESCENT` مانع پیشروی می‌شود. `failed` بودن PERSONAL از این کنترل عبور می‌کند، ولی مالکیت و توقف واقعی آن باید مستقل بررسی شود.
