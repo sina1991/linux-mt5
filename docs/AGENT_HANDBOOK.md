@@ -1861,11 +1861,11 @@ Read-only local HTTP and service-projection contracts.
 
 ### `tests/test_fresh_install.py`
 
-SHA256: `fc8a2cb7e1996c0347554fb7e39e8487fa8bfe8d2789cd4eb682b07b25904656`
+SHA256: `7bbd7cedd98c2f4f8709546e6e6ebc457bba0e919c6b0e52fc01854f3dcb3d5e`
 
 Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 
-- `FreshInstallerTests` — L10–374
+- `FreshInstallerTests` — L10–376
 - `FreshInstallerTests.test_public_shell_entrypoints_parse(self)` — L11–13
 - `FreshInstallerTests.test_boot_repair_is_limited_to_known_baseline_and_empty_inventory(self)` — L15–25
 - `FreshInstallerTests.test_ref_pin_and_existing_deployment_gate(self)` — L27–34
@@ -1876,17 +1876,17 @@ Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 - `FreshInstallerTests.test_final_verification_retries_only_terminal_busy(self)` — L120–154
 - `FreshInstallerTests.test_exposure_gate_requires_verified_observation(self)` — L156–166
 - `FreshInstallerTests.test_registered_accounts_use_one_final_status_gate(self)` — L168–177
-- `FreshInstallerTests.test_release_version_coherence(self)` — L179–191
-- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_private_runtime_output(self)` — L193–204
-- `FreshInstallerTests.test_progress_and_public_output_are_logged_and_fail_closed(self)` — L206–234
-- `FreshInstallerTests.test_verified_summary_displays_live_balance(self)` — L236–250
-- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L252–272
-- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L274–291
-- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L293–342
-- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L344–362
-- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L364–374
-- `InstalledDashboardTests` — L377–401
-- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L378–401
+- `FreshInstallerTests.test_release_version_coherence(self)` — L179–193
+- `FreshInstallerTests.test_prompts_finish_before_dependencies_and_private_runtime_output(self)` — L195–206
+- `FreshInstallerTests.test_progress_and_public_output_are_logged_and_fail_closed(self)` — L208–236
+- `FreshInstallerTests.test_verified_summary_displays_live_balance(self)` — L238–252
+- `FreshInstallerTests.test_runtime_user_changes_directory_and_clears_root_environment(self)` — L254–274
+- `FreshInstallerTests.test_isolated_wine9_setup_before_wine11_runtime(self)` — L276–293
+- `FreshInstallerTests.test_extraction_shell_flow_requires_valid_files_not_just_vendor_exit(self)` — L295–344
+- `FreshInstallerTests.test_real_pe_validator_rejects_truncated_or_non_pe_file(self)` — L346–364
+- `FreshInstallerTests.test_boot_warmup_and_recovery_not_dependent_on_terminal(self)` — L366–376
+- `InstalledDashboardTests` — L379–403
+- `InstalledDashboardTests.test_isolated_install_update_rollback_and_uninstall(self)` — L380–403
 
 ### `tests/test_guard.py`
 

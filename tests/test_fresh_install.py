@@ -185,7 +185,9 @@ retry_read read_once "$1" "$2" "$3"
         self.assertIn('== '+version+' ]]',installer)
         self.assertIn('Linux-MT5 v'+version+' | Installation: PASS',installer)
         bootstrap=(ROOT/'install.sh').read_text()
-        stable_pin = '2.2.0' if 'a' in version else version
+        # Development and release candidates still bootstrap the published stable tag.
+        import re
+        stable_pin = version if re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+', version) else '2.2.0'
         self.assertIn('ref="${2:-v'+stable_pin+'}"',bootstrap)
         self.assertIn('ref=307f41b444d21fe5f189ccdb297b4179bd75e906',bootstrap)
         self.assertIn('wine-11.0',bootstrap)
