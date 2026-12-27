@@ -76,21 +76,22 @@ def quiesce(candidate, installed, marker):
     return backup, ask
 
 
-def quiesce_and_backup():
-    candidate = checkout(TARGET)
-    baseline = checkout(BASELINE)
+def quiesce_and_backup(target=TARGET, baseline_sha=BASELINE, marker=None):
+    candidate = checkout(target)
+    baseline = checkout(baseline_sha)
     state = candidate.journal.read()
     if state["steps"] or state["inflight"] or state.get("rolled_back"):
         raise ValueError("JOURNAL_NOT_EMPTY")
-    archived = candidate.workspace/"rolled-back"/TARGET/"journal.json"
-    marker = "time-reinstall-pause" if archived.is_file() else "time-upgrade-pause"
+    if marker is None:
+        archived = candidate.workspace/"rolled-back"/target/"journal.json"
+        marker = "time-reinstall-pause" if archived.is_file() else "time-upgrade-pause"
     backup, ask = quiesce(candidate, baseline, marker)
     if candidate.advance(authorized=True).get("step") != "staged":
         raise ValueError("STAGE_UNCONFIRMED")
     candidate._verify_interrupted("staged")
     print("journal_steps=1/9", flush=True)
 
-    evidence = backup["attestation"](TARGET, ask)
+    evidence = backup["attestation"](target, ask)
     candidate.evidence = backup["save_evidence"](evidence)
     for step in ("quiesced", "backed_up"):
         if candidate.advance(authorized=True).get("step") != step:
@@ -273,6 +274,20 @@ def reinstall_and_activate():
     activate()
 
 
+def backup_dashboard_upgrade():
+    target = "2abbc5b007b93e8ce60f9060f53ac12a5595c18a"
+    candidate = checkout(target)
+    print("target=" + target, flush=True)
+    state = candidate.journal.read()
+    if state["steps"] or state["inflight"] or state.get("rolled_back"):
+        raise ValueError("JOURNAL_NOT_EMPTY")
+    check = runpy.run_path(str(candidate.source/"scripts/vps_install.py"))
+    candidate.backup_preflight()
+    check["source_access"](SimpleNamespace(coordinator=lambda: checkout(target)), candidate, approved=True)
+    print("backup_prerequisites=PASS journal=0/9", flush=True)
+    quiesce_and_backup(target, TARGET, "dashboard-upgrade-pause")
+
+
 def main():
     os.umask(0o077)
     os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
@@ -280,7 +295,8 @@ def main():
              "--approved-rollback": ("rollback", rollback_after_reboot),
              "--approved-start-restored": ("restored-health", activate_restored),
              "--approved-start-candidate": ("candidate-health", activate),
-             "--approved-reinstall": ("reinstall", reinstall_and_activate)}
+             "--approved-reinstall": ("reinstall", reinstall_and_activate),
+             "--approved-dashboard-backup": ("dashboard-backup", backup_dashboard_upgrade)}
     if len(sys.argv) != 2 or sys.argv[1] not in modes or os.geteuid() != 0:
         return 2
     if (REPORTS.is_symlink() or REPORTS.stat().st_uid != 0
@@ -290,7 +306,8 @@ def main():
     with tempfile.NamedTemporaryFile(mode="w", dir=REPORTS, prefix="time-upgrade-", delete=False) as report:
         rc = 0
         with redirect_stdout(report), open(os.devnull, "w") as sink, redirect_stderr(sink):
-            print("target=" + TARGET, flush=True)
+            if stage != "dashboard-backup":
+                print("target=" + TARGET, flush=True)
             try:
                 fd = os.open(REPORTS/".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
                 with os.fdopen(fd, "a") as lock:

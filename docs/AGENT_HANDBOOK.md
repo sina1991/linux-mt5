@@ -3255,18 +3255,19 @@ Owner-authorized transition to the reviewed dashboard-socket fix; no installatio
 
 ### `scripts/vps_time_upgrade.py`
 
-SHA256: `49c2006215f61c75b66e3b8ba57a85b8a578dde634fad44abf693034fcdce67d`
+SHA256: `71b574d599d97010cfc2c596eb79dd5bbbe0fa2d2bc0f6001f05c54575c0c39e`
 
 Owner-run quiesce and backup for the pinned Time Manager candidate.
 
 - `checkout(sha)` — L22–23
 - `quiesce(candidate, installed, marker)` — L26–76
-- `quiesce_and_backup()` — L79–99
-- `rollback_after_reboot()` — L102–142
-- `activate(restored=False)` — L145–216
-- `activate_restored()` — L219–220
-- `reinstall_and_activate()` — L223–273
-- `main()` — L276–308
+- `quiesce_and_backup(target=TARGET, baseline_sha=BASELINE, marker=None)` — L79–100
+- `rollback_after_reboot()` — L103–143
+- `activate(restored=False)` — L146–217
+- `activate_restored()` — L220–221
+- `reinstall_and_activate()` — L224–274
+- `backup_dashboard_upgrade()` — L277–288
+- `main()` — L291–325
 
 ### `scripts/vps_window.py`
 
