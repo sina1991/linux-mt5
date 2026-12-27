@@ -64,6 +64,7 @@
 - [docs/CLI-V2-IMPLEMENTATION.md](CLI-V2-IMPLEMENTATION.md) — v2.1.0 — unified CLI management implementation
 - [docs/CLI-V2.md](CLI-V2.md) — Unified CLI v2.1 — accepted product contract
 - [docs/COORDINATED-DEPLOYMENT.md](COORDINATED-DEPLOYMENT.md) — ارتقا و بازگشت هماهنگ Linux-MT5
+- [docs/DASHBOARD-013.md](DASHBOARD-013.md) — 013 — بررسی حساب واقعی در داشبورد دسکتاپ
 - [docs/DASHBOARD-27-13.md](DASHBOARD-27-13.md) — Linux-MT5 27-13
 - [docs/DASHBOARD-27-15.md](DASHBOARD-27-15.md) — 27-15 — رابط نامزد عملیاتی
 - [docs/DASHBOARD.md](DASHBOARD.md) — داشبورد Linux-MT5
@@ -182,6 +183,13 @@
 - [src/linux_mt5/dashboard/__init__.py](../src/linux_mt5/dashboard/__init__.py) — Optional local read-only presentation of existing management services.
 - [src/linux_mt5/dashboard/__main__.py](../src/linux_mt5/dashboard/__main__.py) — Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 - [src/linux_mt5/dashboard/api.py](../src/linux_mt5/dashboard/api.py) — Explicit display projections: no credential, identity or execution payloads.
+- [src/linux_mt5/dashboard/assets/013-app.js](../src/linux_mt5/dashboard/assets/013-app.js) — 013-app
+- [src/linux_mt5/dashboard/assets/013-base.css](../src/linux_mt5/dashboard/assets/013-base.css) — 013-base
+- [src/linux_mt5/dashboard/assets/013-inline.css](../src/linux_mt5/dashboard/assets/013-inline.css) — 013-inline
+- [src/linux_mt5/dashboard/assets/013-light.css](../src/linux_mt5/dashboard/assets/013-light.css) — 013-light
+- [src/linux_mt5/dashboard/assets/013-skins.css](../src/linux_mt5/dashboard/assets/013-skins.css) — 013-skins
+- [src/linux_mt5/dashboard/assets/013-theme.js](../src/linux_mt5/dashboard/assets/013-theme.js) — 013-theme
+- [src/linux_mt5/dashboard/assets/013.html](../src/linux_mt5/dashboard/assets/013.html) — 013
 - [src/linux_mt5/dashboard/assets/2715-blue-mobile.html](../src/linux_mt5/dashboard/assets/2715-blue-mobile.html) — 2715-blue-mobile
 - [src/linux_mt5/dashboard/assets/2715-blue.html](../src/linux_mt5/dashboard/assets/2715-blue.html) — 2715-blue
 - [src/linux_mt5/dashboard/assets/2715-dark.css](../src/linux_mt5/dashboard/assets/2715-dark.css) — 2715-dark
@@ -264,6 +272,7 @@
 - [systemd/linux-mt5-watchdog@.timer](../systemd/linux-mt5-watchdog@.timer) — linux-mt5-watchdog@
 - [systemd/linux-mt5-wine-runtime.service](../systemd/linux-mt5-wine-runtime.service) — Linux MT5 persistent shared Wine runtime
 - [systemd/linux-mt5-xvfb.service](../systemd/linux-mt5-xvfb.service) — Linux MT5 xvfb
+- [tests/013_browser_check.js](../tests/013_browser_check.js) — 013_browser_check
 - [tests/dashboard_dom_check.js](../tests/dashboard_dom_check.js) — dashboard_dom_check
 - [tests/fixtures/legacy/account_phase.py](../tests/fixtures/legacy/account_phase.py) — Paired execution using identities selected from the account dashboard.
 - [tests/fixtures/legacy/broker.py](../tests/fixtures/legacy/broker.py) — تعریف call, ProbeFailure, run_snapshot, probe_error
@@ -286,6 +295,7 @@
 - [tests/test_crash_windows.py](../tests/test_crash_windows.py) — Hard process exits against temporary SQLite and an in-memory fake broker.
 - [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
 - [tests/test_dashboard.py](../tests/test_dashboard.py) — Read-only local HTTP and service-projection contracts.
+- [tests/test_dashboard_013.py](../tests/test_dashboard_013.py) — 013 account review: static route and boundary regression (no live orders).
 - [tests/test_fresh_install.py](../tests/test_fresh_install.py) — Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 - [tests/test_guard.py](../tests/test_guard.py) — آزمون GuardTests, WorkerGuardTests
 - [tests/test_host_accounts.py](../tests/test_host_accounts.py) — Run observer tests in isolation from the trading package.

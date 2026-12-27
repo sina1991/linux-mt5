@@ -688,24 +688,24 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `0c8c2d2bbd4edb7011a580f0c2793af134e5405a4bfd5e1fbf01e7290d12d10c`
+SHA256: `0cce8cdd0904cd62cd657569788c843c6076b84b9ef03f1f3fd3f5aefa8370c2`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
-- `LocalServer` — L26–81
-- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L27–57
-- `LocalServer.read(self, path)` — L59–76
-- `LocalServer.get_request(self)` — L78–81
-- `Handler` — L84–207
-- `Handler.log_message(self, *args)` — L85–86
-- `Handler.reply(self, status, content_type, body)` — L88–99
-- `Handler.allowed_origin(self, post=False)` — L101–118
-- `Handler.authenticated(self)` — L120–125
-- `Handler.actor_is_owner(self)` — L127–132
-- `Handler.do_GET(self)` — L134–164
-- `Handler.do_POST(self)` — L166–202
-- `Handler.do_PUT(self)` — L204–205
-- `main()` — L210–241
+- `LocalServer` — L27–82
+- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L28–58
+- `LocalServer.read(self, path)` — L60–77
+- `LocalServer.get_request(self)` — L79–82
+- `Handler` — L85–208
+- `Handler.log_message(self, *args)` — L86–87
+- `Handler.reply(self, status, content_type, body)` — L89–100
+- `Handler.allowed_origin(self, post=False)` — L102–119
+- `Handler.authenticated(self)` — L121–126
+- `Handler.actor_is_owner(self)` — L128–133
+- `Handler.do_GET(self)` — L135–165
+- `Handler.do_POST(self)` — L167–203
+- `Handler.do_PUT(self)` — L205–206
+- `main()` — L211–242
 
 ### `src/linux_mt5/dashboard/api.py`
 
@@ -733,7 +733,7 @@ Reproducible, synthetic M1 practice. Only pure signal evaluation, no dispatch.
 
 ### `src/linux_mt5/dashboard/view.py`
 
-SHA256: `077f275ef7845ba76f8f0c67189ae4cbeb9e224396f189205782ed67a5907fa2`
+SHA256: `f2d0a381cf62bd0642efb5716ab0d329c23d44eb9a060d72f21d4704afdc21e6`
 
 Packaged V39 presentation assets; no executable prototype or broker calls.
 
@@ -1873,6 +1873,16 @@ Read-only local HTTP and service-projection contracts.
 - `SharedLoginTests` — L276–354
 - `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L277–297
 - `SharedLoginTests.test_shared_manager_requires_owner_origin_and_existing_action(self)` — L299–354
+
+### `tests/test_dashboard_013.py`
+
+SHA256: `88885237a43146f2acb57e7ee60049bca1919aa8c1671d70ea101b9a28ef0303`
+
+013 account review: static route and boundary regression (no live orders).
+
+- `Review013` — L7–29
+- `Review013.test_exact_route_and_external_assets(self)` — L8–17
+- `Review013.test_client_write_fence_and_freshness(self)` — L19–29
 
 ### `tests/test_fresh_install.py`
 
