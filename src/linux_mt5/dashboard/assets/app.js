@@ -5,18 +5,19 @@ function el(tag,text,cls){const node=document.createElement(tag);if(text!==undef
 const observedAt=seconds=>Number.isFinite(seconds)&&seconds>0?new Date(seconds*1000).toLocaleString():null;
 const show=v=>v===null||v===undefined?'Unknown':v===true?'Yes':v===false?'No':String(v);
 const money=(v,c)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+(c?' '+c:''):'Unknown';
-const inSlot=location.pathname==='/linux-mt5-preview-27-13/linux-mt5-preview-27-13.html';
+const candidate=location.pathname.match(/^\/linux-mt5\/2715-(blue|yellow)(-mobile)?\.html$/);
+const inSlot=Boolean(candidate)||location.pathname==='/linux-mt5-preview-27-13/linux-mt5-preview-27-13.html';
 const shared=inSlot||location.pathname==='/linux-mt5/';
-const slotProfile=inSlot?new URLSearchParams(location.search).get('profile'):null;
+const slotProfile=candidate?candidate[1]:inSlot?new URLSearchParams(location.search).get('profile'):null;
 if(inSlot&&!['yellow','blue'].includes(slotProfile)){location.replace('/projects/');throw Error('Choose a profile');}
-const prefKey=name=>inSlot?'27-13:'+slotProfile+':'+name:name;
+const prefKey=name=>inSlot?(candidate?'27-15:':'27-13:')+slotProfile+':'+name:name;
 let confirmed=null;const expandedRole={};
 if(inSlot){
  document.body.classList.toggle('connected-slot',true);
  $('preview-profile-label').hidden=false;$('project-back').hidden=false;
  $('profiles39').hidden=true;$('scope').hidden=true;
  $('preview-profile-label').textContent=slotProfile==='blue'?'Profile Blue':'Profile Yellow';
- document.title='Linux-MT5 · '+$('preview-profile-label').textContent;
+ document.title='Linux-MT5 · '+$('preview-profile-label').textContent+(candidate?' · '+(candidate[2]?'V3.0.3-M':slotProfile==='blue'?'V3.0.1L':'V3.0.1D'):'');
 }
 let token=shared?'':location.hash.slice(1);
 if(!shared){
@@ -597,7 +598,7 @@ function updateSharedManagement(enabled){
  if(sharedManagement===enabled)return;
  sharedManagement=enabled;
  if(enabled){loadAccounts();return;}
- accountConfig=null;accountEditor=null;profileLoaded=false;
+ accountConfig=null;accountEditor=null;profileLoaded=false;confirmed=null;
  updateView();
  if(currentSub==='Account Catalogue'||currentPage==='General Settings')renderPage();
 }
@@ -645,7 +646,7 @@ async function poll(){
   if(currentPage==='Overview'){
    loadChart();
    if(['personal','prop'].some(r=>$(r+'-positions').open))loadMonitoring('exposure');
-   if(accountConfig?.execution?.runs?.[currentProfile]&&!changing&&!accountEditor){
+   if((candidate&&sharedManagement||accountConfig?.execution?.runs?.[currentProfile])&&!changing&&!accountEditor&&!(candidate&&['SELECT','INPUT','TEXTAREA'].includes(document.activeElement?.tagName))){
     await loadAccounts();
     loadMonitoring('history');
    }
@@ -934,6 +935,53 @@ function executionRows(phase){
  return rows.filter(item=>item.run_id===run.run_id&&item.profile===currentProfile&&item.phase===phase);
 }
 
+// Candidate layout uses the approved split-role card geometry. Only the simulator
+// may use projected outcomes; recorded rows never inherit simulated values.
+const candidateOpenCards=new Set();
+function candidatePlanColumn(phase,simulation){
+ const column=el('section',undefined,'phase-column expanded'+(simulation?' simulator-column':''));
+ const title=simulation?'Simulator':'Phase 0'+phase;
+ column.append(el('div',title,'phase-column-header'));
+ const rows=executionRows(phase),accounts=['personal','prop'].map(role=>sampleSlot(role,phase));
+ const forecast={ledger:simulation&&accounts.every(x=>x.slot?.locked&&x.account)?phaseLedger(phase):null,done:0,step:-1};
+ const identity=el('div',undefined,'phase-identities');
+ for(const role of ['personal','prop']){
+  const {slot,account}=sampleSlot(role,phase),item=el('div',undefined,'phase-identity '+role+(slot?.locked?' locked':''));
+  item.append(el('small',role.toUpperCase()),el('b',account?.Name||'Unassigned'),el('small',account?money(account.balance,account.currency):'—'));identity.append(item);
+ }
+ column.append(identity);
+ if(simulation)column.append(note(forecast.ledger?'Hypothetical · independent reference':'Lock two accounts with known same-currency balances.'));
+ const body=el('div',undefined,'phase-column-body');
+ for(let number=1;number<=5;number++){
+  if(simulation&&forecast.ledger&&!forecast.result&&openSample(forecast,phase))settleSample(forecast,phase);
+  const matches=rows.filter(item=>item.number===number),pair=matches.length===1?matches[0]:null;
+  const simulated=forecast.ledger?.closed[number-1],state=simulation?(simulated?'Simulated':forecast.reason):pair?.status;
+  const closed=!simulation&&pair?.legs?.length===2&&pair.legs.every(l=>l.closed===true);
+  const line=el('div',undefined,'phase-trade-row allocation-integrated'+(closed?' settled':''));
+  const trade=el('details',undefined,'trade synced-trade'+(closed?' completed':''));
+  const key=currentProfile+':'+phase+':'+number+':'+simulation;
+  trade.open=candidateOpenCards.has(key);trade.addEventListener('toggle',()=>{if(trade.open)candidateOpenCards.add(key);else candidateOpenCards.delete(key);});
+  const summary=el('summary');summary.title='Trade '+(phase*100+number)+' · '+(state||'No verified record');
+  const grid=el('div',undefined,'execution grid');
+  for(const role of ['personal','prop']){
+   if(role==='prop')line.append(el('div',String(phase*100+number),'trade-number'));
+   const {slot,account}=sampleSlot(role,phase),leg=pair?.legs?.find(item=>item.role===role),simLeg=simulated?.legs?.[role];
+   const zone=el('div',undefined,'phase-slot-zone '+role+(slot?.locked?' locked':''));
+   const pnl=simulation?(simLeg?money(numCash(simLeg.net),account?.currency):'—'):(leg?.net==null?'—':show(leg.net));
+   zone.append(el('small',role.toUpperCase()),el('span',pnl,'row-opening'));line.append(zone);
+   const side=el('div',undefined,'side '+role);
+   side.append(row('Account',account?.Name),row('State',simulation?(simLeg?'Simulated':'Unavailable'):leg?.status),row('Net P/L',pnl));
+   if(!simulation)side.append(row('Floating',leg?.floating),row('Closed',leg?.closed),row('Reason',leg?.reason));
+   grid.append(side);
+  }
+  summary.append(line,el('small',state||'No verified record','trade-status'));trade.append(summary,grid);
+  if(planView==='allocated')body.append(line);else body.append(trade);
+ }
+ column.append(body);
+ if(simulation&&forecast.ledger)for(const [role,side] of Object.entries(forecast.ledger.sides))column.append(row(role.toUpperCase()+' simulated ending balance',money(numCash(side.balance),side.currency)));
+ return column;
+}
+
 function planColumn(phase,simulation){
  const column=el('section',undefined,'phase-column expanded'+(simulation?' simulator-column':''));
  const title=simulation?'Simulator':'Phase 0'+phase;
@@ -986,7 +1034,8 @@ function renderPlan(){
  $('planned-view').setAttribute('aria-pressed',String(planView==='allocated'));
  $('planned-view-cards').setAttribute('aria-pressed',String(planView==='cards'));
  $('planned-mini').textContent=profileLabel()+' · Phase 0'+phase+' · Active run records';
- const columns=[planColumn(phase,false),planColumn(phase,true)];
+ if(candidate){const mini=$('planned-mini'),rows=executionRows(phase),latest=rows.filter(r=>Number.isInteger(r.number)).sort((a,b)=>b.number-a.number)[0];const planned=el('span',latest?'Last recorded trade '+(phase*100+latest.number):'No verified trade record');mini.replaceChildren(el('span','PERSONAL · '+money(sampleSlot('personal',phase).account?.balance,sampleSlot('personal',phase).account?.currency)),planned,el('span','PROP · '+money(sampleSlot('prop',phase).account?.balance,sampleSlot('prop',phase).account?.currency)));}
+ const columns=candidate?[...([1,2,3].map(n=>{const col=candidatePlanColumn(n,false);col.classList.toggle('expanded',n===phase);const header=col.firstElementChild;header.replaceChildren(button('Phase 0'+n,()=>{phases[currentProfile]=n;updateView();}));return col;})),candidatePlanColumn(phase,true)]:[planColumn(phase,false),planColumn(phase,true)];
  if(inSlot){
   const route=$('day-route');
   const current=accountConfig?.execution?.runs?.[currentProfile];
@@ -1104,25 +1153,26 @@ loadMonitoring('history');
    Reads the existing display model; forwards only to existing UI controls. */
 (function(){
 'use strict';
-if(typeof matchMedia!=='function')return;
+if(typeof matchMedia!=='function'||(candidate&&!candidate[2]))return;
 const by=id=>document.getElementById(id);
 const q=(sel,root=document)=>root.querySelector(sel);
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const btn=(text,label,cls='mobile-icon')=>{const b=make('button',cls,text);b.type='button';b.setAttribute('aria-label',label);b.title=label;return b;};
 const put=(n,v)=>{v=String(v);if(n.textContent!==v)n.textContent=v;};
-const mq=matchMedia('(max-width: 767px), (max-width: 1100px) and (max-height: 600px) and (pointer: coarse)');
+const mq=matchMedia(candidate?'all':'(max-width: 767px), (max-width: 1100px) and (max-height: 600px) and (pointer: coarse)');
 const body=document.body, overview=by('overview'), header=q('.main-dashboard-header'), chart=by('chart-box'), chain=q('#overview .chain'), sessions=by('sessions37');
 const nav=q('.dashboard-sidebar');
 const top=make('div','mobile-only');top.id='mobile-topbar';
 const navBtn=btn('☰','Open navigation'), systemBtn=btn('⚙','Show dashboard controls');
 navBtn.setAttribute('aria-expanded','false');systemBtn.setAttribute('aria-expanded','false');
-const brand=make('div','mobile-brand');brand.append(make('b',null,'Linux-MT5'),make('small',null,profileLabel()+' · 27-14'));
+const brand=make('div','mobile-brand');brand.append(make('b',null,'Linux-MT5'),make('small',null,profileLabel()+(candidate?' · V3.0.3-M':' · 27-14')));
 top.append(navBtn,brand,make('span','mobile-simulation','Monitor'),systemBtn);header.prepend(top);
 const dismiss=btn('','Close navigation','mobile-only');dismiss.id='mobile-nav-dismiss';dismiss.hidden=true;body.append(dismiss);
 const closeNav=btn('✕ Close','Close navigation','mobile-only');nav.prepend(closeNav);
 function navigation(open){body.classList.toggle('mobile-nav-open',open);navBtn.setAttribute('aria-expanded',String(open));dismiss.hidden=!open;if(open)closeNav.focus();}
 navBtn.onclick=()=>navigation(!body.classList.contains('mobile-nav-open'));dismiss.onclick=closeNav.onclick=()=>{navigation(false);navBtn.focus();};
 nav.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>navigation(false)));
+if(candidate){for(const [label,action] of [['Profile & Phase Settings',()=>{navigate('Overview');by('phase-selector-2715').scrollIntoView();}],['Models',()=>{navigate('Strategies');by('subtabs').children[1]?.click();}],['Risk Manager',()=>{navigate('Strategies');by('subtabs').children[2]?.click();}],['Trading Sessions',()=>{navigate('Overview');sessionsHead.setOpen(true);sessions.scrollIntoView();}]]){const link=btn(label,label,'secondary');link.onclick=()=>{navigation(false);action();};nav.append(link);}}
 systemBtn.onclick=()=>{const on=body.classList.toggle('mobile-system-open');systemBtn.setAttribute('aria-expanded',String(on));};
 
 const monitor=make('section','mobile-only');monitor.id='mobile-monitor';monitor.setAttribute('aria-label','Mobile chain monitor');
@@ -1141,10 +1191,10 @@ const accounts=make('div');accounts.id='mobile-accounts';const accountNodes={};
 for(const role of ['personal','prop']){
  const card=make('article','mobile-account '+role);
  const row=make('div','mobile-row'),roleName=make('span','mobile-role',role.toUpperCase()),accountName=make('span','mobile-account-name','—');row.append(roleName,accountName);
- const balance=make('div','mobile-balance','—'),pnl=make('div','mobile-pnl','Closed P/L —'),slot=make('small',null,'Terminal —');
- card.append(row,balance,pnl,slot);accounts.append(card);accountNodes[role]={accountName,balance,pnl,slot};
+ const equity=make('div','mobile-equity','Equity —');const balance=make('div','mobile-balance','—'),pnl=make('div','mobile-pnl','Closed P/L —'),slot=make('small',null,'Terminal —');
+ card.append(row,balance,equity,pnl,slot);accounts.append(card);accountNodes[role]={accountName,balance,equity,pnl,slot};
 }
-monitor.append(status,accounts);overview.prepend(monitor);
+monitor.append(status,accounts);overview.prepend(monitor);if(candidate){const controls=by('sample-controls');controls.classList.add('mobile-engine-controls');monitor.append(controls);}
 function panelHeading(panel,label,defaultClosed,existingBody,existingToggle){
  const h=make('div','mobile-only mobile-panel-heading'),toggle=btn('','Toggle '+label,'mobile-collapse'),title=make('span',null,label),sub=make('span','mobile-sub');
  toggle.append(title,sub);h.append(toggle);panel.prepend(h);
@@ -1200,7 +1250,7 @@ function update(){
  const resolved=rows.filter(r=>r.legs?.length===2&&r.legs.every(l=>l.closed===true));
  const latest=[...rows].sort((a,b)=>b.number-a.number)[0];
  const blockers=[run?.reason,...(execution?.readiness?.[currentProfile]?.blockers||[])].filter(Boolean);
- put(brand.lastElementChild,profileLabel()+' · 27-14');
+ put(brand.lastElementChild,profileLabel()+(candidate?' · V3.0.3-M':' · 27-14'));
  put(phaseLabel,phase?'Active phase 0'+phase:'Active phase unavailable');
  put(tradeLabel,latest?'Last record · '+(phase*100+latest.number):'Trade —');
  put(state,run?.state||(execution?'No active run':'Execution unavailable'));
@@ -1227,6 +1277,7 @@ function update(){
   const net=last?.legs.find(l=>l.role===r)?.net;
   put(n.accountName,account?.Name||(host?'Host account':'No verified slot'));
   put(n.balance,account?money(account.balance,account.currency):host?.verified===true&&host.stale===false?money(host.balance,host.currency):'—');
+  put(n.equity,'Equity · '+(account && account.kind==='internal'?'Unavailable':host?.verified===true&&host.stale===false&&(!account||account.host_binding===r)?money(host.equity,host.currency):'—'));
   put(n.pnl,'Last pair P/L · '+(net??'—'));
   n.pnl.classList.toggle('mobile-positive',Number(net)>0);
   n.pnl.classList.toggle('mobile-negative',Number(net)<0);

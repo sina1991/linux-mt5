@@ -1,5 +1,7 @@
 # راهنماهای Linux-MT5
 
+- [نامزد عملیاتی 27-15](DASHBOARD-27-15.md)
+
 ## استقرار و پذیرش
 
 - [FRESH-INSTALL](FRESH-INSTALL.md)

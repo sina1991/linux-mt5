@@ -19,6 +19,9 @@ ASSETS = {'/': ('text/html; charset=utf-8', view.HTML),
           '/themes.css': ('text/css; charset=utf-8', view.THEMES),
           '/app.js': ('text/javascript; charset=utf-8', view.JS)}
 
+ASSETS.update({'/'+name: ('text/html; charset=utf-8' if name.endswith('.html') else
+                             'text/css; charset=utf-8', content)
+               for name, content in view.CANDIDATE.items()})
 
 class LocalServer(HTTPServer):
     def __init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None):

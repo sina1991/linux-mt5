@@ -105,12 +105,33 @@ class ViewTests(unittest.TestCase):
         self.assertNotIn('order_send', view.JS)
         self.assertEqual(view.HTML.count('disabled>Lock Account'),2)
 
+    def test_candidate_assets_are_external_and_no_fixture_adapter(self):
+        class Elements(HTMLParser):
+            def __init__(self):
+                super().__init__(); self.attrs=[]
+            def handle_starttag(self, tag, attrs):
+                self.attrs.append((tag,dict(attrs)))
+        for name,html in view.CANDIDATE.items():
+            if not name.endswith('.html'): continue
+            parser=Elements();parser.feed(html)
+            ids=[a['id'] for _,a in parser.attrs if 'id' in a]
+            self.assertEqual(len(ids),len(set(ids)),name)
+            self.assertEqual([a.get('src') for tag,a in parser.attrs if tag=='script'],['app.js'])
+            self.assertFalse(any(k.startswith('on') or k=='style' for _,a in parser.attrs for k in a))
+            self.assertTrue({'sample-controls','practice-open','strategy-choice','model-choice','risk-choice','session-window'} <= set(ids))
+            self.assertNotIn('previewAPI',html)
+        self.assertNotIn('previewAPI',view.JS)
+
     @unittest.skipUnless(shutil.which('node'), 'Node unavailable for frontend contract')
     def test_js_behavior(self):
         script=Path(__file__).with_name('dashboard_dom_check.js')
         subprocess.run(['node',str(script)],check=True,timeout=10)
         subprocess.run(['node',str(script),'--shared'],check=True,timeout=10)
         subprocess.run(['node',str(script),'--shared-managed'],check=True,timeout=10)
+        for name in view.CANDIDATE:
+            if name.endswith('.html'):
+                for access in ('--shared','--shared-managed'):
+                    subprocess.run(['node',str(script),name,access],check=True,timeout=10)
 
 
 class HTTPTests(unittest.TestCase):
@@ -182,6 +203,11 @@ class HTTPTests(unittest.TestCase):
     def test_assets_and_generic_error(self):
         self.assertEqual(self.request('/', authenticated=False)[0], 200)
         self.assertIn(b'textContent',self.request('/app.js')[1])
+        for name in view.CANDIDATE:
+            status, _, headers = self.request('/'+name,authenticated=False)
+            self.assertEqual(status,200)
+            self.assertIn("script-src 'self'",headers['Content-Security-Policy'])
+        self.assertEqual(self.request('/2715-unknown.html')[0],404)
         status, body, _ = self.request('/api/catalogue')
         self.assertEqual(status,503)
         self.assertNotIn(b'private detail',body)

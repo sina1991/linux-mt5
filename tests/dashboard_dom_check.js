@@ -5,7 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const root=path.join(__dirname,'../src/linux_mt5/dashboard/assets');
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const candidate=process.argv.find(x=>/^2715-(blue|yellow)(-mobile)?\.html$/.test(x));
+const html=fs.readFileSync(path.join(root,candidate||'index.html'),'utf8');
 class Node {
  constructor(tag='div',attributes={}) {
   this.tagName=tag;this.attrs=attributes;this.children=[];this.handlers={};this.textContent='';this.hidden=false;this.disabled=false;
@@ -42,7 +43,7 @@ let calls=[];
 const managed=process.argv.includes('--shared-managed');
 const shared=managed||process.argv.includes('--shared');
 payload.account_management=managed;
-const ctx={document:doc,location:{hash:shared?'':'#test',pathname:shared?'/linux-mt5/':'/'},history:{replaceState(){}},sessionStorage:{setItem(){},getItem(){return 'test';}},performance:{now:()=>1},setTimeout(){},
+const ctx={document:doc,location:{hash:shared?'':'#test',pathname:candidate?'/linux-mt5/'+candidate:shared?'/linux-mt5/':'/'},history:{replaceState(){}},sessionStorage:{setItem(){},getItem(){return 'test';}},performance:{now:()=>1},setTimeout(){},
  fetch:async(p,opts)=>{
   if(shared){
    if(!p.startsWith('/linux-mt5/')||opts.headers.Authorization)throw Error('Invalid shared request');
@@ -70,6 +71,7 @@ const ctx={document:doc,location:{hash:shared?'':'#test',pathname:shared?'/linux
  }};
 
 vm.runInNewContext(fs.readFileSync(path.join(root,'app.js'),'utf8'),ctx);
+if(candidate){assert.equal(vm.runInContext('currentProfile',ctx),candidate.includes('blue')?'blue':'yellow');assert.equal(vm.runInContext('shared',ctx),true);assert.equal(get('sample-controls').children.length,1);setImmediate(()=>{assert.ok(calls.some(([p])=>p==='/api/status'));assert.ok(calls.every(([,opts])=>!opts.method));assert.equal(calls.some(([p])=>p==='/api/accounts'),managed);console.log('27-15 candidate DOM contract passed',candidate,managed?'managed':'read-only');});}else{
 assert.equal(profile('yellow').attrs['aria-pressed'],'true');
 phase(2).click();profile('blue').click();assert.equal(phase(1).attrs['aria-pressed'],'true');
 phase(3).click();profile('yellow').click();assert.equal(phase(2).attrs['aria-pressed'],'true');
@@ -146,3 +148,5 @@ setImmediate(async()=>{
  assert.doesNotMatch(rendered(get('personal-runtime')),/Verified/);
  console.log('V39 DOM contract passed');
 });
+
+}

@@ -1,5 +1,7 @@
 # دفترچه توسعه و تحویل Linux MT5
 
+[نامزد داشبورد 27-15](DASHBOARD-27-15.md): چهار مسیر رابط روی یک قرارداد عملیاتی و مجوزهای موجود.
+
 For each step ship an offline regression, a sanitized owner-side check, its expected output and a documented stop condition. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending.
@@ -686,24 +688,24 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `6da99636637614ef6d1dd0219295cbf72380a265df3994707f98f352f2ffcde6`
+SHA256: `0c8c2d2bbd4edb7011a580f0c2793af134e5405a4bfd5e1fbf01e7290d12d10c`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
-- `LocalServer` — L23–78
-- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L24–54
-- `LocalServer.read(self, path)` — L56–73
-- `LocalServer.get_request(self)` — L75–78
-- `Handler` — L81–204
-- `Handler.log_message(self, *args)` — L82–83
-- `Handler.reply(self, status, content_type, body)` — L85–96
-- `Handler.allowed_origin(self, post=False)` — L98–115
-- `Handler.authenticated(self)` — L117–122
-- `Handler.actor_is_owner(self)` — L124–129
-- `Handler.do_GET(self)` — L131–161
-- `Handler.do_POST(self)` — L163–199
-- `Handler.do_PUT(self)` — L201–202
-- `main()` — L207–238
+- `LocalServer` — L26–81
+- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L27–57
+- `LocalServer.read(self, path)` — L59–76
+- `LocalServer.get_request(self)` — L78–81
+- `Handler` — L84–207
+- `Handler.log_message(self, *args)` — L85–86
+- `Handler.reply(self, status, content_type, body)` — L88–99
+- `Handler.allowed_origin(self, post=False)` — L101–118
+- `Handler.authenticated(self)` — L120–125
+- `Handler.actor_is_owner(self)` — L127–132
+- `Handler.do_GET(self)` — L134–164
+- `Handler.do_POST(self)` — L166–202
+- `Handler.do_PUT(self)` — L204–205
+- `main()` — L210–241
 
 ### `src/linux_mt5/dashboard/api.py`
 
@@ -731,7 +733,7 @@ Reproducible, synthetic M1 practice. Only pure signal evaluation, no dispatch.
 
 ### `src/linux_mt5/dashboard/view.py`
 
-SHA256: `fd5aed64104f7f5ef89dc4dff7b0ad8bd710da51108b6fadabfcb02feb027c9b`
+SHA256: `077f275ef7845ba76f8f0c67189ae4cbeb9e224396f189205782ed67a5907fa2`
 
 Packaged V39 presentation assets; no executable prototype or broker calls.
 
@@ -1845,7 +1847,7 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_dashboard.py`
 
-SHA256: `41301e61ce0d0adcac35489181a185832f5692947784fbb9d9b0546b18a42b47`
+SHA256: `b804a41ddbd1fad97d4b1efc405db93ffd1b54856a94ba6baf0c3d2359e09304`
 
 Read-only local HTTP and service-projection contracts.
 
@@ -1855,21 +1857,22 @@ Read-only local HTTP and service-projection contracts.
 - `ProjectionTests.test_status_is_redacted_and_fail_closed(self)` — L47–62
 - `ProjectionTests.test_risk_is_configuration_only(self)` — L64–69
 - `ProjectionTests.test_catalogue_denial_and_redaction(self)` — L71–79
-- `ViewTests` — L82–113
+- `ViewTests` — L82–134
 - `ViewTests.test_v39_shell_and_no_prototype_runtime(self)` — L83–106
-- `ViewTests.test_js_behavior(self)` — L109–113
-- `HTTPTests` — L116–187
-- `HTTPTests.setUp(self)` — L117–132
-- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L134–143
-- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L145–159
-- `HTTPTests.test_practice_replay_is_reproducible_and_read_only(self)` — L161–180
-- `HTTPTests.test_assets_and_generic_error(self)` — L182–187
-- `AccountHTTPTests` — L190–247
-- `AccountHTTPTests.test_terminal_actions_require_confirmation_and_use_existing_guard(self)` — L191–200
-- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L202–247
-- `SharedLoginTests` — L250–328
-- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L251–271
-- `SharedLoginTests.test_shared_manager_requires_owner_origin_and_existing_action(self)` — L273–328
+- `ViewTests.test_candidate_assets_are_external_and_no_fixture_adapter(self)` — L108–123
+- `ViewTests.test_js_behavior(self)` — L126–134
+- `HTTPTests` — L137–213
+- `HTTPTests.setUp(self)` — L138–153
+- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L155–164
+- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L166–180
+- `HTTPTests.test_practice_replay_is_reproducible_and_read_only(self)` — L182–201
+- `HTTPTests.test_assets_and_generic_error(self)` — L203–213
+- `AccountHTTPTests` — L216–273
+- `AccountHTTPTests.test_terminal_actions_require_confirmation_and_use_existing_guard(self)` — L217–226
+- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L228–273
+- `SharedLoginTests` — L276–354
+- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L277–297
+- `SharedLoginTests.test_shared_manager_requires_owner_origin_and_existing_action(self)` — L299–354
 
 ### `tests/test_fresh_install.py`
 

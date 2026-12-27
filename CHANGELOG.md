@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## 27-15 candidate
+
+Owner-supplied desktop skin, dedicated mobile routes, shared guarded dashboard contracts and reversible review deployment. Live acceptance pending.
+
 ## TEMP 27-11
 
 Connected profile slots, owner-confirmed web controls, scoped reports and read-only API checks.

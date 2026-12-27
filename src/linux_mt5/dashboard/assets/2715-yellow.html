@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Linux-MT5 · V3.0.1D</title><link rel="stylesheet" href="2715-dark.css"><link rel="stylesheet" id="theme-light-palette" href="2715-light.css" media="not all"><link rel="stylesheet" href="2715-design.css"><script defer src="app.js"></script></head><body>
+<dialog id="practice" dir="rtl" lang="fa" aria-labelledby="practice-title">
+ <div class="pr-row"><strong id="practice-title">تمرین نمودار · طلای فرضی</strong><button id="pr-exit">خروج از تمرین ×</button></div>
+ <p>قیمت‌ها ساختگی‌اند. این تمرین سفارشی نمی‌فرستد و اجرای قبلی حساب‌ها را متوقف نمی‌کند.</p>
+ <div class="pr-row">
+  <label>روش <select id="pr-method"><option value="spike">Spike</option><option value="immediate">Immediate</option></select></label>
+  <button id="pr-random">نمودار تصادفی جدید</button>
+  <label>کد نمودار <input id="pr-code" dir="ltr" inputmode="numeric" maxlength="6" size="6"></label><button id="pr-load">نمایش کد</button>
+ </div>
+ <div id="pr-msg" role="status"></div>
+ <section id="pr-run" hidden>
+  <div id="pr-plot" dir="ltr"></div>
+  <input id="pr-range" type="range" dir="ltr" min="1" max="60" value="1" aria-label="انتخاب کندل">
+  <div class="pr-row">
+   <button id="pr-play">پخش</button><button id="pr-prev">قبلی</button><button id="pr-next">بعدی</button>
+   <button id="pr-reset">از ابتدا</button><button id="pr-hit">سیگنال بعدی</button>
+   <label>سرعت <select id="pr-speed"><option value="1200">۱×</option><option value="600">۲×</option><option value="300">۴×</option></select></label>
+  </div>
+  <p id="pr-time"></p><strong id="pr-signal"></strong>
+  <div id="pr-why"></div><div id="pr-effect"></div>
+  <small>مثلث‌ها جهت پیشنهادی پراپ را نشان می‌دهند. اینجا فقط سیگنال و تغییر قیمت بررسی می‌شود. سود، هزینه و اجرای بروکر محاسبه نمی‌شود. برای گزارش ایراد، کد نمودار، روش و شمارهٔ کندل را یادداشت کنید.</small>
+ </section>
+</dialog>
+<aside class="dashboard-sidebar" aria-label="Dashboard navigation">
+<button class="sidebar-toggle" id="sidebar-toggle" aria-expanded="true" title="Collapse sidebar"><span class="nav-icon">☰</span><span class="nav-label">Dashboard</span></button>
+<button data-tab="Overview" aria-current="page" title="Overview"><span class="nav-icon">▦</span><span class="nav-label">Overview</span></button>
+
+<button data-tab="Accounts" title="Accounts"><span class="nav-icon">◎</span><span class="nav-label">Accounts</span></button>
+<button data-tab="Strategies" title="Strategies"><span class="nav-icon">◇</span><span class="nav-label">Strategies</span></button>
+<button data-tab="History" title="History &amp; Reports"><span class="nav-icon">◷</span><span class="nav-label">History &amp; Reports</span></button>
+<button id="settings-toggle" aria-expanded="false" title="Settings"><span class="nav-icon">⚙</span><span class="nav-label">Settings</span><span class="nav-label menu-arrow">▸</span></button>
+<div id="settings-menu" class="settings-menu" hidden>
+<button data-tab="Time Manager" title="Time Manager"><span class="nav-icon">◷</span><span class="nav-label">Time Manager</span></button>
+<button data-tab="Performance" title="Performance"><span class="nav-icon">≋</span><span class="nav-label">Performance</span></button>
+<button data-tab="Services" title="Services"><span class="nav-icon">▣</span><span class="nav-label">Services</span></button>
+<button data-tab="General Settings" title="General Settings"><span class="nav-icon">⚙</span><span class="nav-label">General Settings</span></button>
+</div></aside>
+<div class="container">
+<header class="main-dashboard-header"><div class="header-cluster mode-heading"><div class="header-group" data-group="mode"><div id="execution-modes" aria-label="Execution modes">
+<button class="secondary" disabled>One-Side User</button><button class="secondary auto-mode" aria-pressed="true" disabled>Full Automatic</button><button class="secondary" disabled>Full Manual</button><button class="secondary" disabled>One-Side Agent</button></div></div></div>
+<div class="header-cluster"><div class="header-group" data-group="system"><div class="header-group-controls"><a class="secondary" href="/projects/" id="project-back" hidden>Projects</a><strong id="preview-profile-label" hidden></strong><span class="project-identity">Linux-MT5 <b>V3.0.1D</b></span><div id="theme-picker" role="group" aria-label="Theme selector"><select id="theme-style" aria-label="Theme"><option value="original">Original</option><option value="glass">Soft Glass</option><option value="solid">Soft Solid</option><option value="old">Old Style UI Kit</option><optgroup label="Soft Solid variants"><option value="terra-clay">Terra Clay</option><option value="sage-stone">Sage Stone</option><option value="slate-navy">Slate Navy</option></optgroup><optgroup label="Soft Glass variants"><option value="lagoon-glow">Lagoon Glow</option><option value="amethyst-haze">Amethyst Haze</option><option value="pearl-prism">Pearl Prism</option></optgroup><optgroup label="Old Style variants"><option value="ivory">Ivory Contrast</option><option value="inverse">Soft Inverse</option><option value="pastel">Pastel Edge</option><option value="retro-silver">Retro Silver</option><option value="deep-copper">Deep Copper</option><option value="vintage-olive">Vintage Olive</option></optgroup></select><select id="theme-appearance" aria-label="Appearance" disabled><option value="dark">Dark</option><option value="light">Light</option></select></div><button class="secondary" id="refresh">Refresh</button><button class="secondary" id="layout-lock" aria-pressed="false">🔓 Lock Layout</button></div></div></div></header>
+<div id="profiles39" hidden></div><div id="phases39" hidden></div><div id="phase-selector-2715" aria-label="Phase view"><button class="secondary" data-phase="1" aria-pressed="true">Phase 01</button><button class="secondary" data-phase="2" aria-pressed="false">Phase 02</button><button class="secondary" data-phase="3" aria-pressed="false">Phase 03</button></div><p id="scope" hidden></p><div id="account-palette" hidden></div>
+<main class="layout" id="overview">
+<div class="role-column personal"><section class="role personal"><div class="role-title">PERSONAL <button class="secondary integrated-view" id="personal-view" aria-pressed="false" title="Expand terminal options">Full ▾</button></div><div id="personal-terminal"></div><div class="slot-preview" id="personal-slot"><small>Account Slot</small><span>Not assigned in this profile</span><button class="secondary" disabled>Lock Account</button></div></section><div id="personal-runtime"></div><details id="personal-positions" class="position-panel standard-resize"><summary>Positions &amp; Orders</summary><div class="position-body"></div></details><div id="personal-available" class="account-cards"></div></div>
+<div class="splitter left" tabindex="0" role="separator" aria-label="Resize PERSONAL column" aria-orientation="vertical"></div>
+<section class="center-stack"><details id="overview-choice-box" class="overview-choice-box page-card"><summary><span class="choice-title">Strategy · Model · Risk</span><span id="overview-choice-summary" class="choice-summary">Not selected</span><span class="choice-chevron">▾</span></summary><div id="overview-choice-body" class="overview-choice-body">
+<section class="overview-choice-tile"><b>Strategy</b><div id="strategy-choice"></div></section>
+<section class="overview-choice-tile"><b>Model</b><div id="model-choice"></div></section>
+<section class="overview-choice-tile"><b>Risk</b><div id="risk-choice"></div></section></div></details>
+<div class="panel-heading compact route-panel"><span id="view-label"></span><span id="active-phase-label"></span><div id="day-route" class="route" aria-label="Verified trade route"></div></div>
+<section id="chart-box"><div class="chart-tools"><button id="chart-toggle" class="chart-toggle" aria-expanded="true" aria-controls="chart-body">▾ Market Chart</button><select id="chart-role" aria-label="Chart terminal"><option value="personal">PERSONAL</option><option value="prop">PROP</option></select><div class="chart-view-choice" aria-label="Chart display"><button class="secondary" data-chart-mode="single" aria-pressed="true">Single</button><button class="secondary" data-chart-mode="dual" aria-pressed="false">Dual</button></div><button class="secondary" id="chart-reset-view" title="Reset chart zoom and scale">Reset view</button><button id="practice-open" type="button" aria-haspopup="dialog">Practice · Replay</button><small class="feed">XAUUSD · M1</small></div><div id="chart-mini" hidden></div><div id="chart-body" class="standard-resize"><div id="chart-content" class="chart-resize"></div></div></section>
+<section id="sessions37"><div class="ts-head"><button id="ts-toggle" class="chart-toggle" aria-expanded="true" aria-controls="ts-body">▾ Trading Sessions</button><span id="ts-preview-status">Unknown</span><div class="ts-view-switch" role="group" aria-label="Trading Sessions view"><button class="secondary" data-session-view="minimal" aria-pressed="true" title="Combined compact sessions, restrictions and news">Timeline</button><button class="secondary" data-session-view="news" aria-pressed="false">News</button></div><span id="ts-status">Clock unknown</span><button class="secondary" id="time-page">⚙</button></div><div id="ts-body" class="standard-resize"><p id="clock">Clock evidence unavailable.</p><div id="ts-timeline-wrap"></div><div id="ts-news-list" hidden></div><div id="session-window"></div></div></section>
+<section class="chain"><div class="panel-heading planned-heading"><button id="planned-toggle" class="chart-toggle" aria-expanded="true" aria-controls="chain-content">▾ Planned Trades</button><div class="controls"><div class="plan-view-picker" role="group" aria-label="Planned Trades view"><button id="planned-view-cards" class="secondary" aria-pressed="true">Trade Cards</button><button id="planned-view" class="secondary" aria-pressed="false">Allocated</button></div><div class="sample-controls" id="sample-controls"></div></div></div><div id="planned-mini"><span>Next Trade —</span><span>Planning unavailable</span></div><div id="chain-content" class="standard-resize"><div class="planned-workspace"><div class="planned-phases"><div id="sample-transition" hidden></div><div id="sample-trades"></div></div><details class="planned-info-box" open><summary>Plan details</summary><div class="plan-info-title">Saved configuration</div><div id="phase-planning"></div><div class="plan-info-title">Operational records</div><small>No inferred fills. Simulator results never enter the trading ledger.</small></details></div></div></section>
+</section>
+<div class="splitter right" tabindex="0" role="separator" aria-label="Resize PROP column" aria-orientation="vertical"></div>
+<div class="role-column prop"><section class="role prop"><div class="role-title">PROP <button class="secondary integrated-view" id="prop-view" aria-pressed="false" title="Expand terminal options">Full ▾</button></div><div id="prop-terminal"></div><div class="slot-preview" id="prop-slot"><small>Account Slot</small><span>Not assigned in this profile</span><button class="secondary" disabled>Lock Account</button></div></section><div id="prop-runtime"></div><details id="prop-positions" class="position-panel standard-resize"><summary>Positions &amp; Orders</summary><div class="position-body"></div></details><div id="prop-available" class="account-cards"></div></div>
+</main><p id="account-message" role="status" class="page-note"></p>
+<section class="tab-placeholder" id="tab-placeholder" hidden><div class="panel-heading"><h2 id="tab-title"></h2><button class="secondary" id="catalogue-refresh">Load catalogue</button></div><div id="subtabs" class="subtabs"></div><div id="tab-content"></div></section>
+<footer id="status39"><span id="health" role="status">Connecting…</span><span id="latency">HTTP —</span><span id="footer-clock">Clock unknown</span><span>Owner-approved engine · no direct order API</span></footer>
+</div></body></html>

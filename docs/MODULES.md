@@ -1,5 +1,7 @@
 # Module map — read only the affected rows
 
+رابط نامزد 27-15: `dashboard/assets/2715-*.html` و CSS مستقل، قرارداد مشترک `app.js` و `dashboard/__main__.py`. [راهنما](DASHBOARD-27-15.md).
+
 Coordinator supports explicit staging-only supersession; Journal marks the successor and profile_engine gates execution on its complete run. [Coordinated deployment](COORDINATED-DEPLOYMENT.md)
 
 scripts/vps_stop.py is a separate owner-only step 2.5 tool with inspection by default and a single-use stop option. See tests/test_vps_stop.py. scripts/vps_check.py and tests/test_vps_check.py cover the owner checkpoints for the pinned deployment. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
