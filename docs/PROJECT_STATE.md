@@ -1,6 +1,6 @@
 # Current project state — v2.2.0
 
-آخرین آزمون مالک در گام ۲.۳ با گزارش‌گیر Termius انجام شد. بررسی‌های ماشینی موفق و تصمیم عملیاتی در وضعیت REVIEW است. پیش از گام ۲.۴ مسیر شاهد تازه و توقف نویسندگان خارجی را تعیین کنید. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+آخرین آزمون مالک در گام ۲.۳ با گزارش‌گیر Termius انجام شد. بررسی‌های ماشینی موفق و تصمیم عملیاتی در وضعیت REVIEW است. مالک نبود فعالیت معاملاتی دیگر و دسترسی مستقل به هر دو حساب را اعلام کرد. گام ۲.۴ در انتظار اجرای مالک است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
 
@@ -63,6 +63,8 @@ Fresh installer progress: public package/download output and milestone percentag
 **گام ۲.۳، ساعت ۰۲:۳۶:۴۳ UTC، نتیجهٔ REVIEW** — گزارش‌گیر از بررسی سرویس‌ها عبور کرد. Journal نامزد ۰ از ۹، پروفایل‌ها و Ledger سالم، اجرای Profile آزاد و helperها مطابق بودند. برای هر دو نقش ناظر فعال، تایمر و سرویس Watchdog غیرفعال، اتصال و مالکیت تأییدشده، dry_run روشن، مجوز معامله خاموش و پوزیشن و سفارش صفر ثبت شد. زمان تک‌نمونهٔ probe برای PROP برابر ۲۵۵٫۰ و برای PERSONAL برابر ۱۵۵٫۴ میلی‌ثانیه بود. wrapper و START برای PROP فعال و برای PERSONAL همچنان failed بودند. تطبیق ۸ از ۸ فایل ایمنی انجام شد. اجرای Rollback آزمایش نشده است.
 
 [آزمون ۲.۳](../scripts/vps_check.py) پس از موفقیت بررسی‌های ماشینی همواره `INDEPENDENT_EVIDENCE_ROUTE_AND_EXTERNAL_WRITERS` را برای بررسی مالک برمی‌گرداند. این خروجی شاهد نگهداری تولید نمی‌کند. پیش از قطع ناظرها، توقف واقعی فعالیت دستی و نویسنده‌های خارج از پروژه و روش معتبر مشاهدهٔ مستقل هر دو حساب در زمان لازم را احراز کنید. اعتبار حداکثر ۶۰ ثانیه در زمان مهر زیر قفل بررسی می‌شود. هیچ مجوز ارتقا یا پذیرش Reboot از این گزارش نتیجه نمی‌شود.
+
+**تصمیم پیش از ۲.۴** — مالک نبود معاملهٔ دستی و ربات دیگر و دسترسی به هر دو حساب روی دستگاه جدا را اعلام کرد. دسترسی با شاهد تازهٔ تأییدشده تفاوت دارد. قبل از توقف ناظرها، مالک باید روی دستگاه جدا اتصال، هویت و خالی بودن Positions و Orders هر دو حساب را ببیند. در صورت ابهام پیشروی ممنوع است. [فرمان گام ۲.۴](VPS-STEP-CHECKS.md#step-24) روی دادهٔ شبیه‌سازی‌شده برای رد پیش‌بررسی، توقف موفق و خطای توقف آزموده شد. نتیجهٔ واقعی ۲.۴، شاهد نگهداری و مجوز advance هنوز ثبت نشده‌اند.
 
 ### مبنای کد و CI
 

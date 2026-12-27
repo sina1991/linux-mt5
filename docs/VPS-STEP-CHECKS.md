@@ -158,3 +158,44 @@ printf '\a'
 printf '\a'
 printf '\a'
 ```
+
+## Step 2.4
+
+در Termius با کاربر root روی همان VPS و در پنجرهٔ مصوب، بعد از احراز دسترسی زنده، هویت و صفر بودن پوزیشن‌ها و سفارش‌های هر دو حساب در دستگاه دیگر و اطمینان از توقف فعالیت‌های خارجی، فقط یک بار اجرا کنید. گزارش‌گیر اصلاح‌شده باید نصب باشد. آزمون ۲.۳ با دو ناظر فعال دوباره اجرا می‌شود. فقط در صورت مشاهدهٔ همان REVIEW و احراز شروط دستی، دو ناظر متوقف می‌شوند. انتظار می‌رود stop_rc=0، هر دو observer=inactive و REVIEW=OBSERVERS_OFF_VERIFY_INDEPENDENT_BROKER_ACCESS ثبت شود. این فرمان به ترمینال‌ها دستور توقف نمی‌دهد. در صورت خطا، قطع ارتباط یا توقف ناقص، تکرار ممنوع است. تنها وضعیت را با `bash /root/mt5-report.sh 2.4` بخوانید. گزارش ترکیبی با پیشوند observer-stop در پوشهٔ خصوصی گزارش‌ها ذخیره می‌شود. last فقط آخرین آزمون را دارد. تأیید مستقل جدید در زمان مهر لازم است.
+
+```bash
+clear
+(
+  set -euo pipefail
+  umask 077
+  export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+  f=/root/mt5-report.sh
+  [[ $EUID == 0 && -f $f && ! -L $f ]] || exit 1
+  printf '%s  %s\n' 042340c498b9ca72a7e64984d2c3785575e7fadd6185ebf2daa2458c0e17add2 "$f" | sha256sum -c -
+  units=(linux-mt5-account-prop.service linux-mt5-account-personal.service)
+  for u in "${units[@]}"; do
+    [[ -z $(systemctl show "$u" -p DropInPaths --value) &&
+       $(systemctl show "$u" -p NeedDaemonReload --value) == no &&
+       $(systemctl show "$u" -p FragmentPath --value) == "/etc/systemd/system/$u" ]] ||
+      { echo OBSERVER_UNIT_REVIEW; exit 1; }
+  done
+  pre=$(bash "$f" 2.3)
+  if [[ $(grep -c '^REVIEW=' <<<"$pre") != 1 ]] ||
+     ! grep -Fxq 'REVIEW=INDEPENDENT_EVIDENCE_ROUTE_AND_EXTERNAL_WRITERS' <<<"$pre" ||
+     ! grep -Fxq 'RESULT=REVIEW authorization=NONE' <<<"$pre"; then
+    printf '%s\n' "$pre"
+    printf '\033]52;c;%s\a' "$(printf '%s\n' "$pre" | base64 -w0)"
+    exit 1
+  fi
+  rc=0
+  systemctl stop "${units[@]}" 2>/dev/null || rc=$?
+  post=$(bash "$f" 2.4) || post=POSTCHECK_UNAVAILABLE
+  log=$(mktemp /root/linux-mt5-reports/observer-stop.XXXXXXXX)
+  printf 'stop_rc=%s\n%s\n' "$rc" "$post" >"$log"
+  cat "$log"
+  printf '\033]52;c;%s\a' "$(base64 -w0 "$log")"
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```
