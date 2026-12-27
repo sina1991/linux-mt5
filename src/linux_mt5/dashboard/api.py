@@ -113,3 +113,24 @@ def exposure():
             if section['available'] and not 0<=now-section['observed_unix']<=5:
                 section.update(available=False,items=[])
     return dict(roles=roles,trading_authorized=False)
+
+def chart():
+    """Closed candles via the managed observers, independent of entry freshness."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def role_chart(role):
+        try:
+            observation = accounts.observe(role, 'chart')
+            if (observation['source'] != 'persistent_worker_live'
+                    or observation['terminal_ownership_verified'] is not True):
+                raise ManagementError('ACCOUNT_DATA_UNAVAILABLE')
+            bars = observation['bars']
+            if not 0 < len(bars) <= 31:
+                raise ManagementError('BARS_UNAVAILABLE')
+            return {'available': True, 'items': [fields(bar, (
+                'openTime', 'open', 'high', 'low', 'close')) for bar in bars]}
+        except (ManagementError, KeyError, TypeError, AttributeError):
+            return {'available': False, 'items': []}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        return dict(symbol='XAUUSD', timeframe='M1', roles=dict(zip(ROLES, pool.map(role_chart, ROLES))))

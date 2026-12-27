@@ -14,7 +14,7 @@ from .errors import ManagementError, require
 RUNTIME_USER = 'mt5-linux' if Path('/etc/30na-mt5-linux').is_file() else 'linux-mt5'
 ROLES = ('prop', 'personal')
 HELPER = '/usr/local/sbin/mt5-account'
-READS = ('status', 'snapshot', 'health', 'positions', 'orders', 'history', 'engine_market', 'exposure')
+READS = ('status', 'snapshot', 'health', 'positions', 'orders', 'history', 'engine_market', 'exposure', 'chart')
 FIELDS = ('login', 'server', 'balance', 'equity', 'currency', 'margin', 'free_margin',
           'margin_level', 'connected', 'verified', 'checked_at', 'trade_mode', 'dry_run')
 
@@ -81,6 +81,12 @@ def observe(role, action='status', *, expected=None, transport=None):
     data.update(role=role, source=response.get('source'), observed_unix=stamp, stale=False,
                 trading_authorized=False,
                 terminal_ownership_verified=response.get('terminal_ownership_verified') is True)
+    if action == 'chart':
+        chart = response.get('chart')
+        require(isinstance(chart,dict) and chart.get('state')=='bars_m1'
+                and chart.get('symbol')=='XAUUSD' and isinstance(chart.get('bars'),list),
+                'BARS_UNAVAILABLE')
+        data['bars'] = chart['bars']
     if action in ('positions','orders','history'):
         rows = response.get(action)
         require(isinstance(rows,list), 'ACCOUNT_DATA_UNAVAILABLE')

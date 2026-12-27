@@ -1,6 +1,7 @@
-"""Loopback-only, opt-in preview. No daemon or runtime integration."""
+"""Dashboard transport for loopback and the owner-authenticated Shared Login socket."""
 import argparse
 import os
+import re
 import socket
 from socketserver import BaseServer
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -18,21 +19,26 @@ ASSETS = {'/': ('text/html; charset=utf-8', view.HTML),
 
 
 class LocalServer(HTTPServer):
-    def __init__(self, port, readers=None, writer=None, *, listener=None, owner=None):
+    def __init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None):
         self.owner = owner
+        self.shared_origin = shared_origin
+        if shared_origin is not None and (listener is None or writer is None
+                or re.fullmatch(r'https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[1-9][0-9]{0,4})?',
+                                shared_origin) is None):
+            raise ValueError('Expected the exact HTTPS browser origin for Shared Login management')
         if listener is None:
             if owner is not None:
                 raise ValueError('Shared login requires a Unix listener')
             super().__init__(('127.0.0.1', port), Handler)
         else:
             if (listener.family != socket.AF_UNIX or not owner or not owner.isascii()
-                    or not owner.isprintable() or owner.strip() != owner or writer is not None):
+                    or not owner.isprintable() or owner.strip() != owner or (writer is not None and shared_origin is None)):
                 raise ValueError('Invalid shared login configuration')
             BaseServer.__init__(self, listener.getsockname(), Handler)
             self.socket = listener
         self.readers = readers if readers is not None else {
             '/api/status': api.status, '/api/catalogue': api.catalogue, '/api/risk': api.risk,
-            '/api/monitor/exposure': api.exposure,
+            '/api/monitor/exposure': api.exposure, '/api/chart': api.chart,
             '/api/monitor/history': monitoring.history, '/api/monitor/reports': monitoring.reports,
             '/api/monitor/performance': monitoring.performance, '/api/monitor/services': monitoring.services,
             '/api/monitor/time': monitoring.clock, '/api/monitor/events': monitoring.events}
@@ -51,6 +57,8 @@ class LocalServer(HTTPServer):
             return cached[1]
         try:
             data = self.readers[path]()
+            if path == '/api/status':
+                data = dict(data, account_management=self.writer is not None)
             result = 200, json.dumps(dict(schema_version=api.SCHEMA, ok=True, data=data),
                                      allow_nan=False).encode()
         except Exception:
@@ -85,9 +93,14 @@ class Handler(BaseHTTPRequestHandler):
     def allowed_origin(self, post=False):
         if self.server.owner is not None:
             subjects = self.headers.get_all('X-MT5-Subject', [])
-            return (not post and self.headers.get_all('Host') == ['localhost']
-                    and len(subjects) == 1 and subjects[0].isascii()
-                    and secrets.compare_digest(subjects[0], self.server.owner))
+            authenticated_owner = (self.headers.get_all('Host') == ['localhost']
+                                   and len(subjects) == 1 and subjects[0].isascii()
+                                   and secrets.compare_digest(subjects[0], self.server.owner))
+            if not post:
+                return authenticated_owner
+            return (authenticated_owner and self.server.shared_origin is not None
+                    and self.headers.get_all('Origin') == [self.server.shared_origin]
+                    and self.headers.get_all('Sec-Fetch-Site', []) in ([], ['same-origin']))
         port = self.server.server_port
         return not (len(self.headers.get_all('Host', [])) != 1
                 or self.headers['Host'] not in (f'127.0.0.1:{port}', f'localhost:{port}')
@@ -166,20 +179,25 @@ def main():
     parser = argparse.ArgumentParser(description='Linux-MT5 dashboard (loopback only; no order submission)')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--manage-accounts',action='store_true',help='Opt in to the fixed installed catalogue helper')
-    parser.add_argument('--shared-login',action='store_true',help='Read-only 30nA systemd socket')
+    parser.add_argument('--shared-login',action='store_true',help='Owner-authenticated 30nA systemd socket')
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error('port must be between 1024 and 65535')
     if not runtime_user():
         parser.error('run as the linux-mt5 runtime user')
     if args.shared_login:
-        if (args.manage_accounts or os.getenv('LISTEN_PID') != str(os.getpid())
+        if (os.getenv('LISTEN_PID') != str(os.getpid())
                 or os.getenv('LISTEN_FDS') != '1' or not os.getenv('MT5_LOGIN_SUBJECT')):
-            parser.error('One systemd socket and a configured owner are required. Read-only mode only.')
+            parser.error('One systemd socket and a configured owner are required.')
+        origin = os.getenv('MT5_DASHBOARD_ORIGIN') if args.manage_accounts else None
+        if args.manage_accounts and not origin:
+            parser.error('MT5_DASHBOARD_ORIGIN is required for Shared Login management')
         with socket.socket(fileno=3) as listener:
             if listener.getsockname() != '/run/linux-mt5-dashboard.sock':
                 parser.error('Unexpected dashboard listener')
-            with LocalServer(None, listener=listener, owner=os.environ['MT5_LOGIN_SUBJECT']) as server:
+            with LocalServer(None, listener=listener, owner=os.environ['MT5_LOGIN_SUBJECT'],
+                             writer=api.account_change if args.manage_accounts else None,
+                             shared_origin=origin) as server:
                 server.serve_forever()
         return
     with LocalServer(args.port,writer=api.account_change if args.manage_accounts else None) as server:

@@ -23,6 +23,7 @@ class Node {
  click(){this.handlers.click?.({});}
  querySelector(s){return this.children.find(x=>x.tagName===s)||(s==='details'?null:new Node());}
  querySelectorAll(s){return this.children.filter(x=>x.tagName===s);}
+ getContext(){return {beginPath(){},moveTo(){},lineTo(){},stroke(){},fillRect(){}};}
  getBoundingClientRect(){return {width:245,left:0,right:1300};}
 }
 const all=[],byId=new Map();
@@ -38,7 +39,9 @@ const tab=n=>select('[data-tab]').find(x=>x.dataset.tab===n);
 const doc={body:new Node(),hidden:false,getElementById:get,createElement:t=>new Node(t),querySelectorAll:select,querySelector:()=>new Node(),addEventListener:()=>{}};
 const payload={roles:{personal:{account:{balance:450,verified:true,stale:false}},prop:{account:{balance:6000,verified:true,stale:false}}},clock:{clock_health:'unknown'},observed_unix:1};
 let calls=[];
-const shared=process.argv.includes('--shared');
+const managed=process.argv.includes('--shared-managed');
+const shared=managed||process.argv.includes('--shared');
+payload.account_management=managed;
 const ctx={document:doc,location:{hash:shared?'':'#test',pathname:shared?'/linux-mt5/':'/'},history:{replaceState(){}},sessionStorage:{setItem(){},getItem(){return 'test';}},performance:{now:()=>1},setTimeout(){},
  fetch:async(p,opts)=>{
   if(shared){
@@ -53,9 +56,14 @@ const ctx={document:doc,location:{hash:shared?'':'#test',pathname:shared?'/linux
   };
   const responses={
    '/api/status':payload,
+   '/api/accounts':{accounts:[],slots:{},revision:3},
    '/api/catalogue':{accounts:available([{Name:'<script>unsafe</script>'}]),
                      models:available([{name:'Model fixture'}]),
                      strategies:available([{name:'Strategy fixture'}])},
+   '/api/chart':{roles:{
+    personal:available([{openTime:'2025-01-03T22:00:00+00:00',open:2000,high:2002,low:1999,close:2000}]),
+    prop:available([{openTime:'2025-01-03T22:00:00+00:00',open:2000,high:2002,low:1999,close:2001}])
+   }},
    '/api/monitor/exposure':{roles:inventory}
   };
   return {ok:true,json:async()=>({schema_version:'2.2',ok:true,data:responses[p]||{}})};
@@ -94,18 +102,30 @@ assert.equal(calls.length,beforeCalls);
 
 }
 const rendered=node=>[node.textContent,...node.children.map(rendered)].join(' ');
-setImmediate(()=>{
+setImmediate(async()=>{
  for(const key of ['exposure','reports','services','events','performance','time','history']){
   assert.ok(calls.some(([p])=>p==='/api/monitor/'+key),key);
  }
  for(const route of ['/api/catalogue','/api/risk'])assert.ok(calls.some(([p])=>p===route),route);
- assert.equal(calls.some(([p])=>p==='/api/accounts'),!shared);
+ assert.equal(calls.some(([p])=>p==='/api/accounts'),!shared||managed);
  assert.ok(calls.every(([,opts])=>!opts.method&&
   (shared?!opts.headers.Authorization:opts.headers.Authorization==='Bearer test')));
  assert.match(rendered(get('personal-runtime')),/450/);
  assert.match(rendered(get('prop-runtime')),/6,000/);
+ assert.match(rendered(get('chart-content')),/Close 2000/);
+ get('chart-role').value='prop';
+ get('chart-role').handlers.change();
+ assert.match(rendered(get('chart-content')),/Close 2001/);
  tab('Accounts').click();
- if(shared)assert.match(rendered(get('tab-content')),/<script>unsafe<\/script>/);
+ if(shared&&!managed)assert.match(rendered(get('tab-content')),/<script>unsafe<\/script>/);
+ if(managed){
+  assert.match(rendered(get('tab-content')),/Create Account/);
+  assert.equal(await vm.runInContext("accountAction('engine-pause',{profile:'blue'})",ctx),true);
+  const post=calls.find(([,opts])=>opts.method==='POST');
+  assert.equal(post[0],'/api/accounts');
+  assert.equal(post[1].headers.Authorization,undefined);
+  assert.deepEqual(JSON.parse(post[1].body),{action:'engine-pause',profile:'blue',revision:3});
+ }
  get('subtabs').children[1].click();
  const exposure=rendered(get('tab-content'));
  assert.match(exposure,/PERSONAL fixture/);

@@ -83,3 +83,5 @@ body{min-width:0}
 #phase-planning select{max-width:100%;border:1px solid var(--border);background:var(--bg);color:var(--text)}
 
 .page-card code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:7px 0;color:var(--text);font-size:11px}
+
+.market-candles{display:block;width:100%;height:auto;max-height:240px}

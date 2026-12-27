@@ -18,6 +18,7 @@ let currentProfile='yellow',currentPage='Overview',currentSub='',statusData=null
 const monitoringData={}, monitoringPending=new Set(), httpSamples=[];
 let refreshSeconds=5;
 try{const saved=Number(localStorage.getItem('mt5-refresh-seconds'));if([5,10,30].includes(saved))refreshSeconds=saved;}catch(e){}
+let sharedManagement=false;
 let accountConfig=null,changing=false,accountEditor=null,loadingAccounts=false;
 const phases={yellow:1,blue:1}; // View selection only; active phase is persisted by the helper.
 let profileLoaded=false;
@@ -91,7 +92,7 @@ function latencyStats(){
 function settingsCards(){
  const interval=el('select');options(interval,[[5,'5 seconds'],[10,'10 seconds'],[30,'30 seconds']]);interval.value=String(refreshSeconds);
  interval.addEventListener('change',()=>{refreshSeconds=Number(interval.value);try{localStorage.setItem('mt5-refresh-seconds',String(refreshSeconds));}catch(e){}});
- return [card('Dashboard',[row('Access',shared?'Shared Login · read-only':'Loopback / SSH tunnel'),row('Profile scope','Local view'),row('Account changes',accountConfig?'Authorized configuration helper':'Unavailable'),row('Trade authorization','Unavailable'),el('label','Refresh interval'),interval,note('Preference saved in this browser only.')]),
+ return [card('Dashboard',[row('Access',shared?(sharedManagement?'Shared Login · owner controls':'Shared Login · read-only'):'Loopback / SSH tunnel'),row('Profile scope','Local view'),row('Account changes',accountConfig?'Authorized configuration helper':'Unavailable'),row('Trade authorization','Unavailable'),el('label','Refresh interval'),interval,note('Preference saved in this browser only.')]),
  card('Security',[note('Keep the private session token secret. Configuration privileges are independently granted by the owner. No public exposure or order routes.')]),
  card('Backup & recovery',[note('Run as the runtime user. New destination only; never restores live state. Root account configuration and encrypted credentials require coordinated deployment backup.'),
  el('code','mt5 backup "$HOME/mt5-backup-new"'),el('code','mt5 restore "$HOME/mt5-backup-new" "$HOME/mt5-recovery-stage"')])];
@@ -137,18 +138,18 @@ function message(value){$('account-message').textContent=value;}
 function button(title,fn,disabled=false){const b=el('button',title,'secondary');b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b;}
 function expected(a){return Object.fromEntries(['Name','Type','Server','Login'].map(k=>[k,a[k]]));}
 async function loadAccounts(){
- if(shared||loadingAccounts)return;loadingAccounts=true;
- try{const data=await read('/api/accounts');accountConfig=Array.isArray(data.accounts)&&data.slots?data:null;
+ if((shared&&!sharedManagement)||loadingAccounts)return;loadingAccounts=true;
+ try{const data=await read('/api/accounts');accountConfig=(!shared||sharedManagement)&&Array.isArray(data.accounts)&&data.slots?data:null;
   if(!profileLoaded&&accountConfig?.profile_plan){for(const p of ['blue','yellow'])phases[p]=accountConfig.profile_plan.profiles[p].active_phase;profileLoaded=true;}
  }catch(e){accountConfig=null;}
  loadingAccounts=false;updateView();if(currentSub==='Account Catalogue'&&!accountEditor){renderPage();}else if(currentPage==='History')renderPage();
 }
 async function change(request){
- if(changing||!accountConfig)return false;changing=true;
+ if(changing||!accountConfig||(shared&&!sharedManagement))return false;changing=true;
  try{
-  if(shared)throw Error('Read-only session');
-  const response=await fetch('/api/accounts',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(request)});
-  const body=await response.json();if(!response.ok||!body.ok)throw Error(body.error?.code||'ACCOUNT_OPERATION_FAILED');
+  const body=await requestAPI('/api/accounts',{method:'POST',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
+  if(!body.ok)throw Error(body.error?.code||'ACCOUNT_OPERATION_FAILED');
   accountEditor=null;
   if(request.action==='terminal-release')message(request.role.toUpperCase()+' terminal stopped. Account record retained.');
   else if(request.action==='terminal-start')message(request.role.toUpperCase()+' terminal started. Verify observer status.');
@@ -315,9 +316,9 @@ function terminalControls(){
  return card('Terminal lifecycle',[controls,note('Release stops the managed terminal after the existing exposure checks. Account bindings and history are retained.')]);
 }
 function accountPage(c){
- if(shared||!accountConfig){
+ if(!accountConfig){
   const listing=table(c?.accounts,[['ID','number'],['Name','Name'],['Type','Type'],['Currency','currency'],['Verified','verified']]);
-  if(shared)return [note('Shared Login · read-only account catalogue'),listing];
+  if(shared&&!sharedManagement)return [note('Shared Login · read-only account catalogue'),listing];
   const controls=el('div',undefined,'subtabs');for(const title of ['Add Account','Create Account','Edit Account','Remove Account'])controls.append(button(title,()=>{},true));
   return [controls,note('Account management unavailable. Start with the authorized catalogue helper.'),listing];
  }
@@ -369,27 +370,77 @@ for(const splitter of document.querySelectorAll('.splitter')){
  splitter.addEventListener('keydown',e=>{if(!locked&&['ArrowLeft','ArrowRight'].includes(e.key)){resize(side,col.getBoundingClientRect().width+(e.key==='ArrowRight'?10:-10)*(side==='left'?1:-1));e.preventDefault();}});
 }
 for(const [id,body,label] of [['chart-toggle','chart-body','Market Chart'],['ts-toggle','ts-body','Trading Sessions'],['planned-toggle','chain-content','Planned Trades']]){
- $(id).addEventListener('click',()=>{const section=$(body);section.hidden=!section.hidden;$(id).setAttribute('aria-expanded',String(!section.hidden));$(id).textContent=(section.hidden?'▸':'▾')+' '+label;});
+ $(id).addEventListener('click',()=>{const section=$(body);section.hidden=!section.hidden;$(id).setAttribute('aria-expanded',String(!section.hidden));$(id).textContent=(section.hidden?'▸':'▾')+' '+label;if(id==='chart-toggle'&&!section.hidden&&!chartData)loadChart();});
 }
-async function read(path){
- const response=await fetch(shared?'/linux-mt5'+path:path,{cache:'no-store',headers:shared?{}:{Authorization:'Bearer '+token}});
+let chartData=null,chartPending=false;
+function renderChart(){
+ const target=$('chart-content');
+ const section=chartData?.roles?.[$('chart-role').value||'personal'];
+ const bars=(section?.items||[]).filter(bar=>[bar.open,bar.high,bar.low,bar.close].every(Number.isFinite));
+ if(!section?.available||!bars.length){
+  target.replaceChildren(note(chartPending?'Loading closed candles…':'Closed candles unavailable.'));
+  return;
+ }
+ const canvas=el('canvas',undefined,'market-candles');
+ canvas.width=640;canvas.height=240;
+ const last=bars.at(-1);
+ const label='Last closed candle · '+last.openTime+' · Close '+show(last.close);
+ canvas.setAttribute('aria-label',label);
+ const ctx=canvas.getContext('2d');
+ const low=Math.min(...bars.map(bar=>bar.low)),high=Math.max(...bars.map(bar=>bar.high));
+ const y=price=>220-(price-low)/((high-low)||1)*200;
+ const spacing=600/bars.length;
+ for(const [i,bar] of bars.entries()){
+  const x=20+(i+.5)*spacing;
+  ctx.strokeStyle=ctx.fillStyle=bar.close>=bar.open?'#22c55e':'#f87171';
+  ctx.beginPath();ctx.moveTo(x,y(bar.high));ctx.lineTo(x,y(bar.low));ctx.stroke();
+  ctx.fillRect(x-spacing/4,Math.min(y(bar.open),y(bar.close)),spacing/2,Math.max(1,Math.abs(y(bar.open)-y(bar.close))));
+ }
+ target.replaceChildren(canvas,note(label),note('Closed candles from the selected terminal. Live price freshness is not checked here.'));
+}
+async function loadChart(){
+ if(chartPending||currentPage!=='Overview'||$('chart-body').hidden)return;
+ chartPending=true;renderChart();
+ try{chartData=await read('/api/chart');}catch(e){chartData=null;}
+ finally{chartPending=false;renderChart();}
+}
+$('chart-role').addEventListener('change',renderChart);
+async function requestAPI(path,options={}){
+ const headers={...options.headers};
+ if(!shared)headers.Authorization='Bearer '+token;
+ const response=await fetch(shared?'/linux-mt5'+path:path,{...options,cache:'no-store',headers});
  if(shared && (response.redirected||[401,403].includes(response.status))){
   document.body.hidden=true;location.replace('/projects/');
   throw Error('Access denied');
  }
  const body=await response.json();
- if(!response.ok||!body.ok||body.schema_version!=='2.2'||!body.data||typeof body.data!=='object')throw Error('Unavailable');
+ if(body.schema_version!=='2.2')throw Error('Unavailable');
+ if(!response.ok&&body.ok)throw Error('Unavailable');
+ return body;
+}
+async function read(path){
+ const body=await requestAPI(path);
+ if(!body.ok||!body.data||typeof body.data!=='object')throw Error('Unavailable');
  return body.data;
+}
+function updateSharedManagement(enabled){
+ if(sharedManagement===enabled)return;
+ sharedManagement=enabled;
+ if(enabled){loadAccounts();return;}
+ accountConfig=null;accountEditor=null;profileLoaded=false;
+ updateView();
+ if(currentSub==='Account Catalogue'||currentPage==='General Settings')renderPage();
 }
 let pending=false,loadingCatalogue=false,loadingRisk=false;
 async function refresh(){
  if(pending)return;pending=true;$('refresh').disabled=true;const start=performance.now();
  try{
   statusData=await read('/api/status');
+  if(shared)updateSharedManagement(statusData.account_management===true);
   const elapsed=performance.now()-start;httpSamples.push(elapsed);if(httpSamples.length>100)httpSamples.shift();
   $('latency').textContent='HTTP '+Math.round(elapsed)+' ms';
   $('health').textContent='Updated '+new Date(statusData.observed_unix*1000).toLocaleTimeString();
- }catch(e){statusData=null;$('health').textContent='Status unavailable · retrying';$('latency').textContent='HTTP —';}
+ }catch(e){statusData=null;if(shared)updateSharedManagement(false);$('health').textContent='Status unavailable · retrying';$('latency').textContent='HTTP —';}
  for(const role of ['personal','prop'])details(role,statusData?.roles?.[role]);
  const clock='UTC diagnostic · '+show(statusData?.clock?.clock_health);
  $('clock').textContent=clock+' · '+show(statusData?.clock?.blocking_reason||statusData?.clock?.error);
@@ -409,13 +460,13 @@ function loadCurrentSection(){
  $('catalogue-refresh').hidden=!usesCatalogue();
  renderPage();
  if(usesCatalogue())loadCatalogue();
- if(currentSub==='Account Catalogue'&&!shared)loadAccounts();
+ if(currentSub==='Account Catalogue')loadAccounts();
  if(currentSub==='Risk Manager')loadRisk();
  loadMonitoring(monitoringPages[currentSub||currentPage]);
  if(currentPage==='Services')loadMonitoring('events');
 }
-$('refresh').addEventListener('click',()=>{refresh();loadCurrentSection();if(currentPage==='Overview')loadAccounts();});
+$('refresh').addEventListener('click',()=>{refresh();loadCurrentSection();if(currentPage==='Overview'){loadAccounts();loadChart();}});
 $('catalogue-refresh').addEventListener('click',loadCurrentSection);
 async function poll(){if(!document.hidden){await refresh();}setTimeout(poll,refreshSeconds*1000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){statusData=null;for(const role of ['personal','prop'])details(role,null);refresh();}});
-updateView();poll();loadAccounts();
+updateView();poll();loadAccounts();loadChart();

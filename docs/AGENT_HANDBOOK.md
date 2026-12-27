@@ -688,27 +688,27 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `5fa9961c96588cf77c8c2c23a546aa97b44c59184cb46d4106039d380f2e0df7`
+SHA256: `b8fa6ab1b1fe24a3c543003df3e9e68a606c37dcc01b26a2e4a47641c027a8dc`
 
-Loopback-only, opt-in preview. No daemon or runtime integration.
+Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
-- `LocalServer` — L20–65
-- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None)` — L21–43
-- `LocalServer.read(self, path)` — L45–60
-- `LocalServer.get_request(self)` — L62–65
-- `Handler` — L68–162
-- `Handler.log_message(self, *args)` — L69–70
-- `Handler.reply(self, status, content_type, body)` — L72–83
-- `Handler.allowed_origin(self, post=False)` — L85–97
-- `Handler.authenticated(self)` — L99–104
-- `Handler.do_GET(self)` — L106–119
-- `Handler.do_POST(self)` — L121–157
-- `Handler.do_PUT(self)` — L159–160
-- `main()` — L165–190
+- `LocalServer` — L21–73
+- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L22–49
+- `LocalServer.read(self, path)` — L51–68
+- `LocalServer.get_request(self)` — L70–73
+- `Handler` — L76–175
+- `Handler.log_message(self, *args)` — L77–78
+- `Handler.reply(self, status, content_type, body)` — L80–91
+- `Handler.allowed_origin(self, post=False)` — L93–110
+- `Handler.authenticated(self)` — L112–117
+- `Handler.do_GET(self)` — L119–132
+- `Handler.do_POST(self)` — L134–170
+- `Handler.do_PUT(self)` — L172–173
+- `main()` — L178–208
 
 ### `src/linux_mt5/dashboard/api.py`
 
-SHA256: `d2d644e917f4ccbb1b8d6700f9e1f626627f87c80087eab391f9fafbc8c3e301`
+SHA256: `42bbe55502496c366c2d9b8eff2bc26107dabe83d2640364b21d5b49c22e5bc2`
 
 Explicit display projections: no credential, identity or execution payloads.
 
@@ -720,6 +720,7 @@ Explicit display projections: no credential, identity or execution payloads.
 - `account_configuration()` — L70–74
 - `account_change(request)` — L77–84
 - `exposure()` — L87–115 — On-demand host inventory, independently verified per role and operation.
+- `chart()` — L117–136 — Closed candles via the managed observers, independent of entry freshness.
 
 ### `src/linux_mt5/dashboard/view.py`
 
@@ -737,19 +738,19 @@ Shared management API. No dependency from the trading execution path.
 
 ### `src/linux_mt5/management/accounts.py`
 
-SHA256: `42412fc07c4b5c547b290ed68f3f695de6c9386d5ce471c5fde93386f390314b`
+SHA256: `47d074a15fda01a693ba71cdd176c6dbadcd82502af66830c5ad823a6e303daa`
 
 Read-only warm observer transport and fixed privileged account helper.
 
 - `rpc(role, action)` — L22–43
 - `admin(*args, interactive=False)` — L46–62 — Only call the installed root-owned adapter, never a user-controlled script.
-- `observe(role, action='status', *, expected=None, transport=None)` — L65–90
-- `resolve(ref)` — L93–103
-- `account_read(ref, action)` — L106–113
-- `list_accounts()` — L115–126
-- `catalogue_request(request)` — L129–145 — Fixed root adapter, JSON on stdin only; never prompt or log secrets.
-- `catalogue_observed(value)` — L147–185 — Project authenticated host snapshots into role-free route readiness.
-- `broker_binding_preflight(value, profile, *, transport=None)` — L187–249 — Fixed, on-demand current exposure evidence for a prepared profile.
+- `observe(role, action='status', *, expected=None, transport=None)` — L65–96
+- `resolve(ref)` — L99–109
+- `account_read(ref, action)` — L112–119
+- `list_accounts()` — L121–132
+- `catalogue_request(request)` — L135–151 — Fixed root adapter, JSON on stdin only; never prompt or log secrets.
+- `catalogue_observed(value)` — L153–191 — Project authenticated host snapshots into role-free route readiness.
+- `broker_binding_preflight(value, profile, *, transport=None)` — L193–255 — Fixed, on-demand current exposure evidence for a prepared profile.
 
 ### `src/linux_mt5/management/broker_profile_run.py`
 
@@ -1837,28 +1838,30 @@ SHA256: `7d55efc85edd71768480ccb18e0b261cd5a9e6ed3fd33efb5b9b19011dad8e5c`
 
 ### `tests/test_dashboard.py`
 
-SHA256: `7ba25dcacfaf28ab11be36d0f54126815f902046c8ff0ebeb19c11cdd2b47c66`
+SHA256: `3dcac6fe9c1508df53eb6a4765df8b67faa16e2fad4f97cabadb20b5fb1c55fa`
 
 Read-only local HTTP and service-projection contracts.
 
-- `ProjectionTests` — L18–66
+- `ProjectionTests` — L18–79
 - `ProjectionTests.test_exposure_is_scoped_and_unavailable_is_not_empty(self)` — L19–32
-- `ProjectionTests.test_status_is_redacted_and_fail_closed(self)` — L34–49
-- `ProjectionTests.test_risk_is_configuration_only(self)` — L51–56
-- `ProjectionTests.test_catalogue_denial_and_redaction(self)` — L58–66
-- `ViewTests` — L69–99
-- `ViewTests.test_v39_shell_and_no_prototype_runtime(self)` — L70–93
-- `ViewTests.test_js_behavior(self)` — L96–99
-- `HTTPTests` — L102–152
-- `HTTPTests.setUp(self)` — L103–118
-- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L120–129
-- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L131–145
-- `HTTPTests.test_assets_and_generic_error(self)` — L147–152
-- `AccountHTTPTests` — L155–212
-- `AccountHTTPTests.test_terminal_actions_require_confirmation_and_use_existing_guard(self)` — L156–165
-- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L167–212
-- `SharedLoginTests` — L215–236
-- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L216–236
+- `ProjectionTests.test_chart_keeps_off_session_candles_separate_by_role(self)` — L34–45
+- `ProjectionTests.test_status_is_redacted_and_fail_closed(self)` — L47–62
+- `ProjectionTests.test_risk_is_configuration_only(self)` — L64–69
+- `ProjectionTests.test_catalogue_denial_and_redaction(self)` — L71–79
+- `ViewTests` — L82–113
+- `ViewTests.test_v39_shell_and_no_prototype_runtime(self)` — L83–106
+- `ViewTests.test_js_behavior(self)` — L109–113
+- `HTTPTests` — L116–166
+- `HTTPTests.setUp(self)` — L117–132
+- `HTTPTests.request(self, path, method='GET', headers=None, authenticated=True)` — L134–143
+- `HTTPTests.test_loopback_token_origin_read_only_and_throttle(self)` — L145–159
+- `HTTPTests.test_assets_and_generic_error(self)` — L161–166
+- `AccountHTTPTests` — L169–226
+- `AccountHTTPTests.test_terminal_actions_require_confirmation_and_use_existing_guard(self)` — L170–179
+- `AccountHTTPTests.test_mutation_auth_origin_and_no_order(self)` — L181–226
+- `SharedLoginTests` — L229–307
+- `SharedLoginTests.test_owner_only_on_unix_socket(self)` — L230–250
+- `SharedLoginTests.test_shared_manager_requires_owner_origin_and_existing_action(self)` — L252–307
 
 ### `tests/test_fresh_install.py`
 
@@ -3434,15 +3437,15 @@ Root-owned independent configuration catalogue; no order or runtime dispatch.
 
 ### `deploy/accounts/persistent_service.py`
 
-SHA256: `2e38ac927605f36df8ea3c1da5f848fd00389e60694b85f54b90f0d172dec3d1`
+SHA256: `a1e7c71b87d083ead09a986a915705498f409583bd026a9e26709c8c647954e6`
 
 Independent read-only socket service; retains one warm worker per account.
 
-- `AccountService` — L7–101
+- `AccountService` — L7–103
 - `AccountService.__init__(self, role)` — L8–9
-- `AccountService.query(self, action)` — L10–98
-- `AccountService.close(self)` — L99–101
-- `serve(role)` — L103–140
+- `AccountService.query(self, action)` — L10–100
+- `AccountService.close(self)` — L101–103
+- `serve(role)` — L105–142
 
 ### `deploy/accounts/profile_engine.py`
 
@@ -3682,10 +3685,10 @@ Model configuration and account-reference guards without credentials.
 
 ### `deploy/accounts/test_persistent_service.py`
 
-SHA256: `c2f795bc7b3250399573a9918971ed78027672665f6dbf06d5b2a9405397c113`
+SHA256: `1e6bd836b21db32bfaf31ae8209abccef29bd014c977ce0b0772753c1e34689b`
 
 - `fixture()` — L9–10
-- `ServiceTests` — L12–74
+- `ServiceTests` — L12–87
 - `ServiceTests.setup_service(self)` — L13–16
 - `ServiceTests.test_order_request_rejected_before_bridge(self)` — L17–22
 - `ServiceTests.test_binding_drift_rejected_before_query(self)` — L23–27
@@ -3693,7 +3696,8 @@ SHA256: `c2f795bc7b3250399573a9918971ed78027672665f6dbf06d5b2a9405397c113`
 - `ServiceTests.test_live_query_reuses_worker_and_releases_config(self)` — L32–40
 - `ServiceTests.test_observer_reads_orders_without_send(self)` — L41–50
 - `ServiceTests.test_engine_market_uses_only_read_operations_and_pending_tick_validation(self)` — L51–72
-- `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L73–74
+- `ServiceTests.test_chart_reads_closed_candles_without_requiring_a_current_tick(self)` — L73–84
+- `ServiceTests.test_rpc_rejects_order_before_socket(self)` — L86–87
 
 ### `deploy/accounts/test_profile_engine.py`
 

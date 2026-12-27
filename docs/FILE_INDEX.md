@@ -173,7 +173,7 @@
 - [src/linux_mt5/cli.py](../src/linux_mt5/cli.py) — One CLI dispatching to eight units; unit-to-unit calls never invoke a shell.
 - [src/linux_mt5/contracts.py](../src/linux_mt5/contracts.py) — Versioned domain contracts. No broker or shell dependencies.
 - [src/linux_mt5/dashboard/__init__.py](../src/linux_mt5/dashboard/__init__.py) — Optional local read-only presentation of existing management services.
-- [src/linux_mt5/dashboard/__main__.py](../src/linux_mt5/dashboard/__main__.py) — Loopback-only, opt-in preview. No daemon or runtime integration.
+- [src/linux_mt5/dashboard/__main__.py](../src/linux_mt5/dashboard/__main__.py) — Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 - [src/linux_mt5/dashboard/api.py](../src/linux_mt5/dashboard/api.py) — Explicit display projections: no credential, identity or execution payloads.
 - [src/linux_mt5/dashboard/assets/app.css](../src/linux_mt5/dashboard/assets/app.css) — app
 - [src/linux_mt5/dashboard/assets/app.js](../src/linux_mt5/dashboard/assets/app.js) — app

@@ -70,6 +70,19 @@ class ServiceTests(unittest.TestCase):
    self.assertEqual([x.args[1] for x in b.request.call_args_list],['configuration','bars_m1'])
    manager.validate.assert_called_once_with(p['alias'],'XAUUSD')
    self.assertIsNone(s.snapshot)
+ def test_chart_reads_closed_candles_without_requiring_a_current_tick(self):
+  from unittest.mock import Mock
+  service,p=self.setup_service()
+  service.snapshot={'cached':True}
+  b=Mock(config={},workers={},ownership_observed=True)
+  b.request.return_value=dict(state='bars_m1',symbol='XAUUSD',bars=[{'openTime':'2025-01-03T22:00:00+00:00'}])
+  with patch.object(ps,'profile',return_value=p),patch.object(ps,'permitted'),patch.object(ps,'match_bridge'),patch.object(ps,'bridge',return_value=b),patch.object(ps,'verify',return_value={'connected':True}):
+   result=service.query('chart')
+  b.request.assert_called_once_with('PERSONAL','bars_m1',{'symbol':'XAUUSD','count':31})
+  self.assertEqual(result['chart'],b.request.return_value)
+  self.assertFalse(result['trading_authorized'])
+  self.assertEqual(service.snapshot,{'cached':True})
+
  def test_rpc_rejects_order_before_socket(self):
   with self.assertRaisesRegex(profiles.AdminError,'READ_ONLY_OPERATION_REQUIRED'):rpc_client.call('personal','open')
 

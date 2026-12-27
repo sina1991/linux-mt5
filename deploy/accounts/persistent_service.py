@@ -8,7 +8,7 @@ class AccountService:
     def __init__(self,role):
         self.role=role;self.workers={};self.snapshot=None;self.bound_identity=identity(profile(role));self.started=False
     def query(self,action):
-        require(action in ('status','audit','exposure','snapshot','health','positions','orders','history','engine_market'),'READ_ONLY_OPERATION_REQUIRED')
+        require(action in ('status','audit','exposure','snapshot','health','positions','orders','history','engine_market','chart'),'READ_ONLY_OPERATION_REQUIRED')
         p=profile(self.role);permitted(p);require(p['enabled'],'ACCOUNT_DISABLED')
         require(identity(p)==self.bound_identity and p.get('credential_binding')==self.bound_identity,'PASSWORD_ENTRY_REQUIRED')
         if action=='health':
@@ -19,7 +19,7 @@ class AccountService:
             value.update(source='cached_snapshot',age_seconds=round(age,3),stale=age<0 or age>5)
             if value['stale']:value.update(ok=False,error='SNAPSHOT_STALE')
             return value
-        if action!='engine_market':self.snapshot=None
+        if action not in ('engine_market','chart'):self.snapshot=None
         started=time.perf_counter();b=bridge();b.workers=self.workers
         # Cold startup may wait for readiness; periodic/RPC queries must not wait on lifecycle locks.
         if self.started:b.readiness_timeout=0
@@ -46,6 +46,8 @@ class AccountService:
                 result[action]=rows[action]
                 if action=='history':
                     result['window_seconds']=rows['window_seconds']
+            if action=='chart':
+                result['chart'] = b.request(p['alias'],'bars_m1',{'symbol':'XAUUSD','count':31})
             if action=='engine_market':
                 from linux_mt5.bridge.time_manager import TimeManager
                 from linux_mt5.bridge.time_policy import tm_tick
@@ -91,7 +93,7 @@ class AccountService:
             result['service_elapsed_ms']=round((time.perf_counter()-started)*1000,3)
             self.started=True
             # Do not inflate periodic observer snapshots with market payloads.
-            if action!='engine_market':
+            if action not in ('engine_market','chart'):
                 self.snapshot={k:v for k,v in result.items() if k not in ('positions','orders','history','window_seconds')}
             return result
         finally:

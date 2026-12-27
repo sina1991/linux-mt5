@@ -31,6 +31,19 @@ class ProjectionTests(unittest.TestCase):
         self.assertFalse(data['roles']['personal']['orders']['available'])
         self.assertFalse(data['roles']['personal']['positions']['available'])
 
+    def test_chart_keeps_off_session_candles_separate_by_role(self):
+        def observe(role, action):
+            self.assertEqual(action, 'chart')
+            return {'source': 'persistent_worker_live', 'terminal_ownership_verified': True,
+                    'bars': [dict(openTime='2025-01-03T22:00:00+00:00', open=2000,
+                                  high=2002, low=1999, close=2001 if role=='prop' else 2000,
+                                  login='private')]}
+        with patch.object(api.accounts, 'observe', side_effect=observe):
+            data = api.chart()
+        self.assertEqual(data['roles']['prop']['items'][0]['close'], 2001)
+        self.assertEqual(data['roles']['personal']['items'][0]['close'], 2000)
+        self.assertNotIn('private', json.dumps(data))
+
     def test_status_is_redacted_and_fail_closed(self):
         account = dict(balance=6000, equity=6000, currency='USD', login='private',
                        password='secret', verified=True, stale=False, observed_unix=time.time())
@@ -97,6 +110,7 @@ class ViewTests(unittest.TestCase):
         script=Path(__file__).with_name('dashboard_dom_check.js')
         subprocess.run(['node',str(script)],check=True,timeout=10)
         subprocess.run(['node',str(script),'--shared'],check=True,timeout=10)
+        subprocess.run(['node',str(script),'--shared-managed'],check=True,timeout=10)
 
 
 class HTTPTests(unittest.TestCase):
@@ -234,3 +248,60 @@ class SharedLoginTests(unittest.TestCase):
                         client.sendall(f'{method} {uri} HTTP/1.0\r\nHost: localhost\r\n{headers}\r\n'.encode())
                         srv.finish_request(server, None)
                         self.assertEqual(int(client.recv(256).split()[1]),status)
+
+    def test_shared_manager_requires_owner_origin_and_existing_action(self):
+        import socket
+
+        origin = 'https://dashboard.example.test'
+        actions = []
+
+        def writer(request):
+            if request['action'] == 'engine-launch':
+                raise ManagementError('PROFILE_WEB_LAUNCH_NOT_ARMED')
+            actions.append(request)
+            return {'trading_authorized': False}
+
+        listener, peer = socket.socketpair()
+        with listener, peer, LocalServer(
+            None, {'/api/status': lambda: {}}, writer,
+            listener=listener, owner='owner', shared_origin=origin,
+        ) as server:
+            def request(method, path, headers, payload=None):
+                body = json.dumps(payload).encode() if payload is not None else b''
+                head = f'{method} {path} HTTP/1.0\r\nHost: localhost\r\n'
+                if body:
+                    head += f'Content-Type: application/json\r\nContent-Length: {len(body)}\r\n'
+                client, accepted = socket.socketpair()
+                with client, accepted:
+                    client.settimeout(3)
+                    client.sendall((head + headers + '\r\n').encode() + body)
+                    server.finish_request(accepted, None)
+                    accepted.shutdown(socket.SHUT_WR)
+                    response = client.makefile('rb')
+                    with response:
+                        raw = response.read()
+                return int(raw.split()[1]), raw.split(b'\r\n\r\n', 1)[1]
+
+            owner = 'X-MT5-Subject: owner\r\n'
+            same_origin = f'Origin: {origin}\r\n'
+            action = {'action': 'engine-pause', 'profile': 'blue'}
+            for rejected in (
+                same_origin, owner, owner + 'Origin: https://other.example.test\r\n',
+                owner + same_origin * 2, owner + same_origin + 'Sec-Fetch-Site: cross-site\r\n',
+                owner * 2 + same_origin,
+            ):
+                self.assertEqual(request('POST', '/api/accounts', rejected, action)[0], 403)
+            self.assertEqual(actions, [])
+            self.assertEqual(request('POST', '/api/accounts', owner + same_origin,
+                                     {'action': 'dry-run-off'})[0], 400)
+            status, body = request('POST', '/api/accounts', owner + same_origin,
+                                   {'action': 'engine-launch'})
+            self.assertEqual(status, 409)
+            self.assertEqual(json.loads(body)['error']['code'], 'PROFILE_WEB_LAUNCH_NOT_ARMED')
+            status, body = request('POST', '/api/accounts', owner + same_origin, action)
+            self.assertEqual(status, 200)
+            self.assertFalse(json.loads(body)['data']['trading_authorized'])
+            self.assertEqual(actions, [action])
+            status, body = request('GET', '/api/status', owner)
+            self.assertEqual(status, 200)
+            self.assertTrue(json.loads(body)['data']['account_management'])
