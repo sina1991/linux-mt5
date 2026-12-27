@@ -85,6 +85,7 @@ CLI → bridge/watchdog.py → Terminals.inspect و start_locked. قفل‌ها 
 units/risk.py — بودجه ریسک، بررسی Simulator و BrokerRisk و guard_limits. bridge/daily_math.py — محاسبات history و روز بدون وابستگی به CLI. bridge/daily.py — DailyGate و latch روز. bridge/guard.py — خروج مبتنی بر PnL پوزیشن مدیریت‌شده. ورود و خروج دو مسیر مستقل‌اند؛ بستن نباید با محدودیت ورود مسدود شود. هیچ آستانه‌ای به تنهایی جایگزین شواهد broker نیست. docs/daily-risk.md و docs/risk-guard.md مرجع تعریف سیاست و تست هستند.
 
 ## فصل ۷ — Strategy و داده M1
+[کنترل و بررسی پروفایل‌های متصل 27-11](TEMP-27-11.md)
 تمرین نمودار با [کد سناریو](DASHBOARD.md) فقط طرح سیگنال را در حافظه ارزیابی می‌کند.
 برای افزودن استراتژی فقط [راهنمای موضوعی](ADD-STRATEGY.md) و فایل‌های مرتبط را بخوانید.
 
@@ -685,39 +686,40 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `9af6cea3c6ab194097d9224c98be8ca2d4837746c6523534501732b78f811741`
+SHA256: `6da99636637614ef6d1dd0219295cbf72380a265df3994707f98f352f2ffcde6`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
-- `LocalServer` — L23–75
-- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L24–51
-- `LocalServer.read(self, path)` — L53–70
-- `LocalServer.get_request(self)` — L72–75
-- `Handler` — L78–188
-- `Handler.log_message(self, *args)` — L79–80
-- `Handler.reply(self, status, content_type, body)` — L82–93
-- `Handler.allowed_origin(self, post=False)` — L95–112
-- `Handler.authenticated(self)` — L114–119
-- `Handler.do_GET(self)` — L121–145
-- `Handler.do_POST(self)` — L147–183
-- `Handler.do_PUT(self)` — L185–186
-- `main()` — L191–221
+- `LocalServer` — L23–78
+- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L24–54
+- `LocalServer.read(self, path)` — L56–73
+- `LocalServer.get_request(self)` — L75–78
+- `Handler` — L81–204
+- `Handler.log_message(self, *args)` — L82–83
+- `Handler.reply(self, status, content_type, body)` — L85–96
+- `Handler.allowed_origin(self, post=False)` — L98–115
+- `Handler.authenticated(self)` — L117–122
+- `Handler.actor_is_owner(self)` — L124–129
+- `Handler.do_GET(self)` — L131–161
+- `Handler.do_POST(self)` — L163–199
+- `Handler.do_PUT(self)` — L201–202
+- `main()` — L207–238
 
 ### `src/linux_mt5/dashboard/api.py`
 
-SHA256: `35b818d65adc89a560eaff14f8ba1f6ae8ef0bc788e6f03373419eb7467a6f56`
+SHA256: `e23d709e9549b5baafd5acc2f1a70e5788b1bcf7d59ba7727f3cef7e7d728157`
 
 Explicit display projections: no credential, identity or execution payloads.
 
-- `fields(value, keys)` — L11–18
-- `status()` — L21–43
-- `section(read, key, keys)` — L46–50
-- `catalogue()` — L53–62
-- `risk()` — L65–68 — Only existing configured policy; never evaluate or authorize an entry.
-- `account_configuration()` — L71–86
-- `account_change(request)` — L89–96
-- `exposure()` — L99–127 — On-demand host inventory, independently verified per role and operation.
-- `chart()` — L129–148 — Closed candles via the managed observers, independent of entry freshness.
+- `fields(value, keys)` — L12–19
+- `status()` — L22–44
+- `section(read, key, keys)` — L47–51
+- `catalogue()` — L54–63
+- `risk()` — L66–69 — Only existing configured policy; never evaluate or authorize an entry.
+- `account_configuration()` — L72–88
+- `account_change(request)` — L94–122
+- `exposure()` — L125–153 — On-demand host inventory, independently verified per role and operation.
+- `chart()` — L155–174 — Closed candles via the managed observers, independent of entry freshness.
 
 ### `src/linux_mt5/dashboard/practice.py`
 
@@ -806,7 +808,7 @@ Model-bound offline replays/preview; no credentials, broker or order client.
 
 ### `src/linux_mt5/management/monitoring.py`
 
-SHA256: `e0bb2cd96d904320287f66f31abf0ab38454502e794a96a6f619bb30b5464d26`
+SHA256: `6301c5d5cfdfda4165cfba90c7efc9c80841ea340677299228f80c2459f05d2f`
 
 On-demand management telemetry and bounded ledger projections, never dispatch.
 
@@ -816,14 +818,14 @@ On-demand management telemetry and bounded ledger projections, never dispatch.
 - `history()` — L81–85 — Keep local and broker ledger records separate; do not attest broker time.
 - `latency_summary(values)` — L88–94
 - `section_report(section)` — L97–121
-- `reports()` — L124–128
-- `cpu_sample()` — L131–135
-- `memory_sample()` — L138–151
-- `performance()` — L154–171 — A short on-demand host-wide sample; not per-process or trading latency.
-- `service_group(units, user)` — L174–212 — One bounded systemd request per manager; never expose arbitrary fields.
-- `services()` — L215–229 — Fixed inventory; no arbitrary unit names or lifecycle mutations.
-- `clock()` — L232–233
-- `events()` — L236–242 — Only existing redacted journal metadata; permission failure stays explicit.
+- `reports(profile=None)` — L124–133
+- `cpu_sample()` — L136–140
+- `memory_sample()` — L143–156
+- `performance()` — L159–176 — A short on-demand host-wide sample; not per-process or trading latency.
+- `service_group(units, user)` — L179–217 — One bounded systemd request per manager; never expose arbitrary fields.
+- `services()` — L220–234 — Fixed inventory; no arbitrary unit names or lifecycle mutations.
+- `clock()` — L237–238
+- `events()` — L241–247 — Only existing redacted journal metadata; permission failure stays explicit.
 
 ### `src/linux_mt5/management/phase_progress.py`
 
@@ -3349,7 +3351,7 @@ Unprivileged local Bridge metadata adapter; never loads passwords or connects.
 
 ### `deploy/accounts/catalogue_v2.py`
 
-SHA256: `5d2251c04d3048b3ed7da3c838d1908b14b091eba0643bc65141923e7b8791e9`
+SHA256: `2d5d5466ee7936cc97b89d2fa3ecdf483c716e6a0768cd9aa18505c9b38d7dbf`
 
 Role-free catalogue and durable planning slots. No runtime switches or orders.
 
@@ -3370,7 +3372,8 @@ Role-free catalogue and durable planning slots. No runtime switches or orders.
 - `model_reason(model, slots, profile, phase)` — L162–173
 - `model_planning(slots)` — L176–185
 - `select_model(request, admin, state)` — L188–225
-- `run(request, admin)` — L228–367
+- `engine_control(request, admin, state, plans)` — L228–265 — Confirm an existing owner ticket or drain its exact running session under config_lock.
+- `run(request, admin)` — L268–417
 
 ### `deploy/accounts/check_systemd_credentials.py`
 

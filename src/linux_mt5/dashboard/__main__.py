@@ -23,6 +23,7 @@ ASSETS = {'/': ('text/html; charset=utf-8', view.HTML),
 class LocalServer(HTTPServer):
     def __init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None):
         self.owner = owner
+        self.require_actor = False
         self.shared_origin = shared_origin
         if shared_origin is not None and (listener is None or writer is None
                 or re.fullmatch(r'https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[1-9][0-9]{0,4})?',
@@ -42,6 +43,8 @@ class LocalServer(HTTPServer):
             '/api/status': api.status, '/api/catalogue': api.catalogue, '/api/risk': api.risk,
             '/api/monitor/exposure': api.exposure, '/api/chart': api.chart,
             '/api/monitor/history': monitoring.history, '/api/monitor/reports': monitoring.reports,
+            '/api/monitor/reports/blue': lambda: monitoring.reports('blue'),
+            '/api/monitor/reports/yellow': lambda: monitoring.reports('yellow'),
             '/api/monitor/performance': monitoring.performance, '/api/monitor/services': monitoring.services,
             '/api/monitor/time': monitoring.clock, '/api/monitor/events': monitoring.events}
         self.writer = writer
@@ -118,8 +121,17 @@ class Handler(BaseHTTPRequestHandler):
         return (len(self.headers.get_all('Authorization', [])) == 1 and credential.isascii()
                 and secrets.compare_digest(credential, 'Bearer '+self.server.token))
 
+    def actor_is_owner(self):
+        if not self.server.require_actor:
+            return True
+        actors = self.headers.get_all('X-MT5-Actor', [])
+        return (len(actors) == 1 and actors[0].isascii()
+                and secrets.compare_digest(actors[0], self.server.owner))
+
     def do_GET(self):
         if not self.allowed_origin():
+            self.reply(403, 'text/plain', b'Forbidden')
+        elif self.path == '/api/accounts' and not self.actor_is_owner():
             self.reply(403, 'text/plain', b'Forbidden')
         elif self.path in ASSETS:
             mime, content = ASSETS[self.path]
@@ -140,6 +152,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(401, 'application/json', b'{"ok":false,"error":{"code":"AUTH_REQUIRED"}}')
                 return
             status, body = self.server.read(self.path)
+            if self.path == '/api/status' and status == 200 and not self.actor_is_owner():
+                projected = json.loads(body)
+                projected['data']['account_management'] = False
+                body = json.dumps(projected, allow_nan=False).encode()
             self.reply(status, 'application/json', body)
         else:
             self.reply(404, 'text/plain', b'Not found')
@@ -148,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != '/api/accounts' or self.server.writer is None:
             self.reply(405, 'text/plain', b'Operation unavailable')
             return
-        if not self.allowed_origin(post=True):
+        if not self.allowed_origin(post=True) or not self.actor_is_owner():
             self.reply(403, 'text/plain', b'Forbidden')
             return
         if not self.authenticated():
@@ -164,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(request,dict) or request.get('action') not in (
                     'add','create','edit','remove','assign','lock','unlock','clear',
                     'terminal-start','terminal-release','select-model','select-strategy',
-                    'phase-activate','chain-prepare','chain-bind','chain-transfer','chain-archive','engine-pause','engine-launch'):
+                    'phase-activate','chain-prepare','chain-bind','chain-transfer','chain-archive','engine-pause','engine-launch','engine-confirm','engine-stop'):
                 raise ManagementError('INVALID_CATALOGUE_REQUEST')
             result=self.server.writer(request)
             status=200
@@ -211,6 +227,7 @@ def main():
             with LocalServer(None, listener=listener, owner=os.environ['MT5_LOGIN_SUBJECT'],
                              writer=api.account_change if args.manage_accounts else None,
                              shared_origin=origin) as server:
+                server.require_actor = args.manage_accounts
                 server.serve_forever()
         return
     with LocalServer(args.port,writer=api.account_change if args.manage_accounts else None) as server:

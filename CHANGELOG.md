@@ -1,5 +1,9 @@
 # Linux-MT5 changelog
 
+## TEMP 27-11
+
+Connected profile slots, owner-confirmed web controls, scoped reports and read-only API checks.
+
 ## Unreleased
 
 Responsive 27-14 mobile controls, seeded XAUUSD practice replay and a coordinated dashboard upgrade from 7344ce4.

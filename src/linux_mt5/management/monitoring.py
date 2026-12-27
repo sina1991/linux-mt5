@@ -121,8 +121,13 @@ def section_report(section):
     return info
 
 
-def reports():
+def reports(profile=None):
     data = history()
+    if profile is not None:
+        if profile not in ('yellow', 'blue'):
+            raise ValueError('INVALID_PROFILE')
+        data = {k: dict(v, items=[item for item in v['items'] if item.get('profile') == profile])
+                for k, v in data.items()}
     return {'sources': {name: section_report(data[name]) for name in ('local','broker')},
         'scope': 'recent ledger records only', 'broker_history_verified': False,
         'trading_authorized': False}

@@ -474,3 +474,21 @@ body.mobile-ui #overview #sample-trades.mobile-reference .phase-column.expanded:
 body.mobile-ui #overview .page-row{flex-wrap:wrap;overflow-wrap:anywhere}
 body.mobile-ui #practice{margin:auto;box-sizing:border-box}
 @media (orientation:landscape){body.mobile-ui #overview #chart-box.mobile-fullscreen .market-panels{grid-template-columns:repeat(auto-fit,minmax(45%,1fr))}}
+
+/* TEMP 27-11 · connected 27-13 slots */
+body.connected-slot #profiles39,body.connected-slot [hidden]{display:none!important}
+body.connected-slot #preview-profile-label{color:var(--profile)}
+body.connected-slot #project-back{text-decoration:none;padding:5px 9px}
+body.connected-slot #day-route{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+body.connected-slot #day-route .recorded{border-color:var(--green);color:var(--green)}
+body.connected-slot .role-title{display:flex;align-items:center;justify-content:space-between}
+#sample-controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#sample-controls:empty{display:none}
+#sample-controls button{min-height:34px}
+.position-body{overflow:auto;max-height:250px}
+body.mobile-ui .mobile-panel-closed #sample-controls{display:none}
+body.mobile-ui #practice[open]{display:block!important}
+#ts-timeline-wrap svg{display:block;width:100%;height:auto}
+#ts-news-list{max-height:230px;overflow:auto}
+.connected-slot #sample-controls .page-note{margin:4px 0}
+.connected-slot .role-column .account-cards:empty{display:none}

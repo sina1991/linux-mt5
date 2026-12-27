@@ -1,5 +1,7 @@
 # داشبورد Linux-MT5
 
+[راهنمای موقت پروفایل‌های متصل 27-11](TEMP-27-11.md)
+
 [قراردادها و پذیرش](DASHBOARD-27-13.md) · [ورود مشترک](SHARED-LOGIN.md) · [اجرای پروفایل](PROFILE-EXECUTION.md)
 
 ## Run (development checkout only)

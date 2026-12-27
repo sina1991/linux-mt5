@@ -225,6 +225,46 @@ def select_model(request, admin, state):
     return dict(model_revision=data['revision'], trading_authorized=False)
 
 
+def engine_control(request, admin, state, plans):
+    """Confirm an existing owner ticket or drain its exact running session under config_lock."""
+    import profile_engine as engine
+    stop = request['action'] == 'engine-stop'
+    field = 'session_revision' if stop else 'launch_revision'
+    schema(request, ('revision', 'profile', 'run_id', field))
+    revision(request, state)
+    profile = request['profile']
+    require(profile in PROFILES and isinstance(request[field], str) and request[field],
+            'INVALID_CATALOGUE_REQUEST')
+    data = engine.load()
+    active = data['active'].get(profile)
+    require(active and active['state'] == 'held' and active['ticket']['run_id'] == request['run_id']
+            and active['ticket'].get('web_control') is True, 'PROFILE_SESSION_CHANGED_REFRESH')
+    ticket = active['ticket']
+    marker = engine.read_control(profile, ticket['run_id'])
+    if stop:
+        require(marker and marker.get('launch') == 'claimed' and marker['intent'] == 'run'
+                and engine.marker_revision(marker) == request[field], 'PROFILE_SESSION_CHANGED_REFRESH')
+        # Suppress new entries first. The existing supervisor drains outstanding work.
+        engine.request_pause(admin, data, profile, ticket['run_id'], request[field])
+        if ticket['backend'] in ('broker', 'mixed'):
+            active['result'] = dict(reason='OWNER_STOP_REQUESTED')
+            engine.persist(admin, data)
+        return dict(stop_requested=True, exposure_verified=False, trading_authorized=False)
+    require(marker is None and engine.web_revision(active) == request[field], 'PROFILE_WEB_LAUNCH_NOT_ARMED')
+    context = ticket['context']
+    phase = context['phase']
+    current = plans['profiles'][profile]
+    require(current['active_phase'] == phase and current['chain_id'] == context['chain_id'],
+            'PROFILE_SESSION_CHANGED_REFRESH')
+    for role, number in context['accounts'].items():
+        slot = state['slots'].get(slot_key(profile, phase, role))
+        require(slot and slot['locked'] and slot['number'] == number, 'PROFILE_BINDING_CHANGED')
+    strategy = ticket['spec'].get('strategy')
+    require(strategy in ('immediate', 'spike') and
+            model_choices()['strategies'].get(f'{profile}:{phase}') == strategy, 'MODEL_STRATEGY_MISMATCH')
+    return dict(confirmed=True, trading_authorized=False)
+
+
 def run(request, admin):
     require(isinstance(request,dict) and isinstance(request.get('action'),str),
             'INVALID_CATALOGUE_REQUEST')
@@ -246,6 +286,8 @@ def run(request, admin):
         return select_model(request, admin, state)
     if action in profile_plan.ACTIONS:
         return profile_plan.configure(request,admin,state['slots'],state['revision'])
+    if action in ('engine-confirm', 'engine-stop'):
+        return engine_control(request, admin, state, plans)
     if action == 'engine-pause':
         from profile_engine import request_pause
         schema(request,('revision','profile','run_id','session_revision'))
@@ -257,6 +299,14 @@ def run(request, admin):
     if action == 'list':
         from profile_engine import public as execution_status, readiness
         execution=execution_status()
+        from profile_engine import load as execution_load
+        current = execution_load()['active']
+        for profile, run in execution['runs'].items():
+            ticket = current[profile]['ticket']
+            if ticket.get('web_control') is True:
+                run['owner_settings'] = dict(market_role=ticket['market_role'], risk_percent=ticket['risk_percent'],
+                                             daily_pairs=ticket['spec'].get('daily_pairs'))
+
         execution['readiness']=readiness(state,plans,items,roles,admin)
         schema(request,())
         registered = {v['Login'] for v in [*items.values(),*retired] if v['Server'].casefold()==SERVER}

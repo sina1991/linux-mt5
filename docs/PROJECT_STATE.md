@@ -1,5 +1,7 @@
 # وضعیت Linux-MT5
 
+[راهنمای موقت پروفایل‌های متصل 27-11](TEMP-27-11.md)
+
 شاخهٔ develop/dashboard برای Full Automatic دوطرفه با نقش‌های PROP و PERSONAL آماده می‌شود.
 مرجع انتشار پایدار قبلی [v2.2.0](RELEASE-2.2.md) است.
 

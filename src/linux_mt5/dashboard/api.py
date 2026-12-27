@@ -1,5 +1,6 @@
 """Explicit display projections: no credential, identity or execution payloads."""
 import math
+import secrets
 import time
 from ..management import accounts, strategies, system
 from ..management.errors import ManagementError
@@ -77,6 +78,7 @@ def account_configuration():
     for run in value.get('execution', {}).get('runs', {}).values():
         calendar = run.get('calendar')
         if calendar:
+            run['news_times'] = sorted(calendar['news_utc'])[:256]
             run['news_hold'] = news_blocked(calendar, now, 3600)
             run['next_news'] = min((stamp for stamp in calendar['news_utc'] if stamp >= now), default=None)
             run['calendar_until'] = calendar['news_valid_until']
@@ -86,7 +88,31 @@ def account_configuration():
     return accounts.catalogue_observed(value)
 
 
+_confirmations = {}
+
+
 def account_change(request):
+    if request.get('action') in ('engine-confirm', 'engine-launch'):
+        profile = request.get('profile')
+        if profile not in ('blue', 'yellow') or type(request.get('revision')) is not int:
+            raise ManagementError('INVALID_CATALOGUE_REQUEST')
+        key = (request['revision'], request.get('run_id'), request.get('launch_revision'))
+        if request['action'] == 'engine-confirm':
+            _confirmations.pop(profile, None)
+            result = accounts.catalogue_request(request)
+            if result.get('confirmed') is not True:
+                raise ManagementError('PROFILE_SETTINGS_UNVERIFIED')
+            token = secrets.token_urlsafe(24)
+            _confirmations[profile] = (key, token, time.monotonic()+120)
+            return dict(confirmed=True, confirmation=token)
+        expected = _confirmations.pop(profile, None)
+        token = request.get('confirmation')
+        if (not expected or expected[0] != key or time.monotonic() >= expected[2]
+                or not isinstance(token, str) or not token.isascii()
+                or not secrets.compare_digest(expected[1], token)):
+            raise ManagementError('PROFILE_CONFIRM_SETTINGS_REQUIRED')
+        request = {k:v for k,v in request.items() if k != 'confirmation'}
+
     if request.get('action') in ('terminal-start', 'terminal-release'):
         if (set(request) != {'action', 'role', 'confirm_quiesced'}
                 or request['confirm_quiesced'] is not True):

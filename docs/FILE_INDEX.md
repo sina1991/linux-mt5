@@ -86,6 +86,7 @@
 - [docs/SHARED-LOGIN.md](SHARED-LOGIN.md) — ورود مشترک 30nA برای داشبورد
 - [docs/STARTUP-COORDINATION.md](STARTUP-COORDINATION.md) — Stage 10.1.2-B/C — هماهنگی شروع ترمینال
 - [docs/TASKS.md](TASKS.md) — معیارهای انتشار
+- [docs/TEMP-27-11.md](TEMP-27-11.md) — 27-11 TEMP | پروفایل‌های متصل 27-13
 - [docs/TERMINAL-DESIRED-STATE.md](TERMINAL-DESIRED-STATE.md) — مدیریت مستقل وضعیت مطلوب ترمینال — A2-0006
 - [docs/TESTING.md](TESTING.md) — آزمون و معیار پذیرش
 - [docs/THREE-PHASE-SIMULATION.md](THREE-PHASE-SIMULATION.md) — مرحله ۶ — Replay سه‌فاز آفلاین (schema 1.0 و مدل قیمت‌محور 2.0)
