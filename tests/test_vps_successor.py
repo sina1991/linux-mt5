@@ -5,7 +5,7 @@ import io
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 spec = importlib.util.spec_from_file_location("successor_tool", Path(__file__).resolve().parents[1] / "scripts/vps_successor.py")
 s = importlib.util.module_from_spec(spec)
@@ -85,3 +85,43 @@ class SuccessorTests(unittest.TestCase):
         for name, digest in s.HASHES.items():
             self.assertEqual(hashlib.sha256((root / ("vps_" + name + ".py")).read_bytes()).hexdigest(),
                              digest)
+
+    def test_backup_existing_seal_or_marker_blocks(self):
+        backup, proxy, ask = Mock(), Mock(), Mock()
+        self.check.coordinator.return_value = self.new
+        self.new.run_workspace.mkdir()
+        (self.new.run_workspace / "maintenance-evidence.json").touch()
+        with patch.object(s, "helpers", return_value=(self.check, self.stop, self.stage, proxy, backup)), \
+                patch.object(s, "previous", return_value=self.old):
+            with self.assertRaisesRegex(s.Halt, "INSPECT_ONLY"):
+                s.run("backup", ask)
+        backup.run.assert_not_called()
+
+    def test_prompt_flushes_pending_input_before_display(self):
+        out, inp, ops = MagicMock(), MagicMock(), Mock()
+        out.__enter__.return_value = out
+        inp.__enter__.return_value = inp
+        inp.fileno.return_value = 10
+        out.fileno.return_value = 11
+        inp.readline.return_value = "READY\n"
+        ops.attach_mock(out.write, "write")
+        ops.attach_mock(out.flush, "flush")
+        ops.attach_mock(inp.readline, "read")
+        with patch.object(s, "open", side_effect=[out, inp], create=True), \
+                patch.object(s.os, "isatty", return_value=True), \
+                patch.object(s.termios, "tcflush", ops.drain), \
+                patch.object(s.select, "select", return_value=([inp], [], [])):
+            self.assertEqual(s.ask("Confirm:"), "READY")
+        self.assertEqual([call[0] for call in ops.mock_calls], ["drain", "write", "flush", "read"])
+
+    def test_prompt_timeout_fails_closed(self):
+        out, inp = MagicMock(), MagicMock()
+        out.__enter__.return_value = out
+        inp.__enter__.return_value = inp
+        with patch.object(s, "open", side_effect=[out, inp], create=True), \
+                patch.object(s.os, "isatty", return_value=True), \
+                patch.object(s.termios, "tcflush"), \
+                patch.object(s.select, "select", return_value=([], [], [])):
+            with self.assertRaisesRegex(s.Halt, "OWNER_INPUT_TIMEOUT"):
+                s.ask("Confirm:")
+        inp.readline.assert_not_called()

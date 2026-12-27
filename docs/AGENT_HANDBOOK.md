@@ -2688,11 +2688,11 @@ Simulate the two owner stop paths without systemd, MT5 or account access.
 
 ### `tests/test_vps_successor.py`
 
-SHA256: `0727f20bf958a1715cb194c407b6888f59b9122ddb8d351b942d6f07e3a2af01`
+SHA256: `4b72dc57cce71ac65ca512398ef4818e00e5f3602fecd6964355663fee53f924`
 
 Offline successor orchestration tests; no VPS or broker operations.
 
-- `SuccessorTests` — L15–87
+- `SuccessorTests` — L15–127
 - `SuccessorTests.setUp(self)` — L16–30
 - `SuccessorTests.transition(self)` — L32–33
 - `SuccessorTests.test_retire_and_stage_only(self)` — L35–40
@@ -2702,6 +2702,9 @@ Offline successor orchestration tests; no VPS or broker operations.
 - `SuccessorTests.test_wrong_retirement_blocks_stage(self)` — L64–68
 - `SuccessorTests.test_inspect_and_backup_dispatch(self)` — L70–80
 - `SuccessorTests.test_exact_pinned_helpers(self)` — L82–87
+- `SuccessorTests.test_backup_existing_seal_or_marker_blocks(self)` — L89–98
+- `SuccessorTests.test_prompt_flushes_pending_input_before_display(self)` — L100–115
+- `SuccessorTests.test_prompt_timeout_fails_closed(self)` — L117–127
 
 ### `tests/test_vps_tty.py`
 
@@ -2965,22 +2968,22 @@ Owner step 2.5 for the reviewed failed PERSONAL and active PROP topology.
 
 ### `scripts/vps_successor.py`
 
-SHA256: `cefb4f08abed559c49470a9ddca9f09145253bb9017b5f0ecb7892667823dbb1`
+SHA256: `b67d5b291dafb9d352d603b2023f980c76729e1e94b6fba6047c39c0fef51bf7`
 
 Owner-authorized transition to the reviewed dashboard-socket fix; no installation.
 
-- `Halt` — L27–28
-- `require(ok, code)` — L31–33
-- `source(sha)` — L36–37
-- `trusted(path)` — L40–44
-- `load(name)` — L47–55
-- `helpers()` — L58–65
-- `previous(check, runner)` — L68–79
-- `retired(old)` — L82–87
-- `transition(check, stop, stage, old, runner)` — L90–114
-- `run(mode, ask)` — L117–137
-- `ask(prompt)` — L140–144
-- `main()` — L147–189
+- `Halt` — L29–30
+- `require(ok, code)` — L33–35
+- `source(sha)` — L38–39
+- `trusted(path)` — L42–46
+- `load(name)` — L49–57
+- `helpers()` — L60–67
+- `previous(check, runner)` — L70–81
+- `retired(old)` — L84–89
+- `transition(check, stop, stage, old, runner)` — L92–116
+- `run(mode, ask)` — L119–146
+- `ask(prompt)` — L149–159
+- `main()` — L162–204
 
 ### `deploy/accounts/account_book.py`
 

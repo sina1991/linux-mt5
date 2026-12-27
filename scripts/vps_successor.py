@@ -8,8 +8,10 @@ import hashlib
 import importlib.util
 import os
 from pathlib import Path
+import select
 import sys
 import tempfile
+import termios
 from types import SimpleNamespace
 
 OLD = "c46dd87fcfdf0699dd61b5c4df9cf742bd16417c"
@@ -129,6 +131,13 @@ def run(mode, ask):
         return 3
     if mode == "backup":
         retired(old)
+        stage.state(runner, ["staged"], "quiesced")
+        for path in (ROOT / ("attempt-3.2-" + NEW),
+                     ROOT / ("attempt-4-" + NEW),
+                     runner.run_workspace / "maintenance-evidence.json"):
+            require(not path.exists() and not path.is_symlink(),
+                    "PREVIOUS_ATTEMPT_INSPECT_ONLY")
+        print("previous_attempt_check=PASS")
         return backup.run(stage_proxy, True, ask)
     if mode == "inspect":
         check.local(runner)
@@ -139,9 +148,15 @@ def run(mode, ask):
 
 def ask(prompt):
     with open("/dev/tty", "w") as out, open("/dev/tty", "r") as inp:
-        out.write("\n" + prompt)
+        require(os.isatty(inp.fileno()) and os.isatty(out.fileno()), "OWNER_TTY_REQUIRED")
+        # Discard queued pasted commands, then explicitly ask for new input.
+        termios.tcflush(inp.fileno(), termios.TCIFLUSH)
+        out.write("\n[OWNER INPUT REQUIRED] " + prompt + "\n> ")
         out.flush()
-        return inp.readline().strip()
+        require(bool(select.select([inp], [], [], 120)[0]), "OWNER_INPUT_TIMEOUT")
+        value = inp.readline()
+        require(value != "", "OWNER_INPUT_EOF")
+        return value.strip()
 
 
 def main():
