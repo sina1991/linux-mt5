@@ -133,6 +133,7 @@
 - [scripts/vps_observer_diag.py](../scripts/vps_observer_diag.py) — Read-only diagnostic for the approved stage 7.1 PROP observer failure.
 - [scripts/vps_stage.py](../scripts/vps_stage.py) — Owner-authorized step 3.1 only, with private report and post-stage verification.
 - [scripts/vps_start.py](../scripts/vps_start.py) — Owner-authorized sequential terminal, observer and watchdog startup; no reboot or trades.
+- [scripts/vps_start_continue.py](../scripts/vps_start_continue.py) — Continue approved stage 7 after independently verified PROP observer recovery.
 - [scripts/vps_stop.py](../scripts/vps_stop.py) — Owner step 2.5 for the reviewed failed PERSONAL and active PROP topology.
 - [scripts/vps_successor.py](../scripts/vps_successor.py) — Owner-authorized transition to the reviewed dashboard-socket fix; no installation.
 - [src/linux_mt5/__init__.py](../src/linux_mt5/__init__.py) — Linux MT5 modular CLI with simulator and configured MT5 worker transport.
@@ -299,6 +300,7 @@
 - [tests/test_vps_observer_diag.py](../tests/test_vps_observer_diag.py) — Observer diagnostics reveal only reviewed error codes, never raw log messages.
 - [tests/test_vps_stage.py](../tests/test_vps_stage.py) — Offline staging-only owner workflow and replay protection.
 - [tests/test_vps_start.py](../tests/test_vps_start.py) — Offline role startup, cgroup and watchdog sequencing tests.
+- [tests/test_vps_start_continue.py](../tests/test_vps_start_continue.py) — Offline continuation gates and bounded passive observer restart observation.
 - [tests/test_vps_stop.py](../tests/test_vps_stop.py) — Simulate the two owner stop paths without systemd, MT5 or account access.
 - [tests/test_vps_successor.py](../tests/test_vps_successor.py) — Offline successor orchestration tests; no VPS or broker operations.
 - [tests/test_vps_tty.py](../tests/test_vps_tty.py) — Reproduce queued pasted shell lines consuming interactive VPS confirmations.

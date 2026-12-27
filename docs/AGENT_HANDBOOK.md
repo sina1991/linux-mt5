@@ -2719,6 +2719,22 @@ Offline role startup, cgroup and watchdog sequencing tests.
 - `StatusTests.test_shutdown_hold_allowed_persistent_stop_refused(self)` — L74–86
 - `StatusTests.test_watchdog_fresh_vs_stale(self)` — L88–97
 
+### `tests/test_vps_start_continue.py`
+
+SHA256: `08864c4b052a399f019670b1d1175e9defc99d47e04f8baee9c85cde90ce637a`
+
+Offline continuation gates and bounded passive observer restart observation.
+
+- `ContinueTests` — L15–83
+- `ContinueTests.setUp(self)` — L16–30
+- `ContinueTests.invoke(self, approved=True)` — L32–33
+- `ContinueTests.test_only_personal_and_timers_started(self)` — L35–40
+- `ContinueTests.test_prop_fresh_failure_prevents_all_starts(self)` — L42–46
+- `ContinueTests.test_marker_blocks_replay_and_default_read_only(self)` — L48–53
+- `ContinueTests.test_wait_accepts_only_observed_transient_errors(self)` — L55–62
+- `ContinueTests.test_initial_observer_failure_observed_without_second_start(self)` — L64–73
+- `ContinueTests.test_unrecovered_observer_blocks_timers(self)` — L75–83
+
 ### `tests/test_vps_stop.py`
 
 SHA256: `9426fc12db5ad38a734c5dfa1f8a441f525fb334a8f185b0ae1c3ef4962dde40`
@@ -3050,6 +3066,23 @@ Owner-authorized sequential terminal, observer and watchdog startup; no reboot o
 - `run_start(check, stop, stage, install, runner, approved)` — L151–199
 - `run(mode, before)` — L202–211
 - `main()` — L214–250
+
+### `scripts/vps_start_continue.py`
+
+SHA256: `55a8fd76a2f2ae90c39fb9f5c0eb26a027cad7f5f4b57f52f2e37e7cc8b58c22`
+
+Continue approved stage 7 after independently verified PROP observer recovery.
+
+- `Halt` — L23–24
+- `require(ok, code)` — L27–29
+- `load_diag()` — L32–40
+- `attempt_path(label)` — L43–44
+- `verified_prop_marker()` — L47–50
+- `fresh_errors(diag, unit, since)` — L53–58
+- `wait_observer(diag, check, runner, unit, since, clock=time.monotonic, sleep=time.sleep)` — L61–77
+- `continue_start(diag, start, install, check, stop, stage, runner, approved)` — L80–131
+- `run(approved)` — L134–143
+- `main()` — L146–178
 
 ### `scripts/vps_stop.py`
 
