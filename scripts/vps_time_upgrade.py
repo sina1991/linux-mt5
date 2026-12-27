@@ -220,13 +220,67 @@ def activate_restored():
     activate(restored=True)
 
 
+def reinstall_and_activate():
+    candidate = checkout(TARGET)
+    baseline = checkout(BASELINE)
+    scripts = candidate.source/"scripts"
+    check = SimpleNamespace(**runpy.run_path(str(scripts/"vps_check.py")))
+    start = SimpleNamespace(**runpy.run_path(str(scripts/"vps_patch_start.py")))
+    stop = SimpleNamespace(**runpy.run_path(str(scripts/"vps_stop.py")))
+    install = SimpleNamespace(**runpy.run_path(str(scripts/"vps_install.py")))
+    check.unit = start.dashboard_unit_reader(check.unit)
+    stop.runtime.__globals__["subprocess"] = SimpleNamespace(
+        run=start.read_status, DEVNULL=subprocess.DEVNULL)
+
+    verified = candidate.run_workspace/"owner-restored-activation/verified.json"
+    if verified.is_symlink() or not verified.is_file() or verified.stat().st_uid != 0:
+        raise ValueError("RESTORED_HEALTH_RECORD_MISSING")
+    if json.loads(verified.read_text()) != {"source_sha": BASELINE, "boot_reference": check.boot()}:
+        raise ValueError("RESTORED_HEALTH_RECORD_STALE")
+    check.installed(baseline)
+    check.services(baseline, "7")
+    check.live(("PROP", "PERSONAL"))
+    candidate.archive_rolled_back(baseline.source, BASELINE, authorized=True)
+    print("first_install_and_rollback=ARCHIVED", flush=True)
+
+    quiesce_and_backup()
+    state = candidate.journal.read()
+    if state["steps"] != list(STEPS[:3]) or state["inflight"]:
+        raise ValueError("REINSTALL_BACKUP_UNVERIFIED")
+    candidate.check_maintenance_evidence()
+    candidate._verify_interrupted("backed_up")
+    install.protected(check, candidate)
+    install.source_access(None, candidate, approved=False)
+    check.command(*candidate.user_systemctl("show-environment"))
+    check.services(candidate, "2.5")
+    for role in ("PROP", "PERSONAL"):
+        if stop.inspect(candidate, role) != "stopped":
+            raise ValueError("TERMINAL_STOP_UNCONFIRMED")
+    (candidate.run_workspace/"owner-install-attempt").mkdir(mode=0o700)
+    for count, step in enumerate(STEPS[3:], start=4):
+        print("advance=" + step + " REQUESTED", flush=True)
+        result = candidate.advance(authorized=True)
+        state = candidate.journal.read()
+        if (result.get("step") != step or result.get("source_sha") != TARGET
+                or state["steps"] != list(STEPS[:count]) or state["inflight"]):
+            raise ValueError("INSTALL_STAGE_UNCONFIRMED")
+        candidate._verify_interrupted(step)
+        install.protected(check, candidate)
+        check.services(candidate, "2.5")
+        print(f"step={step} PASS journal_steps={count}/9", flush=True)
+    check.installed(candidate)
+    print("reinstallation_verified=YES journal_steps=9/9", flush=True)
+    activate()
+
+
 def main():
     os.umask(0o077)
     os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
     modes = {"--approved-backup": ("backup", quiesce_and_backup),
              "--approved-rollback": ("rollback", rollback_after_reboot),
              "--approved-start-restored": ("restored-health", activate_restored),
-             "--approved-start-candidate": ("candidate-health", activate)}
+             "--approved-start-candidate": ("candidate-health", activate),
+             "--approved-reinstall": ("reinstall", reinstall_and_activate)}
     if len(sys.argv) != 2 or sys.argv[1] not in modes or os.geteuid() != 0:
         return 2
     if (REPORTS.is_symlink() or REPORTS.stat().st_uid != 0
