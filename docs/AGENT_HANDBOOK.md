@@ -2607,6 +2607,21 @@ Offline VPS step checks with synthetic observations and no service actions.
 - `ClipboardTests.test_bash_transport_and_replay(self)` — L179–223
 - `ClipboardTests.test_powershell_transport_with_mocks(self)` — L225–256
 
+### `tests/test_vps_stage.py`
+
+SHA256: `050dc1df7dfdcc0a0bb49893da7aac98566bed870e2c9a2b08455c521318e21f`
+
+Offline staging-only owner workflow and replay protection.
+
+- `StageTests` — L15–68
+- `StageTests.setUp(self)` — L16–28
+- `StageTests.status(self, done=False, inflight=None)` — L30–32
+- `StageTests.test_only_staging_and_postcheck(self)` — L34–39
+- `StageTests.test_no_replay_after_failure(self)` — L41–48
+- `StageTests.test_inflight_or_already_staged_blocks(self)` — L50–55
+- `StageTests.test_running_terminal_blocks(self)` — L57–62
+- `StageTests.test_default_is_read_only(self)` — L64–68
+
 ### `tests/test_vps_stop.py`
 
 SHA256: `9426fc12db5ad38a734c5dfa1f8a441f525fb334a8f185b0ae1c3ef4962dde40`
@@ -2813,6 +2828,19 @@ Read-only, step-specific owner checks for the pinned Linux-MT5 upgrade.
 - `evidence(runner)` — L320–328
 - `run(step, before, verify_evidence=False)` — L331–385
 - `main()` — L388–418
+
+### `scripts/vps_stage.py`
+
+SHA256: `1b68443ccfdfecee689a2e02334d1424371c889367866cf6d0edc01dc8623717`
+
+Owner-authorized step 3.1 only, with private report and post-stage verification.
+
+- `Halt` — L19–20
+- `require(ok, code)` — L23–25
+- `load_stop()` — L28–36
+- `state(runner, expected, next_step)` — L39–43
+- `stage(stop, approved)` — L46–70
+- `main()` — L73–104
 
 ### `scripts/vps_stop.py`
 

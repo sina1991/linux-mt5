@@ -238,3 +238,28 @@ printf '\a'
 - ۳.۱ فقط پس از مجوز صریح و تأیید وضعیت فعلی، با Journal خالی و بدون inflight انجام می‌شود. در این نقطه فقط staged مجاز است. آزمون ۳.۱ را پس از ثبت مرحله اجرا کنید. هنوز از مالک شاهد زمان‌دار نگیرید.
 - در ۳.۲ بررسی مستقل و زندهٔ هر دو حساب از دستگاه دیگر لازم است. هویت و اتصال و صفر بودن پوزیشن‌ها و سفارش‌ها را برای هر دو نقش کنترل کنید. زمان قدیمی‌ترین نمونهٔ واقعی را مبنا قرار دهید. مهلت ۶۰ ثانیه تا کنترل زیر قفل پس از backup_preflight ادامه دارد. در این فاصله منتظر پیام چت نمانید. زمان را از روی دادهٔ قدیمی بازنویسی نکنید. اگر نمونه منقضی شد، وضعیت Journal را بررسی کنید و پیش از اقدام بعدی شاهد تازه بگیرید.
 - بعد از ثبت quiesced و کنترل مهر، ۴ با مجوز مربوطه snapshot واقعی را می‌سازد. موفقیت backup_preflight به معنی وجود پشتیبان نیست. نصب CLI در ۵.۱ و Reboot مجوز جداگانه می‌خواهند.
+
+## Step 3.1 — staged only
+
+مالک مراحل ۳ و ۴ را تأیید کرد. ابزار [staged](../scripts/vps_stage.py) با کنترل hash ابزار قبلی توقف و همان checkout پین‌شده، وضعیت فعلی را می‌سنجد. به‌صورت پیش‌فرض فقط بررسی است. گزینهٔ --approved-stage تحت مجوز ثبت‌شده فقط یک advance انجام می‌دهد. اجرای هم‌زمان هر فرمان Coordinator دیگر ممنوع است. قبل از advance یک marker ایجاد می‌شود؛ آن را پاک نکنید. اگر قطع یا خطا رخ داد، گزینهٔ اجرایی را تکرار نکنید. حالت بدون گزینه تنها Journal و نتیجهٔ staging را بررسی می‌کند.
+
+در Termius روی VPS و با کاربر root، فایل را از کامیت تأییدشدهٔ ابزار دریافت کنید. دو ترمینال و ناظر و Watchdog باید متوقف مانده باشند. انتظار `stage_verified=YES journal_steps=1/9 evidence=NOT_WRITTEN` و REVIEW است. گزارش در پوشهٔ خصوصی با پیشوند stage-3.1 ذخیره و با OSC 52 ارسال می‌شود. در این گام شاهد زمان‌دار دریافت نمی‌شود.
+
+```bash
+clear
+(
+  set -euo pipefail
+  umask 077
+  read -rp 'Verified tool commit SHA: ' ref
+  [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+  tmp=$(mktemp /root/.stage-check.XXXXXXXX)
+  trap 'rm -f -- "$tmp"' EXIT
+  curl -q -fsSL --proto '=https' --proto-redir '=https' "https://raw.githubusercontent.com/sina1991/linux-mt5/$ref/scripts/vps_stage.py" -o "$tmp"
+  printf '%s  %s\n' 1b68443ccfdfecee689a2e02334d1424371c889367866cf6d0edc01dc8623717 "$tmp" | sha256sum -c -
+  ln -T "$tmp" /root/mt5-stage-31.py
+  /usr/bin/python3 -I -B /root/mt5-stage-31.py --approved-stage
+)
+printf '\a'
+printf '\a'
+printf '\a'
+```

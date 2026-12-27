@@ -80,3 +80,7 @@ In [run 52044838555](https://github.com/sina1991/linux-mt5/actions/runs/52044838
 ### Step 2.5 lifecycle
 
 Run tests/test_vps_stop.py in the normal offline suite. Six isolated tests cover default inspection, failed PERSONAL topology and managed identities, owner stop order, exact commands, uncertain results, blocked gates and replay protection. Real Wine inventory, systemd stop and post-stop receipt verification require separate owner evidence. [Owner instructions](VPS-STEP-CHECKS.md#step-25).
+
+### Stage 3.1
+
+Five offline tests in tests/test_vps_stage.py verify one staged advance, rejection of inflight or completed stages, no replay after failure, stopped-inventory gating and inspection mode. No VPS stage result is implied.

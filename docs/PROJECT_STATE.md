@@ -1,6 +1,6 @@
 # Current project state — v2.2.0
 
-توقف کنترل‌شدهٔ هر دو ترمینال در ۲.۵ تأیید شد. آخرین Journal صفر از ۹ است. ناظرها و تایمرها متوقف‌اند. مجوز مالک برای شروع مرحلهٔ ۳ و شاهد مستقل تازه برای ۳.۲ هنوز لازم‌اند. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
+توقف کنترل‌شدهٔ هر دو ترمینال در ۲.۵ تأیید شد. آخرین Journal صفر از ۹ است. ناظرها و تایمرها متوقف‌اند. مالک اجرای مراحل ۳ و ۴ را تأیید کرد. شاهد مستقل تازه برای ۳.۲ هنوز لازم است. [راهنمای آزمون VPS](VPS-STEP-CHECKS.md)
 
 Cold MT5 startup now records the process only after one terminal from the new Windows job remains stable. Existing, ambiguous and unrelated processes require review. VPS reboot acceptance is pending. The previous installed revision had a process-identity change during PERSONAL startup after reboot. Both accounts later verified with no open positions or orders after owner-approved manual recovery. The PERSONAL START unit remained failed.
 
@@ -92,6 +92,8 @@ Fresh installer progress: public package/download output and milestone percentag
 | ۰۲:۱۲:۰۳ · ۲.۲ | Journal آماده، Ledger و قفل اجرای Profile بدون مانع. paper، pair-watch، monitor و هر دو Watchdog غیرفعال. دو واحد STOP و سه فایل `credential_run.py`، `profiles.py` و `rpc_client.py` با خروجی renderer تطبیق داشتند. | `STOP_HELPERS=PASS` و `STEP_2_2=PASS`. عملکرد واقعی STOP هنوز آزموده نشده است. |
 
 در هر دو نوبت ۱.۲ و ۲.۲، درخواست زندهٔ `exposure` از [سوکت ناظر](../deploy/accounts/rpc_client.py) برای هر نقش، هویت، اتصال و مالکیت معتبر، dry_run روشن، مجوز معامله خاموش، صفر پوزیشن و صفر سفارش را نشان داد. زمان‌های جدول شروع بررسی‌ها هستند. از آن‌ها به‌عنوان `captured_at` استفاده نکنید. هیچ فایل شاهد نگهداری در این بررسی‌ها نوشته نشد.
+
+**مجوز ۳ و ۴** — مالک آماده‌سازی استقرار، شاهد مستقل و پشتیبان‌گیری و بررسی سازگاری Rollback را تأیید کرد. نصب CLI یا Reboot مجاز نیست. ابزار [گام ۳.۱](../scripts/vps_stage.py) فقط یک advance به staged را پس از بررسی Journal، وضعیت سرویس‌ها، رسیدها، inventory و گیت‌های Rollback انجام می‌دهد؛ پنج تست اختصاصی آفلاین موفق شدند. اجرای VPS هنوز گزارش نشده است. CI نامزد ثابت سبز است و CI کامیت ابزار STOP نیز [موفق شد](https://github.com/sina1991/linux-mt5/actions/runs/52046038768).
 
 ### کنترل‌های توقف و ادامه از گام ۳.۱
 
