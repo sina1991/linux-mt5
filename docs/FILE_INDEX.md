@@ -296,6 +296,7 @@
 - [tests/test_daily_risk.py](../tests/test_daily_risk.py) — آزمون observation, DailyMathTests, HistoryTests, GateTests
 - [tests/test_dashboard.py](../tests/test_dashboard.py) — Read-only local HTTP and service-projection contracts.
 - [tests/test_dashboard_013.py](../tests/test_dashboard_013.py) — 013 account review: static route and boundary regression (no live orders).
+- [tests/test_dashboard_broker_delegate.py](../tests/test_dashboard_broker_delegate.py) — آزمون BrokerDelegate
 - [tests/test_fresh_install.py](../tests/test_fresh_install.py) — Fresh bootstrap contracts; real package, Wine and VPS execution is separate.
 - [tests/test_guard.py](../tests/test_guard.py) — آزمون GuardTests, WorkerGuardTests
 - [tests/test_host_accounts.py](../tests/test_host_accounts.py) — Run observer tests in isolation from the trading package.

@@ -688,24 +688,28 @@ Optional local read-only presentation of existing management services.
 
 ### `src/linux_mt5/dashboard/__main__.py`
 
-SHA256: `3a95c5118b06f1ded4e51160f142b91eca84d752e4e9a3694e5fc0c80433c0ff`
+SHA256: `e513d4b6807234ffad7d282573cbeff66d8a21abf537c6928bb08e0b54aabcfc`
 
 Dashboard transport for loopback and the owner-authenticated Shared Login socket.
 
-- `LocalServer` — L27–87
-- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None)` — L28–58
-- `LocalServer.read(self, path)` — L60–82
-- `LocalServer.get_request(self)` — L84–87
-- `Handler` — L90–213
-- `Handler.log_message(self, *args)` — L91–92
-- `Handler.reply(self, status, content_type, body)` — L94–105
-- `Handler.allowed_origin(self, post=False)` — L107–124
-- `Handler.authenticated(self)` — L126–131
-- `Handler.actor_is_owner(self)` — L133–138
-- `Handler.do_GET(self)` — L140–170
-- `Handler.do_POST(self)` — L172–208
-- `Handler.do_PUT(self)` — L210–211
-- `main()` — L216–247
+- `LocalServer` — L27–93
+- `LocalServer.__init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None, account_delegates=())` — L28–64
+- `LocalServer.read(self, path)` — L66–88
+- `LocalServer.get_request(self)` — L90–93
+- `Handler` — L96–272
+- `Handler.log_message(self, *args)` — L97–98
+- `Handler.reply(self, status, content_type, body)` — L100–111
+- `Handler.allowed_origin(self, post=False)` — L113–130
+- `Handler.authenticated(self)` — L132–137
+- `Handler.actor_is_owner(self)` — L139–144
+- `Handler.actor_is_account_delegate(self)` — L146–151
+- `Handler.actor_can_manage_accounts(self)` — L153–154
+- `Handler.delegated_broker_request(request)` — L157–169
+- `Handler.delegated_catalogue(data)` — L172–181
+- `Handler.do_GET(self)` — L183–226
+- `Handler.do_POST(self)` — L228–267
+- `Handler.do_PUT(self)` — L269–270
+- `main()` — L275–307
 
 ### `src/linux_mt5/dashboard/api.py`
 
@@ -1883,6 +1887,13 @@ SHA256: `0edd240badb4cccecb69f16ef92ba9c229181da3181fd4c94cee71535a4d57b0`
 - `Review013` — L7–34
 - `Review013.test_exact_route_and_external_assets(self)` — L8–20
 - `Review013.test_client_write_fence_and_freshness(self)` — L22–34
+
+### `tests/test_dashboard_broker_delegate.py`
+
+SHA256: `5a065b726ed56ab62ed12f8cc10cb4626b56b9cd2b85a54a272bd78928f237c9`
+
+- `BrokerDelegate` — L7–61
+- `BrokerDelegate.test_isolated_actor_scope_and_no_trading(self)` — L8–61
 
 ### `tests/test_fresh_install.py`
 

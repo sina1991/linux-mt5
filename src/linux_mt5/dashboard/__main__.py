@@ -25,9 +25,15 @@ ASSETS.update({'/'+name: ('text/html; charset=utf-8' if name.endswith('.html') e
                for name, content in (view.CANDIDATE | view.ACCOUNT_REVIEW).items()})
 
 class LocalServer(HTTPServer):
-    def __init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None):
+    def __init__(self, port, readers=None, writer=None, *, listener=None, owner=None, shared_origin=None, account_delegates=()):
         self.owner = owner
-        self.require_actor = False
+        self.account_delegates = tuple(account_delegates)
+        if self.account_delegates and (listener is None or writer is None or shared_origin is None
+                or len(self.account_delegates) != len(set(self.account_delegates))
+                or any(not re.fullmatch(r'[A-Za-z0-9._@:+-]{1,128}', actor)
+                       or actor == owner for actor in self.account_delegates)):
+            raise ValueError('Invalid account-only delegation')
+        self.require_actor = bool(self.account_delegates)
         self.shared_origin = shared_origin
         if shared_origin is not None and (listener is None or writer is None
                 or re.fullmatch(r'https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[1-9][0-9]{0,4})?',
@@ -137,10 +143,47 @@ class Handler(BaseHTTPRequestHandler):
         return (len(actors) == 1 and actors[0].isascii()
                 and secrets.compare_digest(actors[0], self.server.owner))
 
+    def actor_is_account_delegate(self):
+        actors = self.headers.get_all('X-MT5-Actor', [])
+        return bool(self.server.writer is not None and self.server.account_delegates
+                    and len(actors) == 1 and actors[0].isascii()
+                    and any(secrets.compare_digest(actors[0], actor)
+                            for actor in self.server.account_delegates))
+
+    def actor_can_manage_accounts(self):
+        return self.actor_is_owner() or self.actor_is_account_delegate()
+
+    @staticmethod
+    def delegated_broker_request(request):
+        action = request.get('action')
+        if action == 'add':
+            server = request.get('Server')
+        elif action in ('edit', 'remove'):
+            number = request.get('number')
+            expected = request.get('expected')
+            if not isinstance(number, str) or not re.fullmatch(r'[0-9]+', number) or not isinstance(expected, dict):
+                return False
+            server = expected.get('Server')
+        else:
+            return False
+        return isinstance(server, str) and bool(server.strip()) and server.strip().casefold() != 'mt5-linux'
+
+    @staticmethod
+    def delegated_catalogue(data):
+        # No internal ledger, engine ticket, model, phase or trading settings.
+        fields = ('number','Name','Type','Server','Login','kind','host_binding','verified',
+                  'balance','currency','observed_unix','balance_source')
+        accounts = [{k:record[k] for k in fields if k in record}
+                    for record in data['accounts'] if record.get('kind') == 'broker']
+        numbers = {record['number'] for record in accounts}
+        return dict(accounts=accounts, slots={k:v for k,v in data['slots'].items()
+                     if v.get('number') in numbers}, revision=data['revision'],
+                     pending_internal=[], trading_authorized=False)
+
     def do_GET(self):
         if not self.allowed_origin():
             self.reply(403, 'text/plain', b'Forbidden')
-        elif self.path == '/api/accounts' and not self.actor_is_owner():
+        elif self.path == '/api/accounts' and not self.actor_can_manage_accounts():
             self.reply(403, 'text/plain', b'Forbidden')
         elif self.path in ASSETS:
             mime, content = ASSETS[self.path]
@@ -161,10 +204,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(401, 'application/json', b'{"ok":false,"error":{"code":"AUTH_REQUIRED"}}')
                 return
             status, body = self.server.read(self.path)
-            if self.path == '/api/status' and status == 200 and not self.actor_is_owner():
+            if self.path == '/api/status' and status == 200:
                 projected = json.loads(body)
-                projected['data']['account_management'] = False
+                scope = ('owner' if self.actor_is_owner() else
+                         'broker' if self.actor_is_account_delegate() else 'none')
+                if self.server.writer is None:
+                    scope = 'none'
+                projected['data']['account_management'] = scope != 'none'
+                projected['data']['account_management_scope'] = scope
                 body = json.dumps(projected, allow_nan=False).encode()
+            elif self.path == '/api/accounts' and status == 200 and not self.actor_is_owner():
+                try:
+                    projected = json.loads(body)
+                    projected['data'] = self.delegated_catalogue(projected['data'])
+                    body = json.dumps(projected, allow_nan=False).encode()
+                except (KeyError, TypeError, ValueError):
+                    self.reply(503, 'application/json', b'{"ok":false,"error":{"code":"ACCOUNT_CATALOGUE_UNAVAILABLE"}}')
+                    return
             self.reply(status, 'application/json', body)
         else:
             self.reply(404, 'text/plain', b'Not found')
@@ -173,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != '/api/accounts' or self.server.writer is None:
             self.reply(405, 'text/plain', b'Operation unavailable')
             return
-        if not self.allowed_origin(post=True) or not self.actor_is_owner():
+        if not self.allowed_origin(post=True) or not self.actor_can_manage_accounts():
             self.reply(403, 'text/plain', b'Forbidden')
             return
         if not self.authenticated():
@@ -191,6 +247,9 @@ class Handler(BaseHTTPRequestHandler):
                     'terminal-start','terminal-release','select-model','select-strategy',
                     'phase-activate','chain-prepare','chain-bind','chain-transfer','chain-archive','engine-pause','engine-launch','engine-confirm','engine-stop'):
                 raise ManagementError('INVALID_CATALOGUE_REQUEST')
+            if not self.actor_is_owner() and not self.delegated_broker_request(request):
+                self.reply(403, 'application/json', b'{"ok":false,"error":{"code":"BROKER_ACCOUNT_SCOPE_REQUIRED"}}')
+                return
             result=self.server.writer(request)
             status=200
             body=dict(schema_version=api.SCHEMA,ok=True,data=result)
@@ -235,7 +294,8 @@ def main():
                 parser.error('Unexpected dashboard listener')
             with LocalServer(None, listener=listener, owner=os.environ['MT5_LOGIN_SUBJECT'],
                              writer=api.account_change if args.manage_accounts else None,
-                             shared_origin=origin) as server:
+                             shared_origin=origin,
+                             account_delegates=tuple(filter(None, os.getenv('MT5_ACCOUNT_DELEGATES','').split(',')))) as server:
                 server.require_actor = args.manage_accounts
                 server.serve_forever()
         return
